@@ -1079,7 +1079,7 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
 #controlsPanel.testView .rigActions{grid-area:3/3/4/-1;min-height:5.04em;align-self:end;justify-self:end;flex-direction:column;gap:.46em;width:9.64em}
 #controlsPanel.testView .rigActions button{min-height:2.53em;width:100%;margin:0;font-size:.89em}
 #controlsPanel.testView #trackingCentre:disabled{opacity:.74}
-#controlsPanel.testView #trialFold{grid-area:3/1;align-self:end;justify-self:start;align-items:center;justify-content:center;background:#0a1b31de;
+#controlsPanel.testView #trialFold{align-self:end;justify-self:start;align-items:center;justify-content:center;background:#0a1b31de;
  color:white;border:1px solid #adc8e15e;border-radius:.57em;padding:.86em .96em;font-size:.87em;font-weight:800}
 #controlsPanel.testView #trialFold:after{content:"";height:.55em;width:.55em;transform:rotate(45deg);border:solid var(--yellow);border-width:0 2px 2px 0;margin:-.32em .28em 0 .8em}
 #controlsPanel.testView #trialFold[aria-expanded=false]:after{transform:rotate(225deg);margin-top:.28em}
@@ -1099,7 +1099,6 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
  .testView #trackingStatus{grid-area:2/1/3/-1;margin:.66em 0 0;font-size:.9em}
  .testView #headRead{display:none}
  #controlsPanel #trialPad{grid-area:3/1/4/-1}
- #controlsPanel.testView #trialFold{grid-area:5/1}
  #controlsPanel.testView .rigActions{grid-area:5/2;min-height:0;flex-direction:row;width:auto}
  #controlsPanel.testView .rigActions button{min-height:3em;width:auto}
  #controlsPanel.testView #lookOptions{position:static;transform:none;grid-area:4/1/5/-1;width:100%;gap:.57em;margin-bottom:.7em;padding:.78em .98em}
@@ -1118,7 +1117,6 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
  .testView #lookGrid{grid-template-rows:auto 1fr auto auto}
  .testView #trackingStatus{grid-area:1/1;margin-left:10.4em;max-width:17em}
  #controlsPanel #trialPad{grid-area:2/1/3/-1}
- #controlsPanel.testView #trialFold{grid-area:4/1}
  #controlsPanel.testView .rigActions{grid-area:4/2}
  #controlsPanel.testView #lookOptions{grid-area:3/1/4/-1;display:flex;flex-direction:row;gap:1.3em}
  #controlsPanel.testView #lookOptions label{display:block;flex:1}
@@ -1138,6 +1136,45 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
 }
 @media(max-height:445px) and (max-width:690px){
  .testView #trackingStatus{margin-left:min(27vw,12.9em);font-size:.83em}
+}
+
+/* Keep the view clear. Motion and look share one set of three
+   slider positions in the cockpit. */
+#controlsPanel #lookOptions label[hidden]{display:none!important}
+#controlsPanel .tuning{display:flex;gap:.18em;align-items:center;padding:.22em;background:#09172beb;border:1px solid #9fbedc48;border-radius:.59em}
+#controlsPanel .tuning button{background:none;border:0;padding:.48em .83em;font-size:.88em;line-height:1.2;font-weight:800;color:var(--ice);border-radius:.39em;min-height:2.25em}
+#controlsPanel .tuning button[aria-pressed=true]{background:#314760;color:var(--yellow);box-shadow:inset 0 0 0 1px #7796b564}
+#controlsPanel .tuning button:not([aria-pressed=true]):hover{background:#19304d;color:white}
+#controlsPanel #lookModes{margin:.03em 0 .59em}
+#controlsPanel #lookDefaults{margin-left:auto;font-size:.84em}
+#controlsPanel.testView #lookModes{display:none}
+#controlsPanel.testView #trialTray{grid-area:3/1;align-self:end;justify-self:start;flex-direction:column;gap:.46em;width:9.64em}
+#controlsPanel.testView #trialFold{display:flex;width:100%;height:2.53em;padding:.5em .29em;font-size:.89em}
+#trialTray .tuning button{flex:1;padding-inline:.45em;font-size:.81em}
+#controlsPanel.testView.compact #trialTray .tuning{display:none}
+#controlsPanel.testView.compact #trialFold{height:3em}
+#controlsPanel.testView #trackingStatus{max-width:min(34em,26vw)}
+#controlsPanel #headRead b{white-space:nowrap}
+@media(max-width:930px) and (min-width:691px){
+ #controlsPanel.testView #trialTray{width:9.28em}
+}
+@media(max-width:690px){
+ #controlsPanel.testView #trackingStatus{max-width:unset}
+ #controlsPanel.testView #trialTray{grid-area:5/1;width:auto;flex-direction:row}
+ #controlsPanel.testView #trialFold{width:auto;height:3em;padding-inline:.81em}
+ #controlsPanel.testView #trialTray .tuning{display:none}
+ #controlsPanel.testView #lookModes{display:flex;grid-column:1/-1;margin:0}
+}
+@media(max-height:445px) and (max-width:690px){
+ #controlsPanel.testView #trialTray{grid-area:4/1}
+ #controlsPanel.testView #trialTray .tuning{display:flex}
+ #controlsPanel.testView.compact #trialTray .tuning,#controlsPanel.testView #lookModes{display:none}
+}
+@media(max-height:445px) and (max-width:450px){
+ #controlsPanel.testView #trialTray .tuning{display:none}
+ #controlsPanel.testView:not(.compact) #lookOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.36em .85em}
+ #controlsPanel.testView #lookOptions label{grid-column:auto}
+ #controlsPanel.testView #lookModes{display:flex}
 }
 
 </style>
@@ -1586,7 +1623,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
       <svg id="trackingReticle" viewBox="0 0 140 122" fill="none" stroke="#ffdf17" stroke-width="2" aria-hidden="true"><path d="M0 21V0H21m98 0h21v21M0 101v21h21m98 0h21v-21M60 61H80M70 51V71"/></svg>
      </div>
      <div id="trackingStatus" role="status">Off</div>
-     <div id="headRead"><div>Turn<b id="trackerYaw">0°</b></div><div>Pitch<b id="trackerPitch">0°</b></div><div>Tilt<b id="trackerRoll">0°</b></div></div>
+     <div id="headRead"><div><span id="readTurn">Turn</span><b id="trackerYaw">0°</b></div><div>Pitch<b id="trackerPitch">0°</b></div><div><span id="readRoll">Tilt</span><b id="trackerRoll">0°</b></div></div>
      <div class="rigActions"><button id="trackingPower" class="controlPrimary">Enable camera</button><button id="trackingCentre" class="rigSmall" disabled>Recenter</button></div>
     <button id="testCockpit" class="rigSmall" aria-keyshortcuts="T">
       <svg viewBox="0 0 26 22" width="23" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
@@ -1603,14 +1640,20 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
     <div id="trialPad" class="trialOnly" role="group" aria-label="Drag to preview a head turn with camera off">
        <span id="trialHints">Drag to look around · Q and E to tilt</span>
     </div>
-    <button id="trialFold" class="trialOnly" aria-expanded="true" aria-controls="lookOptions" aria-keyshortcuts="H">Hide sliders</button>
+    <div id="trialTray" class="trialOnly"><div class="tuning" role="group" aria-label="Head tracking options"><button type="button" aria-pressed="true" data-tuning="view">Look</button><button type="button" aria-pressed="false" data-tuning="motion">Motion</button></div>
+     <button id="trialFold" aria-expanded="true" aria-controls="lookOptions" aria-keyshortcuts="H">Hide sliders</button>
+    </div>
     <div id="lookOptions">
       <div class="rigOverline">Cockpit view</div>
       <h3>Look into the turn</h3>
-      <p>Face the screen and sit naturally. Use <b>Test in cockpit</b> to tune your view with the camera or try dragging with it off. Press <b>Y</b> to recenter.</p>
+      <p id="lookIntro"></p>
+      <div class="tuning" id="lookModes" role="group" aria-label="Head tracking options"><button type="button" aria-pressed="true" data-tuning="view">Look</button><button type="button" aria-pressed="false" data-tuning="motion">Motion</button><button id="lookDefaults" type="button">Restore defaults</button></div>
       <label>Turn sensitivity <output id="trackingGainOut"></output><input id="trackingGain" type="range" min="60" max="330" step="5"></label>
       <label>Centre dead zone <output id="trackingZoneOut"></output><input id="trackingZone" type="range" min="0" max="8" step="1"></label>
       <label>Tilt strength <output id="trackingTiltOut"></output><input id="trackingTilt" type="range" min="0" max="120" step="5"></label>
+      <label hidden>Pitch strength <output id="trackingPitchOut"></output><input id="trackingPitch" type="range" min="0" max="175" step="5"></label>
+      <label hidden>Lean strength <output id="trackingLeanOut"></output><input id="trackingLean" type="range" min="0" max="150" step="5"></label>
+      <label hidden>Smoothing <output id="trackingSmoothOut"></output><input id="trackingSmooth" type="range" min="0" max="100" step="5"></label>
       <p>Enabling selects Cockpit. The camera runs only here and while driving in that view. Hiding the tab turns tracking off.</p>
       <p class="privateNote">Processed on this device. No audio, recording or uploads.</p>
       <button id="trackingLegal">Tracking licences</button>
@@ -2068,10 +2111,9 @@ function indexedCar(data,n){
  }
  return {vertices:data.subarray(0,length),index:length/12<65536&&index.BYTES_PER_ELEMENT>2?new Uint16Array(index):index}
 }
-// Two extra index ranges share the full-resolution vertex buffer. Both
+// Extra index ranges share the full-resolution vertex buffer. They
 // preserve triangle order and reserve a separate run for translucent panes.
-// The cockpit range covers the driver's full head motion. Shadow, photo
-// and road-facing views retain the complete shell.
+// A centred eye has its own range. A wider glance shows the full cabin.
 function driverElements(car,panes,eye,guards,variant){
  const {vertices:v,index:ix}=car,split=ix.length-panes;
  const out=new ix.constructor(4*ix.length),active=new Uint8Array(v.length/12);
@@ -2129,6 +2171,14 @@ function driverElements(car,panes,eye,guards,variant){
     else active[j]=+(variant===5||z<1.86||y>.492||x>.78||m===4||m===11)
  }
  view.chase=append();
+ // Convex mirrors can see the door handle, rear quarter and wing.
+ // Exclude their own housing and support by starting behind the mount.
+ const stop=driverRigs[variant].wings[0].c[2]-.087;
+ for(let a=0,j=0;a<v.length;a+=12,j++){
+    active[j]=+(v[a+2]<stop&&abs(v[a])>.61&&v[a+1]>.484&&v[a+10]>-79&&v[a+9]!==57)
+ }
+ view.flanks=append();
+ if(write>out.length)throw Error('Car ranges overflow');
  car.index=out.subarray(0,write);
  return view
 }
@@ -8703,6 +8753,8 @@ uniform highp samplerCube envMap;
 uniform sampler2D decals,mirrorMap,terrain,foliage,stucco;
 uniform vec3 paint,prismEdge,mirrorEye,vehiclePos;
 uniform mat3 mirrorView,vehicleAxes,view;
+uniform mat3 wingMap[2];
+uniform vec4 wingAdjust[2];
 uniform bool lampResolve,tailResolve,eyeView,rewind;
 uniform vec4 screenLine;
 uniform vec3 screenEdge;
@@ -12431,6 +12483,118 @@ function disposeTarget(t){
 gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 const mirror=target(1024,576,5,true),sea=target(640,360,4,true);
 let seaActive=false,backGlass;
+// The mirror atlas is 1152 × 160. Its left half is the cabin mirror,
+// followed by two independent convex side views. Only render a mirror
+// whose reflecting surface intersects the current driver's field of view.
+const wingMatrix=new Float32Array(18),wingGlass=new Float32Array(8);
+const inCarSpace=(v,car)=>[dot(v,car.r),dot(v,car.u),dot(v,car.f)];
+const inRoadSpace=(v,car)=>mad(mad(mul(car.r,v[0]),car.u,v[1]),car.f,v[2]);
+function neutralEye(rig,type){
+ const e=rig.eye;
+ return [e[0],e[1]+[.030,.052,.025,.031,.034,.032,.024,.03][shellType(type)],e[2]-.044]
+}
+function mirrorPasses(cam){
+ const rig=driverRigs[car.type],rest=neutralEye(rig,car.type);
+ const at=p=>add(car.p,inRoadSpace(p,car));
+ const eye=inCarSpace(sub(cam.p,car.p),car),clip=viewPlanes(cam);
+ const sees=(p,rad)=>{
+    const c=at(p);
+    for(const n of clip){
+       const d=dot(n,c)-n[3];
+       if(d<0&&d*d>rad*rad*dot(n,n))return false
+    }
+    return true
+ };
+ const result=[];
+ if(sees(rig.cabinMirror,.127)){
+    const v=rearVision(cam);
+    const shift=sub(eye,rest);
+    // At a flat mirror, shifting right reveals the left of a vehicle
+    // following us. Retain a little more peripheral vision in the cabin.
+    v.f=norm(add(v.f,inRoadSpace([-.95*shift[0],-1.08*shift[1],0],car)));
+    v.r=norm(cross(v.f,car.u));v.u=cross(v.r,v.f);v.m=basis(v.r,v.u,v.f);
+    v.p=add(v.p,inRoadSpace([shift[0],shift[1],-shift[2]],car));
+    result.push(v)
+ }
+ for(let j=0;j<2;j++){
+    const spec=rig.wings[j],{c,axis,extent,field}=spec;
+    const off=j*4;
+    wingGlass[off+3]=0;
+    if(!sees(c,extent+.012))continue;
+    // Aim at the adjacent lane. Mirror housings follow individual
+    // bodywork, but the adjustable optical surface is set from this seat.
+    if(!spec.optics){
+       const axisRay=norm(sub(c,rest)),focus=norm([j?.282:-.273,-.059,-1]);
+       const n=norm(sub(focus,axisRay));
+       const right=norm(cross(focus,up));
+       const sample=gain=>{
+          const bias=mad(n,axis,-gain);
+          let far=0,side=0;
+          for(const [p,a] of field){
+             const ray=norm(sub(p,rest)),face=norm(mad(bias,a,gain));
+             const out=mad(ray,face,-2*dot(ray,face));
+             const u=dot(out,right)/dot(out,focus);
+             if(!j?u>side:u<side)side=u;
+             far=Math.max(far,abs(u))
+          }
+          return Math.min(far*.96,abs(side)*1.013)
+       };
+       let lo=.3,hi=3.75;
+       for(let k=0;k<9;k++){
+          const m=(lo+hi)/2;
+          if(sample(m)>.402)hi=m;else lo=m
+       }
+       const gain=(lo+hi)/2;
+       spec.optics={n,gain,bias:mad(n,axis,-gain)}
+    }
+    const {n,gain,bias}=spec.optics;
+    // Form a virtual eye just behind the convex glass. Move it with
+    // the incident ray when the real eye moves, without rotating the car.
+    const incoming=sub(c,eye),dist=len(incoming);
+    const f=norm(mad(incoming,n,-2*dot(incoming,n)));
+    const r=norm(cross(f,up)),u=cross(r,f);
+    const front=dist/(1+dist*2*gain/spec.radius);
+    let sx=0,sy=0;
+    for(const [p,a] of field){
+       const ray=norm(sub(p,eye)),face=norm(mad(bias,a,gain));
+       const d=mad(ray,face,-2*dot(ray,face)),depth=dot(d,f);
+       sx=Math.max(sx,abs(dot(r,d))/depth);
+       sy=Math.max(sy,abs(dot(u,d))/depth)
+    }
+    const lens=[1/(1.04*sx+.006),1/(1.058*sy+.007)];
+    wingMatrix.set(basis(mul(r,lens[0]),mul(u,lens[1]),f),j*9);
+    wingGlass.set([...bias,gain],off);
+    const m=basis(inRoadSpace(r,car),inRoadSpace(u,car),inRoadSpace(f,car));
+    result.push({p:at(mad(c,f,-front)),m,lens,time:cam.time,wing:j+1})
+ }
+ return result
+}
+// During a cockpit drive the windscreen frame, dashboard and gloves
+// can hide most of the bonnet. Prime depth using the same car vertices
+// before evaluating paint and lamp materials. Leave decals, glass and
+// rolling cutouts for the normal pass. A small positive bias preserves
+// the existing ordering and prevents the mask hiding its own surface.
+const cabinDepth=program(commonVS+`
+uniform vec3 eye;
+uniform mat3 view;
+uniform vec2 lens,offset;
+void main(){
+   vec3 world=loc+partBasis()*deform(wheel(bendVegetation(pos),false));
+   vec3 q=(world-eye)*view;
+   gl_Position=vec4(q.xy*lens+offset*q.z,1.00035*q.z-.24002,q.z);
+   if(mat.y==-81.||abs(mat.y)==9.||mat.x==10.||mat.x==45.||mat.x==47.)
+      gl_Position=vec4(0.,0.,2.,1.);
+}`,`void main(){}`);
+function primeCabin(cam,mesh,driverRange){
+ const p=cabinDepth;
+ gl.useProgram(p.id);
+ gl.colorMask(false,false,false,false);
+ gl.uniform3fv(p.eye,cam.p);gl.uniformMatrix3fv(p.view,false,cam.m);
+ gl.uniform2fv(p.lens,cam.lens);gl.uniform2fv(p.offset,cam.shift||[0,0]);
+ draw(p,mesh,car,false,null,null,driverRange);
+ gl.colorMask(true,true,true,true);
+ gl.useProgram(coach.id)
+}
 function rearVision(cam){
  const p=mad(mad(car.p,car.f,-.535),car.u,[1.119,1.056,1.195,1.299,1.233,.956,1.207,1.119,1.172,1.056][car.type]);
  const f=norm(mad(mul(car.f,-1),car.u,-.064)),r=car.r,u=cross(r,f);
@@ -12621,7 +12785,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
       offset+=mesh.projectors;count-=mesh.projectors
    }
    gl.drawElements(gl.TRIANGLES,count,width,offset*mesh.stride)
-   if(mesh.wiper&&!panes)drawWipers(mesh.wiper)
+   if(mesh.wiper&&!panes&&p!==cabinDepth)drawWipers(mesh.wiper)
  }else if(clip&&mesh.spans){
    // Shadow cones cover narrow strips, so bridge only two rejected
    // 256-triangle spans in that pass. Keep colour draws coarser.
@@ -12772,13 +12936,15 @@ const floorShape=[
  [1.003,2.329,2.361],[1.041,2.306,2.413],[1.002,2.283,2.318],[.982,2.286,2.318],
  [1.017,2.312,2.324],[1.039,2.305,2.407]
 ];
-function bindRoadContacts(cars){
+function bindRoadContacts(cars,inside){
  let n=0,hidden=0,mirrorMask=1,captureMask=1;
  groundCenters.fill(1e5);
  for(const o of cars){
    if(o.d>145||n===8)continue;
    const axis=o.axles||o.m,dim=floorShape[o.type]||floorShape[0];
-   if(o.behind)hidden|=1<<n;
+   // The soft road shadow extends past the body. A side window
+   // can still show it after the rival leaves the driver's view.
+   if(o.behind&&!inside)hidden|=1<<n;
    if(o.d>106)mirrorMask|=1<<n;
    if(o.d>43)captureMask|=1<<n;
    const j=(n&3)+(n>=4?8:0),i=16*n++;
@@ -12856,7 +13022,7 @@ function render(cam,cars,chunks,distant,models){
  const period=trackLen/Math.ceil(trackLen/40);
  let fixtures=[];
  gl.useProgram(solid.id);
- bindRoadContacts(cars);
+ bindRoadContacts(cars,cam.inside);
  gl.uniform1f(solid.lowBeam,lighting.beams);
  if(Math.max(lighting.air[3],lighting.beams)>.03){
     const tube=interior(),ds=tube?period*3/16:period;
@@ -12929,7 +13095,7 @@ function render(cam,cars,chunks,distant,models){
  }
  function scenePass(c,pass,rows){
    passID=pass;
-   gl.clear(gl.DEPTH_BUFFER_BIT);
+   if(pass!==4)gl.clear(gl.DEPTH_BUFFER_BIT);
    if(pass===1&&rows<mirror.h){
       gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,mirror.w,rows)
    }
@@ -12956,12 +13122,16 @@ function render(cam,cars,chunks,distant,models){
       if(dot(d,car.f)<-5.05&&dot(d,car.u)<-1.45&&abs(dot(d,car.r))<.926)
          wetRange=models[car.type].driverRange?.reflected
    }
-   if(mirrorOn){gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,backGlass.texture)}
+   if(mirrorOn){
+      gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,backGlass.texture);
+      gl.uniformMatrix3fv(coach['wingMap[0]'],false,wingMatrix);
+      gl.uniform4fv(coach['wingAdjust[0]'],wingGlass)
+   }
    for(let obj of cars){
      // From inside, the front bulkhead and dashboard already screen
      // the mirror image directly under this car in both planar passes.
      if(cam.inside&&obj===car&&(pass===1||pass===3))continue;
-     if(pass===4?obj===car||obj.d>106:pass===2?obj===car||obj.d>43:obj.behind)continue;
+     if(pass===4?obj===car&&!c.wing||obj.d>106:pass===2?obj===car||obj.d>43:obj.behind)continue;
      if(obj!==car&&!seesVehicle(clip,obj))continue;
      const visible=vehicleMesh(obj);
      let shell=visible;
@@ -12970,6 +13140,7 @@ function render(cam,cars,chunks,distant,models){
         if(dot(d,obj.f)<-3.35&&abs(dot(d,obj.r))<.655)shell=visible.centerView
      }
      let range=obj===car&&(mirrorOn?(c.looking?null:visible.driverRange):wetRange);
+     if(obj===car&&c.wing)range=visible.driverRange.flanks;
      if(obj===car&&pass===0&&!c.inside&&mode!=='photo'&&mode!=='setup'&&visible.driverRange?.chase){
         const delta=sub(c.p,obj.p),height=dot(delta,obj.u),h=obj.ride;
         if(dot(delta,obj.f)<-5.67&&height>1.38&&height<3.37&&abs(dot(delta,obj.r))<.65&&
@@ -12977,6 +13148,7 @@ function render(cam,cars,chunks,distant,models){
            range=visible.driverRange.chase
         }
      }
+     if(obj===car&&mirrorOn)primeCabin(c,shell,range);
      draw(coach,shell,obj,false,null,null,range);
      if(visible.panes&&pass!==2)glazed.push(obj)
    }
@@ -13017,7 +13189,7 @@ function render(cam,cars,chunks,distant,models){
        gl.activeTexture(gl.TEXTURE0+17);gl.bindTexture(gl.TEXTURE_2D,atlas);
        gl.uniform4fv(coach.dashSpan,span)
      }
-     for(const obj of glazed)if(!mirrorOn||obj===car)draw(coach,vehicleMesh(obj),obj,true,null,refract&&obj===car&&!c.inside?c:null,obj===car&&(mirrorOn?(c.looking?null:models[car.type].driverRange):wetRange))
+     for(const obj of glazed)if(!mirrorOn||obj===car)draw(coach,vehicleMesh(obj),obj,true,null,refract&&obj===car&&!c.inside?c:null,obj===car&&(c.wing?models[car.type].driverRange.flanks:mirrorOn?(c.looking?null:models[car.type].driverRange):wetRange))
      gl.disable(gl.BLEND);
      if(mirrorOn){gl.activeTexture(gl.TEXTURE0+17);gl.bindTexture(gl.TEXTURE_2D,textures[17])}
      if(tail)gl.uniform1i(coach.tailResolve,0);
@@ -13062,10 +13234,15 @@ function render(cam,cars,chunks,distant,models){
  if(cam.inside){
    // A small independent pass for the glass. Use the reflection unit
    // exclusively during opaque coachwork, before wet asphalt samples it.
-   if(!backGlass)backGlass=target(576,160,5,true);
+   if(!backGlass)backGlass=target(1152,160,5,true);
    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);
-   gl.bindFramebuffer(gl.FRAMEBUFFER,backGlass.fb);gl.viewport(0,0,backGlass.w,backGlass.h);
-   scenePass(rearVision(cam),4);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,backGlass.fb);
+   gl.clear(gl.DEPTH_BUFFER_BIT);
+   for(const lens of mirrorPasses(cam)){
+      if(!lens.wing)gl.viewport(0,0,576,160);
+      else gl.viewport(288*(1+lens.wing),0,288,160);
+      scenePass(lens,4)
+   }
    gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE5);
    gl.bindTexture(gl.TEXTURE_2D,backGlass.texture);gl.generateMipmap(gl.TEXTURE_2D);
@@ -18343,7 +18520,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  attach(0);
  const crown=Math.min(head-.027,wheelY+.466)+(variant===1?.019:0),neckY=crown-.311;
  const hx=wheelX,hz=station+.2;
- const rig=driverRigs[key]={imprint,hub,shifter,neck:[hx,neckY,hz],eye:[hx,crown-.144,hz+.059],arms:[]};
+ const rig=driverRigs[key]={imprint,cabinMirror:mPivot,hub,shifter,neck:[hx,neckY,hz],eye:[hx,crown-.144,hz+.059],arms:[]};
  const cloth=key===8?0x132931:key===9?0x262930:openTop?0x213850:[0x303641,0x646872,0x263844,0x274068,0x61453b,0x262e51,0x273148][variant];
  const stripe=key===8?0x37ddc4:key===9?0xff6024:openTop?0x2e8dc2:[0xf03d1c,0xffbe11,0xe23b28,0xff761a,0xbb2921,0xf4a910,0xb32d25][variant];
  const trim=[0xf2f1ee,0xf7f7eb,0xe6ebeb,0xfaf7eb,0xffefcf,0xe9f2f9,0xe7dcc6][variant];
@@ -20385,7 +20562,7 @@ function coachShader(){
  if(code==57&&uv.x< -87.&&body>.5&&eyeView){
    vec2 st=vec2((uv.x+88.)*2.+.5,uv.y);
    vec2 off=st-.5;
-   vec2 adjusted=clamp(st-.024*off*dot(off,off),.001,.999);
+   vec2 adjusted=clamp(st-.024*off*dot(off,off),.0075,.9925)*vec2(.5,1.);
    vec3 rear=texture(mirrorMap,adjusted).rgb;
    if(lamps>.07){
       vec3 flare=textureLod(mirrorMap,adjusted,1.9).rgb;
@@ -20410,7 +20587,25 @@ function coachShader(){
    vec3 dx=dFdx(direction),dy=dFdy(direction);
    float lod=clamp(.5*log2(1.+12288.*max(dot(dx,dx),dot(dy,dy))),.016,3.75);
    vec3 silver=mix(vec3(.76,.858,.931),vec3(.945,.977,1.),fresnel);
-   vec3 imageLight=paintReflection(direction,lod)*silver;
+   vec3 imageLight;
+   int side=dot(world-loc,model[0])>0.?1:0;
+   if(body>.5&&eyeView&&passID==0&&wingAdjust[side].w>0.){
+      // Calibrated silver backing. Transform the reflected direction
+      // through the side lens, retaining curvature and individual drops.
+      vec4 adjust=wingAdjust[side];
+      vec3 reflected=reflect(ray*model,normalize((face*model)*adjust.w+adjust.xyz));
+      vec3 q=reflected*wingMap[side];
+      vec2 at=clamp(.5+.5*q.xy/max(.1,q.z),.015,.985);
+      vec2 coords=vec2(.5+.25*(float(side)+at.x),at.y);
+      vec2 dd=max(abs(dFdx(coords)),abs(dFdy(coords)))*vec2(1152.,160.);
+      float mip=clamp(.5*log2(max(.001,dot(dd,dd)))-.84,0.,2.6);
+      imageLight=textureLod(mirrorMap,coords,mip).rgb*silver;
+      if(lamps>.08){
+        vec3 halo=textureLod(mirrorMap,coords,2.55).rgb;
+        imageLight+=lamps*.38*max(vec3(.0),halo-.264);
+      }
+      direction=model*reflected;
+   }else imageLight=paintReflection(direction,lod)*silver;
    float rim=smoothstep(.919,.999,uv.y);
    float glint=specLobe(max(dot(direction,sun),0.),1260.);
    vec3 reflection=imageLight+skyFill*(.014+.026*fresnel)+beam*shadowing*glint*2.5;
@@ -20683,7 +20878,7 @@ function coupe(carId=0,low=false,mid){
  const hatch=variant===3,v8=variant===4,lm=variant===5,t5=variant===6;
  const T=0x13171c,carbon=0x272a32,dark=0x080a0d,chrome=0xebeef8,w=0xffffff,glass=0x0a1320;
  const box=(...a)=>b.box(...a),q=(...a)=>b.quad(...a),bar=(a,d,r,c,m=0,n=6)=>b.tube(a,d,r,r,c,m,n);
- const spec=CAR_FX[carId];
+ const spec=CAR_FX[carId],wings=[];
  const classic=!low&&(rs||hatch||v8),butt=-1.843;
  // Each section defines the crown, the glass line and the fender. Loft the
  // whole skin first, then use the tangent field to shade curved metal panels.
@@ -22801,6 +22996,7 @@ function coupe(carId=0,low=false,mid){
    const beforeGuard=b.n;
    for(const build of guards)build();
    b.guardCount=(b.n-beforeGuard)/12;
+   if(!low&&driverRigs[carId])driverRigs[carId].wings=wings;
    const model=b.upload(carId,low);
    if(!low&&model&&glassRows&&typeof installWipers==="function")model.wiper=installWipers(glassRows,carId);
    if(model&&b.guardCount){
@@ -27664,15 +27860,18 @@ function coupe(carId=0,low=false,mid){
       let n=norm(mad(mad(out,tangent,x/radius),vertical,y/radius));
       return [at(x,y,sag(x,y)),n,w,57,x/width,r]
    };
+   const field=[];
    let previous;
    for(let i=0;i<=N;i++){
       let row=[0,.43,.766,.948,1].map(r=>pane(i*TAU/N,r));
+      if(!low&&i<N)field.push(row[4].slice(0,2));
       if(i)for(let j=1;j<row.length;j++){
         b.pt(...previous[j-1]);b.pt(...previous[j]);b.pt(...row[j]);
         if(j>1){b.pt(...row[j]);b.pt(...row[j-1]);b.pt(...previous[j-1])}
       }
       previous=row
    }
+   if(!low)wings[sign>0?1:0]={c:center,axis:out,radius,extent:Math.hypot(width,height),field}
  }
 
  // Tempest T5. The folded wings and three-box shell use their own
@@ -39213,11 +39412,11 @@ function followDriver(p,dt){
  eyes.y=ease(eyes.y,clamp(-.49*h.heave-.004*abs(transfer),-.018,.014),17,dt)
 }
 function eyeCamera(car){
- const [x,y,z]=driverRigs[car.type].eye,aspect=W/H;
- const lift=[.030,.052,.025,.031,.034,.032,.024,.03][shellType(car.type)];
+ const [x,y,z]=neutralEye(driverRigs[car.type],car.type),aspect=W/H;
+ const drift=controls.look.offset;
  const speed=clamp(player.v/79),t=sceneClock;
  const jolt=shake*.067+.00043*speed+.00058*boostFx;
- const eye=mad(mad(mad(car.p,car.r,x+eyes.x+jolt*sin(t*57)),car.u,y+lift+eyes.y+jolt*cos(t*32)),car.f,z-.044+eyes.z);
+ const eye=mad(mad(mad(car.p,car.r,x+eyes.x+drift[0]+jolt*sin(t*57)),car.u,y+eyes.y+drift[1]+jolt*cos(t*32)),car.f,z+eyes.z+drift[2]);
  const motion=controls.look.angles,pan=controls.pan;
  const yaw=clamp(eyes.glance+motion[0]+pan*1.13,-1.19,1.19),dir=mad(mul(car.f,cos(yaw)),car.r,sin(yaw));
  const basePitch=(shellType(car.type)===6?-.242:-.223)+eyes.nod+.008*speed;
@@ -39226,7 +39425,7 @@ function eyeCamera(car){
  const r=norm(mad(across,cross(f,across),eyes.bank+Math.tan(motion[2]))),u=cross(f,r);
  const lean=clamp((1.19-aspect)*.89);
  const lens=(shellType(car.type)===6?1.56:1.61)-.074*speed*speed-.04*boostFx-.34*lean;
- return {p:eye,r,u,f,lens:[lens/aspect,lens],m:basis(r,u,f),time:sceneClock,inside:true,looking:abs(yaw)>.241||abs(motion[1])>.014||abs(motion[2])>.02}
+ return {p:eye,r,u,f,lens:[lens/aspect,lens],m:basis(r,u,f),time:sceneClock,inside:true,looking:len(drift)>.014||abs(yaw)>.241||abs(motion[1])>.014||abs(motion[2])>.02}
 }
 
 function camera(subject){
@@ -39307,10 +39506,13 @@ function paintScene(dt){
  }
  if(mode==='setup'&&inspecting&&!setupFromPause&&(brakePin||brakeHeld))car.brake=1;
  const visible=[car];
+ // A head turn or a sideways slide exposes cars that are behind us by
+ // track distance. Keep them in the windows until they leave the view.
+ const cockpitPlanes=cam.inside?viewPlanes(cam):null;
  for(let ai of rivals){
    let diff=gap(ai.s,player.s);
    if((mode!=='setup'||setupFromPause)&&!ai.done&&diff<425&&diff>(mode==='photo'?-280:cam.inside?-110:-43)){
-     let obj=pose(ai);obj.behind=mode!=='photo'&&diff<=-4.8;visible.push(obj)
+     let obj=pose(ai);obj.behind=mode!=='photo'&&diff<=-4.8&&(!cockpitPlanes||!seesVehicle(cockpitPlanes,obj));visible.push(obj)
    }
  }
  const chunks=course.chunks.filter(item=>{
@@ -39663,8 +39865,8 @@ function inputLibrary(get,store){
  }
 }
 
-// Dedicated worker. It consumes one image at a time and returns at most
-// three angles. All pixels, feature points and model weights stay local.
+// Dedicated worker. It consumes one image at a time and returns only
+// angles and displacement. All pixels, feature points and model weights stay local.
 function headPoseWorker(){
  'use strict';
  let detect,mesh,solve,roi,sequence=0;
@@ -39768,7 +39970,7 @@ function headPoseWorker(){
     const d=Math.max(maxX-minX,maxY-minY);
     if(!(d>22&&d<Math.max(w,h)*1.45))return null;
     const a=Math.atan2(coords[790]-coords[100],coords[789]-coords[99]);
-    const pose=solve(coords,w,h,mean/468);
+    const pose=solve(coords,w,h,mean/468,true);
     if(pose)roi=[(minX+maxX)*.5,(minY+maxY)*.5,d*1.5,a];
     return pose
  }
@@ -39796,7 +39998,13 @@ function headPoseWorker(){
        sq+=p[1]*(p[2]*p[2]+p[3]*p[3]+p[4]*p[4])
     }
     const m=new Float64Array(9),r=new Float64Array(9);
-    return function orientation(coords,w,h,mean){
+    // Recover a stable origin on the centre plane of the reference
+    // face. Its scale is approximate, so the game only uses small
+    // changes from the pose calibrated with this camera and driver.
+    let mid=0;
+    for(let j=0;j<468;j++)mid+=buf.getFloat32(start+11+j*25,true)/468;
+    const a0=x/sum,a1=y/sum,a2=z/sum-mid;
+    return function orientation(coords,w,h,mean,translation=false){
        const focal=h*.8660254038;
        let scale=1;
        // First estimate image scale under weak perspective. Refine twice
@@ -39832,7 +40040,19 @@ function headPoseWorker(){
           scale*=dot/sq
        }
        const yaw=Math.atan2(-r[2],r[8]),pitch=Math.atan2(r[5],Math.hypot(r[2],r[8])),roll=Math.atan2(r[3],r[4]);
-       return Math.abs(yaw)<1.42&&Math.abs(pitch)<1.23&&Math.abs(roll)<1.57?[yaw,pitch,roll]:null
+       if(!(Math.abs(yaw)<1.42&&Math.abs(pitch)<1.23&&Math.abs(roll)<1.57))return null;
+       if(!translation)return [yaw,pitch,roll];
+       let right=0,height=0,depth=0;
+       for(const [k,a] of refs){
+          const d=(coords[k+2]-mean+focal)/scale;
+          const q=a*d/focal;
+          right+=q*(coords[k]-w*.5);
+          height+=q*(h*.5-coords[k+1]);
+          depth-=d*a
+       }
+       const move=(v,i)=>.01*(v/sum-r[i]*a0-r[i+1]*a1-r[i+2]*a2);
+       // The camera faces the player. Image right is driver's left.
+       return [yaw,pitch,roll,-move(right,0),move(height,3),move(depth,6)]
     }
  }
  self.onmessage=async({data})=>{
@@ -39865,17 +40085,49 @@ function makeHeadLook(){
  const preview=()=>panel.open&&!$('trackingPage').hidden;
  const wanted=()=>enabled&&!document.hidden&&(view()||preview());
  const write=(key,word)=>{if($(key).textContent!==word)$(key).textContent=word};
- const controls=[[gain,190,'%'],[zone,2,'°'],[tilt,70,'%']];
+ const nod=$('trackingPitch'),lean=$('trackingLean'),smooth=$('trackingSmooth');
+ const controls=[[gain,190,'%'],[zone,2,'°'],[tilt,70,'%'],[nod,100,'%'],[lean,75,'%'],[smooth,45,'%']];
+ let motionPage=false;
+ const trim=[0,0,0],offset=[0,0,0];
  for(const [el,def,suffix] of controls){
-    const key='look.'+el.id;
-    el.value=getVal(key)??def;
+    const key='look.'+el.id,prior=getVal(key);
+    el.value=prior!==null&&Number.isFinite(+prior)?prior:def;
     const reflect=()=>write(el.id+'Out',el.value+suffix);
-    reflect();el.oninput=()=>{reflect();save(key,el.value)}
+    reflect();el.oninput=()=>{
+       reflect();save(key,el.value);
+       if(locked&&recent&&neutral)aim(recent,neutral)
+    }
+ }
+ touchUI.addEventListener?.('change',()=>ui(true));
+ function tuning(moving){
+    motionPage=moving;dragging=null;
+    for(const b of panel.querySelectorAll('[data-tuning]'))b.setAttribute('aria-pressed',String(moving===(b.dataset.tuning==='motion')));
+    controls.forEach(([el],i)=>{el.parentElement.hidden=(i>=3)!==moving});
+    write('readTurn',moving?'Lean':'Turn');write('readRoll',moving?'Depth':'Tilt');
+    write('lookIntro',moving?
+      'Lean sideways or move closer to the wheel. Lower smoothing for a quicker response. Set lean strength to zero for a fixed eye position.':
+      'Face the screen and sit naturally. Use Test in cockpit to try the controls with or without the camera. Press Y to recenter.');
+    $('lookDefaults').title=moving?'Restore motion defaults':'Restore look defaults';
+    readout();ui(true)
+ }
+ for(const b of panel.querySelectorAll('[data-tuning]'))b.onclick=()=>tuning(b.dataset.tuning==='motion');
+ $('lookDefaults').onclick=()=>{
+    for(const [el,def] of controls.slice(motionPage?3:0,motionPage?6:3)){
+       el.value=def;el.oninput()
+    }
+ };
+ function readout(){
+    const numbers=angles.map(v=>Math.round(v/dy));
+    const cm=v=>Math.round(v*100)+' cm';
+    write('trackerYaw',motionPage?cm(offset[0]):numbers[0]+'°');
+    write('trackerPitch',numbers[1]+'°');
+    write('trackerRoll',motionPage?cm(offset[2]):-numbers[2]+'°');
+    $('trackingReticle').style.transform='translate('+numbers[0]*.76+'%,'+(-numbers[1]*1.8)+'%) rotate('+(-numbers[2])+'deg)'
  }
  // A test pose is expressed in raw head angles, so recenter, range and
  // all sliders behave as they do for the webcam. Entering the cockpit
  // test never requests permission by itself.
- const pad=$('trialPad'),demo=[0,0,0];
+ const pad=$('trialPad'),demo=[0,0,0,0,0,0];
  let dragging=null;
  function testChanged(on){
     dragging=null;demo.fill(0);
@@ -39895,11 +40147,20 @@ function makeHeadLook(){
     if(!dragging||dragging.id!==e.pointerId||enabled)return;
     const {start,x,y,roll}=dragging;
     const dx=(e.clientX-x)/Math.min(W,1.81*H),up=(y-e.clientY)/H;
-    if(roll)demo[2]=clamp(start[2]+dx*1.5,-25*dy,25*dy);
+    if(motionPage){
+       demo[3]=clamp(start[3]+dx*.938,-.26,.26);
+       if(roll)demo[4]=clamp(start[4]+up*.51,-.148,.148);
+       else demo[1]=clamp(start[1]+up*1.62,-32*dy,32*dy)
+    }else if(roll)demo[2]=clamp(start[2]+dx*1.5,-25*dy,25*dy);
     else{
        demo[0]=clamp(start[0]+dx*2.28,-57*dy,57*dy);
        demo[1]=clamp(start[1]+up*1.62,-32*dy,32*dy)
     }
+ };
+ pad.onwheel=e=>{
+    if(!cockpitTest||enabled||!motionPage||e.ctrlKey||e.metaKey)return;
+    e.preventDefault();
+    demo[5]=clamp(demo[5]-e.deltaY*(e.deltaMode===1?.009:.00043),-.22,.32)
  };
  pad.onpointercancel=pad.onpointerup=pad.onlostpointercapture=()=>dragging=null;
  function ui(force){
@@ -39913,6 +40174,7 @@ function makeHeadLook(){
       $('lookGrid').classList.toggle('usingCamera',enabled);
       $('trialHints').hidden=enabled&&face&&!calibrating;
       write('trialHints',enabled?'Face the screen and hold still for a moment':
+         motionPage?(touchUI.matches?'Drag sideways to lean · Drag up or down to nod':'Drag sideways to lean · Up or down to nod · Scroll for depth'):
          touchUI.matches?'Camera off · Drag to look around':'Drag to look around · Q / E tilt · Y recenters');
       toggle.textContent=enabled?'Turn off':'Enable camera';
       toggle.setAttribute('aria-pressed',String(enabled));
@@ -39929,9 +40191,7 @@ function makeHeadLook(){
  function resetPose(relearn=true){
     if(relearn)neutral=null;
     recent=null;first=[];calibrating=!neutral;seen=-Infinity;locked=false;
-    target.fill(0);angles.fill(0);
-    write('trackerYaw','0°');write('trackerPitch','0°');write('trackerRoll','0°');
-    $('trackingReticle').style.transform=''
+    target.fill(0);angles.fill(0);trim.fill(0);offset.fill(0);readout()
  }
  function stopStream(){
     epoch++;opening=false;usable=false;
@@ -39956,7 +40216,7 @@ function makeHeadLook(){
     if(!pose||!wanted()||stream?.getVideoTracks()[0]?.muted)return;
     recent=pose;seen=now;
     if(!neutral){
-       if(first.length&&pose.some((v,j)=>abs(v-first[0][j])>.066))first=[];
+       if(first.length&&pose.some((v,j)=>abs(v-first[0][j])>(j<3?.066:j===5?.049:.026)))first=[];
        first.push(pose);
        if(first.length<7)return;
        neutral=pose.map((v,j)=>first.reduce((a,b)=>a+b[j],0)/first.length);
@@ -39975,8 +40235,20 @@ function makeHeadLook(){
     }
     const strength=gain.value*.01,z=+zone.value;
     target[0]=axis(0,strength,62,z);
-    target[1]=axis(1,Math.min(1.37,.58*strength),18,z*.79);
+    target[1]=axis(1,Math.min(1.37,.58*strength)*nod.value*.01,18,z*.79);
     target[2]=axis(2,-tilt.value*.01,15,z*.65);
+    // Face size only gives approximate travel. Ease through a small
+    // neutral region and limit the result to the available headroom.
+    function displacement(i,dead){
+       const diff=(pose[i+3]||0)-(origin[i+3]||0);
+       const d=Math.max(0,abs(diff)-dead);
+       return Math.sign(diff)*d*d/(d+dead*.9)
+    }
+    const movement=.01*lean.value;
+    trim[0]=movement*clamp(.8*displacement(0,.007)+.039*sin(target[0])-.027*sin(target[2]),-.14,.14);
+    trim[1]=movement*clamp(.56*displacement(1,.009)+.034*sin(target[1]),-.062,.062);
+    trim[2]=movement*clamp(.54*displacement(2,.018)+.026*(cos(target[0])-1)-.026*sin(target[1]),-.084,.114);
+    trim[0]=clamp(trim[0],-.102,.102);trim[1]=clamp(trim[1],-.041,.036);trim[2]=clamp(trim[2],-.056,.079);
     locked=true
  }
  function launch(){
@@ -40056,16 +40328,14 @@ function makeHeadLook(){
     if(enabled&&ready&&usable&&!inFlight&&now>=next&&video.readyState>=2&&video.videoWidth>0)capture(now);
     if(inFlight&&now-sent>2800){disable('Tracking timed out. Try again.');return}
     if(!enabled)aim(demo,zero);
-    else if(now-seen>315){locked=false;target.fill(0);first=[]}
+    else if(now-seen>315){locked=false;target.fill(0);trim.fill(0);first=[]}
+    const follow=locked?Math.exp((45-smooth.value)*.017):1;
     for(let j=0;j<3;j++){
        const speed=locked?clamp(15+abs(target[j]-angles[j])*33,15,32):8.5;
-       angles[j]=ease(angles[j],target[j],speed,dt)
+       angles[j]=ease(angles[j],target[j],follow*speed,dt);
+       offset[j]=ease(offset[j],trim[j],follow*(locked?clamp(13+94*abs(trim[j]-offset[j]),13,23):8.5),dt)
     }
-    if(preview()){
-       const numbers=angles.map(v=>Math.round(v/dy));
-       write('trackerYaw',numbers[0]+'°');write('trackerPitch',numbers[1]+'°');write('trackerRoll',-numbers[2]+'°');
-       $('trackingReticle').style.transform='translate('+numbers[0]*.76+'%,'+(-numbers[1]*1.8)+'%) rotate('+(-numbers[2])+'deg)'
-    }
+    if(preview())readout();
     ui(false)
  }
  toggle.onclick=()=>enabled?disable():enable();
@@ -40083,8 +40353,8 @@ function makeHeadLook(){
        setTimeout(()=>URL.revokeObjectURL(file),30000)
     }catch{write('trackingLegal','Notices unavailable')}
  };
- resetPose();ui(true);
- return {tick,clear,angles,resume,disable,testChanged,demoRoll,get enabled(){return enabled},get live(){return !!stream},get calibrated(){return !!neutral}}
+ resetPose();tuning(false);
+ return {tick,clear,angles,offset,resume,disable,testChanged,demoRoll,get enabled(){return enabled},get live(){return !!stream},get calibrated(){return !!neutral}}
 }
 
 // UI for independent devices. Calibrate once from the resting position.
