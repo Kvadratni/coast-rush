@@ -8762,6 +8762,7 @@ function surfaceProgram(vehicle,trim=false,leaves=false){
 uniform vec3 eye;
 uniform mat3 view;
 uniform vec2 lens,offset;
+uniform vec4 air;
 uniform bool eyeView;
 uniform highp int passID;
 uniform float brake;
@@ -8843,6 +8844,11 @@ void main(){
  vec3 q=(world-eye)*view;
  shadowCoord=(light*(world-anchor))*.5+.5;
  gl_Position=vec4(q.xy*lens+offset*q.z,1.00014*q.z-.24002,q.z);
+#ifndef CAR
+ // Give the last ranges their own depth interval beyond the town and
+ // the road. Near geometry retains exactly the same depth precision.
+ if(air.z==2.)gl_Position.z-=.0001*max(0.,q.z-940.);
+#endif
 #ifdef CAR
  if(passID==5)gl_Position=vec4(q.xy*lens,(q.z-7.)*.3125,1.);
  if(eyeView&&body>.5&&mat.y==-81.)gl_Position=vec4(2.,2.,2.,1.);
@@ -9103,37 +9109,70 @@ vec3 highCountry(vec3 p,inout vec3 n){
  float scarp=smoothstep(.334,.687,core+.209*wash-.175*pocket);
  // Cool fractured granite, oxidised faces at the lake, and darker moss
  // on lower, sheltered shelves. Keep the rock grain under the growth.
- vec3 dark=ice?vec3(.297,.328,.37):vec3(.312,.345,.321);
- vec3 pale=ice?vec3(.496,.502,.535):vec3(.568,.491,.399);
+ vec3 dark=ice?vec3(.264,.286,.317):vec3(.312,.345,.321);
+ vec3 pale=ice?vec3(.539,.529,.513):vec3(.568,.491,.399);
  vec3 rock=mix(dark,pale,scarp)+.663*(stone-.446)+.161*(bench.r-.49)-.043*washout;
+ // A second, broader sample carries the strike of the crystalline
+ // formations over the whole face. A change in the underlying bed tilts
+ // the layers. The smaller stone texture stays in absolute metres.
+ vec3 vein=vec3(0.);
+ float flake=0.;
+ if(ice){
+    vec3 slab=vec3(.498*p.x+.091*p.y,.471*p.y+.163*axis.x,.477*p.z-.118*p.y);
+    vec2 shift=(.079*mass.ra-.042*joint.ar)+.029*(rift.ar-.48);
+    vein=uplandStone(slab,n,shift)-.451;
+    flake=dot(vein,vec3(.34,.552,.108));
+    float mineral=dot(stone,vec3(.324,.596,.08))-.451;
+    float detail=.536+.464*smoothstep(113.,255.,p.y);
+    rock+=detail*(.713*vein+.281*mineral+.12*(chip.r-.507)-.031*slot);
+    // A dark contact on the underside follows both bedding and deep
+    // fractures. Sunlit edges retain more of the original material colour.
+    rock*=1.-.42*ledge-.237*cuts.y+.321*cuts.z+.16*cuts.x*(bench.r-.52);
+ }
  float apron=slope+.263*(joint.a-.49)+.331*(mass.r-.5)+.244*(chip.r-.5)
              +.355*pocket-.321*wash-.159*slot;
  float plant=smoothstep(.311,.67,apron+.047*washout)*smoothstep(.68,8.21,p.y);
- if(ice)plant*=1.-smoothstep(.276,.524,h+.151*(.49-core));
+ if(ice){
+    plant=smoothstep(.525,.854,apron+.096*washout)*smoothstep(1.,7.,p.y);
+    plant*=1.-smoothstep(.274,.5,h+.19*(.49-core));
+ }
  float rust=smoothstep(.308,.695,.42*mass.a+.314*joint.r+.266*bench.r+.182*wash);
  vec3 moss=mix(vec3(.115,.18,.09),ice?vec3(.314,.329,.187):vec3(.478,.346,.139),rust);
  vec3 tint=mix(rock,moss*(.99+.59*wash+.52*(chip.a-.5)),plant*.782);
  float snow=0.;
  if(ice){
-    // Gullies collect drifts. Steep spurs and wind-scoured crest lines
-    // expose their layers even when the neighbouring slopes are white.
-    float load=.411*slope+.634*h+.096*pocket+.214*(mass.r-.49)
-             +.284*(joint.r-.5)+.212*(chip.r-.5)+.173*(grit.a-.48)-.078*slot-.032*washout;
-    float retain=.63*slope+.39*h+.084*pocket-.133*scarp+.237*(rift.r-.51)
-                 +.247*(chip.r-.5)+.376*wash-.095*slot;
-    // Snow adheres in basins and on shelves. Steep rock and the
-    // highest windward ribs keep broken, bare patches between them.
-    float scour=.198*cuts.z+.134*washout+.176*(.49-bench.r);
-    float bare=(1.-smoothstep(.245,.729,slope))*(.146+scour-.146*pocket);
-    snow=smoothstep(.372,.619,load-bare)*smoothstep(.298,.607,h+.161*(core-.5))
-         *smoothstep(.052,.387,retain-.64*bare);
-    vec3 firn=mix(vec3(.708,.788,.891),vec3(.993,.998,1.),smoothstep(.02,.782,slope));
-    tint=mix(tint,firn*(.969+.19*(chip.a-.48)+.266*wash+.147*(bench.a-.5)-.041*washout),snow);
+    vec3 lichens=mix(vec3(.086,.168,.134),vec3(.306,.363,.159),rust);
+    float cover=.873-.84*(chip.r-.461)-.518*(grit.r-.478)+.38*wash+.71*(joint.a-.512);
+    float timber=1.-smoothstep(.277,.403,h+.151*(core-.5)+.125*n.x);
+    float crowns=chip.r+1.21*wash+.72*flake+.377*(rift.a-.5);
+    vec3 firs=vec3(.142,.235,.185)*(.636+.697*crowns+.813*(grit.a-.473));
+    float broken=timber*smoothstep(.227,.732,.36*mass.a+.641*bench.r-.261*flake+.22*pocket);
+    vec3 growth=mix(lichens*cover,firs,broken);
+    tint=mix(rock,growth,plant*.846);
+    tint*=mix(vec3(1.117,1.044,.973),vec3(1.),smoothstep(62.,176.,p.y));
+    // The snowline drops in sheltered couloirs. On the sunny face
+    // only the small upturned ledges hold a cornice. Use one continuous
+    // altitude across the entire massif, including the foot of a spur.
+    float windward=dot(n.xz,vec2(-.51,.61));
+    float shelter=.368*pocket+.062*windward+.316*(mass.r-.5)-.236*(rift.r-.5);
+    float mottle=.298*(joint.r-.49)+.242*(chip.r-.5)+.329*(grit.r-.5)+.394*wash+.316*flake;
+    float penumbra=clamp(.31*fwidth(h)+.23*fwidth(mottle),.009,.078);
+    float level=smoothstep(.395,.647,h+.594*shelter+.397*mottle);
+    float preserve=.719*slope+.532*h+shelter+mottle-.074*slot-.062*scarp;
+    float cornice=.194*ledge+.166*cuts.x+.129*(bench.r-.46)-.146*cuts.z;
+    float rim=smoothstep(.802-penumbra,.911+penumbra,preserve+cornice);
+    snow=level*rim;
+    // The thin fringe has a deeper glacial blue. Fresh snow softens
+    // local fractures while the dark vertical faces retain their relief.
+    vec3 firn=mix(vec3(.578,.717,.85),vec3(.993,.994,1.),smoothstep(.29,.891,slope+.27*snow));
+    firn*=.941+.172*(chip.a-.48)+.134*wash+.112*(bench.a-.5)+.121*(mass.r-.47);
+    firn+=.229*vein+.095*(grit.a-.49);
+    tint=mix(tint,firn,snow);
  }
  float rime=1.-.74*snow;
  float depth=.54*(mass.r-.5)+.72*(joint.r-.5)+.35*wash+.321*(chip.r-.5)
              +.563*(bench.r-.5)-.325*washout;
- n=stoneNormal(p,n,(depth-.72*cuts.x+.301*cuts.z+1.16*(rift.r-.48))*(1.-.69*snow));
+ n=stoneNormal(p,n,(depth+.74*flake-.72*cuts.x+.301*cuts.z+1.16*(rift.r-.48))*(1.-.69*snow));
  float rockLight=1.+.37*(bench.a-.48)+.313*(chip.r-.5)+.154*(grit.a-.47);
  rockLight=1.+rime*(rockLight-1.-.249*slot-.226*ledge);
  float damp=1.-smoothstep(.42,4.05,p.y+.85*(chip.r-.5));
@@ -31365,6 +31404,229 @@ class Relief extends Batch {
       }
    }
  }
+ // A connected watershed. Control points are east, north and elevation
+ // in metres. Each line describes a divide, not the edge of the mesh.
+ alpine(){
+    const ridges=[];
+    function divide(slope,...p){
+       for(let j=1;j<p.length;j++){
+          const [x,z,y]=p[j-1],dx=p[j][0]-x,dz=p[j][1]-z,dy=p[j][2]-y;
+          const spread=(Math.max(y,p[j][2])+45)/slope+115;
+          ridges.push({x,z,y,dx,dz,dy,inv:1/(dx*dx+dz*dz),slope,
+             x0:Math.min(x,x+dx)-spread,z0:Math.min(z,z+dz)-spread,
+             x1:Math.max(x,x+dx)+spread,z1:Math.max(z,z+dz)+spread})
+       }
+    }
+    // Northern glacier and the lower wall above the two hairpins.
+    divide(.814,[-1433,1118,214],[-979,1270,380],[-791,1295,327],[-661,1448,416],[-502,1387,335],
+        [-237,1482,509],[-103,1426,396],[163,1476,338],[339,1385,390],[486,1414,378],
+        [603,1527,423],[899,1353,252],[1419,1322,315]);
+    divide(.911,[-932,1261,350],[-851,951,250],[-594,998,241],[-463,1167,189]);
+    divide(.864,[-237,1464,474],[-327,1227,305],[-273,1012,251],[-357,907,193],[-281,828,131],[-153,862,112]);
+    divide(.895,[215,1286,268],[396,1196,187],[576,1146,230],[694,942,179],[731,805,109]);
+    // Western massif. Crags descend at an angle into the water.
+    divide(.824,[-1122,1162,291],[-1168,733,329],[-1323,527,523],[-1212,322,369],
+        [-1344,68,463],[-1356,-132,305],[-1267,-473,319],[-1292,-723,197]);
+    divide(.968,[-1318,518,448],[-1078,551,348],[-996,388,271],[-832,384,232],[-765,232,204],[-692,136,141]);
+    divide(.91,[-1223,-125,282],[-979,-195,257],[-775,-124,169],[-617,-303,213],[-451,-364,127]);
+    // Long southern saddle and the cirque beyond the second bridge.
+    divide(.776,[-1349,-834,337],[-963,-871,281],[-586,-1018,452],[-509,-942,410],
+        [-290,-1016,323],[-155,-930,282],[98,-1086,319],[243,-1073,288],[536,-953,470],
+        [676,-843,355],[857,-1010,398],[1282,-694,292]);
+    divide(.945,[-553,-936,391],[-452,-796,326],[-396,-678,248],[-183,-671,186],[-46,-606,105]);
+    divide(1.02,[661,-822,345],[499,-596,199],[267,-552,138],[217,-465,75]);
+    // High eastern arête, with a gentler ridge between the lake and ice.
+    divide(.892,[1131,-715,312],[1163,-372,364],[1357,-137,309],[1298,134,538],
+        [1233,249,384],[1263,422,362],[1314,839,456],[1282,1114,386],[1357,1383,251]);
+    divide(.878,[1295,133,432],[1065,115,301],[934,231,205],[1003,458,156],[837,664,171],[733,571,132]);
+    divide(1.041,[1308,842,436],[1148,738,297],[1003,883,221],[888,1122,211]);
+    // Inliers separate the lower valley from the upper lake. Keep the
+    // two bridge approaches open and the basin floor below lake level.
+    divide(1.117,[-576,68,129],[-392,145,201],[-311,134,172],[-201,41,118],[-109,131,95]);
+    divide(1.056,[136,102,115],[247,85,158],[321,139,122],[469,81,82]);
+    divide(.874,[45,409,79],[113,452,94],[148,541,61]);
+    divide(1.12,[591,434,95],[624,516,137],[654,635,118]);
+    // Fold the ridgeline rather than adding independent bumps to a dome.
+    // Smaller fractures ride the same broad warp as their parent spurs.
+    const field=terrainField;
+    function fold(x,z,cuts){
+       const qx=x*.0053,qz=z*.0053;
+       const u=x+57*field(qx,qz)+23*field(.021*z-7,qx*1.96+3);
+       const v=z+67*field(qx+27,qz+19)+19*field(.022*x-4,qz*2.41+5);
+       const dx=u+7*field(.047*v,26+.036*u),dz=v+8*field(.046*u,3+.052*v);
+       let peak=-80;
+       for(let j=0;j<cuts.length;j++){
+          const seg=cuts[j],rx=dx-seg.x,rz=dz-seg.z;
+          let f=(seg.dx*rx+seg.dz*rz)*seg.inv;
+          // The upper end's talus reaches down the divide. For a grade
+          // steeper than its angle of repose the high end dominates.
+          f=clamp(f+seg.grade*abs(seg.dx*rz-seg.dz*rx)*seg.inv);
+          const tx=rx-f*seg.dx,tz=rz-f*seg.dz;
+          peak=Math.max(peak,seg.y+f*seg.dy-seg.slope*sqrt(tx*tx+tz*tz+8))
+       }
+       if(peak< -55)return -23;
+       const plate=field(.0054*dx+.003*dz,.0072*dz-.0023*dx);
+       const wall=field(dx*.0186,dz*.0158+plate*.28);
+       const fault=field(.026*u+.017*v,.031*v-.012*u);
+       const chip=field(.068*x,.059*z);
+       const seam=(.205-abs(plate))*73+(.191-abs(wall))*35+(.205-abs(fault))*21+(.186-abs(chip))*10;
+       const cut=clamp((peak-103)/133);
+       // Two intersecting sets of longitudinal joints shed rubble from
+       // the headwall. The channels below them widen towards the lake.
+       const chutes=field(.017*dx+.011*peak,.009*dz-.0061*peak);
+       const flutes=field(.029*dz+.017*u-.022*peak,.034*x-.008*peak);
+       const erosion=74*(.159-abs(chutes))+27*(.136-abs(flutes));
+       const height=peak+seam*(.67+1.22*cut)+plate*35+wall*12+chip*5.4+erosion*cut;
+       // Smooth the apron below the crags and steepen the headwall above.
+       const shelf=height*.881-(1-clamp(height/161))*Math.max(0,height)*.367;
+       return mix(shelf,height,clamp((height-96)/204))
+    }
+    for(const s of ridges){
+       const g=clamp(s.dy*sqrt(s.inv)/s.slope,-.985,.985);
+       s.grade=g/sqrt(1-g*g)
+    }
+    // Reserve the valley in metres from the actual racing line. A
+    // gradual rise across the apron avoids shearing through a high bridge.
+    const cut=new Map(),bin=(x,z)=>Math.floor(x/80)*512+Math.floor(z/80);
+    for(let j=0;j<countT;j+=11){
+       const a=lut[j],b=lut[(j+11)%countT];
+       const dx=b[0]-a[0],dz=b[2]-a[2],inv=1/(dx*dx+dz*dz+.00001);
+       const seg={a,b,dx,dz,inv};
+       for(let i=-2;i<=2;i++)for(let k=-2;k<=2;k++){
+          let key=bin(a[0]+80*i,a[2]+80*k);
+          if(!cut.has(key))cut.set(key,[]);
+          cut.get(key).push(seg)
+       }
+    }
+    const valleyside=(x,z,h)=>{
+       const nearby=cut.get(bin(x,z));
+       if(!nearby)return h;
+       let gap=160*160,deck=0;
+       for(const s of nearby){
+          const rx=x-s.a[0],rz=z-s.a[2];
+          const t=clamp((rx*s.dx+rz*s.dz)*s.inv),dx=rx-t*s.dx,dz=rz-t*s.dz;
+          const dist=dx*dx+dz*dz;
+          if(dist<gap){gap=dist;deck=mix(s.a[1],s.b[1],t)}
+       }
+       if(gap>159*159)return h;
+       const q=sqrt(gap),margin=q-28;
+       const drift=clamp((q-16)*.014);
+       const ramp=.74+.61*drift+.28*field(x*.026,z*.024);
+       const bed=deck-14+margin*ramp;
+       return Math.min(h,bed+.014*Math.max(0,q-78)**2)
+    };
+    // One sample at every shared position, including tile boundaries.
+    // The four-metre grid refines to the road, with coarser sampling
+    // across the icefield. A coarse face includes all fine edge points.
+    const tiles=16,span=48,total=tiles*span,width=total+1;
+    const pitch=new Uint8Array(tiles*tiles),id=new Uint32Array(width*width);
+    const east=i=>4*i-1536,north=i=>4*i-1312;
+    for(let j=0;j<tiles;j++)for(let i=0;i<tiles;i++){
+       const x=east((i+.5)*span),z=north((j+.5)*span);
+       let d=Infinity;
+       for(let k=0;k<countT;k+=36){
+          let p=lut[k],dx=x-p[0],dz=z-p[2];
+          d=Math.min(d,dx*dx+dz*dz)
+       }
+       pitch[j*tiles+i]=d<164*164?1:d<1013*1013?2:4
+    }
+    const indices=this.indices,first=this.n/12,patches=[];
+    for(let j=0;j<tiles;j++)for(let i=0;i<tiles;i++){
+       const l=i*span,t=j*span,r=l+span,b=t+span,tile=j*tiles+i,d=pitch[tile];
+       const left=i&&pitch[tile-1]<d,right=i<tiles-1&&pitch[tile+1]<d;
+       const top=j&&pitch[tile-tiles]<d,bottom=j<tiles-1&&pitch[tile+tiles]<d;
+       const cuts=ridges.filter(q=>east(l)<=q.x1&&east(r)>=q.x0&&north(t)<=q.z1&&north(b)>=q.z0);
+       const vertex=(i,j)=>{
+          const ix=j*width+i;
+          if(id[ix])return id[ix]-1;
+          const x=east(i),z=north(j);
+          const y=valleyside(x,z,fold(x,z,cuts));
+          const m=this.n/12;
+          this.pt([x,Math.max(-22,y),z],zero,zero,21,clamp((y-13)/388),0);
+          id[ix]=m+1;return m
+       };
+       const start=indices.length;
+       for(let z=t;z<b;z+=d)for(let x=l;x<r;x+=d){
+          const a=vertex(x,z),c=vertex(x+d,z+d),e=vertex(x,z+d),f=vertex(x+d,z);
+          const s1=left&&x===l,s2=bottom&&z===b-d,s3=right&&x===r-d,s4=top&&z===t;
+          if(s1||s2||s3||s4){
+             const q=vertex(x+d/2,z+d/2);
+             const edge=(p,b,m)=>m===false?indices.push(q,p,b):indices.push(q,p,m,q,m,b);
+             edge(a,e,s1?vertex(x,z+d/2):false);
+             edge(e,c,s2?vertex(x+d/2,z+d):false);
+             edge(c,f,s3?vertex(x+d,z+d/2):false);
+             edge(f,a,s4?vertex(x+d/2,z):false)
+          }else{
+             // Keep the diagonal nearest to a contour. A change of direction
+             // at a drainage line makes the two faces meet along its centre.
+             const data=this.data;
+             if(abs(data[12*a+1]-data[12*c+1])<abs(data[12*e+1]-data[12*f+1]))indices.push(a,e,c,a,c,f);
+             else indices.push(a,e,f,e,c,f)
+          }
+       }
+       patches.push({start,end:indices.length,d,x:east(l+span/2),z:north(t+span/2)})
+    }
+    // Integrate the adjacent face normals and local curvature before
+    // placing the trees. Shared corners contribute to both sides of a seam.
+    const d=this.data,end=this.n/12;
+    function addFace(a,b,c){
+       const x=d[b]-d[a],y=d[b+1]-d[a+1],z=d[b+2]-d[a+2];
+       const u=d[c]-d[a],v=d[c+1]-d[a+1],w=d[c+2]-d[a+2];
+       const ny=z*u-x*w;
+       d[a+3]+=(y*w-z*v)/ny;d[a+4]+=1;d[a+5]+=(z*v-y*u)/ny;
+       // Mean rise to adjacent vertices, positive in sheltered pockets.
+       d[a+11]+=.5*(y/sqrt(x*x+z*z)+v/sqrt(u*u+w*w))
+    }
+    for(let k=patches[0].start;k<indices.length;k+=3){
+       const a=indices[k]*12,b=indices[k+1]*12,c=indices[k+2]*12;
+       addFace(a,b,c);addFace(b,c,a);addFace(c,a,b)
+    }
+    for(let k=first;k<end;k++){
+       const a=k*12,x=d[a+3],y=d[a+4],z=d[a+5];
+       const len=1/sqrt(x*x+y*y+z*z);
+       d[a+3]=x*len;d[a+4]=y*len;d[a+5]=z*len;
+       const shelter=d[a+11]=clamp(d[a+11]*len,-.46,.59);
+       const tone=clamp(.973-.248*shelter,.72,1.045);
+       d[a+6]=tone;d[a+7]=tone;d[a+8]=tone
+    }
+    // Scatter the low forest on the rendered triangles themselves.
+    // The far canopy is a pair of wind-bent cards per fir. Keep planted
+    // triangles in the same range and shadow pass as the supporting hill.
+    const out=this.indices=indices.slice(0,patches[0].start);
+    const r=rng(3168346);
+    for(const patch of patches){
+       let start=out.length,y0=Infinity,y1=-Infinity;
+       for(let k=patch.start;k<patch.end;k+=3){
+          const a=12*indices[k],b=12*indices[k+1],c=12*indices[k+2];
+          const h=Math.max(d[a+1],d[b+1],d[c+1]);
+          if(h< -1)continue;
+          y0=Math.min(y0,d[a+1],d[b+1],d[c+1]);y1=Math.max(y1,h);
+          out.push(indices[k],indices[k+1],indices[k+2])
+       }
+       const rock=out.length;
+       if(rock===start)continue;
+       for(let k=start;k<rock;k+=3){
+          const a=12*out[k],b=12*out[k+1],c=12*out[k+2];
+          const slope=(d[a+4]+d[b+4]+d[c+4])/3;
+          if(slope<.599||d[a+1]>176||r()>Math.min(.492,.154*patch.d*patch.d))continue;
+          const q=sqrt(r()),u=q*r(),v=q-u;
+          const f=j=>(1-q)*d[a+j]+d[b+j]*u+d[c+j]*v;
+          const x=f(0),y=f(1),z=f(2),wood=field(.015*x,.016*z)+.47*field(.067*x,.069*z);
+          if(y<3.3||y>139+71*wood||wood<-.084||r()>.263+.875*wood+1.27*(slope-.54))continue;
+          const local=this.nearby.get(Math.floor(x/48)+Math.floor(z/48)*2048);
+          if(local&&local.some(p=>(x-p[0])**2+(z-p[2])**2<45*45))continue;
+          const H=(5.7+9.4*r())*(1.-.36*clamp((y-75)/74)),p=[x,y+.392*H,z];
+          const angle=r()*TAU,tint=shine(0x587263,.69+.51*r());
+          for(const a of [angle,angle+PI/2]){
+             const side=mul([cos(a),0,sin(a)],H*(.151+.095*r()));
+             leafPanel(this,p,side,mul(up,H*.554),0,tint,r()>.5)
+          }
+          for(let j=this.n/12-12;j<this.n/12;j++)out.push(j)
+       }
+       const centre=(y0+y1)*.5,radius=Math.hypot(145,(y1-y0)*.5+17)+3;
+       this.ranges.push({center:[patch.x,centre,patch.z],radius,start,count:out.length-start})
+    }
+ }
  // Carve a valley wherever a catchment runs into the ribbon of roadway.
  trim(p){
     let local=this.nearby.get(Math.floor(p[0]/48)+Math.floor(p[2]/48)*2048);
@@ -31700,7 +31962,7 @@ function drawRanges(cam,mesh,pass,clip){
  const visible=[],rx=sqrt(1+sx*sx),ry=sqrt(1+sy*sy);
  for(const item of mesh.ranges){
     let d=sub(item.center,cam.p),depth=dot(d,f),rad=item.radius;
-    if(depth<-rad||depth>1540+rad||abs(dot(d,r))>depth*sx+rad*rx||abs(dot(d,u))>depth*sy+rad*ry)continue;
+    if(depth<-rad||depth>(settings.track===2?3540:1540)+rad||abs(dot(d,r))>depth*sx+rad*rx||abs(dot(d,u))>depth*sy+rad*ry)continue;
     if(pass===2&&depth-rad>370)continue;
     item.near=Math.max(0,sqrt(dot(d,d))-.64*rad)+.22*depth;
     visible.push(item)
@@ -36190,19 +36452,18 @@ function highlands(track,far,n,ds,relief) {
      roadsideRock(B,[x+cos(a)*d,y+.16,z+sin(a)*d],w,w*(.65+.72*f()),warm,f)
    }
  }
- const center=desert?[500,235]:[12,227];
- for(let j=0;j<32;j++){
-   let a=TAU*j/32,rad=1080+r()*115;
-   peak(far,center[0]+rad*cos(a),-10,center[1]+rad*sin(a),desert?230+r()*152:318+r()*142,desert?121+r()*135:205+r()*246)
- }
  if(desert){
+   for(let j=0;j<32;j++){
+      let a=TAU*j/32,rad=1080+r()*115;
+      peak(far,500+rad*cos(a),-10,235+rad*sin(a),230+r()*152,121+r()*135)
+   }
    for(let [x,z,w,h] of [[-126,267,115,134],[-66,272,54,91],[-220,302,110,137],[247,455,139,117],[77,442,125,173],[120,439,70,103],[234,736,105,104],[410,105,132,128],[528,330,116,142],[576,509,180,171],[649,526,89,114],[730,954,133,146],[862,617,117,100],[870,628,42,132],[926,724,66,86],[887,295,106,143],[1000,346,125,179],[694,94,86,94],[152,-128,113,120],[223,67,140,118],[532,-335,107,145],[1113,-34,146,210],[-115,726,195,164],[-159,-123,162,111],[446,1070,191,184]]){
       peak(far,x,-4,z,w,h)
    }
  }else{
-   for(let [x,z,w,h] of [[-134,93,94,137],[-373,98,188,257],[-540,110,143,191],[244,78,197,213],[178,512,76,93],[562,552,134,202],[-173,866,231,257],[-409,824,195,184],[-711,224,166,348],[-789,486,232,272],[842,202,230,324],[659,918,197,237],[83,-506,168,162],[-493,-391,184,211],[482,-503,284,187]]){
-      peak(far,x,-4,z,w,h)
-   }
+   // Keep the course layout stream independent of the mountain detail.
+   for(let j=0;j<96;j++)r();
+   relief.alpine?.()
  }
  function fir(B,p,h,simple=false){
    // Preserve the independent sequence which lays out the next hillside.
@@ -36405,77 +36666,169 @@ function highlands(track,far,n,ds,relief) {
    }
    B.tube(old.at(-9.12,8.25),old.at(9.12,8.25),.256,.256,steel,0,6)
  }
- // Break up the outside of a mountain spur. Let the meadow roll over
- // onto a few stone shelves, then down to a darker apron at the lake.
- function shelf(r,k,sign){
-    const a=r[10],b=r[11];
-    if(k===0)return a;
-    if(k===5)return b;
-    const v=[0,.106,.254,.602,.776,1][k],u=[0,.176,.32,.493,.76,1][k];
-    const bluff=terrainField(a[0]*.018,a[2]*.034);
-    const p=blend(a,b,u+.263*bluff*sin(PI*u));
-    const relief=terrainField(a[0]*.063,a[2]*.05+k*.116);
-    const cuts=terrainField(a[2]*.104+k*.159,a[0]*.071+k*.24);
-    const exposure=clamp((a[1]-b[1])*.089);
-    p[1]=mix(a[1],b[1],v+(.236*relief+.094*cuts+.197*bluff)*exposure);
-    p[0]+=exposure*(8.16*relief+3.75*cuts)*sign;
-    p[2]+=exposure*(4.95*cuts-7.44*relief);
-    return p
+ // An outcrop emerging from a lake is wider under water. Below
+ // the dark fractured cap, large fallen blocks split into smaller fans
+ // of scree. Adjacent rows sample the same faults in world space.
+ function cliffSide(row){
+    if(row.side)return row.side;
+    const from=row[10],end=row[11];
+    const q=norm([from[0]-row[0][0],0,from[2]-row[0][2]]);
+    const side=norm(cross(up,q)),x=from[0],z=from[2];
+    const h=from[1]-end[1],active=clamp(h*.063);
+    const shoulder=terrainField(x*.017,z*.014)*active;
+    const weathering=terrainField(z*.049,x*.038)*active;
+    const toe=mad(end,q,active*(5+17.6*shoulder+7.4*weathering+.238*clamp(h-13,0,75)));
+    const distance=[0,.143,.225,.249,.353,.38,.477,.562,.716,.813,.928,1];
+    const height=[0,.073,.157,.276,.311,.49,.547,.73,.786,.881,.932,1];
+    const face=[from];
+    for(let k=1;k<11;k++){
+       let t=height[k],d=distance[k],y=from[1]-t*h;
+       const edge=sin(PI*t)*active;
+       const fracture=terrainField(x*.092-y*.019,z*.084+y*.041);
+       const slip=terrainField(z*.142+y*.087,x*.102-.026*y);
+       const tilt=.117*shoulder+.094*weathering+.083*fracture+.041*slip;
+       const point=blend(from,toe,d+edge*tilt);
+       point[1]=y+edge*(.056*h*shoulder+3.12*weathering+2.65*slip);
+       const shift=clamp(h*.034)*edge;
+       const cut=3.9*fracture+1.8*slip+.807*weathering;
+       face.push(mad(mad(point,q,shift*cut),side,shift*(1.23*slip-.618*fracture)))
+    }
+    face.push(toe);
+    return row.side=face
+ }
+ function frameShore(prev,row,next,sign){
+    const back=cliffSide(prev),side=cliffSide(row),front=cliffSide(next);
+    for(let k=0;k<side.length;k++){
+       const p=side[k],a=side[Math.max(0,k-1)],b=side[Math.min(k+1,side.length-1)];
+       const s=norm(sub(p,a)),t=norm(sub(b,p)),u=norm(sub(p,back[k])),v=norm(sub(front[k],p));
+       const across=add(s,t),along=add(u,v);
+       let n=mul(norm(cross(along,across)),sign);
+       // Inside the tightest turns the outside rim of the apron
+       // folds back on itself. Orient both folds out of the bank.
+       if(n[1]<-.015&&dot(n,sub(p,row[0]))<0)n=mul(n,-1);
+       if(len(n)<.51)n=up;
+       p.cliffNormal=k===0&&p.bankN?norm(add(n,p.bankN)):n;
+       if(len(p.cliffNormal)<.5)p.cliffNormal=n;
+       p.hollow=clamp(dot(n,add(mul(sub(t,s),.33),mul(sub(v,u),.426))),-.38,.447)
+    }
+ }
+ function shoreStone(B,p,n,tint,shelter=0){
+    B.pt(p,n,shine(0xffffff,tint),21,clamp((p[1]-13)/388),shelter)
+ }
+ function shoreFace(B,a,b,c,d,t){
+    const vertex=p=>shoreStone(B,p,p.cliffNormal,t*(.968-.168*p.hollow),p.hollow);
+    vertex(a);vertex(b);vertex(c);
+    vertex(a);vertex(c);vertex(d)
+ }
+ // Detached blocks are part of the same formation. Shade slate faces
+ // and the eroded slopes with the same world-space granite and tide line.
+ function headRock(B,p,w,h,tone,generator,detail=true){
+    const mark=B.n;
+    roadsideRock(B,p,w,h,tone,generator,detail);
+    if(desert)return;
+    const d=B.data;
+    for(let k=mark;k<B.n;k+=12){
+       const v=clamp((d[k+1]-p[1])/h);
+       const light=clamp(.591+.379*v+.082*(d[k+7]-.357));
+       d[k+6]=d[k+7]=d[k+8]=light;
+       d[k+9]=21;d[k+10]=clamp((d[k+1]-13)/388);d[k+11]=-.071
+    }
  }
  function spur(B,a,b,sign){
-    let p=a[10],q=b[10];
-    // Uplifted blocks, some broken into ledges above the waterline.
-    // Anchor these directly in the outer shelves, with independent
-    // placement seeds. They never affect the roadside planting stream.
-    if(p[1]>16){
-       const r=leafSeed(p),swell=terrainField(p[0]*.013,p[2]*.019);
-       if(r()<.104+.226*swell){
-          const toe=shelf(a,5,sign);
-          const base=blend(p,toe,.76);
-          base[1]=-1;
-          const w=8.2+r()*19,h=(.48+.45*r())*p[1];
-          roadsideRock(B,base,w,h,0x726e61,r,true);
-          if(r()<.68){
-            const point=mad(base,sub(p,toe),-.186);
-            point[1]=.63;
-            roadsideRock(B,point,w*.71,h*.475,0x605f56,r,w>16)
-          }
-       }else if(r()<.166){
-          const h=2.7+r()*8.3,tip=shelf(a,1,sign);
-          roadsideRock(B,mad(tip,up,-h*.34),h*(.9+.63*r()),h,0x656455,r,h>8.26)
+    const cliff=cliffSide(a),next=cliffSide(b);
+    const start=cliff[0],gen=leafSeed(start);
+    const swell=terrainField(start[0]*.017,start[2]*.013);
+    if(start[1]>6&&gen()<.238+1.21*swell){
+       const step=4+Math.floor(gen()*6);
+       const base=cliff[step];
+       const radius=clamp(1.15+gen()*6.72+.097*start[1],1.36,18.1);
+       if(base[1]>-2){
+          headRock(B,base,radius,radius*(.611+.91*gen()),0x74746d,gen,true);
+          const w=radius*.74;
+          headRock(B,cliff[step+1],w,w*(.617+.76*gen()),0x66635a,gen,false)
+       }
+       if(gen()<.467){
+          const w=radius*(.29+.67*gen());
+          headRock(B,blend(cliff[9],cliff[11],.47),w,w*.89,0x615950,gen,false)
        }
     }
-    for(let j=1;j<=5;j++){
-       const u=shelf(a,j,sign),v=shelf(b,j,sign);
-       const moss=terrainField(p[0]*.033,p[2]*.041);
-       const meadow=j===1&&moss>-.154;
-       const color=shine(j===1?0x666d53:j===5?0x575659:0x686558,.814+.49*moss);
-       const mat=meadow?12:2;
-       if(j<4&&p[1]>2&&abs(u[1]-p[1])<24){
+    for(let j=1;j<cliff.length;j++){
+       const p=cliff[j-1],q=next[j-1],u=cliff[j],v=next[j];
+       if(j<9&&p[1]>2&&p.cliffNormal[1]>.412){
          const forest=terrainField(p[0]*.026,p[2]*.021+7.26);
-         const gen=leafSeed(p);
-         if(gen()<.66*forest+.27*moss+(meadow?.37:.067)){
-            let h=3.9+gen()*(meadow?11.7:7.8),d=gen()*TAU,o=mad(p,up,.364*h);
-            const tint=shine(0x637e77,.69+.39*gen());
-            for(let a of [d,d+PI*.5]){
-               leafPanel(B,o,[h*.226*cos(a),0,h*.226*sin(a)],mul(up,h*.583),0,tint,gen()>.5)
-            }
+         if(gen()<.645*forest+.138+.074*(j<4)){
+            const h=(3.1+gen()*10.2)*(.71+.33*p.cliffNormal[1]),d=gen()*TAU,o=mad(p,up,.357*h);
+            const tint=shine(0x5d7a6b,.74+.435*gen());
+            for(let a of [d,d+PI*.5])leafPanel(B,o,[h*.221*cos(a),0,h*.221*sin(a)],mul(up,h*.581),0,tint,gen()>.5)
          }
        }
-       const index=B.n;
-       B.tri(p,q,v,color,mat);B.tri(p,u,v,color,mat);
-       if(!meadow)for(let k=index+11;k<B.n;k+=12)B.data[k]=3.25;
-       p=u;q=v
+       shoreFace(B,p,q,v,u,.931+.164*swell)
     }
+ }
+ // Curl the turf down over the rock at each viaduct. The top row has
+ // exactly the same position, normal, soil weight and UV as the road cut.
+ function lip(B,outer,J,travel,station){
+    const field=terrainField,r=leafSeed(outer[7]);
+    const rows=[outer],steps=[.088,.194,.287,.457,.563,.71,.857,1];
+    const run=[.166,.292,.413,.466,.56,.641,.866,1];
+    for(let k=0;k<steps.length;k++){
+       const t=steps[k],height=t*t*(2-t);
+       rows.push(outer.map((p,j)=>{
+          const v=clamp((j-1)*.17),x=p[0],z=p[2];
+          const l=field(x*.094+t*.772,z*.103);
+          const seam=field(x*.033,z*.057);
+          const base=.44+v*(16.2+9.61*seam);
+          const along=travel*(base*run[k]+v*(6.9*l+4.52*seam)*sin(PI*t));
+          const q=mad(p,J.f,along);
+          q[1]=mix(p[1],-12,height)+v*(3.19*l+2.16*seam)*sin(t*PI);
+          q.station=station+along;
+          return q
+       }))
+    }
+    for(let k=1;k<rows.length;k++)for(let j=0;j<outer.length;j++){
+       const p=rows[k][j],a=rows[k][Math.max(0,j-1)],b=rows[k][Math.min(outer.length-1,j+1)];
+       const d=rows[k-1][j],e=rows[Math.min(k+1,rows.length-1)][j];
+       const across=norm(sub(b,a)),down=norm(sub(e,d));
+       let n=norm(cross(down,across));
+       if(dot(n,J.f)*travel<0)n=mul(n,-1);n[1]=abs(n[1]);
+       if(len(n)<.5)n=up;
+       const edge=outer[j],t=steps[k-1];
+       const old=edge.bankN||edge.cliffNormal;
+       if(k===1&&old)n=norm(add(n,mul(old,.381)));
+       p.bankN=p.cliffNormal=len(n)<.5?up:n;p.hollow=0;
+       p.bankData=[0,.943-.225*t,.537+field(p[0]*.049,p[2]*.036)];
+       p.arc=(edge.arc||0)+.56*len(sub(p,edge));
+       if(j>3&&j<11&&k<=4){
+          if(r()<.465&&p[1]>2.1){
+             let w=1.13+2.63*r();
+             headRock(B,mad(p,up,-.64*w),w,1.17*w,0x6f6f67,r,false)
+          }
+          if(r()<.412&&p[1]>3.5){
+             const h=1.68+r()*5.73,a=r()*TAU;
+             for(let yaw of [a,a+1.57])leafPanel(B,mad(p,up,h*.289),mul([cos(yaw),0,sin(yaw)],h*.237),mul(up,h*.539),0,0x637d67,r()>.5)
+          }
+       }
+    }
+    for(let k=1;k<rows.length;k++){
+       const prior=rows[k-1],next=rows[k];
+       for(let j=0;j<outer.length-1;j++){
+          const a=prior[j],b=prior[j+1],c=next[j+1],d=next[j];
+          if(j<10){
+             const v=p=>B.pt(p,p.bankN,p.bankData,118,p.station??station,p.arc);
+             v(a);v(b);v(c);v(a);v(c);v(d)
+          }else shoreFace(B,a,b,c,d,.878)
+       }
+    }
+    return rows[rows.length-1]
  }
  // The shoreline continues around the end of the road cutting. Each
  // end of the bridge gets an abutment and a rock face down to water.
- function headland(B,row,J,sign,travel){
+ function headland(B,row,J,sign,travel,station){
     const courseStone=desert?0xbd6232:0x77786f;
     let outer=row.slice(0,11);
-    outer.push(...(desert?[row[11]]:[1,2,3,4,5].map(j=>shelf(row,j,sign))));
-    let prior=outer;
-    for(let k=1;k<=5;k++){
+    outer.push(...(desert?[row[11]]:cliffSide(row).slice(1)));
+    let prior=desert?outer:lip(B,outer,J,travel,station);
+    if(desert)for(let k=1;k<=5;k++){
       const t=k/5;
       const next=outer.map((p,j)=>{
          const v=clamp((j-1)*.17);
@@ -36500,9 +36853,9 @@ function highlands(track,far,n,ds,relief) {
        foot[1]=-.6;
        const w=Math.min(room*.69,5.91+gen()*10.3),h=(.41+.52*gen())*p[1];
        if(w>2.21){
-         roadsideRock(B,foot,w,h,courseStone,gen,true);
+         headRock(B,foot,w,h,courseStone,gen,true);
          const base=mad(foot,J.f,travel*(w*.426+1.05));
-         roadsideRock(B,base,w*.82,h*.417,courseStone,gen,true)
+         headRock(B,base,w*.82,h*.417,courseStone,gen,true)
        }
     }
     const color=desert?0x8c6956:0x697278;
@@ -36540,6 +36893,7 @@ function highlands(track,far,n,ds,relief) {
        p.bankData=[cover,clamp(.94-.67*hollow-.1*cover,.48,1.043),.5+belt];
        p.arc=span
     }
+    if(!desert)frameShore(prev,row,next,sign);
     return row
  }
  function bedFaces(B,a,b,station){
@@ -36614,8 +36968,8 @@ function highlands(track,far,n,ds,relief) {
      prepareBank(start,end,next,i+1,k);
      prev[k]=[end,next];
      if(b){
-       if(!bridge(s-ds))headland(B,start,old,sign,1);
-       if(!bridge(s+ds))headland(B,end,cur,sign,-1);
+       if(!bridge(s-ds))headland(B,start,old,sign,1,s);
+       if(!bridge(s+ds))headland(B,end,cur,sign,-1,s+ds);
        if(i%8===0){
          let top=old.at(sign*7.65,-.97),bottom=mad(top,up,-old.o[1]-3);
          B.tube(bottom,top,.81,.78,desert?0x914025:0x868987,2,7);
