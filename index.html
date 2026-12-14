@@ -7559,7 +7559,7 @@ function lensResolve(cam){
     // Reproject only the rays bent by water, using the last resolved
     // HDR image. Avoid a second four-sample resolve of the entire screen.
     // A cut, long frame, restart or sharp spin needs a fresh source.
-    if(!wetness()||interior())return false;
+    if(!wetness())return false;
     const {w,h,windshield:old}=scene;
     const dt=old?cam.time-old.time:0;
     const valid=dt>0&&dt<=.043&&mode==='race'&&old.subject===player
@@ -8772,7 +8772,7 @@ uniform vec3 screenEdge;
 uniform mat3 prevRays;
 uniform vec2 prevLens;
 uniform vec3 travelEye;
-uniform vec3 rainMotion;
+
 uniform vec2 lens,offset;
 uniform vec4 plane;
 uniform float brake,tunnel,repeatLength,outlet,startSignal;
@@ -9332,27 +9332,8 @@ vec3 paintReflection(vec3 dir,float lod){
 // drops stay pinned and fade below the projected pixel footprint.
 #ifdef CAR
 ${sweptGlass()}
-// A short exposure through the windscreen. Project the relative fall
-// velocity onto a pair of depths beyond the glass, including the radial
-// expansion from forward motion. Evaluate only on glass, never trim.
-float throughRain(vec2 st,float depth,float frequency,float time){
-   vec2 fall=rainMotion.xy-st*rainMotion.z;
-   float rate=length(fall);
-   vec2 axis=fall/(rate+.01);
-   vec2 p=(st*depth-rainMotion.xy*mod(time,24.))*frequency;
-   vec2 cell=floor(p);
-   vec2 rnd=textureLod(noiseTex,(cell+.5)/256.,0.).rg;
-   vec2 q=fract(p)-.5-(rnd-.5)*.381;
-   float along=dot(q,axis),across=abs(dot(q,vec2(axis.y,-axis.x)));
-   float age=fract(time*(4.+rnd.x*5.)+rnd.y*97.);
-   float span=min(.327,.019+rate*.0029*frequency);
-   float aa=max(.002,frequency*depth*length(fwidth(st))*.493);
-   float line=1.-smoothstep(.0,.003+aa,across);
-   float fade=1.-smoothstep(.1*span,span+aa,abs(along));
-   return line*fade*min(1.,.015/aa)*smoothstep(.37,.92,rnd.y)*smoothstep(.0,.23,age)*(1.-smoothstep(.78,1.,age));
-}
 #endif
-uniform vec4 slipstream;
+uniform vec4 slipstream,residue;
 vec3 filmDrops(vec2 uv,vec2 pull,float size,float pitch,float mobile){
   float aa=size*pitch;
   if(aa>.68)return vec3(0.);
@@ -9422,7 +9403,7 @@ vec4 panelWater(vec3 localPos,vec3 localNormal,float moisture,inout vec3 waterTr
         float x=localPos.x;
         float flux=mix(slipWash.y,x<0.?slipWash.x:slipWash.z,smoothstep(.0,.51,abs(x)));
         waterTrace=clearedFilm(localPos,flux);
-        damp+=beadStrike(localPos,slipstream.xyz,47.)*moisture;
+        damp+=beadStrike(localPos,slipstream.xyz,47.)*(moisture*residue.w);
         if(flux>.006){
            // Flecks torn from a tyre are finer than falling raindrops.
            // Deposit them behind the same swept arc as the larger beads.
@@ -9749,6 +9730,24 @@ vec3 dashReflection(vec3 r,float angle,inout float veil){
    veil+=.294*reflection;
    return illum*tone*reflection;
 }
+uniform sampler2D waterField;
+vec4 runningGlass(vec3 p,vec3 n,bool front,vec4 wet,vec3 sweep,float moisture){
+   float k=1./sweepLink[4].y;
+   vec2 st=front?vec2(576.+696.*p.x,15.+566.*(sweepLink[4].x-p.z)/k):
+        vec2(576.+936.*(p.z+.098)/(1.+1.174*abs(p.z+.098)),p.x<0.?528.+642.*(p.y-.642):1136.+417.*(p.y-.642));
+   vec4 f=textureLod(waterField,st/vec2(1152.,1536.),0.);
+   if(f.b<.002)return wet;
+   vec2 slope=(2.*f.rg-f.b)*mix(2.11,3.08,min(1.,3.5*f.a));
+   vec3 local=front?vec3(slope.x,sqrt(max(.001,1.-k*k))*slope.y,-k*slope.y):vec3(0.,slope.y,slope.x);
+   local-=n*dot(local,n);
+   // The last traces of a trail disappear in the freshly swept arc.
+   // Water above the leading edge of the blade remains visible.
+   float show=moisture*(front?max(sweep.x,sweep.z):1.);
+   float weight=clamp(f.b*2.41,.0,1.)*show*mix(.684,1.,min(1.,f.a*3.5));
+   wet.xyz=wet.xyz*(1.-.89*weight)+local*show/(1.+max(.0,f.b*2.36-1.));
+   wet.w=mix(wet.w,1.,weight);
+   return wet;
+}
 vec4 fromInside(vec3 ray,vec3 n){
    vec4 damp=vec4(0.);
    vec3 r=reflect(ray,n),poolGloss=vec3(0.),litStrip=vec3(0.),lightWash;
@@ -9759,7 +9758,7 @@ vec4 fromInside(vec3 ray,vec3 n){
    float alpha=0.;
    float edge=pow(clamp(1.-abs(dot(n,ray)),0.,1.),3.4);
    float frit=ceramicBand(front,vec3(0.),c,alpha);
-   float moisture=water*(1.-.87*tunnel);
+   float moisture=water*(front?residue.x:residue.y);
    // From the inside the second reflection is the top of the dash.
    // Glancing angles and the ceramic band pick up a deeper blue tint.
    float band=front?(1.-smoothstep(.001,.159,uv.y))*.047:0.;
@@ -9773,28 +9772,40 @@ vec4 fromInside(vec3 ray,vec3 n){
    }
    if(moisture>.02){
       vec3 waterTrace=vec3(1.,0.,0.);
-      damp=panelWater((world-loc)*model,n*model,moisture,waterTrace);
+      vec3 panel=(world-loc)*model;
+      damp=panelWater(panel,n*model,moisture,waterTrace);
+      if(uv.x>.5)damp=runningGlass(panel,n*model,front,damp,waterTrace,moisture);
       r=reflect(ray,normalize(n+model*damp.xyz*.66));
       poolGloss=reflectPools(n,r,lightWash,litStrip);
-      float trail=moisture*(.013*waterTrace.x+.153*waterTrace.y+.066*waterTrace.z);
+      float trail=moisture*(.013*waterTrace.x+.176*waterTrace.y+.076*waterTrace.z);
       vec3 slope=(model*damp.xyz)*view;
       float bead=damp.w;
       float crest=smoothstep(.01,.56,slope.y+.32*slope.x)*smoothstep(.016,.24,bead);
       float baseShade=smoothstep(.04,.39,-slope.y-.13*slope.x);
-      vec3 wetSky=skyFill*.597+.17*beam+vec3(.024,.047,.061);
-      c+=wetSky*(trail+.228*crest+.046*bead)+poolGloss*.164*bead;
-      alpha+=.78*trail+.152*baseShade+.057*bead;
-      if(tunnel<.5){
-         vec3 sight=ray*view;
-         vec2 st=sight.xy/max(.2,sight.z);
-         float streak=throughRain(st,3.8,3.8,clock)+throughRain(st,7.6,4.28,clock)*.8;
-         c+=vec3(.68,.83,.941)*streak*moisture*(.22+.154*(1.-night));
-         alpha+=streak*.24;
-      }
+      vec3 wetSky=(skyFill*.597+.17*beam+vec3(.024,.047,.061))*(1.-.78*tunnel)+vec3(.083,.056,.034)*tunnel;
+      c+=wetSky*(trail+.148*crest+.029*bead)+poolGloss*.212*bead;
+      alpha+=.78*trail+.272*baseShade+.096*bead;
       if(lampResolve&&bead>.017){
          vec2 dims=vec2(textureSize(decals,0));
-         vec2 offset=slope.xy*(.028+.003*slope.z)*lens;
-         vec2 st=clamp(gl_FragCoord.xy/dims-offset,.0001,.9999);
+         // Trace through the flat interface and the convex outer
+         // meniscus. Near the critical angle the departing ray grazes
+         // the surface. Blend smoothly into reflection at that edge.
+         vec3 relief=model*damp.xyz;
+         relief-=n*dot(relief,n);
+         float slope2=dot(relief,relief);
+         vec3 cap=normalize(n-relief*.756);
+         vec3 into=refract(ray,n,.7502);
+         float cosI=clamp(-dot(into,cap),.0,1.);
+         float crit=1.-1.333*1.333*(1.-cosI*cosI);
+         vec3 beyond=1.333*(into+cosI*cap)-sqrt(max(0.,crit))*cap;
+         float reflectance=1.-smoothstep(-.092,.211,crit);
+         vec3 bent=mix(ray,beyond,.643);
+         vec3 sight=bent*view;
+         vec2 coord0=gl_FragCoord.xy/dims;
+         vec2 shift=.5*lens*(sight.xy/max(.14,sight.z)-(ray*view).xy/max(.14,(ray*view).z));
+         vec2 uvBent=coord0+shift;
+         float inImage=1.-smoothstep(.42,.499,max(abs(uvBent.x-.5),abs(uvBent.y-.5)));
+         vec2 st=clamp(uvBent,.0001,.9999);
          vec4 target;
          float confidence=1.;
          if(rewind){
@@ -9813,9 +9824,21 @@ vec4 fromInside(vec3 ray,vec3 n){
             confidence=(1.-smoothstep(.47,.502,edge))*(1.-smoothstep(.275,.914,error));
             if(depth<-.67||target.a<-.67)confidence=0.;
          }else target=textureLod(decals,st,0.);
-         float trans=clamp(1.-alpha,.0,1.)*min(1.,bead*.91)*confidence;
-         if(target.a<0.&&target.a< -8.*gl_FragCoord.w)trans=0.;
-         c+=trans*target.rgb;
+         if(target.a<0.&&target.a< -8.*gl_FragCoord.w)confidence=0.;
+         float resolved=confidence*inImage;
+         vec3 src=target.rgb;
+         if(resolved<.999||reflectance>.001){
+            vec3 fallback=paintSample(bent,bent,1.46);
+            src=mix(fallback,target.rgb,resolved);
+            // Grazing caps return a band of skylight surrounded by a
+            // dark rim. The narrow highlight follows local light.
+            float pin=smoothstep(.49,.652,cosI)*(1.-smoothstep(.657,.717,cosI));
+            vec3 sheen=(.067+.963*pin)*wetSky+poolGloss*pin*.39;
+            src=mix(src,sheen,reflectance*.887);
+         }
+         float edgeDark=smoothstep(.041,.558,slope2)*(1.-.63*reflectance);
+         float trans=clamp(1.-alpha,.0,1.)*min(1.,bead*.946);
+         c+=trans*src*(1.-edgeDark*.272);
          alpha+=trans;
       }
    }
@@ -11369,7 +11392,7 @@ void main(){
       surfaceLod=clamp(.5*log2(1.+21200.*footprint+8200.*crossFoot),.0,4.64);
    }
    vec4 damp=vec4(0.);
-   float moisture=wet*(1.-.87*tunnel),waterDetail=0.,coarseWater=0.;
+   float moisture=wet*(code==45?(uv.x>.5&&uv.x<1.5?residue.x:residue.y):residue.z),waterDetail=0.,coarseWater=0.;
    vec3 waterTrace=vec3(1.,0.,0.);
    if(own>.0&&passID==0&&moisture>.02&&(code==4||code==45&&!(uv.x>=7.5&&uv.x<9.5)||code==5)){
      damp=panelWater(localPos,localNormal,moisture*own,waterTrace);
@@ -12579,6 +12602,68 @@ function disposeTarget(t){
 }
 gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 const mirror=target(1024,576,5,true),sea=target(640,360,4,true);
+// See whether the main view left a gap below the horizon. The occlusion
+// test shares the far depth used by the actual water pass. Its upper edge
+// extends a little beyond the water so a small turn gets a head start.
+const waterCover=(()=>{
+ const mark=program(`
+ uniform vec2 upper;
+ void main(){
+    vec2 v=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);
+    gl_Position=vec4(v.x,v.y>0.?upper.x+v.x*upper.y:-1.,1.,1.);
+ }`,`void main(){}`);
+ const waiting=[],free=[];
+ let serial=0,last=0,seen=0,dry=0,lastPose,skip=false,ready=false,world;
+ function eligible(c){
+    return mode==='race'&&!cockpitTest&&c.u[1]>.52&&!gl.isContextLost()
+ }
+ function refresh(c){
+    serial++;ready=false;
+    for(let i=0;i<waiting.length;){
+       const row=waiting[i];
+       if(!gl.getQueryParameter(row.test,gl.QUERY_RESULT_AVAILABLE)){i++;continue}
+       const visible=gl.getQueryParameter(row.test,gl.QUERY_RESULT);
+       if(row.frame>last){
+          last=row.frame;lastPose=row.pose;
+          if(visible){seen=last;dry=0}else dry++
+       }
+       waiting.splice(i,1);free.push(row.test)
+    }
+    skip=false;
+    if(!eligible(c)||world!==course){
+       last=seen=serial;world=course;dry=0;
+       return true
+    }
+    ready=waiting.length<3&&(dry>0||serial%4===0||serial-seen>7);
+    if(!lastPose||dry<2||serial-last>4||serial-seen<6)return true;
+    const p=lastPose,delta=sub(p.p,c.p),roll=dot(p.u,c.u);
+    // Wake immediately for a change of camera, a head turn or a jump.
+    if(dot(delta,delta)>19.36||dot(p.f,c.f)<.999889||roll<.999936||
+      abs(p.lens[0]-c.lens[0])>.014||abs(p.lens[1]-c.lens[1])>.022||
+      abs((p.shift?.[1]||0)-(c.shift?.[1]||0))>.006||serial%12===0)return true;
+    skip=true;
+    return false
+ }
+ function issue(c){
+    if(!ready||!eligible(c))return;
+    const test=free.pop()||gl.createQuery();
+    if(!test)return;
+    const k=-c.lens[1]/c.u[1],a=k*c.r[1]/c.lens[0],b=(c.shift?.[1]||0)+k*c.f[1]-a*(c.shift?.[0]||0);
+    gl.useProgram(mark.id);gl.bindVertexArray(null);
+    // At the far edge of the sea the fog term has already extinguished
+    // any reflected detail. Test out to less than one part in 2,000.
+    const haze=lighting.air[0],limit=15.2/(haze+sqrt(haze*haze+.00000292*7.6));
+    gl.uniform2f(mark.upper,b+.003+k*Math.max(0,c.p[1])/limit,a);
+    gl.colorMask(false,false,false,false);
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED,test);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.endQuery(gl.ANY_SAMPLES_PASSED);
+    gl.colorMask(true,true,true,true);
+    waiting.push({test,frame:serial,pose:c})
+ }
+ return {refresh,issue,info:()=>({serial,last,seen,dry,skip,ready,n:waiting.length})}
+})();
+
 let seaActive=false,backGlass;
 // The mirror atlas is 1152 × 160. Its left half is the cabin mirror,
 // followed by two independent convex side views. Only render a mirror
@@ -12839,7 +12924,7 @@ function setup(p,cam,anchor){
    if(p===solid){pavementProfile();gl.uniform2f(p.routeSpan,trackLen,1/trackLen)}
    gl.uniform1i(p.pavement,10);gl.uniform1i(p.graniteMap,11);gl.uniform1i(p.sandMap,12);gl.uniform1i(p.meadow,13);
    if(p===coach){
-      gl.uniform1i(p.registrations,17);
+      gl.uniform1i(p.registrations,17);gl.uniform1i(p.waterField,streamingWater.unit());
       gl.uniform1i(p.passingMap,passID===0&&passingImage?18:3)
    }
    gl.uniform1i(p.casterDepth,16);gl.uniform1i(p.shadow,2);gl.uniform1i(p.decals,3);gl.uniform1i(p.terrain,7);gl.uniform1i(p.envMap,4);gl.uniform1i(p.mirrorMap,5);
@@ -12850,17 +12935,6 @@ function setup(p,cam,anchor){
        gl.uniform4fv(p.silt,film.dirt);gl.uniform4fv(p.rubberDust,film.grit);
        gl.uniform3fv(p.clay,soilColor[settings.track])
      }else gl.uniform4f(p.silt,-1,0,0,0)
-   }
-   if(p===coach&&passID===0&&lighting.climate[3]>.01){
-     const frame=road(player.s),s=player.travel||0;
-     const velocity=mad(mul(frame.f,player.v*cos(s)),frame.r,player.v*sin(s));
-     const rel=sub(windAt(car.p),velocity);
-     const force=mad(mul(rel,len(rel)/1080),up,-.39);
-     if(cam.inside){
-       const fall=mad(rel,up,-9.37);
-       gl.uniform3f(p.rainMotion,dot(cam.r,fall),dot(cam.u,fall),dot(cam.f,fall))
-     }
-     gl.uniform4f(p.slipstream,dot(car.r,force),dot(car.u,force),dot(car.f,force),cam.time*.349+player.s*.013)
    }
    gl.uniform3fv(p.vehiclePos,car.p);gl.uniformMatrix3fv(p.vehicleAxes,false,car.m);
    gl.uniform1f(p.tunnel,+interior());gl.uniform1f(p.repeatLength,trackLen/Math.ceil(trackLen/40));
@@ -12882,6 +12956,11 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
     }
     if(passID===0&&pose.color&&(detail||pose===car)){
        gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,models[pose.type].field);
+       if(lighting.climate[3]>.01){
+          const f=pose.windLoad??=rainLoad(pose);
+          gl.uniform4fv(p.residue,pose.film??=exteriorFilm(pose));
+          gl.uniform4f(p.slipstream,f[0],f[1],f[2],sceneClock*.349+pose.station*.013)
+       }
        if(detail&&!panes)gl.uniformMatrix4fv(p['joints[0]'],false,pose.joints)
     }
  }
@@ -13331,6 +13410,7 @@ function render(cam,cars,chunks,distant,models){
    drawRubber();gl.useProgram(coach.id);
    exhaust(cam,car);
    tyreWake.draw(cam,cars);
+   drawShower(cam,car,fixtures,cars);
    gl.depthMask(true);gl.disable(gl.BLEND);
  }
  function scenePass(c,pass,rows){
@@ -13404,6 +13484,7 @@ function render(cam,cars,chunks,distant,models){
    // Eliminate sky and water shading behind opaque surfaces. LEQUAL
    // lets the far-plane triangle fill precisely the uncovered samples.
    gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
+   if(pass===0&&seaActive)waterCover.issue(c);
    setup(background,c);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
    gl.depthFunc(gl.LESS);gl.depthMask(true);gl.useProgram(coach.id);
    // The windscreen writes depth so that droplets and the wiper can
@@ -13424,7 +13505,10 @@ function render(cam,cars,chunks,distant,models){
      if(tail)gl.uniform1i(coach.tailResolve,1);
      gl.uniform1i(coach.lampResolve,+refract);
      gl.enable(gl.BLEND);
-     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+     // The liquid stays close to the eye even when the view through
+     // it is crossing the screen at speed. Attenuate the background's
+     // motion contribution according to actual glass coverage.
+     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,mirrorOn&&refract?gl.ONE_MINUS_SRC_ALPHA:gl.ONE);
      if(mirrorOn){
        const {atlas,span}=driverRigs[car.type].imprint;
        gl.activeTexture(gl.TEXTURE0+17);gl.bindTexture(gl.TEXTURE_2D,atlas);
@@ -13464,7 +13548,7 @@ function render(cam,cars,chunks,distant,models){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.generateMipmap(gl.TEXTURE_2D)
  }
  seaActive=settings.track!==6&&settings.track!==1&&!interior()&&(settings.track!==2||cam.p[1]<73);
- if(seaActive){
+ if(seaActive&&waterCover.refresh(cam)){
    const waterline=v=>[v[0],-v[1],v[2]];
    gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,null);
    gl.bindFramebuffer(gl.FRAMEBUFFER,sea.fb);gl.viewport(0,0,sea.w,sea.h);
@@ -13490,6 +13574,7 @@ function render(cam,cars,chunks,distant,models){
    gl.bindTexture(gl.TEXTURE_2D,mirror.texture)
  }
  passingViews(cam,models,cars,center);
+ streamingWater.refresh(cam,models[car.type].wiper);
  let w=canvas.width,h=canvas.height;
  if(!scene||scene.w!==w||scene.h!==h){disposeTarget(scene);scene=makeFilm(w,h)}
  gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb||null);
@@ -13498,7 +13583,7 @@ function render(cam,cars,chunks,distant,models){
  if(!cam.inside)surfaceLayers();
  gl.disable(gl.DEPTH_TEST);
  resolveFilm(scene);
- scene.windshield=cam.inside&&hdr&&mode==='race'&&wetness()>.01&&!interior()&&flash<.075?{...cam,subject:player}:null;
+ scene.windshield=cam.inside&&hdr&&mode==='race'&&wetness()>.01&&flash<.075?{...cam,subject:player}:null;
  scatterFilm(w,h);
  meterLight(cam);
  const haze=airPass(cam,fixtures,center,w,h);
@@ -20841,6 +20926,295 @@ vec3 clearedFilm(vec3 p,float flux){
 }
 `
 }
+
+// One parcel represents a bead large enough to run. Sub-millimetre
+// droplets still use the fine analytic film. Positions are measured on
+// each pane in metres. Use +height along the inclined front glass, and
+// +forward, +up on both door windows, independent of the driver's head.
+function rainLoad(pose){
+   const frame=road(pose.station),v=pose.speed;
+   const velocity=pose.travel==null?mad(mul(frame.f,v),frame.r,pose.lateral):
+          mad(mul(frame.f,v*cos(pose.travel)),frame.r,v*sin(pose.travel));
+   const relative=sub(windAt(pose.p),velocity);
+   const force=mad(mul(relative,len(relative)/1080),up,-.39);
+   return [dot(pose.r,force),dot(pose.u,force),dot(pose.f,force)]
+}
+function glassFlow(){
+ const maxBeads=482,maxLines=3520,edges=[],beads=[];
+ const thread=Array.from({length:maxLines},()=>({life:0}));
+ const index=new Int16Array(3*64*152),links=new Int16Array(maxBeads);
+ const step=1/60,rate=60;
+ let last=null,driver=null,weather=-1,clock=0,pending=0,slot=0,random;
+ function drop(side,x,y,r){
+    beads.push({side,x,y,r,vx:0,vy:0,age:0,wet:1.36+random()*2.31,
+      pin:.08+random()*.239,seed:random()*35,px:x,py:y,arm:-1})
+ }
+ function sprinkle(rig,old){
+    const side=random()<.45?0:random()<.5?1:2;
+    let x,y;
+    if(!side){
+       y=.012+random()*(rig.span-.021);
+       x=(2*random()-1)*mix(rig.edge[0],rig.edge[1],y/rig.span)
+    }else{
+       x=(random()-.514)*1.998;
+       y=.744+random()*.701
+    }
+    let size=random();
+    drop(side,x,y,.00163+.00369*size*size);
+    if(old)beads.at(-1).age=.12+random()*1.08
+ }
+ // Project onto the moving blade. Test both ends of a time interval
+ // so a fast return stroke cannot skip over a stationary drop.
+ function sweep(rig,t){
+    const a=bladeCycle(driver.type,t-step,weather).amount;
+    const b=bladeCycle(driver.type,t,weather).amount;
+    for(let j=0;j<rig.units.length;j++){
+       const w=rig.units[j],edge=edges[j]??={};
+       edge.w=w;edge.lm=w.r0<0;
+       edge.dx=cos(w.a+w.turn*b);edge.dy=sin(w.a+w.turn*b);
+       edge.ox=cos(w.a+w.turn*a);edge.oy=sin(w.a+w.turn*a);
+       edge.dir=b>a?1:b<a?-1:0;
+       edge.speed=(b-a)*w.turn*rate
+    }
+    edges.length=rig.units.length
+ }
+ function distance(e,x,y,prev=false){
+    const u=e.w,dx=prev?e.ox:e.dx,dy=prev?e.oy:e.dy;
+    if(e.lm)return u.x+u.offset*dx-x;
+    return (y-u.h)*dx-(x-u.x)*dy-u.offset
+ }
+ function along(e,x,y){
+    const u=e.w;
+    if(e.lm)return y-u.h-u.offset*e.dy;
+    return (y-u.h)*e.dy+(x-u.x)*e.dx
+ }
+ function touches(e,x,y,oldX,oldY,r){
+    const w=e.w,d=distance(e,x,y);
+    if(abs(d)>.004+r&&d*distance(e,oldX,oldY,true)>0)return false;
+    const t=along(e,x,y);
+    return t>=w.r0-r&&t<=w.r1+r
+ }
+ function push(d,x,y){
+    for(let i=0;i<edges.length;i++){
+       const e=edges[i];
+       if(!e.dir||!touches(e,d.x,d.y,x,y,d.r))continue;
+       const u=e.w;
+       const tangent=along(e,d.x,d.y);
+       const force=e.speed*(e.lm?u.offset*e.dy:tangent);
+       const q=clamp(tangent+.0019*abs(force),u.r0,u.r1+.001);
+       const lift=(.0047+d.r)*e.dir;
+       if(e.lm){
+          d.x=u.x+u.offset*e.dx-lift;
+          d.y=u.h+u.offset*e.dy+q;
+          d.vx=-force*.22;d.vy=e.speed*u.offset*e.dx*.15
+       }else{
+          d.x=u.x+e.dx*q-e.dy*(u.offset+lift);
+          d.y=u.h+e.dy*q+e.dx*(u.offset+lift);
+          d.vx=-e.dy*force*.22;d.vy=e.dx*force*.22
+       }
+       d.arm=i;d.px=d.x;d.py=d.y;
+       return true
+    }
+    d.arm=-1;
+    return false
+ }
+ function drip(d,dx,dy){
+    const row=thread[slot];
+    slot=(slot+1)%maxLines;
+    row.x=d.px+dx*.5;row.y=d.py+dy*.5;
+    row.dx=dx*.5;row.dy=dy*.5;row.side=d.side;
+    row.r=d.r*(.334+.168*random());row.life=.18+.262*random();
+    d.px=d.x;d.py=d.y;
+    d.r*=.9958
+ }
+ function progress(t,rig,f,amount,sheltered){
+    if(!sheltered){
+       pending+=step*(weather===4?151:88)*(1+.22*clamp(-f[2])+.35*amount);
+       while(pending>=1){
+          if(beads.length<maxBeads)sprinkle(rig,false);
+          pending--
+       }
+    }
+    sweep(rig,t);
+    const tilt=sqrt(Math.max(.001,1-rig.slope*rig.slope));
+    for(let i=0;i<maxLines;i++){
+       const row=thread[i];
+       if(row.life<=0)continue;
+       row.life-=step;
+       if(!row.side)for(let j=0;j<edges.length;j++){
+          if(touches(edges[j],row.x,row.y,row.x,row.y,row.r+abs(row.dx)+abs(row.dy))){
+             row.life=0;break
+          }
+       }
+    }
+    index.fill(-1);
+    let n=0;
+    // Air drag follows relative wind squared. Contact line pinning
+    // holds small beads in place until more water joins them.
+    outer:for(let j=0;j<beads.length;j++){
+       const d=beads[j],x=d.x,y=d.y;
+       d.age+=step;
+       if(d.age>d.wet||d.r<.00091)continue;
+       const side=d.side;
+       const lift=side?clamp(.76+.54*abs(f[0])+.126*(side===1?f[0]:-f[0]),.53,1.16):1;
+       const a=side?f[2]*lift:f[0]+x*.197*Math.max(0,-f[2]);
+       const b=side?f[1]-.153*f[2]:f[1]*tilt-f[2]*rig.slope;
+       const force=sqrt(a*a+b*b);
+       const slip=clamp(force*d.r*626-d.pin*2.01);
+       const drag=clamp((d.r-.00114)*245,.012,1);
+       const flow=.586*slip*drag/(.78+.56*force);
+       const eddy=.216*sin(d.seed+129*x-64*y)+.11*sin(d.seed*5+37*x+181*y);
+       d.vx+=(flow*(a-b*eddy)-d.vx)*.224;
+       d.vy+=(flow*(b+a*eddy)-d.vy)*.224;
+       d.x+=d.vx*step;d.y+=d.vy*step;
+       const dragged=!side&&push(d,x,y);
+       if(d.y<(side?.704:.003)||d.y>(side?1.5:rig.span-.002)||
+          abs(d.x)>(side?1.22:rig.edge[0]+.017))continue;
+       if(!dragged){
+          const dx=d.x-d.px,dy=d.y-d.py;
+          if(dx*dx+dy*dy>.000033)drip(d,dx,dy)
+       }
+       // Neighbour lookup on the same pane. Combine volume, not
+       // diameter, and conserve the momentum of both liquid parcels.
+       const cell=side*64*152+(((d.y-(side?.665:0))*54|0)+2)*152+((d.x+1.33)*54|0);
+       for(let row=cell-152;row<=cell+152;row+=152)for(let k=row-1;k<=row+1;k++){
+          for(let j=index[k];j>=0;j=links[j]){
+             const o=beads[j],dx=d.x-o.x,dy=d.y-o.y,r=d.r+o.r;
+             if(dx*dx+dy*dy>r*r)continue;
+             const left=o.r*o.r*o.r,right=d.r*d.r*d.r,blend=right/(left+right);
+             o.x+=dx*blend;o.y+=dy*blend;
+             o.vx+=blend*(d.vx-o.vx);o.vy+=blend*(d.vy-o.vy);
+             o.r=Math.min(.0077,Math.cbrt(left+right));
+             o.wet=Math.max(o.wet,o.age+.966);
+             o.pin*=.81;
+             continue outer
+          }
+       }
+       links[n]=index[cell];index[cell]=n;beads[n++]=d
+    }
+    beads.length=n
+ }
+ function update(subject,rig,now,load,amount,roof){
+    const tick=Math.floor(now*rate+.00001);
+    if(subject!==driver||last!==rig||tick<clock||weather!==settings.weather||tick-clock>32){
+       driver=subject;last=rig;weather=settings.weather;
+       random=rng(112069+11731*subject.type+weather*79);
+       clock=tick-31;pending=0;beads.length=slot=0;
+       for(const row of thread)row.life=0;
+       for(let j=0;j<(weather===4?273:164);j++)sprinkle(rig,true)
+    }
+    if(clock===tick)return false;
+    while(clock<tick)progress(++clock*step,rig,load,amount,roof);
+    return true
+ }
+ function collect(data){
+    let n=0;
+    function add(side,x,y,dx,dy,r,alpha,head){
+       data[n++]=x;data[n++]=y;data[n++]=side;data[n++]=r;
+       data[n++]=dx;data[n++]=dy;data[n++]=alpha;data[n++]=head
+    }
+    for(let i=0;i<maxLines;i++){
+       const row=thread[i];
+       if(row.life<=0)continue;
+       const gain=clamp(row.life*4.3);
+       add(row.side,row.x,row.y,row.dx,row.dy,row.r*(.61+.39*gain),gain*.747,0)
+    }
+    for(let i=0;i<beads.length;i++){
+       const d=beads[i],a=clamp(d.age*20)*clamp((d.wet-d.age)*5.24);
+       const stretch=d.arm<0?.0085:.0019;
+       add(d.side,d.x,d.y,d.vx*stretch,d.vy*stretch,d.r,a,1)
+    }
+    return n
+ }
+ return {update,collect,capacity:(maxBeads+maxLines)*8}
+}
+
+// Accumulate a small normal and coverage field, never a photograph
+// of the scene. The same glass then refracts the current road image,
+// even with the camera looking out of a side window or leaning forward.
+const streamingWater=(()=>{
+ const field=glassFlow(),data=new Float32Array(field.capacity);
+ const w=1152,h=1536;
+ const draw=program(`
+   layout(location=0)in vec4 site;
+   layout(location=1)in vec4 stroke;
+   out vec2 uv;
+   flat out vec2 direction;
+   flat out vec3 size;
+   void main(){
+      float span=length(stroke.xy);
+      vec2 axis=span>.00001?stroke.xy/span:vec2(1.,0.);
+      vec2 corner=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.;
+      vec2 extent=vec2(site.w+span,site.w);
+      bool front=site.z<.5;
+      // Concentrate detail at the near edge of the driver window.
+      // This warp lives on the glass and does not change with head pose.
+      bool left=site.z<1.5;
+      float dz=1.+1.174*abs(site.x+.098);
+      vec2 res=front?vec2(696.,566.):vec2(936./(dz*dz),left?642.:417.);
+      uv=corner*(extent+vec2(1.06)/min(res.x,res.y));
+      vec2 p=site.xy+mat2(axis,vec2(-axis.y,axis.x))*uv;
+      vec2 st=front?vec2(576.+696.*p.x,15.+566.*p.y):
+        vec2(576.+936.*(p.x+.098)/(1.+1.174*abs(p.x+.098)),left?528.+642.*(p.y-.642):1136.+417.*(p.y-.642));
+      gl_Position=vec4(st/vec2(576.,768.)-1.,0.,1.);
+      size=vec3(span,site.w,stroke.z);
+      if(stroke.w<.5)size.z=-size.z;
+      direction=axis;
+   }`,`
+   in vec2 uv;
+   flat in vec2 direction;
+   flat in vec3 size;
+   out vec4 outc;
+   void main(){
+      float span=size.x,r=size.y;
+      vec2 u=uv;
+      if(size.z>=0.){
+         float speed=span/(.00001+span+r);
+         float q=clamp(.5+.5*uv.x/(span+r),0.,1.);
+         u.x=(uv.x-.23*span)*(r/(r+span));
+         u.y*=1.+speed*(1.49-2.08*q);
+      }else u.x-=clamp(u.x,-span,span);
+      float d=length(u)/r;
+      float width=max(.089,fwidth(d)*.47);
+      float weight=(1.-smoothstep(1.-width,1.+width,d))*abs(size.z);
+      vec2 slope=mat2(direction,vec2(-direction.y,direction.x))*u/max(r,length(u));
+      // Premultiplied signed slopes survive linear filtering at the rim.
+      outc=vec4(.5+.5*slope,1.,size.z>0.?1.:0.)*(.424*weight);
+   }`);
+ let image,fb,vao,buffer;
+ function allocate(){
+    image=gl.createTexture();gl.activeTexture(gl.TEXTURE0+19);gl.bindTexture(gl.TEXTURE_2D,image);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0);
+    vao=gl.createVertexArray();buffer=gl.createBuffer();
+    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW);
+    for(let i=0;i<2;i++){
+       gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1)
+    }
+ }
+ const transparent=new Float32Array(4);
+ function refresh(c,rig){
+    if(!c.inside||lighting.climate[3]<.02||!rig)return;
+    const spray=tyreWake.wash;
+    if(!field.update(player,rig,c.time,car.windLoad??=rainLoad(car),Math.max(spray[0],spray[1],spray[2]),shelter(player.s)<0))return;
+    if(!image)allocate();
+    const used=field.collect(data);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    gl.viewport(0,0,w,h);gl.clearBufferfv(gl.COLOR,0,transparent);
+    gl.useProgram(draw.id);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,used);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.disable(gl.DEPTH_TEST);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,used/8);
+    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ }
+ return {refresh,unit:()=>image?19:3}
+})();
 
 /*geometry:begin*/
 // The carbon twill and punched metal use car-local, metre-scaled UVs.
@@ -36450,7 +36824,7 @@ function raceGrid(seed){
    const side=pole*(index%2?-1:1);
    s+=6.6+random()*2.1;
    return {s,x:side*(2.55+random()*1.65),v:0,vx:0,index,type,color:rgb(draw(paint)),
-     braking:0,angle:0,roll:0,launch:.085+random()*.50,nerve,
+     braking:0,angle:0,roll:0,rack:0,launch:.085+random()*.50,nerve,
      cruise:(47+skill*17+random()*3)*spec.speed,
      grip:(9.5+skill*5.65+random()*.74)*spec.grip,
      thrust:(9.2+skill*2.85+random()*1.2)*spec.power,
@@ -37982,8 +38356,211 @@ function lightProfile(){
  return {sun,fill,direct,horizon,climate:[night,evening,clouds,wet],air:[fog,lightning,settings.track,lamps],
     skyMotion:[flow.x,flow.z,drift,source]}
 }
-const rainRng=rng(278);
-const shower=Array.from({length:970},()=>[rainRng(),rainRng(),rainRng(),rainRng()]);
+// Match the two portals to the first and last ceiling sections. Rain
+// can be visible outside either opening even when the camera is indoors.
+// The physics surface, tyre grip and sound use their own track stations.
+function shelter(s){
+   if(settings.track!==0)return 1e4;
+   const ds=trackLen/(16*Math.ceil(trackLen/40));
+   const t=mod(s,trackLen);
+   const enter=(Math.floor(1930/ds)+1)*ds-1.05;
+   const exit=Math.ceil(2090/ds)*ds;
+   return Math.max(enter-t,t-exit)
+}
+function rainPortal(s){
+   const distance=shelter(s);
+   if(distance< -52)return null;
+   if(distance>52)return [0,0,0,5];
+   const station=mod(s,trackLen),out=station<2010?-1:1;
+   const q=road(station-out*distance),v=mul(q.f,out);
+   return [...v,-dot(v,q.o)]
+}
+const retainedRain=new WeakMap();
+function exteriorFilm(subject){
+   const at=subject.station,key=subject.color;
+   const edge=shelter(at),clock=sceneClock;
+   const wet=clamp(.5+edge*.72),covered=1-wet;
+   let last=retainedRain.get(key);
+   const k=clamp(subject.speed/45),dt=last?clock-last.time:-1;
+   if(!last||last.course!==course||dt<0||dt>.67||abs(at-last.s)>74){
+      const age=covered*clamp((mod(at,trackLen)-1930)/Math.max(8,subject.speed),0,13);
+      last={course,time:clock,s:at,glass:.068+.932*Math.exp(-age*2.67),side:.183+.817*Math.exp(-age*.38),shell:.54+.46*Math.exp(-age*.146)};
+      retainedRain.set(key,last)
+   }else if(dt>0){
+      const rate=mix(1.,.75+.93*k,covered);
+      last.glass=ease(last.glass,1-.932*covered,rate*mix(3.83,2.38,covered),dt);
+      last.side=ease(last.side,1-.817*covered,rate*mix(1.42,.324,covered),dt);
+      last.shell=ease(last.shell,1-.46*covered,rate*mix(.89,.134,covered),dt);
+      last.time=clock;last.s=at
+   }
+   return [last.glass,last.side,last.shell,wet]
+}
+
+// A field of falling drops, shared by all views. Positions are measured
+// in the world. Wind translates the whole field while each droplet has
+// its own terminal speed. Moving the camera only changes the projection.
+const showerShader=program(`
+uniform vec3 eye;
+uniform mat3 axes,basis;
+uniform vec2 lens,offset,sizePixels;
+uniform vec3 carAt,wind,drive,spray;
+uniform vec3 ambient,lamps[2];
+uniform vec4 climate,portal;
+uniform float shutter,stop;
+out vec2 local;
+flat out vec4 tint;
+flat out vec3 profile;
+float sq(float x){return x*x;}
+float bell(float x){return 1./(1.+x*x);}
+vec3 seed3(uint k){
+   uvec3 v=uvec3(k,k+1u,k+2u)*1664525u+1013904223u;
+   v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;
+   v^=v>>16u;
+   v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;
+   return vec3(v>>8u)*(1./16777216.);
+}
+// Each lens lights a short volume. Relative positions are calculated
+// from the actual forward axis so a slide swings the beams across the rain.
+uniform vec4 nearbyAxis[3],motors[3];
+uniform int visibleCars;
+float dipped(vec3 d){
+   float z=max(0.,d.z-1.99);
+   float side=abs(d.x)-.723;
+   float hi=d.y-.61+.062*z;
+   float spread=.227+.076*z;
+   float cone=bell(hi/spread)*bell(side/(.316+.225*z));
+   return cone*smoothstep(.055,1.01,z)*(1.-smoothstep(9.,29.,z));
+}
+vec3 streetPool(vec3 p){
+   float h=-p.y;
+   float d2=dot(p,p);
+   float cone=max(0.,.19+h*inversesqrt(d2+.01));
+   float fall=cone*cone*bell(d2*.025)*smoothstep(-.57,.16,h);
+   vec3 direct=vec3(1.73,1.37,.843);
+   return direct*(fall+.92*bell(d2*.44));
+}
+vec3 headlights(vec3 d,vec3 f,float stop){
+    float z=dot(d,f);
+    float x=dot(d.xz,vec2(f.z,-f.x));
+    vec3 local=vec3(x,d.y-z*f.y,z);
+    if(z>1.765)return vec3(1.36,1.726,2.09)*dipped(local);
+    if(z>-1.84)return vec3(0.);
+    vec3 diff=vec3((abs(x)-.711)*1.67,(local.y-.724)*1.86,(z+2.17)*.61);
+    float r2=dot(diff,diff);
+    float influence=bell(1.7*r2);
+    return vec3(2.34,.032,.004)*(.622+1.35*stop)*influence;
+}
+void main(){
+   uint id=uint(gl_InstanceID);
+   vec3 origin=seed3(id*3u+17u);
+   vec3 drop=seed3(id*3u+95621u);
+   float scale=(id%8u)<2u?14.:(id%8u)<6u?31.:63.;
+   vec3 size=vec3(1.,.746,1.)*scale;
+   float speed=6.81+4.58*drop.y;
+   vec3 drift=vec3(spray.x,-speed*spray.z,spray.y);
+   float sway=4.7*spray.z+37.*drop.z;
+   drift.xz+=.034*vec2(sin(sway),cos(sway*1.24));
+   vec3 p=(fract(origin+(drift-eye)/size)-.5)*size;
+   vec3 v=p*axes;
+   vec3 point=p+eye;
+   float r2=dot(p,p);
+   gl_Position=vec4(0.,0.,2.,1.);
+   if(v.z<.61||r2>sq(.494*scale)||point.y<.012)return;
+   float openAir=dot(point,portal.xyz)+portal.w;
+   if(openAir<-.52)return;
+   vec2 uv=v.xy/v.z;
+   vec2 screen=uv*lens+offset;
+   if(any(greaterThan(abs(screen),vec2(1.18))))return;
+   vec3 hull=(point-carAt)*basis;
+   if(abs(hull.x)<1.078&&abs(hull.z)<1.69&&hull.y<1.59)return;
+   vec3 fall=vec3(wind.x+.16*cos(sway),wind.y*.42-speed,wind.z-.198*sin(sway*1.24));
+   vec3 velocity=(fall-drive)*axes;
+   vec2 projected=lens*.5*sizePixels/v.z;
+   vec2 travel=(velocity.xy-velocity.z*uv)*projected*shutter*(.774+.478*drop.z);
+   float trail=length(travel);
+   vec2 axis=trail>.002?travel/trail:vec2(0.,1.);
+   vec2 normal=vec2(-axis.y,axis.x);
+   float distance=sqrt(r2);
+   float coc=.62+min(1.39,1.49/(v.z+.18));
+   float diameter=(.00051+.00243*drop.y*drop.y)*projected.y;
+   float width=max(.714,.846*coc+diameter*.555);
+   float reach=min(.019*sizePixels.y,trail*.5);
+   float exposure=min(1.,1.844*diameter/width+.108)*(.427+.573*drop.x);
+   float volume=1.-smoothstep(.258,.489,distance/scale);
+   float gate=smoothstep(.97,2.48,distance)*volume*smoothstep(-.52,1.12,openAir);
+   float strength=climate.x*gate*exposure*(.57+.43*drop.y);
+   // Cool daylight reflected by the water, picked up by a low beam or
+   // the two closest street lamps. The exposure falls off with distance.
+   vec3 pool=streetPool(point-lamps[0])+streetPool(point-lamps[1]);
+   vec3 self=hull.z>0.?vec3(1.481,1.784,2.14)*dipped(hull):headlights(point-carAt,basis[2],stop);
+   for(int j=0;j<3;j++){
+      if(j>=visibleCars)break;
+      pool+=headlights(point-motors[j].xyz,nearbyAxis[j].xyz,motors[j].w);
+   }
+   vec3 shade=ambient+climate.y*(self+pool);
+   shade+=climate.z*vec3(.562,.73,.92);
+   shade*=.691+.309*drop.z;
+   tint=vec4(shade,strength*climate.w);
+   vec2 signCorner=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);
+   local=signCorner*vec2(width*1.67,reach+width*1.64);
+   profile=vec3(1./width,reach,1./(reach+.31));
+   vec2 xy=screen+2.*(normal*local.x+axis*local.y)/sizePixels;
+   float depth=v.z+signCorner.y*clamp(velocity.z*shutter*.5,-.22,.22);
+   gl_Position=vec4(xy*depth,1.00014*depth-.24002,depth);
+}`,`
+in vec2 local;
+flat in vec3 profile;
+flat in vec4 tint;
+out vec4 ink;
+void main(){
+   vec2 p=vec2(local.x,max(0.,abs(local.y)-profile.y))*profile.x;
+   float blur=max(0.,1.-.46*dot(p,p));
+   float taper=.872+.128*clamp(local.y*profile.z,-1.,1.);
+   float a=blur*blur*taper*tint.a;
+   ink=vec4(tint.rgb*a,a);
+}`);
+const lightedRain=new Float32Array(12),rainHeading=new Float32Array(12);
+function drawShower(c,cab,lights,cars=[]){
+ const wet=lighting.climate[3];
+ if(wet<.01)return;
+ const gate=rainPortal(player.s);
+ if(!gate)return;
+ const p=showerShader,frame=road(player.s),slip=player.travel||0;
+ const drift=mad(mul(frame.f,player.v*cos(slip)),frame.r,player.v*sin(slip));
+ const wind=windAt(c.p),storm=wet>.93,night=lighting.climate[0];
+ // Shutter time sets the exposure of a world-space segment, separately
+ // from the camera's post blur. Stills can stop individual drops.
+ const span=mode==='photo'?[.00036,.007,.014][still.shutter]:storm?.0086:.0072;
+ const gain=(storm?.503:.459)*(c.inside?1.035:1)*(1.+(c.inside?.19:.683)*night);
+ gl.useProgram(p.id);gl.bindVertexArray(null);
+ gl.uniform4fv(p.portal,gate);gl.uniform3fv(p.eye,c.p);gl.uniform3fv(p.carAt,cab.p);
+ gl.uniform3fv(p.drive,drift);gl.uniform3fv(p.wind,wind);
+ gl.uniformMatrix3fv(p.axes,false,c.m);gl.uniformMatrix3fv(p.basis,false,cab.m);
+ gl.uniform2fv(p.lens,c.lens);gl.uniform2fv(p.offset,c.shift||[0,0]);
+ gl.uniform2f(p.sizePixels,scene.w,scene.h);
+ gl.uniform3f(p.spray,airFlow.x,airFlow.z,c.time);
+ gl.uniform1f(p.shutter,span);
+ gl.uniform3fv(p.ambient,blend([.798,.942,1.087],[.314,.392,.538],night));
+ let n=0;
+ for(let i=1;i<cars.length&&n<3;i++){
+    const other=cars[i];
+    if(other.d>38)continue;
+    lightedRain.set(other.p,4*n);
+    lightedRain[4*n+3]=other.brake||0;
+    rainHeading.set(other.f,4*n++);
+ }
+ gl.uniform1f(p.stop,cab.brake||0);
+ gl.uniform1i(p.visibleCars,n);
+ if(n){
+    gl.uniform4fv(p['motors[0]'],lightedRain);
+    gl.uniform4fv(p['nearbyAxis[0]'],rainHeading)
+ }
+ gl.uniform3fv(p['lamps[0]'],lights.length>=6?lights.slice(0,6):[0,-36,0,0,-36,0]);
+ gl.uniform4f(p.climate,wet,lighting.beams,lighting.air[1],gain);
+ gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+ gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,storm?18376:12352)
+}
+
 // Test the sightline against intervening crests and the outside of bends.
 // Conservative clipping keeps distant light halos off hills and guardrails.
 function roadSight(cam,target,distance,clearance,edge=8.18){
@@ -37996,52 +38573,6 @@ function roadSight(cam,target,distance,clearance,edge=8.18){
    if(dot(delta,a.u)<clearance||abs(dot(delta,a.r))>edge)return false
  }
  return true
-}
-
-// Drops occupy a periodic volume around the chase camera. Their apparent
-// motion is the projection of wind and gravity relative to the moving car.
-function rainField(cam,wet){
- const t=sceneClock,roadway=road(player.s),v=player.v;
- const forward=v*cos(player.travel),lateral=v*sin(player.travel);
- const motion=mad(mul(roadway.f,forward),roadway.r,lateral);
- const storm=settings.weather===4,night=lighting.climate[0],lightning=lighting.air[1];
- const F=.5*H*cam.lens[1],cx=W*.5*(1+(cam.shift?.[0]||0)),cy=H*.5*(1-(cam.shift?.[1]||0));
- const w=windAt(roadway.o),windX=airFlow.x,windZ=airFlow.z;
- const size=34,above=20;
- const area=clamp(W*H/1330000,.41,1);
- const layers=storm?7:5,limit=Math.floor(shower.length*area);
- const floor=dot(sub(roadway.o,cam.p),roadway.u);
- const r=cam.r,u=cam.u,f=cam.f;
- const [carX,carY,k]=projection(cam,roadway.at(player.x,.62));
- fx.globalCompositeOperation='source-over';
- for(let layer=0;layer<layers;layer++){
-   const fraction=(layer+.5)/layers,drop=7.65+4.19*fraction;
-   const flow=[w[0]-motion[0],-drop-motion[1],w[2]-motion[2]];
-   const vx=dot(flow,r),vy=dot(flow,u),vz=dot(flow,f);
-   const ox=(windX-cam.p[0]-f[0]*6)/size+layer*.618;
-   const oy=(-drop*t-cam.p[1])/above+layer*.471;
-   const oz=(windZ-cam.p[2]-f[2]*6)/size+layer*.383;
-   fx.lineWidth=(.59+.65*fraction)*clamp(H/900,.82,1.26);
-   fx.globalAlpha=(.173+.094*fraction)*(1-.26*night+.48*lightning)*wet;
-   fx.strokeStyle='#d7e4f4';fx.beginPath();
-   for(let i=0;i<limit;i++){
-      const a=shower[i],px=a[0]+ox,py=a[1]+oy,pz=a[2]+oz;
-      const x=(px-Math.round(px))*size+f[0]*6;
-      const y=(py-Math.round(py))*above;
-      const z=(pz-Math.round(pz))*size+f[2]*6;
-      const d=x*f[0]+y*f[1]+z*f[2];
-      if(d<2.14||d>14.4)continue;
-      const scale=F/d,bx=(x*r[0]+y*r[1]+z*r[2])*scale,by=(x*u[0]+y*u[1]+z*u[2])*scale;
-      const X=cx+bx,Y=cy-by;
-      if(X<0||X>W||Y<0||Y>H||x*roadway.u[0]+y*roadway.u[1]+z*roadway.u[2]<floor)continue;
-      if(d>5.72&&abs(X-carX)<1.16*k&&abs(Y-carY)<.77*k)continue;
-      const dx=vx*scale-bx*vz/d,dy=-vy*scale+by*vz/d;
-      const shutter=Math.min(.008+.009*a[3],(.023+a[3]*.032)*H/(abs(dx)+abs(dy)+1));
-      fx.moveTo(X,Y);fx.lineTo(X+dx*shutter,Y+dy*shutter)
-   }
-   fx.stroke()
- }
- fx.globalAlpha=1
 }
 
 function drawWeather(cam,car,visible){
@@ -38105,7 +38636,7 @@ function drawWeather(cam,car,visible){
        if(k>0&&k<H*.29&&!covered(x,y,k,obj))glow(x,y,(.39+.11*wet+.12*obj.brake)*k,'255,19,4',lamps*(.46+.27*obj.brake))
     }
  }
- if(wet>0&&!inside)rainField(cam,wet);
+
  fx.restore()
 }
 
@@ -39681,7 +40212,7 @@ function pose(p){
  u=mad(mul(vertical,cos(pitch)),f,-sin(pitch));
  f=mad(mul(f,cos(pitch)),vertical,sin(pitch));
  const joints=ride&&p===player?rigPose(p.type,ride.rack,p.yawRate,p.shift):null;
- return {joints,crewShift:crew?.shift,tandem:p.tandem,lift:ride?ride.lift:rivalLift(p,a),aero:p.aero,speed:p.v,p:a.at(p.x,.018+(ride?ride.heave:0)),m:basis(r,u,f),axles,ride,contacts,color:p.color,spin:mod(p.s/.376,TAU),steer:ride?ride.rack:p.rack??clamp(2.83*bend(p.s)+p.angle*.65,-.158,.158),dents:p.dents,brake:p.braking,type:p.type,d:abs(gap(player.s,p.s)),r,u,f}
+ return {joints,station:p.s,travel:p.travel,lateral:p.vx||0,crewShift:crew?.shift,tandem:p.tandem,lift:ride?ride.lift:rivalLift(p,a),aero:p.aero,speed:p.v,p:a.at(p.x,.018+(ride?ride.heave:0)),m:basis(r,u,f),axles,ride,contacts,color:p.color,spin:mod(p.s/.376,TAU),steer:ride?ride.rack:p.rack??clamp(2.83*bend(p.s)+p.angle*.65,-.158,.158),dents:p.dents,brake:p.braking,type:p.type,d:abs(gap(player.s,p.s)),r,u,f}
 }
 function inCar(){return cockpitTest||settings.view===3&&(mode==='race'||mode==='pause'||mode==='count'||mode==='setup'&&setupFromPause)}
 // Driver movement is sampled at the fixed driving substep. The seat follows
