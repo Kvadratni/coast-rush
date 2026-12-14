@@ -644,6 +644,7 @@ const crLoad=(()=>{
  function failure(){
    if(done||failed)return;
    failed=true;boot.dataset.error='true';
+   document.dispatchEvent(new Event('cr-load-failed'));
    const graphics=el('error');
    label.textContent=graphics&&!graphics.hidden?graphics.textContent:'The game could not start. Reload to try again.';
    el('bootAgain').hidden=false;el('bootAgain').onclick=()=>location.reload()
@@ -903,8 +904,417 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 </dialog>
 <div id="error" hidden>This game needs WebGL 2. Open this file in a browser with hardware acceleration enabled.</div>
 </main>
-<script>const SONGS=[{"station":"Pacific","title":"Tidal Glass","genre":"French house","src":"./tracks/1.m4a"},{"station":"Pacific","title":"Sideways Club","genre":"UK garage","src":"./tracks/2.m4a"},{"station":"After Dark","title":"Tunnel Vision FM","genre":"Dark synthwave","src":"./tracks/3.m4a"},{"station":"After Dark","title":"Night Run","genre":"Synthwave","src":"./tracks/4.m4a"},{"station":"Redline","title":"Loose Gravel","genre":"Big beat rock","src":"./tracks/5.m4a"},{"station":"Redline","title":"Lift Corridor","genre":"Drum and bass","src":"./tracks/6.m4a"},{"station":"Summit","title":"Alpenglow","genre":"Progressive house","src":"./tracks/7.m4a"},{"station":"Summit","title":"Switchback","genre":"Liquid breaks","src":"./tracks/8.m4a"},{"station":"Slipstream","title":"Counterlock","genre":"Jazz house","src":"./tracks/9.m4a"},{"station":"Slipstream","title":"Night Ferry","genre":"Melodic drum and bass","src":"./tracks/10.m4a"}];
+<script>const SONGS=[{"station":"Pacific","title":"Tidal Glass","genre":"French house"},{"station":"Pacific","title":"Sideways Club","genre":"UK garage"},{"station":"After Dark","title":"Tunnel Vision FM","genre":"Dark synthwave"},{"station":"After Dark","title":"Night Run","genre":"Synthwave"},{"station":"Redline","title":"Loose Gravel","genre":"Big beat rock"},{"station":"Redline","title":"Lift Corridor","genre":"Drum and bass"},{"station":"Summit","title":"Alpenglow","genre":"Progressive house"},{"station":"Summit","title":"Switchback","genre":"Liquid breaks"},{"station":"Slipstream","title":"Counterlock","genre":"Jazz house"},{"station":"Slipstream","title":"Night Ferry","genre":"Melodic drum and bass"}];
+// Race radio. Only the active song and the outgoing fade occupy media players.
+const radio=(()=>{
+ const songs=typeof SONGS!=='undefined'?SONGS:[];
+ const stations=[...new Set(songs.map(song=>song.station))];
+ const read=(k,f)=>{try{return localStorage.getItem('coastRush.radio.'+k)??f}catch{return f}};
+ const store=(k,v)=>{try{localStorage.setItem('coastRush.radio.'+k,String(v))}catch{}};
+ const percent=(k,f)=>Math.max(0,Math.min(100,parseInt(read(k,f),10)||0));
+ const music=()=>level/100, ui=k=>document.getElementById('fm'+k);
+ const panel=document.getElementById('radioPanel'),openButton=document.getElementById('radioOpen'),toast=document.getElementById('songToast');
+ const activeRace=()=>phase==='count'||phase==='race';
+ const fmtTime=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');
+ let effects=percent('effects',100),level=percent('music',60),muted=false;
+ let station=read('station',''),index=Number(read('song',0)),queue=[];
+ let source=null,tail=null,sfx,phase='menu',toastTimer,error='',active=false,lastAnnouncement=-1;
+ let enabled=read('enabled','true')!=='false',hidden=document.hidden;
+ let booted=false,blocked=false,lastReport='';
+ const wantsMusic=()=>active&&enabled&&!muted&&level>0&&!hidden;
+ function report(playing){
+   if(!booted)return;
+   const state=!songs.length?'unavailable':!wantsMusic()?'off':blocked?'blocked':error?'unavailable':playing?'playing':'starting';
+   const id=state+'-'+index;
+   if(lastReport===id)return;
+   lastReport=id;
+   const {station='',title='',genre=''}=songs[index]||{};
+   document.dispatchEvent(new CustomEvent('cr-radio',{detail:{state,index,station,title,genre,enabled,level,muted,hidden}}))
+ }
+ const labels=['--high','--low','--star'];
+ const colors=[['#1742a9','#1fbfbf','#ffdb82'],['#512899','#fe6e79','#ffbc53'],['#144b78','#fc9d66','#fcda80'],['#14366b','#6054dd','#ef7eae'],['#222369','#02c6bc','#ffed8a']];
+ // Cycle through the stations in turn for the all-stations mix.
+ const byStation=stations.map(name=>songs.map((s,i)=>s.station===name?i:-1).filter(i=>i>=0));
+ function makeQueue(){
+   let i=stations.indexOf(station);
+   if(i<0)station='';
+   queue=i>=0?byStation[i]:songs.flatMap((_,row)=>byStation.map(group=>group[row]).filter(i=>i!=null));
+   if(!queue.includes(index))index=queue[0]??0
+ }
+ function annotate(el,text,key){
+   el.setAttribute('aria-label',text);
+   el.title=text+' ('+key+')'
+ }
+ function announce(message){
+   if(!songs.length||panel.open||hidden)return;
+   let song=songs[index];
+   document.getElementById('songTag').textContent=message||song.station;
+   document.getElementById('songName').textContent=song.title;
+   clearTimeout(toastTimer);toast.hidden=false;
+   for(const animation of toast.getAnimations?.()||[]){animation.cancel();animation.play()}
+   toastTimer=setTimeout(()=>toast.hidden=true,3900)
+ }
+ function fillSlider(range,value){
+   range.value=String(value);
+   range.style.setProperty('--fill',((value/+range.max)*100||0)+'%')
+ }
+ function updateTime(){
+   if(!panel.open)return;
+   let track=source?.index===index?source.audio:null;
+   let t=track?.currentTime||0,end=Number.isFinite(track?.duration)?track.duration:0;
+   ui('Length').textContent=end?fmtTime(end):'–:––';ui('Elapsed').textContent=fmtTime(t);
+   let seek=ui('Seek');seek.disabled=!end;seek.max=end||1;
+   fillSlider(seek,t);seek.setAttribute('aria-valuetext',fmtTime(t))
+ }
+ function list(){
+   const stationName=station||'All stations mix';
+   ui('Station').value=station;ui('StationName').textContent=stationName;
+   ui('Total').textContent=queue.length+(queue.length===1?' track':' tracks');
+   const container=ui('List');container.replaceChildren();
+   for(const i of queue){
+     const song=songs[i],row=document.createElement('button');
+     row.className='fm-song';
+     row.innerHTML='<i aria-hidden="true"></i><div><b></b><span></span></div>';
+     row.querySelector('b').textContent=song.title;
+     row.querySelector('span').textContent=station?song.genre:song.station+' · '+song.genre;
+     row.title=song.title+' · '+song.genre;
+     row.onclick=()=>choose(i,true);
+     container.append(row)
+   }
+ }
+ function highlight(scroll=false){
+   const playing=!!(wantsMusic()&&!error&&source?.playing&&!source.audio.paused);
+   report(playing);
+   const container=ui('List');
+   [...container.children].forEach((node,n)=>{
+     let selected=queue[n]===index;
+     let icon=node.firstElementChild,bars=playing&&selected;
+     node.setAttribute('aria-current',String(selected));
+     if(icon.classList.contains('fm-bars')!==bars||!icon.hasChildNodes()){
+       icon.classList.toggle('fm-bars',bars);
+       icon.innerHTML=bars?'<u></u><u></u><u></u><u></u>':String(n+1).padStart(2,'0')
+     }
+     if(selected&&scroll&&panel.open){
+       let y=node.getBoundingClientRect().top-container.getBoundingClientRect().top;
+       if(y<0||y+node.offsetHeight>container.clientHeight)container.scrollTop+=y-(container.clientHeight-node.offsetHeight)*.5
+     }
+   });
+   openButton.classList.toggle('fm-live',playing);
+   let play=ui('Play'),on=active&&enabled&&!blocked&&!error;
+   annotate(play,on?'Pause music':'Play music','K');
+   play.classList.toggle('fm-active',on);
+   let mute=ui('Mute'),text=muted?'Unmute':'Mute all';
+   mute.classList.toggle('fm-active',muted);mute.lastElementChild.textContent=text;
+   annotate(mute,text,'M');
+   ui('State').textContent=error||(muted?'Sound muted':!level?'Music off':!songs.length?'Radio offline':!enabled?'Paused':blocked?'Press play to listen':!active?'Up next':playing?'Now playing':'Loading')
+ }
+ function selection(scroll=true){
+   let song=songs[index];
+   ui('Title').textContent=song?.title||'Race radio';
+   ui('Title').title=song?.title||'';
+   ui('Credit').textContent=song?song.station+' · '+song.genre:'No songs available';
+   let disc=stations.indexOf(song?.station);
+   let palette=colors[Math.max(0,disc)%colors.length];
+   labels.forEach((k,n)=>ui('Sleeve').style.setProperty(k,palette[n]));
+   let views=['Shore','City','Mesa','Alpine','Pass'];
+   views.forEach((name,n)=>ui(name).style.display=n===disc%views.length?'':'none');
+   ui('Disc').setAttribute('cx',118+(index%3)*11);
+   ui('Number').textContent=String(queue.indexOf(index)+1).padStart(2,'0');
+   updateTime();highlight(scroll)
+ }
+ // The title screen uses the native media element before the first
+ // gesture. Route that same playhead through the game's mixer once
+ // its context is running. Never open a second audio context.
+ function route(entry){
+   const ctx=sfx?.ctx;
+   if(entry.gain||!ctx?.createMediaElementSource)return;
+   if(ctx.state==='suspended'){
+     if(!entry.ready){
+       entry.ready=()=>{
+         if(ctx.state!=='running')return;
+         ctx.removeEventListener('statechange',entry.ready);entry.ready=null;
+         if(source===entry)route(entry)
+       };
+       ctx.addEventListener('statechange',entry.ready)
+     }
+     return
+   }
+   if(ctx.state!=='running')return;
+   const audio=entry.audio;
+   try{
+     const gain=ctx.createGain();
+     gain.gain.value=audio.volume;
+     const media=ctx.createMediaElementSource(audio);
+     media.connect(gain);gain.connect(sfx.bus||ctx.destination);
+     entry.gain=gain;entry.media=media;
+     clearInterval(entry.ramp);
+     audio.volume=1;
+     fade(entry,wantsMusic()?targetLevel():0,.09)
+   }catch{}
+ }
+ function createPlayer(i){
+   const audio=new Audio();
+   const entry={audio,index:i,job:0,gain:null,playing:false};
+   audio.preload='none';
+   audio.volume=targetLevel();
+   audio.onplaying=()=>{
+     if(entry!==source||audio.paused||!wantsMusic())return;
+     entry.playing=true;blocked=false;error='';highlight();
+     if(index!==lastAnnouncement){lastAnnouncement=index;if(phase!=='menu'||sfx?.ctx)announce()}
+   };
+   audio.onended=()=>{if(entry===source&&active&&enabled)skip(1,true)};
+   audio.onloadedmetadata=audio.ontimeupdate=()=>{if(entry===source)updateTime()};
+   audio.onerror=()=>{if(entry===source)failed(entry,'Track unavailable')};
+   audio.src=songs[i].src;
+   return entry
+ }
+ function fade(entry,target,time=.18){
+   if(!entry)return;
+   if(entry.gain){
+     const now=sfx.ctx.currentTime,g=entry.gain.gain;
+     g.cancelScheduledValues(now);
+     g.setValueAtTime(g.value,now);
+     g.linearRampToValueAtTime(target,now+time)
+   }else{
+     clearInterval(entry.ramp);
+     let start=performance.now(),from=entry.audio.volume;
+     entry.ramp=setInterval(()=>{
+       let k=Math.min(1,(performance.now()-start)/(1000*time));
+       entry.audio.volume=Math.max(0,Math.min(1,from+k*(target-from)));
+       if(k>=1)clearInterval(entry.ramp)
+     },20)
+   }
+ }
+ function dispose(entry){
+   if(!entry)return;
+   clearInterval(entry.ramp);clearTimeout(entry.timer);
+   if(entry.ready)sfx.ctx?.removeEventListener('statechange',entry.ready);
+   entry.job++;entry.audio.pause();
+   entry.audio.onended=entry.audio.onplaying=entry.audio.onloadedmetadata=entry.audio.ontimeupdate=entry.audio.onerror=null;
+   entry.audio.removeAttribute('src');entry.audio.load();
+   entry.media?.disconnect();entry.gain?.disconnect();
+   if(entry===tail)tail=null
+ }
+ function retire(){
+   dispose(tail);
+   let entry=source;source=null;
+   if(!entry)return;
+   if(entry.audio.paused||hidden||muted||!level){dispose(entry);return}
+   tail=entry;
+   fade(entry,0,.15);
+   entry.timer=setTimeout(()=>dispose(entry),175)
+ }
+ function failed(entry,reason){
+   if(entry!==source)return;
+   blocked=false;error=reason;
+   source=null;dispose(entry);highlight();announce(reason)
+ }
+ const targetLevel=()=>music()*(phase==='pause'?.39:1)*.86;
+ function sync(){
+   if(!songs.length){highlight();return}
+   if(!wantsMusic()||error){
+     // Enabling sound or raising a zero slider is itself a gesture.
+     if(muted||!level||!enabled)blocked=false;
+     dispose(tail);
+     if(source){
+       source.job++;source.playing=false;source.audio.pause();
+       fade(source,0,.014)
+     }
+     highlight();return
+   }
+   if(blocked||!songs[index].src){highlight();return}
+   if(!source)source=createPlayer(index);
+   const entry=source;
+   route(entry);
+   if(entry.audio.paused){
+     entry.playing=false;
+     // Ask for audible playback at the saved level, including on resume.
+     if(!entry.gain){clearInterval(entry.ramp);entry.audio.volume=targetLevel()}
+     let job=++entry.job;
+     const deny=e=>{
+       if(entry!==source||entry.job!==job||e?.name==='AbortError')return;
+       if(e?.name==='NotAllowedError'){
+         // Retain the selection and paused media. A policy block doesn't
+         // change the user's saved preference or consume another track.
+         blocked=true;entry.playing=false;highlight()
+       }else failed(entry,'Track unavailable')
+     };
+     try{entry.audio.play()?.catch(deny)}catch(e){deny(e)}
+   }
+   fade(entry,targetLevel(),.22);
+   highlight()
+ }
+ function choose(i,restart=false,automatic=false){
+   if(!songs.length)return;
+   if(!automatic)sfx?.start();
+   blocked=false;error='';enabled=active=true;store('enabled',true);
+   if(i!==index||restart||source&&source.index!==i){
+     lastAnnouncement=-1;
+     if(source&&source.index===i){source.audio.currentTime=0}
+     else retire();
+     index=i;store('song',index)
+   }
+   selection();sync();
+   if(!automatic&&(muted||!level))announce(muted?'Sound muted':'Music off')
+ }
+ function skip(delta,automatic=false){
+   const n=queue.length;
+   if(n)choose(queue[(queue.indexOf(index)+n+delta)%n],true,automatic)
+ }
+ function playPause(){
+   if(!songs.length)return;
+   if(active&&enabled&&!error&&!blocked){
+      enabled=false;store('enabled',false);
+      lastAnnouncement=-1;sync();announce('Music paused')
+   }else choose(index)
+ }
+ function modeChanged(next){
+   phase=next;
+   if(panel.open)close();
+   sync()
+ }
+ function open(){
+   if(activeRace())togglePause();
+   ui('Resume').hidden=phase!=='pause';
+   toast.hidden=true;
+   openButton.setAttribute('aria-expanded','true');
+   panel.showModal();
+   ui('Close').focus({preventScroll:true});
+   selection()
+ }
+ function close(){
+   panel.close();
+   openButton.setAttribute('aria-expanded','false');
+   openButton.blur()
+ }
+ function key(e,down){
+   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return false;
+   let k=e.code;
+   if(panel.open){
+     if(!down)return true;
+     if(k==='KeyP'&&phase==='pause'){e.preventDefault();if(!e.repeat){close();togglePause()}return true}
+     if(k==='Escape'){e.preventDefault();close();return true}
+     if(k==='KeyM'||k==='KeyF')return false
+   }
+   if(!['KeyV','KeyB','KeyN','KeyK'].includes(k))return panel.open;
+   e.preventDefault();
+   if(down&&!e.repeat){
+     if(k==='KeyV')panel.open?close():open();
+     else if(k==='KeyK')playPause();
+     else skip(k==='KeyB'?-1:1)
+   }
+   return true
+ }
+ function setMuted(flag){
+   if(muted===!!flag)return;
+   muted=!!flag;
+   sync()
+ }
+ function start(){
+   if(!enabled||!songs.length)return;
+   active=true;blocked=false;error='';sync()
+ }
+ function boot(){
+   if(booted)return;
+   try{muted=localStorage.getItem('coastRush.muted')==='true'}catch{}
+   init();
+   // The parser can yield between recordings. Keep K and M usable
+   // before the race keyboard handler takes over.
+   document.addEventListener('keydown',earlyKey);
+   document.addEventListener('cr-load-failed',()=>{active=false;sync()},{once:true});
+   booted=true;active=true;
+   // The loader, physical keys and touch pedals can all be the first
+   // trusted interaction. Never consume it or invert a radio control.
+   const unlock=e=>{
+     if(!blocked||!e.isTrusted||!wantsMusic()||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+     if(e.type==='keydown'&&['KeyK','KeyB','KeyN','KeyM'].includes(e.code))return;
+     if(e.target?.closest?.('[data-radio-toggle],#fmPlay,#fmMute,#volume,#fmPrev,#fmNext,.fm-song'))return;
+     if(e.type==='pointerdown'&&e.pointerType!=='mouse')return;
+     blocked=false;sync()
+   };
+   for(const type of ['keydown','pointerdown','pointerup','touchend','click'])
+     document.addEventListener(type,unlock,{capture:true,passive:true});
+   sync()
+ }
+ function earlyKey(e){
+   if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.isComposing)return;
+   if(e.code==='KeyK'){e.preventDefault();playPause()}
+   if(e.code==='KeyM'){
+      e.preventDefault();setMuted(!muted);
+      try{localStorage.setItem('coastRush.muted',String(muted))}catch{}
+   }
+ }
+ function receive(i,src){
+   songs[i].src=src;
+   if(i===index)sync();
+   crLoad.progress(1+3*(i+1)/songs.length,'Loading radio')
+ }
+ function attach(sound){
+   document.removeEventListener('keydown',earlyKey);
+   sfx=sound;sfx.setEffectsVolume?.(effects/100);
+   return muted
+ }
+ function init(){
+   makeQueue();
+   for(const name of ['',...stations])ui('Station').add(new Option(name||'All stations mix',name));
+   list();selection();
+   ui('Station').onchange=e=>{
+     station=e.target.value;makeQueue();store('station',station);
+     list();
+     const choice=station?queue[0]:index;
+     choose(choice);store('song',choice);
+   };
+   ui('Music').oninput=e=>{
+     level=+e.target.value;store('music',level);
+     fillSlider(e.target,level);ui('MusicLevel').textContent=level+'%';
+     sync()
+   };
+   ui('Effects').oninput=e=>{
+     effects=+e.target.value;store('effects',effects);
+     fillSlider(e.target,effects);ui('EffectsLevel').textContent=effects+'%';
+     sfx.setEffectsVolume?.(effects/100)
+   };
+   for(const [k,v] of [['Music',level],['Effects',effects]]){
+     fillSlider(ui(k),v);ui(k+'Level').textContent=v+'%'
+   }
+   ui('Seek').oninput=e=>{
+     if(source&&Number.isFinite(source.audio.duration)){
+       source.audio.currentTime=+e.target.value;updateTime()
+     }
+   };
+   ui('Play').onclick=playPause;
+   ui('Next').onclick=()=>skip(1);ui('Prev').onclick=()=>skip(-1);
+   ui('Mute').onclick=()=>document.getElementById('volume').click();
+   ui('Resume').onclick=()=>{close();if(phase==='pause')togglePause()};
+   ui('Close').onclick=close;
+   panel.oncancel=e=>{e.preventDefault();close()};
+   panel.onclick=e=>{
+     if(e.target!==panel)return;
+     let r=panel.getBoundingClientRect();
+     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()
+   };
+   openButton.onclick=open;
+   if(!songs.length)for(const id of ['Station','Play','Prev','Next','Music'])ui(id).disabled=true;
+   document.addEventListener('visibilitychange',()=>{hidden=document.hidden;sync()});
+   window.addEventListener('pagehide',()=>{hidden=true;sync()});
+   window.addEventListener('pageshow',()=>{hidden=document.hidden;sync()})
+ }
+ return {attach,receive,boot,start,key,setMuted,modeChanged,playPause}
+})();
+
+radio.boot();
 </script>
+<script>radio.receive(0,"./tracks/1.m4a");</script>
+<script>radio.receive(1,"./tracks/2.m4a");</script>
+<script>radio.receive(2,"./tracks/3.m4a");</script>
+<script>radio.receive(3,"./tracks/4.m4a");</script>
+<script>radio.receive(4,"./tracks/5.m4a");</script>
+<script>radio.receive(5,"./tracks/6.m4a");</script>
+<script>radio.receive(6,"./tracks/7.m4a");</script>
+<script>radio.receive(7,"./tracks/8.m4a");</script>
+<script>radio.receive(8,"./tracks/9.m4a");</script>
+<script>radio.receive(9,"./tracks/10.m4a");</script>
+<script>crLoad.progress(4,'Preparing graphics')</script>
 <script id="raceCode">
 /*geometry:begin*/
 'use strict';
@@ -5822,8 +6232,8 @@ function projectShadows(lamps,chunks,cars,models){
     aim(p,m,headFrustum,i,0);
     const cone=viewPlanes({p,m,lens:headFrustum});
     cone.push([...mul(car.f,-1),-dot(car.f,p)-headFrustum[2]-.08]);
-    for(let chunk of terrain)draw(depth,chunk.mesh,identity,false,cone);
-    for(let o of rivals)draw(depth,models.low[o.type],o)
+    for(let chunk of terrain)if(inView(cone,chunk.bounds,3))draw(depth,chunk.mesh,identity,false,cone);
+    for(let o of rivals)if(seesVehicle(cone,o))draw(depth,models.low[o.type],o)
  }
  if(!interior())for(let i=0;i<2;i++){
     let position=lamps.slice(i*3,i*3+3);
@@ -5933,6 +6343,24 @@ const opticGlass=`
      float glimmer=exp(-sq((r.y-.183-.057*r.x-.019*flute)/.066));
      vec3 side=(.13*skyFill+.71*env)*(.093*ridge+.12*bevel+.057*flute);
      vec3 ghost=(.067*skyFill+.131*env)*glimmer*(.64+.47*flute);
+     if(body>.5&&passID==0){
+        // The turned edge presents more dyed material to an oblique ray.
+        // Resolve its two reflections only as the cover fills the view.
+        float resolved=smoothstep(.26,1.44,lens.y*gl_FragCoord.w);
+        float reveal=1.-smoothstep(.023,.254,inset);
+        float wall=path*reveal*(1.-.54*ridge);
+        density+=resolved*(.434*wall-.018*path-.048*ridge);
+        float facing=smoothstep(-.22,.53,r.y+.17*r.x);
+        vec3 rim=skyFill*(.013+.39*facing)+env*.49;
+        front+=resolved*(rim*(.34*ridge+.163*specLine)+.16*glint);
+        // The front edge reflects the sky directly. Its ghost runs along
+        // the inner shoulder behind the dye, interrupted by the fluting.
+        vec3 bodyGlow=red*path*(.009+.051*lighting+.147*redPower*albedo.b)
+                        *(.97-.64*reveal+.19*flute);
+        bodyGlow+=mix(vec3(1.),red,.88*albedo.r)*shoulderLine*
+            (.46*rim+.24*redPower*albedo.b)*(.82+.55*flute);
+        internal=mix(internal,bodyGlow,resolved);
+     }
      c=front+.56*glint+skim*side+ghost*mix(vec3(1.),skim,.43)+internal*(1.-edge);
      alpha=min(.969,fresnel+density);
      if(tailResolve&&body>.5&&passID==0){
@@ -6675,17 +7103,56 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
 
 const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:true,powerPreference:'high-performance'});
 if(!gl){$('error').hidden=false; throw Error('WebGL 2 required')}
+// Queue links before querying them. Immediate status queries serialize
+// the browser's shader compiler and block input on the loading screen.
+// After startup, an effect created on demand still finishes immediately.
+let loadingPrograms=[];
+const compileStatus=gl.getExtension('KHR_parallel_shader_compile');
 function program(v,f){
- let id=gl.createProgram();
- for(let [type,src] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
-    let s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+src);gl.compileShader(s);
-    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
-    gl.attachShader(id,s)
- }
- gl.linkProgram(id);if(!gl.getProgramParameter(id,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(id));
- let p={id};
- for(let i=0;i<gl.getProgramParameter(id,gl.ACTIVE_UNIFORMS);i++){let name=gl.getActiveUniform(id,i).name;p[name]=gl.getUniformLocation(id,name)}
+ const p={id:gl.createProgram()};
+ if(loadingPrograms)loadingPrograms.push({p,v,f});
+ else{linkProgram(p,v,f);bindProgram(p)}
  return p
+}
+function linkProgram(p,v,f){
+ const id=p.id;
+ for(const [type,src] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+    const s=gl.createShader(type);
+    gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+src);
+    gl.compileShader(s);gl.attachShader(id,s);gl.deleteShader(s)
+ }
+ gl.linkProgram(id);
+}
+function bindProgram(p){
+ const id=p.id;
+ if(!gl.getProgramParameter(id,gl.LINK_STATUS)){
+   const shaders=gl.getAttachedShaders(id)||[];
+   throw Error([gl.getProgramInfoLog(id),...shaders.map(s=>gl.getShaderInfoLog(s))].filter(Boolean).join('\n')||'Unable to link graphics program')
+ }
+ const count=gl.getProgramParameter(id,gl.ACTIVE_UNIFORMS);
+ for(let i=0;i<count;i++){
+    const name=gl.getActiveUniform(id,i).name;
+    p[name]=gl.getUniformLocation(id,name)
+ }
+}
+function startPrograms(){
+ // Capture the initial batch only after capability probes and texture
+ // allocation, so that those synchronous calls can't stall on a link.
+ const batch=loadingPrograms;
+ loadingPrograms=null;
+ for(const {p,v,f} of batch)linkProgram(p,v,f);
+ gl.flush();
+ return batch.map(job=>job.p)
+}
+async function finishPrograms(batch){
+ const start=performance.now();
+ for(let i=0;i<batch.length;i++){
+   const p=batch[i];
+   while(compileStatus&&!gl.isContextLost()&&performance.now()-start<5000&&!gl.getProgramParameter(p.id,compileStatus.COMPLETION_STATUS_KHR)){
+      await crLoad.step(94+2*i/batch.length,'Preparing lighting')
+   }
+   bindProgram(p)
+ }
 }
 // Preserve where the contact happened. Damage totals alone cannot tell a
 // door scrape from a crushed headlight. A new dents array starts each car
@@ -10163,7 +10630,7 @@ void main(){
      float lobe=.59+.41*axial*axial;
      float extraction=.66+.38*fire;
      float focus=crystal;
-     float cut=1.,spark=0.;
+     float cut=1.,spark=0.,facetReturn=0.,resolved=0.;
      if(uv.x>52.5){
        bool guide=uv.x<56.,bulb=uv.x>60.;
        float side=uv.x-(guide?54.:bulb?62.:58.);
@@ -10171,8 +10638,13 @@ void main(){
        float fine=1.-smoothstep(.176,.86,footprint.y);
        float detail=1.-smoothstep(.141,.69,footprint.x);
        float rib=fract(uv.y)-.5;
-       vec2 source=vec2(side,rib*2.);
-       float core=exp(-sq((side-(guide?.177:0.))*(guide?6.79:bulb?2.44:2.9)));
+       // A recessed source projects through each cell. Ease out to the
+       // original integrated optic as the projected lamp grows small.
+       resolved=body>.5&&passID==0?smoothstep(.26,1.44,lens.y*gl_FragCoord.w):0.;
+       vec3 eye=-ray*model;
+       float tilt=eye.x*sign(localPos.x);
+       vec2 source=vec2(side,rib*2.)+resolved*vec2(.19*eye.y+.08*tilt,.26*tilt);
+       float core=exp(-sq((source.x-(guide?.177:0.))*(guide?6.79:bulb?2.44:2.9)));
        float gate=1.-smoothstep(.56,1.,abs(side));
        float notch=smoothstep(.341,.488,abs(rib))*fine;
        float pupil=exp(-dot(source,source)*4.);
@@ -10181,19 +10653,34 @@ void main(){
        cut=(.956+.044*gate)*(1.-notch*(guide?.124:bulb?.371:.49));
        extraction=(guide?.573:bulb?.649:.611)+focus*(guide?1.431:1.644);
        // A moving, refracted strip on each canted reflector cell.
-       vec3 eye=-ray*model;
        float phase=rib+.136*side+.356*eye.y+.244*abs(eye.x);
        spark=exp(-sq(phase*8.5))*fine*(guide?.41:.91);
        spark+=(guide?.76:.47)*exp(-sq((side-.52+.239*eye.y)*14.))*detail;
-       c*=.797+.192*gate+.054*cos(12.56637*uv.y)*fine;
+       float groove=cos(12.56637*uv.y)*fine;
+       float transmittance=.797+.192*gate+.054*groove;
+       if(resolved>0.){
+          // A silvered return beyond the focal spot. The opposite
+          // shoulder goes dark between adjacent cut-glass facets.
+          float arc=side+.13*tilt+.22*eye.y+.22*sq(rib*2.)*fine;
+          facetReturn=exp(-sq((arc+.52)*9.))*detail*(guide?.42:1.);
+          float clear=detail*(guide?1.:fine);
+          float bright=guide?core:bulb?(.29*core+.71*pupil):pupil;
+          extraction*=1.+resolved*clear*((guide?.43:bulb?.87:1.09)*bright
+                        -(guide?.15:bulb?.34:.22)+.32*facetReturn);
+          float flare=(.206*spark+.227*facetReturn)*(.56+.44*fire);
+          transmittance=mix(transmittance,.56+.36*gate+.084*groove+flare,resolved);
+       }
+       c*=transmittance;
      }
      vec3 dye=vec3(1.,.038,.048);
      vec3 resin=c*vec3(1.,.391,.556)*(.137+.418*lighting+.173*env+.087*beam);
      vec3 silver=(.091+.16*fr)*env*vec3(.83,.294,.408);
      vec3 glimmer=(.148*skyFill+.231*env)*spark*vec3(1.,.42,.463);
+     glimmer+=(.142*skyFill+.21*env)*resolved*(spark+1.29*facetReturn)*vec3(1.,.27,.21);
      float run=power*(.51+.34*focus);
      float stop=brake*(1.176+.42*fire+1.014*focus);
-     vec3 flux=mix(dye,vec3(1.,.144,.066),focus)*c.r*(run+stop)*extraction*lobe;
+     vec3 hot=vec3(1.,.144,.066)-resolved*vec3(0.,.034,.023);
+     vec3 flux=mix(dye,hot,focus)*c.r*(run+stop)*extraction*lobe;
      c=(resin+silver+glimmer+flux)*cut+glint*(.208+.15*crystal)+vec3(.009,.0004,.001);
    }else if(code==5){
      c=c*(fill+.056)+env*vec3(.84,.94,1.012)*(.27+.571*fr)+glint;
@@ -11060,11 +11547,13 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
    gl.drawElements(gl.TRIANGLES,count,width,offset*mesh.stride)
    if(mesh.wiper&&!panes)drawWipers(mesh.wiper)
  }else if(clip&&mesh.spans){
-   // Crossing short holes costs less than issuing a fresh draw.
+   // Shadow cones cover narrow strips, so bridge only two rejected
+   // 256-triangle spans in that pass. Keep colour draws coarser.
+   const gap=p===depth?1536:6144;
    let start=-1,end=-1;
    for(let run of mesh.spans){
      if(!inView(clip,run))continue;
-     if(start<0||run.start-end>6144){
+     if(start<0||run.start-end>gap){
        if(start>=0)gl.drawArrays(gl.TRIANGLES,start,end-start);
        start=run.start
      }
@@ -11087,11 +11576,12 @@ function viewPlanes(c){
  for(let n of planes)n.push(dot(n,c.p)-.015);
  return planes
 }
-function inView(planes,b){
+function inView(planes,b,margin=0){
  if(!b)return true;
  for(let n of planes){
     let support=0;
     for(let j=0;j<3;j++)support+=n[j]*(n[j]<0?b.min[j]:b.max[j]);
+    if(margin)support+=margin*(abs(n[0])+abs(n[1])+abs(n[2]));
     if(support<n[3])return false
  }
  return true
@@ -11339,8 +11829,8 @@ function render(cam,cars,chunks,distant,models){
     const offset=dot(axis,center);
     lightBox.push([...axis,offset-h],[...mul(axis,-1),-offset-h])
  }
- for(let item of chunks)if(item.d<122)draw(depth,item.mesh,identity,false,lightBox);
- for(let obj of cars)if(obj!==car&&obj.d<100)draw(depth,models.low[obj.type],obj);
+ for(let item of chunks)if(item.d<122&&inView(lightBox,item.bounds,3))draw(depth,item.mesh,identity,false,lightBox);
+ for(let obj of cars)if(obj!==car&&obj.d<100&&seesVehicle(lightBox,obj))draw(depth,models.low[obj.type],obj);
  drawLeaves(depth);course.flags.draw(depth);
  gl.viewport(mapSize,0,1024,1024);
  gl.uniformMatrix3fv(depth.light,false,light.map((x,i)=>x*(i%3===2?5.6:58/3.175)));
@@ -11360,6 +11850,13 @@ function render(cam,cars,chunks,distant,models){
    // Conservative box test against the same plane as the fragment clip.
    // Leave extra clearance for moving objects and bends at the waterline.
    if(pass===1)clip.push([plane[0],plane[1],plane[2],-plane[3]-.165]);
+   // Use the same upper edge for geometry as the reflected road's
+   // scissor rectangle, with one extra row for rasterization precision.
+   if(pass===1&&rows<mirror.h){
+      const top=2*(rows+1)/mirror.h-1-(c.shift?.[1]||0);
+      const n=mad(mul(c.m.slice(6),top),c.m.slice(3,6),-c.lens[1]);
+      clip.push([...n,dot(n,c.p)-.015])
+   }
    const mirrorOn=pass===0&&c.inside;
    // A drift, spin or low side view exposes the rims and cockpit.
    // Keep the full mesh unless the virtual eye is behind the undertray.
@@ -11392,7 +11889,7 @@ function render(cam,cars,chunks,distant,models){
    for(let item of chunks)if((pass===0||item.d<(pass===3?450:pass===4?263:pass===1?238:108))&&inView(clip,item.bounds))draw(solid,item.mesh,identity,false,clip);
    if(settings.track===3&&(pass===0||pass===2||pass===4))drawSkyline(c,distant,clip);
    else if(pass===0||pass===3||pass===4||settings.track===3||settings.track>=4&&pass===1)draw(solid,distant,identity,false,clip);
-   gl.uniform1f(solid.body,0);drawRanges(c,distant.relief,pass);
+   gl.uniform1f(solid.body,0);drawRanges(c,distant.relief,pass,clip);
    // Eliminate sky and water shading behind opaque surfaces. LEQUAL
    // lets the far-plane triangle fill precisely the uncovered samples.
    gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
@@ -11422,6 +11919,7 @@ function render(cam,cars,chunks,distant,models){
    probeOrigin[j]=car.p;
    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+j,cube,0);
    scenePass({p:mad(car.p,up,1.16),m:directions[j],lens:[1,1],time:cam.time},2)
+   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT])
  }
  for(let face=0;face<6;face++){
     const old=probeOrigin[face]||car.p;
@@ -11443,6 +11941,7 @@ function render(cam,cars,chunks,distant,models){
    gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,null);
    gl.bindFramebuffer(gl.FRAMEBUFFER,sea.fb);gl.viewport(0,0,sea.w,sea.h);
    scenePass({...cam,p:waterline(cam.p),m:basis(waterline(cam.r),waterline(cam.u),waterline(cam.f))},3);
+   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,sea.texture);gl.generateMipmap(gl.TEXTURE_2D)
  }
  if(cam.inside){
@@ -11452,6 +11951,7 @@ function render(cam,cars,chunks,distant,models){
    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);
    gl.bindFramebuffer(gl.FRAMEBUFFER,backGlass.fb);gl.viewport(0,0,backGlass.w,backGlass.h);
    scenePass(rearVision(cam),4);
+   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE5);
    gl.bindTexture(gl.TEXTURE_2D,backGlass.texture);gl.generateMipmap(gl.TEXTURE_2D);
    gl.bindTexture(gl.TEXTURE_2D,mirror.texture)
@@ -20616,9 +21116,9 @@ function coupe(carId=0,low=false,mid){
  // The axial limits clear the grille, valance and heat shields on each body.
  function tailpipe(x,y,z,r){
    const race=lm||trackR||sora,polish=v8||openTop;
-   const depth=gt?.064:rs?.095:xcar||lm?.104:hatch||v8?.132:.159;
+   const depth=gt?.064:rs?.095:xcar||lm?.104:v8?.111:hatch?.132:.159;
    const cut=classic?.007:sora?-.011:trackR||lm?-.008:openTop?-.004:0;
-   const n=r>.084?42:36,lip=race?.059:polish?.068:rs?.079:.073;
+   const n=r>.084?42:36,lip=v8?.111:rs?.091:sora?.075:race?.059:polish?.068:.073;
    const collar=race?.042:v8?.055:.029,plain=v8||hatch||t5&&!sora;
    // One turn per row. Even offsets distinguish the production,
    // heat-coloured prototype, drift, GT-racing and plain sleeves.
@@ -20638,6 +21138,20 @@ function coupe(carId=0,low=false,mid){
      [.819,depth*.51,43.9,-1.78,plain?0x494541:0xb8aa96],[.779,depth*.57,44,-1.99,0x393436],
      [.753,depth*.63,44.06,-2.91,0x605a58],[.702,depth*.96,44.78,-2.95,0x151517],
      [.001,depth,45,-1.571,0x070709]];
+   if(rs||v8||sora){
+     // Turn the seam back over a narrower perforated sleeve. A deep
+     // stainless lip on the V8, thinner pressed returns on the sports cars.
+     const bore=v8?.721:rs?.779:.815,seat=v8?.027:rs?.016:.023;
+     rows[4]=[.983,.015,42.63,0,steel];
+     rows[5]=[1,.005,42.9,-.29,steel];
+     rows[8]=[1-lip,.0035,43.052,-2.64,steel];
+     rows[9]=[1-lip,seat-.004,43.19,-3.11,0x908a82];
+     rows[10]=[.976-lip,seat,43.25,-2.42,0x393532];
+     rows[11]=[bore+.042,seat+.001,43.27,-1.77,0x9d948b];
+     rows[12]=[bore,seat+.005,43.31,-2.83,0xb5ada6];
+     rows[13]=[bore-.011,depth*.73,43.88,-3.08,0x373433];
+     rows[14]=[bore-.053,depth*.79,44.39,-1.97,0x18161a]
+   }
    const start=b.n,w=rows.length-1;
    const sheet=Array.from({length:n+1},(_,i)=>{
       const a=TAU*(i%n)/n,u=cos(a),v=sin(a);
@@ -24287,7 +24801,26 @@ function coupe(carId=0,low=false,mid){
      mesh(guard,(i,j)=>i>2&&i<7?rubber:bright,[1,4,6,7]);
      for(let r of [guard[0],guard.at(-1)])for(let j=1;j<r.length-1;j++)b.tri(r[0],r[j],r[j+1],0xa5aab3,6);
      surroundAt(.422,.314,.135,.047,.014,[[0,-.004],[.004,.008],[.008,.009]],[rubber,bright],clear);
-     cells(.37,.474,.315,.022,.011,0xe8dcca,6,9)
+     cells(.37,.474,.315,.022,.011,0xe8dcca,6,9);
+     // Twin tips pass through one pressed valance. Sweep semicircles
+     // about the actual pipe centres, with straight bridges between.
+     const socket=[];
+     for(let i=0;i<2;i++)for(let j=0;j<=14;j++){
+       const a=PI*(i-.5+j/14),x=spec.pipes[1-i],u=cos(a),v=sin(a);
+       socket.push([[.093,-2.161],[.093,-2.278],[.09,-2.299],[.087,-2.302],
+         [.082,-2.302],[.079,-2.298],[.077,-2.268]].map(([r,z],k)=>
+         P(x+r*u,spec.py+r*v,z-(k===6?0:.017*v))))
+     }
+     socket.push(socket[0]);
+     mesh(socket,(i,j)=>j<2?[0x303139,6]:j===2?bright:j===3?pewter:j===4?bright:rubber,[1,2,4,5]);
+     const centre=P((spec.pipes[0]+spec.pipes[1])*.5,spec.py,-2.268);
+     for(let i=1;i<socket.length;i++)b.tri(centre,socket[i-1][6],socket[i][6],...black);
+     const sill=line(7,t=>{
+       const x=.218+t*.355;
+       return [[.226,-2.196],[.221,-2.218],[.215,-2.228],[.209,-2.226],[.193,-2.153]]
+         .map(([y,z])=>P(x,y+.005*t*t,z-.008*t))
+     });
+     mesh(sill,(i,j)=>j===2?pewter:rubber,[1,2,3])
    }else{
      const x=hatch?.789:.775,y=hatch?.453:.443;
      surroundAt(x,y,.237,.057,.021,[[0,.0002],[.004,.006],[.009,.008],[.013,.008]],[rubber,pewter,wine],ruby);
@@ -24322,47 +24855,53 @@ function coupe(carId=0,low=false,mid){
        }
      }else{
        // The venturi joins the undertray and turns into the outlet cups.
-       const reach=.565,z=-2.306;
+       const reach=.59,z=-2.306;
        const floor=line(14,t=>{
          const x=reach*t,h=.015*(1-t*t);
-         return [[.321,.117],[.302,.048],[.288,.022],[.276,.001],[.262,-.005],[.241,.001],[.234,.017],[.156,.258],[.119,.563]]
-          .map(([y,d])=>P(x,y+h,z+d+.035*t*t))
+         return [[.321,.117],[.302,.048],[.288,.022],[.278,.001],[.272,-.005],[.264,-.007],[.252,-.005],[.234,.017],[.156,.258],[.119,.563]]
+          .map(([y,d])=>P(x,y+h+.038*t**8,z+d+.025*t*t))
        });
-       mesh(floor,(i,j)=>j===3?pewter:tw,[2,3,4,6]);
+       mesh(floor,(i,j)=>j===4?pewter:tw,[2,4,5,7]);
        for(let x of [.092,.294,.495]){
          const q=x/reach;
-         const fin=line(4,t=>[[.272,.061],[.254,.004],[.206,-.016],[.131,-.018],[.127,.026],[.119,.326],[.164,.326]]
-            .map(([y,d])=>P(x+.018*(t-.5)+q*(.25-y)*.16,y,z+d+.034*q*q)));
-         mesh(fin,(i,j)=>j===2?[0x4a4d58,37]:tw,[1,2,3,4]);
+         const fin=line(4,t=>[[.272,.061],[.261,.002],[.245,-.012],[.22,-.022],[.173,-.031],[.155,-.03],[.142,-.018],[.137,.008],[.119,.326],[.164,.326]]
+            .map(([y,d])=>P(x+.015*(t-.5)+q*(.25-y)*.235,y+.007*q,z+d+.034*q*q+.003*abs(2*t-1)**3)));
+         mesh(fin,(i,j)=>j===5||j===6?[0x696c76,6]:i===0||i===3?[0x484c57,37]:tw,[1,5,7],[1,3]);
          for(let r of [fin[0],fin.at(-1)])for(let j=1;j<r.length-1;j++)b.tri(r[0],r[j],r[j+1],0x252931,37)
        }
        const grille=line(15,t=>{
-         const x=t*.571;
-         return [P(x,.345,-2.285+.016*t*t),P(x,.297+.014*(1-t*t),-2.286+.021*t*t)]
+         const x=t*.632;
+         const rise=.027*t**8;
+         return [[.361,-2.233],[.356,-2.296],[.349,-2.301],[.344,-2.297],[.341,-2.282],
+           [.291+.014*(1-t*t)+rise,-2.283],[.283+.014*(1-t*t)+rise,-2.301]]
+           .map(([y,d])=>P(x,y,d+.016*t*t))
        });
-       mesh(grille,()=>[0x919591,38]);
+       mesh(grille,(i,j)=>j===4?[0x919591,38]:j===2?[0x434953,6]:j>2?rubber:tw,[1,2,3,4,5]);
      }
    }
    for(let x of spec.pipes){
-     let y=spec.py,r=rs?.114:hatch?.091:.069,z=v8?-2.399:-2.366;
-     // Scalloped heat shield and a recessed soot-black throat; the lip
-     // dimensions match the flame and afterfire positions.
-     const rim=rs?-2.302:hatch?-2.258:-2.292;
-     if(!v8){
-       const rail=line(31,t=>{
-         const u=cos(TAU*t),v=sin(TAU*t);
-         return [[1.52,.121],[1.46,.077],[1.36,.025],[1.28,-.006],[1.183,-.008],[1.13,.031]]
-          .map(([k,d])=>P(x+r*k*u*(rs?1.122:1),y+r*k*v*(rs?.96:1),rim+d+.013*u-.017*v))
-       });
-       mesh(rail,(i,j)=>j===3?[hatch?0x777883:0x3b414b,6]:j===4?rubber:tw,[2,3,4])
-     }
-     const cut=line(24,t=>{
+     if(v8){tailpipe(sign*x,spec.py,-2.399,.063);continue}
+     const y=spec.py,r=rs?.114:.091;
+     // Scalloped heat shield and a recessed soot-black throat.
+     const rim=rs?-2.302:-2.258;
+     const rail=line(31,t=>{
+       const u=cos(TAU*t),v=sin(TAU*t);
+       return [[1.52,.121],[1.46,.077],[1.36,.025],[1.28,-.006],[1.183,-.008],[1.13,.031]]
+         .map(([k,d])=>P(x+r*k*u*(rs?1.122:1),y+r*k*v*(rs?.96:1),rim+d+.013*u-.017*v))
+     });
+     mesh(rail,(i,j)=>j===3?[hatch?0x777883:0x3b414b,6]:j===4?rubber:tw,[2,3,4]);
+     const cut=line(rs?36:24,t=>{
        const u=cos(t*TAU),v=sin(t*TAU);
        return [[1.24,.075],[1.25,.012],[1.22,-.004],[1.16,-.009],[1.105,-.005],[1.051,.012],[.87,.064]]
-          .map(([k,d])=>P(x+r*k*u*(v8?.856:1),y+r*k*v,rim+d+.009*u-.019*v))
+          .map(([k,d])=>P(x+r*k*u,y+r*k*v,rim+d+.009*u-.019*v))
      });
-     mesh(cut,(i,j)=>j===3?pewter:j>3?rubber:v8?rubber:tw,[2,3,4,5]);
-     tailpipe(sign*x,y,z,r);
+     mesh(cut,(i,j)=>j===3?pewter:j>3?rubber:tw,[2,3,4,5]);
+     if(rs)for(const a of [.08,.42,.58,.92]){
+       const u=cos(TAU*a),v=sin(TAU*a);
+       const bolt=P(x+.142*u,y+.133*v,rim-.012+.009*u-.019*v);
+       b.tube(add(bolt,[0,0,.016]),bolt,.006,.0046,0x7d848b,6,6,true)
+     }
+     tailpipe(sign*x,y,-2.366,rs?.098:r);
    }
    if(rs){
      // Closed-section wing supports bolt into the reinforced deck.
@@ -26269,10 +26808,35 @@ function coupe(carId=0,low=false,mid){
          rearLens(dome.map(row=>row.slice(7)),k?.739:.041,.92,k?.371:.052)
       }
       tailpipe(sign*.681,.266,-2.389,.072);
-      const strake=[[-.007,-.014],[-.009,.03],[-.007,.038],[.007,.038],[.009,.03],[.007,-.014],[-.007,-.014]];
+      // A folded carbon exit ramp over the upper half of the diffuser.
+      // The honeycomb sits behind the turned lips, clear of all four vanes.
+      const duct=line(16,t=>{
+         const x=t*.564,rise=.015*t*t+.053*t**8;
+         return [[.39,-.009],[.378,.016],[.37,.02],[.362,.019],[.352,.004],
+            [.277+rise,.005],[.266+rise,.027],[.258+rise,.032],[.249+rise,.031],
+            [.229+rise,.018],[.183,.014],[.171,.016],[.165,.009],[.161,-.007]]
+            .map(([y,h],k)=>die(x,y,h*(1-.8*t**12)-(k===4||k===5?.006*t**14:0)))
+      });
+      mesh(duct,(i,j)=>j===4?[0xa1a7af,38]:j===7?satin:j===11?gun:j===3||j===5?well:[carbon,37],[1,3,4,5,6,8,10,12]);
+      cuts([0,6,12,15,16],[0,2,4,5,7,9,11,13]);
+      // The centre stop lamp sits in its own rubber cradle.
+      if(sign>0){
+         const seat=(x,y,d)=>P(x,y,-2.313-d);
+         tile(seat,0,.318,.117,.034,.012,-.016,.028,well);
+         tile(seat,0,.318,.104,.022,.008,.011,.006,[0x781022,11]);
+         fine(()=>{
+            for(let i=-5;i<=5;i++){
+               const x=.0179*i;
+               const cells=[-.01,0,.01].map(v=>[-.007,0,.007].map(u=>
+                  emitter(seat(x+u,.318+v,.019+.002*(1-abs(u)/.007)),58,v*100,u/.014+.5)));
+               mesh(cells,(i,j)=>[i?0xd51815:0xb81411,11],[1],[1])
+            }
+         })
+      }
+      const strake=[[-.007,-.014],[-.009,.048],[-.005,.053],[.005,.053],[.009,.048],[.007,-.014],[-.007,-.014]];
       for(const x of [.163,.401]){
-         const panel=[.164,.132,.047,0].map((v,j)=>strake.map(([a,h])=>
-            die(x+a+(j-1)*.01,.16+v,h*[.124,.74,1,.885][j])));
+         const panel=[.272,.261,.247,.194,.176,.16].map((v,j)=>strake.map(([a,h])=>
+            die(x+a+(.243-v)*x*.78,v+.01*x*[1,1,.6,0,0,0][j],h*[.03,.58,.844,1,.956,.59][j])));
          for(let row of [panel[0],panel.at(-1)])for(let j=1;j<5;j++)b.tri(row[0],row[j],row[j+1],...cap);
          mesh(panel,(i,j)=>j===2?gun:[0x242632,37],[0,1,2,3,4,5])
       }
@@ -27957,6 +28521,24 @@ class Relief extends Batch {
     }
  }
  upload(){
+    // Each mountain spans many screen widths at close range. Bound short
+    // runs of its index buffer, including skirts, tree cards and the final
+    // tessellated crest. Keep the same wind allowance as the road chunks.
+    const d=this.data,ix=this.indices,size=512*3;
+    for(const item of this.ranges){
+       item.spans=[];
+       const limit=item.start+item.count;
+       for(let start=item.start;start<limit;start+=size){
+          const end=Math.min(start+size,limit);
+          let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+          for(let i=start;i<end;i++){
+             const j=ix[i]*12,x=d[j],y=d[j+1],z=d[j+2];
+             x0=Math.min(x,x0);y0=Math.min(y,y0);z0=Math.min(z,z0);
+             x1=Math.max(x,x1);y1=Math.max(y,y1);z1=Math.max(z,z1)
+          }
+          item.spans.push({start,end,min:[x0-3,y0-3,z0-3],max:[x1+3,y1+3,z1+3]})
+       }
+    }
     let mesh=super.upload(),idx=gl.createBuffer();gl.bindVertexArray(mesh.vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idx);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(this.indices),gl.STATIC_DRAW);
@@ -27964,7 +28546,7 @@ class Relief extends Batch {
     return mesh
  }
 }
-function drawRanges(cam,mesh,pass){
+function drawRanges(cam,mesh,pass,clip){
  if(!mesh)return;
  const f=cam.m.slice(6),r=cam.m.slice(0,3),u=cam.m.slice(3,6);
  const sx=(1+abs(cam.shift?.[0]||0))/cam.lens[0],sy=(1+abs(cam.shift?.[1]||0))/cam.lens[1];
@@ -27974,7 +28556,17 @@ function drawRanges(cam,mesh,pass){
     let d=sub(item.center,cam.p),depth=dot(d,f),rad=item.radius;
     if(depth<-rad||depth>1540+rad||abs(dot(d,r))>depth*sx+rad*sqrt(1+sx*sx)||abs(dot(d,u))>depth*sy+rad*sqrt(1+sy*sy))continue;
     if(pass===2&&depth-rad>370)continue;
-    gl.drawElements(gl.TRIANGLES,item.count,gl.UNSIGNED_INT,item.start*4)
+    // Adjacent visible runs remain a single draw in the original order.
+    let start=-1,end=0;
+    for(const span of item.spans){
+       if(!inView(clip,span))continue;
+       if(start<0||span.start!==end){
+          if(start>=0)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_INT,start*4);
+          start=span.start
+       }
+       end=span.end
+    }
+    if(start>=0)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_INT,start*4)
  }
 }
 
@@ -35031,379 +35623,6 @@ function updateGearbox(p,dt){
  rpm=ease(rpm,.13+.84*band,16,dt)
 }
 
-// Race radio. Only the active song and the outgoing fade occupy media players.
-const radio=(()=>{
- const songs=typeof SONGS!=='undefined'?SONGS:[];
- const stations=[...new Set(songs.map(song=>song.station))];
- const read=(k,f)=>{try{return localStorage.getItem('coastRush.radio.'+k)??f}catch{return f}};
- const store=(k,v)=>{try{localStorage.setItem('coastRush.radio.'+k,String(v))}catch{}};
- const percent=(k,f)=>Math.max(0,Math.min(100,parseInt(read(k,f),10)||0));
- const music=()=>level/100, ui=k=>document.getElementById('fm'+k);
- const panel=document.getElementById('radioPanel'),openButton=document.getElementById('radioOpen'),toast=document.getElementById('songToast');
- const activeRace=()=>phase==='count'||phase==='race';
- const fmtTime=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');
- let effects=percent('effects',100),level=percent('music',60),muted=false;
- let station=read('station',''),index=Number(read('song',0)),queue=[];
- let source=null,tail=null,sfx,phase='menu',toastTimer,error='',active=false,lastAnnouncement=-1;
- let enabled=read('enabled','true')!=='false',hidden=document.hidden;
- let booted=false,blocked=false,lastReport='';
- const wantsMusic=()=>active&&enabled&&!muted&&level>0&&!hidden;
- function report(playing){
-   if(!booted)return;
-   const state=!songs.length?'unavailable':!wantsMusic()?'off':blocked?'blocked':error?'unavailable':playing?'playing':'starting';
-   const id=state+'-'+index;
-   if(lastReport===id)return;
-   lastReport=id;
-   const {station='',title='',genre=''}=songs[index]||{};
-   document.dispatchEvent(new CustomEvent('cr-radio',{detail:{state,index,station,title,genre,enabled,level,muted,hidden}}))
- }
- const labels=['--high','--low','--star'];
- const colors=[['#1742a9','#1fbfbf','#ffdb82'],['#512899','#fe6e79','#ffbc53'],['#144b78','#fc9d66','#fcda80'],['#14366b','#6054dd','#ef7eae'],['#222369','#02c6bc','#ffed8a']];
- // Cycle through the stations in turn for the all-stations mix.
- const byStation=stations.map(name=>songs.map((s,i)=>s.station===name?i:-1).filter(i=>i>=0));
- function makeQueue(){
-   let i=stations.indexOf(station);
-   if(i<0)station='';
-   queue=i>=0?byStation[i]:songs.flatMap((_,row)=>byStation.map(group=>group[row]).filter(i=>i!=null));
-   if(!queue.includes(index))index=queue[0]??0
- }
- function annotate(el,text,key){
-   el.setAttribute('aria-label',text);
-   el.title=text+' ('+key+')'
- }
- function announce(message){
-   if(!songs.length||panel.open||hidden)return;
-   let song=songs[index];
-   document.getElementById('songTag').textContent=message||song.station;
-   document.getElementById('songName').textContent=song.title;
-   clearTimeout(toastTimer);toast.hidden=false;
-   for(const animation of toast.getAnimations?.()||[]){animation.cancel();animation.play()}
-   toastTimer=setTimeout(()=>toast.hidden=true,3900)
- }
- function fillSlider(range,value){
-   range.value=String(value);
-   range.style.setProperty('--fill',((value/+range.max)*100||0)+'%')
- }
- function updateTime(){
-   if(!panel.open)return;
-   let track=source?.index===index?source.audio:null;
-   let t=track?.currentTime||0,end=Number.isFinite(track?.duration)?track.duration:0;
-   ui('Length').textContent=end?fmtTime(end):'–:––';ui('Elapsed').textContent=fmtTime(t);
-   let seek=ui('Seek');seek.disabled=!end;seek.max=end||1;
-   fillSlider(seek,t);seek.setAttribute('aria-valuetext',fmtTime(t))
- }
- function list(){
-   const stationName=station||'All stations mix';
-   ui('Station').value=station;ui('StationName').textContent=stationName;
-   ui('Total').textContent=queue.length+(queue.length===1?' track':' tracks');
-   const container=ui('List');container.replaceChildren();
-   for(const i of queue){
-     const song=songs[i],row=document.createElement('button');
-     row.className='fm-song';
-     row.innerHTML='<i aria-hidden="true"></i><div><b></b><span></span></div>';
-     row.querySelector('b').textContent=song.title;
-     row.querySelector('span').textContent=station?song.genre:song.station+' · '+song.genre;
-     row.title=song.title+' · '+song.genre;
-     row.onclick=()=>choose(i,true);
-     container.append(row)
-   }
- }
- function highlight(scroll=false){
-   const playing=!!(wantsMusic()&&!error&&source?.playing&&!source.audio.paused);
-   report(playing);
-   const container=ui('List');
-   [...container.children].forEach((node,n)=>{
-     let selected=queue[n]===index;
-     let icon=node.firstElementChild,bars=playing&&selected;
-     node.setAttribute('aria-current',String(selected));
-     if(icon.classList.contains('fm-bars')!==bars||!icon.hasChildNodes()){
-       icon.classList.toggle('fm-bars',bars);
-       icon.innerHTML=bars?'<u></u><u></u><u></u><u></u>':String(n+1).padStart(2,'0')
-     }
-     if(selected&&scroll&&panel.open){
-       let y=node.getBoundingClientRect().top-container.getBoundingClientRect().top;
-       if(y<0||y+node.offsetHeight>container.clientHeight)container.scrollTop+=y-(container.clientHeight-node.offsetHeight)*.5
-     }
-   });
-   openButton.classList.toggle('fm-live',playing);
-   let play=ui('Play'),on=active&&enabled&&!blocked&&!error;
-   annotate(play,on?'Pause music':'Play music','K');
-   play.classList.toggle('fm-active',on);
-   let mute=ui('Mute'),text=muted?'Unmute':'Mute all';
-   mute.classList.toggle('fm-active',muted);mute.lastElementChild.textContent=text;
-   annotate(mute,text,'M');
-   ui('State').textContent=error||(muted?'Sound muted':!level?'Music off':!songs.length?'Radio offline':!enabled?'Paused':blocked?'Press play to listen':!active?'Up next':playing?'Now playing':'Loading')
- }
- function selection(scroll=true){
-   let song=songs[index];
-   ui('Title').textContent=song?.title||'Race radio';
-   ui('Title').title=song?.title||'';
-   ui('Credit').textContent=song?song.station+' · '+song.genre:'No songs available';
-   let disc=stations.indexOf(song?.station);
-   let palette=colors[Math.max(0,disc)%colors.length];
-   labels.forEach((k,n)=>ui('Sleeve').style.setProperty(k,palette[n]));
-   let views=['Shore','City','Mesa','Alpine','Pass'];
-   views.forEach((name,n)=>ui(name).style.display=n===disc%views.length?'':'none');
-   ui('Disc').setAttribute('cx',118+(index%3)*11);
-   ui('Number').textContent=String(queue.indexOf(index)+1).padStart(2,'0');
-   updateTime();highlight(scroll)
- }
- // The title screen uses the native media element before the first
- // gesture. Route that same playhead through the game's mixer once
- // its context is running. Never open a second audio context.
- function route(entry){
-   const ctx=sfx.ctx;
-   if(entry.gain||!ctx?.createMediaElementSource)return;
-   if(ctx.state==='suspended'){
-     if(!entry.ready){
-       entry.ready=()=>{
-         if(ctx.state!=='running')return;
-         ctx.removeEventListener('statechange',entry.ready);entry.ready=null;
-         if(source===entry)route(entry)
-       };
-       ctx.addEventListener('statechange',entry.ready)
-     }
-     return
-   }
-   if(ctx.state!=='running')return;
-   const audio=entry.audio;
-   try{
-     const gain=ctx.createGain();
-     gain.gain.value=audio.volume;
-     const media=ctx.createMediaElementSource(audio);
-     media.connect(gain);gain.connect(sfx.bus||ctx.destination);
-     entry.gain=gain;entry.media=media;
-     clearInterval(entry.ramp);
-     audio.volume=1;
-     fade(entry,wantsMusic()?targetLevel():0,.09)
-   }catch{}
- }
- function createPlayer(i){
-   const audio=new Audio();
-   const entry={audio,index:i,job:0,gain:null,playing:false};
-   audio.preload='none';
-   audio.volume=targetLevel();
-   audio.onplaying=()=>{
-     if(entry!==source||audio.paused||!wantsMusic())return;
-     entry.playing=true;blocked=false;error='';highlight();
-     if(index!==lastAnnouncement){lastAnnouncement=index;if(phase!=='menu'||sfx.ctx)announce()}
-   };
-   audio.onended=()=>{if(entry===source&&active&&enabled)skip(1,true)};
-   audio.onloadedmetadata=audio.ontimeupdate=()=>{if(entry===source)updateTime()};
-   audio.onerror=()=>{if(entry===source)failed(entry,'Track unavailable')};
-   audio.src=songs[i].src;
-   return entry
- }
- function fade(entry,target,time=.18){
-   if(!entry)return;
-   if(entry.gain){
-     const now=sfx.ctx.currentTime,g=entry.gain.gain;
-     g.cancelScheduledValues(now);
-     g.setValueAtTime(g.value,now);
-     g.linearRampToValueAtTime(target,now+time)
-   }else{
-     clearInterval(entry.ramp);
-     let start=performance.now(),from=entry.audio.volume;
-     entry.ramp=setInterval(()=>{
-       let k=Math.min(1,(performance.now()-start)/(1000*time));
-       entry.audio.volume=Math.max(0,Math.min(1,from+k*(target-from)));
-       if(k>=1)clearInterval(entry.ramp)
-     },20)
-   }
- }
- function dispose(entry){
-   if(!entry)return;
-   clearInterval(entry.ramp);clearTimeout(entry.timer);
-   if(entry.ready)sfx.ctx?.removeEventListener('statechange',entry.ready);
-   entry.job++;entry.audio.pause();
-   entry.audio.onended=entry.audio.onplaying=entry.audio.onloadedmetadata=entry.audio.ontimeupdate=entry.audio.onerror=null;
-   entry.audio.removeAttribute('src');entry.audio.load();
-   entry.media?.disconnect();entry.gain?.disconnect();
-   if(entry===tail)tail=null
- }
- function retire(){
-   dispose(tail);
-   let entry=source;source=null;
-   if(!entry)return;
-   if(entry.audio.paused||hidden||muted||!level){dispose(entry);return}
-   tail=entry;
-   fade(entry,0,.15);
-   entry.timer=setTimeout(()=>dispose(entry),175)
- }
- function failed(entry,reason){
-   if(entry!==source)return;
-   blocked=false;error=reason;
-   source=null;dispose(entry);highlight();announce(reason)
- }
- const targetLevel=()=>music()*(phase==='pause'?.39:1)*.86;
- function sync(){
-   if(!songs.length){highlight();return}
-   if(!wantsMusic()||error){
-     // Enabling sound or raising a zero slider is itself a gesture.
-     if(muted||!level||!enabled)blocked=false;
-     dispose(tail);
-     if(source){
-       source.job++;source.playing=false;source.audio.pause();
-       fade(source,0,.014)
-     }
-     highlight();return
-   }
-   if(blocked){highlight();return}
-   if(!source)source=createPlayer(index);
-   const entry=source;
-   route(entry);
-   if(entry.audio.paused){
-     entry.playing=false;
-     // Ask for audible playback at the saved level, including on resume.
-     if(!entry.gain){clearInterval(entry.ramp);entry.audio.volume=targetLevel()}
-     let job=++entry.job;
-     const deny=e=>{
-       if(entry!==source||entry.job!==job||e?.name==='AbortError')return;
-       if(e?.name==='NotAllowedError'){
-         // Retain the selection and paused media. A policy block doesn't
-         // change the user's saved preference or consume another track.
-         blocked=true;entry.playing=false;highlight()
-       }else failed(entry,'Track unavailable')
-     };
-     try{entry.audio.play()?.catch(deny)}catch(e){deny(e)}
-   }
-   fade(entry,targetLevel(),.22);
-   highlight()
- }
- function choose(i,restart=false,automatic=false){
-   if(!songs.length)return;
-   if(!automatic)sfx.start();
-   blocked=false;error='';enabled=active=true;store('enabled',true);
-   if(i!==index||restart||source&&source.index!==i){
-     lastAnnouncement=-1;
-     if(source&&source.index===i){source.audio.currentTime=0}
-     else retire();
-     index=i;store('song',index)
-   }
-   selection();sync();
-   if(!automatic&&(muted||!level))announce(muted?'Sound muted':'Music off')
- }
- function skip(delta,automatic=false){
-   const n=queue.length;
-   if(n)choose(queue[(queue.indexOf(index)+n+delta)%n],true,automatic)
- }
- function playPause(){
-   if(!songs.length)return;
-   if(active&&enabled&&!error&&!blocked){
-      enabled=false;store('enabled',false);
-      lastAnnouncement=-1;sync();announce('Music paused')
-   }else choose(index)
- }
- function modeChanged(next){
-   phase=next;
-   if(panel.open)close();
-   sync()
- }
- function open(){
-   if(activeRace())togglePause();
-   ui('Resume').hidden=phase!=='pause';
-   toast.hidden=true;
-   openButton.setAttribute('aria-expanded','true');
-   panel.showModal();
-   ui('Close').focus({preventScroll:true});
-   selection()
- }
- function close(){
-   panel.close();
-   openButton.setAttribute('aria-expanded','false');
-   openButton.blur()
- }
- function key(e,down){
-   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return false;
-   let k=e.code;
-   if(panel.open){
-     if(!down)return true;
-     if(k==='KeyP'&&phase==='pause'){e.preventDefault();if(!e.repeat){close();togglePause()}return true}
-     if(k==='Escape'){e.preventDefault();close();return true}
-     if(k==='KeyM'||k==='KeyF')return false
-   }
-   if(!['KeyV','KeyB','KeyN','KeyK'].includes(k))return panel.open;
-   e.preventDefault();
-   if(down&&!e.repeat){
-     if(k==='KeyV')panel.open?close():open();
-     else if(k==='KeyK')playPause();
-     else skip(k==='KeyB'?-1:1)
-   }
-   return true
- }
- function setMuted(flag){
-   muted=!!flag;
-   sync()
- }
- function start(){
-   if(!enabled||!songs.length)return;
-   active=true;blocked=false;error='';sync()
- }
- function boot(){
-   if(booted)return;
-   booted=true;active=true;
-   // The loader, physical keys and touch pedals can all be the first
-   // trusted interaction. Never consume it or invert a radio control.
-   const unlock=e=>{
-     if(!blocked||!e.isTrusted||!wantsMusic()||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
-     if(e.type==='keydown'&&['KeyK','KeyB','KeyN','KeyM'].includes(e.code))return;
-     if(e.target?.closest?.('[data-radio-toggle],#fmPlay,#fmMute,#volume,#fmPrev,#fmNext,.fm-song'))return;
-     if(e.type==='pointerdown'&&e.pointerType!=='mouse')return;
-     blocked=false;sync()
-   };
-   for(const type of ['keydown','pointerdown','pointerup','touchend','click'])
-     document.addEventListener(type,unlock,{capture:true,passive:true});
-   sync()
- }
- function init(sound){
-   sfx=sound;
-   makeQueue();
-   for(const name of ['',...stations])ui('Station').add(new Option(name||'All stations mix',name));
-   list();selection();
-   ui('Station').onchange=e=>{
-     station=e.target.value;makeQueue();store('station',station);
-     list();
-     const choice=station?queue[0]:index;
-     choose(choice);store('song',choice);
-   };
-   ui('Music').oninput=e=>{
-     level=+e.target.value;store('music',level);
-     fillSlider(e.target,level);ui('MusicLevel').textContent=level+'%';
-     sync()
-   };
-   ui('Effects').oninput=e=>{
-     effects=+e.target.value;store('effects',effects);
-     fillSlider(e.target,effects);ui('EffectsLevel').textContent=effects+'%';
-     sfx.setEffectsVolume?.(effects/100)
-   };
-   for(const [k,v] of [['Music',level],['Effects',effects]]){
-     fillSlider(ui(k),v);ui(k+'Level').textContent=v+'%'
-   }
-   sfx.setEffectsVolume?.(effects/100);
-   ui('Seek').oninput=e=>{
-     if(source&&Number.isFinite(source.audio.duration)){
-       source.audio.currentTime=+e.target.value;updateTime()
-     }
-   };
-   ui('Play').onclick=playPause;
-   ui('Next').onclick=()=>skip(1);ui('Prev').onclick=()=>skip(-1);
-   ui('Mute').onclick=()=>document.getElementById('volume').click();
-   ui('Resume').onclick=()=>{close();if(phase==='pause')togglePause()};
-   ui('Close').onclick=close;
-   panel.oncancel=e=>{e.preventDefault();close()};
-   panel.onclick=e=>{
-     if(e.target!==panel)return;
-     let r=panel.getBoundingClientRect();
-     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()
-   };
-   openButton.onclick=open;
-   if(!songs.length)for(const id of ['Station','Play','Prev','Next','Music'])ui(id).disabled=true;
-   document.addEventListener('visibilitychange',()=>{hidden=document.hidden;sync()});
-   window.addEventListener('pagehide',()=>{hidden=true;sync()});
-   window.addEventListener('pageshow',()=>{hidden=document.hidden;sync()})
- }
- return {init,boot,start,key,setMuted,modeChanged,playPause}
-})();
 
 // An orbit camera around the actual paused race. It reads the same suspension,
 // skid ribbons, lighting and tyre angles as the last driving frame.
@@ -35738,9 +35957,7 @@ function setVolume(mute){
  sound.setMuted(mute);radio.setMuted(mute);$('volume').classList.toggle('off',mute);
  let text=mute?'Enable sound':'Mute sound';$('volume').ariaLabel=text;$('volume').title=text+' (M)'
 }
-radio.init(sound);
-setVolume(getVal('muted')==='true');
-radio.boot();
+setVolume(radio.attach(sound));
 function toggleSound(){sound.start();setVolume(!sound.muted);save('muted',sound.muted);sound.cue('click')}
 let doc=document.documentElement;
 if(document.fullscreenEnabled===false||!doc.requestFullscreen&&!doc.webkitRequestFullscreen)$('full').hidden=true;
@@ -36165,27 +36382,45 @@ canvas.addEventListener('webglcontextrestored',()=>location.reload());
 // Percentages weight completed work. No timer advances the meter and
 // fast machines can skip straight past intermediate progress updates.
 async function buildGrid(){
- await crLoad.step(5,'Preparing road surfaces');
  const jobs=garageJobs();
- try{
+ // Each worker holds one car. Drain its transfer while the course
+ // generator yields, without accumulating a second copy of the fleet.
+ let scenery=5,garage=0,stage='Preparing road surfaces';
+ function landscape(n,title){
+    scenery=n;stage=title;
+    return crLoad.step(scenery+garage,stage)
+ }
+ async function prepareTrack(){
     makeStone();
-    await crLoad.step(9,'Building scenery');
+    await landscape(9,'Building scenery');
     canopyAtlas();
-    await crLoad.step(14,'Preparing buildings');
+    await landscape(14,'Preparing buildings');
     makeVillaAtlas();
     const track=TRACKS[settings.track].name;
-    await crLoad.step(19,track);
+    await landscape(19,track);
     let tick=performance.now();
     const batches=buildCourseSteps();
     for(;;){
        const part=batches.next();
        if(part.done){course=part.value;break}
-       if(performance.now()-tick<28)continue;
-       await crLoad.step(19+24*part.value,track);
+       if(performance.now()-tick<24)continue;
+       await landscape(19+24*part.value,track);
        tick=performance.now()
     }
-    await crLoad.step(43,'Building garage');
-    models=await makeModels((fraction,i)=>crLoad.step(43+51*fraction,GARAGE[i].name),jobs)
+    await landscape(43,'Building garage')
+ }
+ async function prepareGarage(){
+    models=await makeModels((fraction,i)=>{
+       garage=51*fraction;
+       return crLoad.step(scenery+garage,scenery<43?stage:GARAGE[i].name)
+    },jobs)
+ }
+ try{
+    await landscape(5,stage);
+    const programs=startPrograms();
+    if(jobs)await Promise.all([prepareTrack(),prepareGarage()]);
+    else{await prepareTrack();await prepareGarage()}
+    await finishPrograms(programs)
  }finally{jobs?.close()}
  installSetup();installPhoto();reset();
  await crLoad.step(96,'Setting up the grid');
