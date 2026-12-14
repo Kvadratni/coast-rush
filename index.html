@@ -2187,6 +2187,38 @@ function driverElements(car,panes,eye,guards,variant){
     out[write++]=ix[i];out[write++]=ix[i+1];out[write++]=ix[i+2]
  }
  view.skin={start,count:write-start};
+ // The cloth, trim and instruments have no translucent pixels. Give
+ // them a single run for a cheaper opaque material program. Reuse
+ // the temporary index buffer as scratch now that the regular and
+ // reflected streams have all been copied. Preserve the order of
+ // each material group, including the parts behind the driver.
+ function upholstered(i){
+    const k=i*12,m=v[k+9],tag=v[k+10];
+    return tag<=-79.5&&tag>=-91.5&&(m===0||m===93||m>=95&&m<=99||m>=142&&m<=158)
+ }
+ function partition(first,last,at){
+    let a=at,b=0;
+    for(let i=first;i<last;i+=3){
+       const x=out[i],y=out[i+1],z=out[i+2];
+       if(upholstered(x)){
+          out[a++]=x;out[a++]=y;out[a++]=z
+       }else{
+          ix[b++]=x;ix[b++]=y;ix[b++]=z
+       }
+    }
+    out.set(ix.subarray(0,b),a);
+    return {lining:{start:at,count:a-at},other:{start:a,count:b}}
+ }
+ // The forward view already has its own span. When looking to
+ // either side reuse the main index stream before and after the
+ // interior assembly, copying just the interleaved section.
+ view.facing=partition(view.start,view.start+view.count,view.start);
+ let first=0,last=split;
+ while(first<last&&!upholstered(out[first]))first+=3;
+ while(last>first&&!upholstered(out[last-3]))last-=3;
+ view.turn=partition(first,last,write);
+ view.turn.other.outer=[first,last,split-last];
+ write+=last-first;
  if(write>out.length)throw Error('Car ranges overflow');
  car.index=out.subarray(0,write);
  return view
@@ -7648,6 +7680,11 @@ function copyTailOptics(cam){
 // render-target or texture uploads. Use the same redline and idle as the
 // engine mix even if the player has sound turned off.
 function setGauges(p){
+ const emitters=driverRigs[player.type].instruments;
+ gl.uniform4fv(p.clusterLight,emitters.cluster);
+ gl.uniform3fv(p.guideTone,emitters.tone);
+ gl.uniform4fv(p.guideSpan,emitters.cove);
+ gl.uniform4fv(p.stackLight,emitters.stack);
  const preview=mode==='setup'&&!setupFromPause;
  const profile=sound.profiles[preview?settings.car:player.type];
  const grid=(mode==='count'||mode==='pause'&&prior==='count')&&machinery.grid;
@@ -7669,7 +7706,28 @@ const gaugeShader=(()=>{
  };
  const legend=s=>'ivec4('+s.padEnd(4).split('').map(c=>parseInt(font[c],16)).join(',')+')';
  return `
-uniform vec4 meterState,meterData;
+uniform vec4 meterState,meterData,clusterLight,stackLight,guideSpan;
+uniform vec3 guideTone;
+// Approximate an emissive rectangle by the visible solid angle of
+// two horizontal patches. Only the illuminated side of the panel
+// sheds light. Keep the lobes broad on cloth, sharp on turned metal.
+vec2 screenGlow(vec3 d,vec3 n,vec3 r,vec3 axis,float w,float polish,float cloth){
+   float z=dot(d,axis);
+   vec3 t=vec3(axis.z,0.,-axis.x);
+   float x=dot(d,t);
+   vec3 a=d-t*clamp(x,-w,w)*.915;
+   float d2=.00013+dot(a,a);
+   vec3 dir=a*inversesqrt(d2);
+   float cosL=max(.0,dot(dir,n));
+   float spread=w*.51;
+   float lobe=1.+33.*max(.0,1.-dot(r,dir));
+   float light=.025/(.025+d2+.132*spread*abs(x));
+   float back=smoothstep(-.022,.033,z);
+   float fall=1.-smoothstep(.146,.68,d2);
+   float visibility=back*fall*light*(.28+.72*clamp(z*inversesqrt(d2),0.,1.));
+   float gloss=(.124+polish*1.87)/(lobe*lobe);
+   return vec2(visibility*(.014+.065*cloth+(.308-.118*cloth)*cosL),visibility*gloss);
+}
 float gInk(float d,float aa){return 1.-smoothstep(-aa,aa,d);}
 float gBox(vec2 p,vec2 size){vec2 q=abs(p)-size;return max(q.x,q.y);}
 // Wide bevelled luminous segments. Only the nearest horizontal and
@@ -7830,6 +7888,33 @@ vec3 gAux(vec2 p,float aa,float value,bool turbo,vec3 ink,vec3 bg){
  face+=ink*.263*gInk(abs(r-.973)-.011,aa);
  return face;
 }
+#ifdef UPHOLSTERY
+uniform highp sampler2D dialFilm;
+vec3 dialCoat(int kind,vec3 pos,vec3 normal,vec3 ray,vec3 ink,vec2 face){
+   bool stack=kind==98;
+   vec3 center=stack?stackLight.xyz:clusterLight.xyz;
+   vec3 right=normalize(vec3(1.,0.,stack?-.0872:0.));
+   vec3 toward=normalize(vec3(stack?-.0872:0.,.427,-1.));
+   vec3 up=cross(right,toward);
+   vec3 h=pos-center;
+   vec2 size=stack?vec2(.155,.094):vec2(.211,.116);
+   // A lightly crowned cover rolls the reflected edge over the bezel.
+   vec2 point=vec2(dot(h,right),dot(h,up));
+   vec2 coord=.5+.5*(point+.0026*face+.00084*face*face*face)/size;
+   coord.x=.5*coord.x+(stack?.5:0.);
+   vec4 image=textureLod(dialFilm,coord,stack?.91:.482);
+   vec3 d=reflect(ray,normal);
+   vec3 outside=textureLod(envMap,d,2.18).rgb;
+   float ndv=abs(dot(ray,normal));
+   float glancing=1.-min(1.,ndv);
+   float fresnel=.254+.422*glancing*glancing;
+   vec3 layer=image.rgb+outside*(1.-image.a)*.678;
+   float edge=1.-smoothstep(.78,1.03,max(abs(face.x),abs(face.y)));
+   vec3 glare=vec3(.814,.926,1.)*fresnel*layer/(1.+layer*.869);
+   float bright=smoothstep(.071,.633,max(max(ink.r,ink.g),ink.b));
+   return ink*(.988+.012*edge)+glare*(1.-.781*bright);
+}
+#endif
 vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
  vec2 p=a.xy;
  float aa=clamp(.53*max(length(dFdx(p)),length(dFdy(p))),.001,.252);
@@ -7913,9 +7998,15 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
  // Anti-glare coating. The upper edge catches the open side of the
  // canopy at an oblique angle, while the visor shades the lower zone.
  vec3 reflected=reflect(ray,n)*vehicleAxes;
+ #ifdef UPHOLSTERY
+ float band=a.y-.325*a.x-.214*a.x*a.x+.797*reflected.x;
+ float glare=.012*smoothstep(.312,.427,band)*(1.-smoothstep(.446,1.12,band));
+ glare+=.013*smoothstep(-.74,.95,a.y)+.026*pow(max(0.,1.-abs(dot(ray,n))),2.);
+ #else
  float band=a.y-.325*a.x-.214*a.x*a.x+.797*reflected.x;
  float glare=.087*smoothstep(.312,.427,band)*(1.-smoothstep(.446,1.12,band));
  glare+=.041*smoothstep(-.74,.95,a.y)+.069*pow(max(0.,1.-abs(dot(ray,n))),2.);
+ #endif
  float lip=tour||m==96||m==97?length(a.xy):max(abs(a.x),abs(a.y));
  return face*intensity*(1.-.181*smoothstep(.872,.999,lip))+
         vec3(.807,.888,1.)*glare*(1.-night)*(.68-.19*clouds);
@@ -8665,8 +8756,8 @@ void main(){
 // Separate the material sets at compile time. Landscape vertices do not
 // evaluate rig, wheel or crush transforms. Cabin optics and tyre shading
 // only occupy registers while a car is on the GPU.
-function surfaceProgram(vehicle){
- const branch=vehicle?'#define CAR\n':'';
+function surfaceProgram(vehicle,trim=false){
+ const branch=(vehicle?'#define CAR\n':'')+(trim?'#define UPHOLSTERY\n':'');
  return program(branch+commonVS+(vehicle?'':harborVS())+`
 uniform vec3 eye;
 uniform mat3 view;
@@ -10186,19 +10277,23 @@ vec3 roadContact(float dist,float daylight,float wet){
 }
 #endif
 void main(){
+#ifndef UPHOLSTERY
  if(passID==3&&world.y<.04)discard;
  #ifndef CAR
  // Clip submerged skirts where the procedural lake meets the bank.
  if(region!=3.&&world.y<0.)discard;
  #endif
  if(passID==1&&(dot(plane.xyz,world)+plane.w<-.055||code==1||code==29||code==30))discard;
+#endif
  vec3 delta=world-eye, ray=normalize(delta), n=normalize(normal);
  if(code!=1&&dot(ray,n)>0.)n=-n;
  #ifdef CAR
+#ifndef UPHOLSTERY
  if(eyeView&&body>.5&&code==45&&uv.x<2.5){
     outc=fromInside(ray,n);
     return;
  }
+ #endif
  #endif
  float dist=length(delta);
  float alpha=1.;
@@ -10496,7 +10591,11 @@ void main(){
  // The car's separate sun map already excludes the clear panes. A
  // window lets direct sun reach the dash even if the underside of the
  // screen is sheltered from skylight. Only diffuse bounce uses cavity AO.
+ #ifdef UPHOLSTERY
+ const bool cabin=true;
+ #else
  bool cabin=automobile>.5&&uv.x<=-79.5&&uv.x>=-91.5;
+ #endif
  if(cabin){
     vec3 nn=n*model;
     float face=max(0.,dot(nn,vec3(-.291,.271,.917)));
@@ -10564,6 +10663,56 @@ void main(){
           emission+=lamps*hue*amount*angle*(.037+polish*specLobe(dot(reflectRay,l),9.));
        }
        lighting+=lamps*bounceLamp;
+    }
+    // Light from the instruments reaches the inner rim and gloves
+    // first. The separate timing screen lights the passenger side
+    // of the transmission tunnel and the shifter on a manual car.
+    if(eyeView&&body>.5&&lamps>.035&&!(code>=95&&code<=99)){
+       int style=int(clusterLight.w+.5);
+       bool warm=style==4||style==6;
+       float metal=code==47||code==6||code==150?1.:code==151||code==48?.48:.093;
+       float cloth=code==147||code==148||code==149||uv.x< -82.5&&uv.x> -87.5?1.:0.;
+       vec3 shaft=vec3(.0,-.3927,.9197);
+       vec3 reflected=reflectRay*model;
+       vec2 key=screenGlow(clusterLight.xyz-here,nn,reflected,shaft,.114,metal,cloth);
+       vec2 side=screenGlow(stackLight.xyz-here,nn,reflected,vec3(.08,-.393,.916),.09,metal,cloth);
+       float rev=meterState.z/max(1000.,meterState.w);
+       vec3 digits=warm?vec3(1.34,.651,.203):vec3(.553,.879,1.18);
+       if(!warm){
+          vec3 signal=vec3(.042,.706,.237)*smoothstep(.46,.72,rev);
+          signal+=vec3(.792,.316,.024)*smoothstep(.724,.856,rev);
+          signal+=vec3(1.46,.012,.0)*smoothstep(.869,.974,rev);
+          digits+=signal;
+       }
+       vec3 screen=style==6?digits:vec3(.394,.881,1.18)+vec3(.0,.342,.025)*meterData.y+vec3(1.19,.076,.019)*meterData.z;
+       vec3 main=digits*(.911+.096*rev);
+       vec3 aux=screen*stackLight.w;
+       float strength=lamps*(.689+.311*ao);
+       vec3 spill=(key.x*main+side.x*aux)*strength;
+       lighting+=spill*2.56;
+       emission+=spill*(.151+.412*cloth+.097*metal)+(key.y*main+side.y*aux)*strength;
+       // Light scattered within the recess reaches the edge of
+       // the glass and the two raised bezels at its sides.
+       vec3 d=here-clusterLight.xyz,h=here-stackLight.xyz;
+       vec3 dash=vec3(d.x,d.y*.92+d.z*.392,d.z*.92-d.y*.392);
+       vec3 pod=vec3(h.x,h.y*.92+h.z*.392,h.z*.92-h.y*.392);
+       float clusterRim=length(vec3(max(.0,abs(dash.x)-.107),max(.0,abs(dash.y)-.039),dash.z));
+       float podRim=length(vec3(max(.0,abs(pod.x)-.081),max(.0,abs(pod.y)-.038),pod.z));
+       float glowA=1.-smoothstep(.012,.097,clusterRim),glowB=1.-smoothstep(.019,.115,podRim);
+       vec3 bounce=(main*(glowA*glowA)+aux*(glowB*glowB))*strength;
+       emission+=bounce*(.023+.024*metal);
+       lighting+=bounce*.191;
+       if(abs(here.x)>.507&&guideSpan.w>0.){
+          float t=clamp((here.z-guideSpan.y)*guideSpan.z,0.,1.);
+          float wave=.014*sin(3.14159265*t)+.027*t*t;
+          float y=here.y-guideSpan.x-.45*wave;
+          float x=abs(here.x)-.702;
+          float transmission=lamps*lamps*guideSpan.w;
+          vec3 glow=transmission*guideTone/(1.+1763.*y*y+721.*x*x);
+          glow*=smoothstep(.05,.187,t)*(1.-smoothstep(.87,1.,t));
+          emission+=glow*(.054+.095*metal);
+          lighting+=glow*.45;
+       }
     }
     if(code>=142&&code<=146){
        // Keep grain, perforations and weave in the car's local frame.
@@ -10696,6 +10845,40 @@ void main(){
           emission+=skyFill*(.017+.022*window+.03*arc+.021*rim);
        }
     }
+    if(code==155){
+       // Translucent white ink and coloured filters over the rockers.
+       float v=abs(dot(ray,n));
+       emission+=albedo*(.323+.929*lamps)*(.61+.39*v);
+       lighting*=.619;
+    }
+    if(code==156){
+       // A narrow light guide below the window switch line.
+       float tip=.814+.186*abs(dot(ray,n));
+       emission+=guideTone*(.021+.819*lamps*lamps)*tip;
+       lighting*=.66;
+    }
+    if(code==157){
+       // A line of individual stitches runs around the upper dash.
+       float phase=here.x*174.;
+       float sharp=1.-smoothstep(.21,.863,fwidth(phase));
+       float u=abs(fract(phase)-.5);
+       float thread=mix(.64,1.-smoothstep(.286,.39,u),sharp);
+       c*=.184+.86*thread;
+       emission+=thread*skyFill*(.024+.068*sharp*(.5+.5*cos(phase*6.283)));
+    }
+    if(code==158){
+       // Grained vinyl with a rolled edge. Lift the fibres in the
+       // direction of the window, away from the dark instrument well.
+       vec3 pos=(world-loc)*model;
+       vec2 grain=vec2(pos.x+.232*pos.z,pos.z-pos.y*.86);
+       vec2 skin=texture(noiseTex,grain*1.644).gr-.5;
+       float pore=texture(noiseTex,grain*3.46+skin*.0063).r-.5;
+       float nap=skin.x*.116+skin.y*.153+pore*.143;
+       float broad=specLobe(sunImage,13.);
+       vec3 sheen=skyFill*(.005+.018*rim*rim)*(.994+nap);
+       c*=.969+nap;
+       emission+=sheen+direct*(.042+.075*rim)*broad*diffuse*(1.+nap*2.);
+    }
     if(code==153){
        emission+=albedo*(.432+.467*lamps);
        lighting*=.716;
@@ -10762,6 +10945,13 @@ void main(){
  }
 
 #endif
+#ifdef UPHOLSTERY
+ // Opaque finishes inside the vehicle are well within the six metre
+ // clear region of the aerial perspective model.
+ vec3 finish=code>=95&&code<=99?instrumentLight(code,albedo,n,ray):c*lighting;
+ if(code>=95&&code<=98)finish=dialCoat(code,here,n,ray,finish,albedo.xy);
+ outc=vec4(finish+emission,-8.*gl_FragCoord.w);
+#else
  float head=0.;
  if(lowBeam>.03&&rel.z>1.9&&rel.z<86.&&body<.5&&abs(rel.x)<rel.z+.83){
     float penumbra=passID==0&&rel.z<32.?.93:0.;
@@ -12200,9 +12390,10 @@ void main(){
  if(passID==0)alpha=8.*gl_FragCoord.w;
 #endif
  outc=vec4(c,alpha);
+#endif
 }`)
 }
-const solid=surfaceProgram(false),coach=surfaceProgram(true);
+const solid=surfaceProgram(false),coach=surfaceProgram(true),trimShader=surfaceProgram(true,true);
 const textures=[];
 function texture(unit,img,clampY=false,nearest=false){
  if(textures[unit])gl.deleteTexture(textures[unit]);
@@ -12385,6 +12576,33 @@ vec3 rainGlass(vec2 uv,float frequency,float phase){
 }
 // Signed inverse distance in alpha lets the shutter distinguish the player's
 // car from scenery. Depth slopes from opposite directions cancel on flat planes.
+// Millimetres matter on the driver's side of the windscreen. The
+// main horizon taps are tens of centimetres apart, spanning an
+// entire switch or finger. Bring the closest pair within a few
+// millimetres and reject depth jumps across the steering rim.
+uniform bool insideCab;
+float nearbyHorizon(vec2 p,float z,float radius){
+   float a=-textureLod(scene,p,0.).a;
+   float h=z-8./max(.001,a);
+   float extent=.012+3.16*radius;
+   float valid=1.-smoothstep(extent*.52,extent,abs(h));
+   return valid*h*inversesqrt(h*h+radius*radius);
+}
+float trimShadow(vec2 p,float z,vec2 offset,float wide){
+   vec2 v=vec2(.982,.189);
+   float level=0.;
+   for(int i=0;i<8;i++){
+      float t=(float(i)+.374)/8.;
+      float dr=.0028+.052*t*t;
+      vec2 d=v*offset*dr;
+      vec2 avail=min(p,1.-p)-abs(d);
+      float mask=smoothstep(0.,.02,min(avail.x,avail.y));
+      float h=nearbyHorizon(p+d,z,dr)+nearbyHorizon(p-d,z,dr);
+      level+=mask*max(0.,h-.076);
+      v=mat2(.36237,.93204,-.93204,.36237)*v;
+   }
+   return 1.-min(.437,.053*level+.026*wide);
+}
 float horizonTap(vec2 p,float z,float worldStep){
  float a=abs(textureLod(scene,p,0.).a);
  float front=z-8./max(a,.0001);
@@ -12481,7 +12699,8 @@ void main(){
       occlusion=ambient(uv,z,sc*vec2(.044,.011),.046)+ambient(uv,z,sc*vec2(-.023,.068),.072);
       occlusion+=ambient(uv,z,sc*vec2(.12,.13),.177)+ambient(uv,z,sc*vec2(-.203,.092),.223);
     }
-    col*=1.-min(.288,occlusion*.070)*(1.-smoothstep(19.,36.,z));
+    if(insideCab&&base.a< -4.15)col*=trimShadow(uv,z,sc,occlusion);
+    else col*=1.-min(.288,occlusion*.070)*(1.-smoothstep(19.,36.,z));
  }
  vec3 halo=textureLod(scene,uv,3.).rgb;
  vec3 wide=textureLod(scene,uv,5.2).rgb;
@@ -12915,7 +13134,7 @@ function setup(p,cam,anchor){
  gl.uniform4f(p.breeze,...airFlow.dir,airFlow.speed,airFlow.clock);
  gl.uniform1i(p.foliage,8);gl.uniform1i(p.stucco,9);
  gl.uniform3fv(p.anchor,anchor);gl.uniformMatrix3fv(p.light,false,light);
- if(p===solid||p===coach){
+ if(p===solid||p===coach||p===trimShader){
    gl.uniform1i(p.shellField,6);
    const ports=CAR_FX[player.type].pipes;
    gl.uniform1f(p.outlet,(ports[0]+ports[ports.length-1])*.5);
@@ -12986,7 +13205,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  if(p===coach)gl.uniform1f(p.automobile,!pose.color?0:mode==='race'&&settings.blur&&player.v>12&&!pose.dents?2:1);
  if(p===coach&&pose.color){gl.uniform3fv(p.paint,pose.color);gl.uniform1f(p.brake,pose.brake||0)}
  }
- if(mesh.wiper&&!panes&&(pose===car||pose.localDetail)&&p===coach&&passID===0){
+ if(mesh.wiper&&!panes&&(pose===car||pose.localDetail)&&(p===coach||p===trimShader)&&passID===0){
     gl.uniform4fv(p.screenLine,mesh.wiper.line);gl.uniform3fv(p.screenEdge,mesh.wiper.edge)
  }
  if(mesh.wiper&&panes&&(pose===car||pose.localDetail)&&p===coach&&passID===0){
@@ -13007,8 +13226,13 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
       copyOptics(optics,true);
       offset+=mesh.projectors;count-=mesh.projectors
    }
-   gl.drawElements(gl.TRIANGLES,count,width,offset*mesh.stride)
-   if(mesh.wiper&&!panes&&p!==cabinDepth)drawWipers(mesh.wiper)
+   const edges=driverRange?.outer;
+   if(edges){
+      gl.drawElements(gl.TRIANGLES,edges[0],width,0);
+      gl.drawElements(gl.TRIANGLES,count,width,offset*mesh.stride);
+      gl.drawElements(gl.TRIANGLES,edges[2],width,edges[1]*mesh.stride)
+   }else gl.drawElements(gl.TRIANGLES,count,width,offset*mesh.stride);
+   if(mesh.wiper&&!panes&&p!==cabinDepth&&p!==trimShader)drawWipers(mesh.wiper)
  }else if(clip&&mesh.spans){
    // Shadow cones cover narrow strips, so bridge only two rejected
    // 256-triangle spans in that pass. Keep colour draws coarser.
@@ -13296,6 +13520,80 @@ function passingViews(cam,models,cars,center){
  gl.bindTexture(gl.TEXTURE_2D,passingImage.texture);
  gl.generateMipmap(gl.TEXTURE_2D)
 }
+// The two banks of instruments are inclined in different planes.
+// Reflect the real eye through each face. Project the moving driver
+// back onto that small rectangle with the glass as the near plane.
+const instrumentImages=(()=>{
+ const p=program(commonVS+`
+uniform mat3 panel;
+uniform vec3 center,seat;
+uniform vec2 span;
+out vec3 tint,axis,q;
+void main(){
+   vec3 here=wheel(pos,false);
+   vec3 a=(here-center)*panel;
+   vec3 v=(seat-center)*panel;
+   float z=a.z+v.z;
+   vec2 d=(v.z*a.xy+v.xy*a.z)/span;
+   gl_Position=vec4(d,z-2.*(v.z+.031),z);
+   tint=col;
+   axis=model*wheel(nor,true);
+   q=light*(model*here-vec3(0.,.8,0.))*vec3(58./6.35,58./6.35,2.8)+.5;
+}`,`
+in vec3 tint,axis,q;
+uniform highp sampler2DShadow shadow;
+uniform vec3 sun,beam,skyFill;
+out vec4 outc;
+void main(){
+   vec3 n=normalize(axis);
+   float a=abs(dot(sun,n));
+   vec3 st=vec3((q.x+2.)/3.,q.y*.5,q.z-.00024);
+   float lit=texture(shadow,st);
+   vec3 f=skyFill*(.32+.24*abs(n.y));
+   vec3 d=beam*lit;
+   outc=vec4(tint*(f+a*d*1.42)+d*.024+f*.055,1.);
+}`);
+ let film=null;
+ const clear=new Float32Array(4);
+ return (cam,shell)=>{
+    if(!film)film=target(640,160,20,true);
+    gl.activeTexture(gl.TEXTURE0+20);
+    gl.bindTexture(gl.TEXTURE_2D,null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,film.fb);
+    gl.clearBufferfv(gl.COLOR,0,clear);gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(p.id);gl.bindVertexArray(shell.vao);
+    const local=sub(cam.p,car.p);
+    const origin=[dot(car.r,local),dot(car.u,local),dot(car.f,local)];
+    gl.uniform3fv(p.seat,origin);
+    gl.uniformMatrix3fv(p.model,false,car.m);
+    gl.uniformMatrix3fv(p.light,false,light);
+    gl.uniform3fv(p.sun,sun);
+    gl.uniform3fv(p.beam,lighting.direct);
+    gl.uniform3fv(p.skyFill,lighting.fill);
+    gl.uniform1i(p.shadow,2);
+    gl.uniform1f(p.body,1.);
+    gl.uniformMatrix4fv(p['joints[0]'],false,car.joints);
+    const {cluster,stack}=driverRigs[car.type].instruments;
+    const span=shell.driverRange.turn.lining;
+    const format=shell.stride===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+    for(let j=0;j<2;j++){
+       if(j&&!stack[3])break;
+       const pos=j?stack:cluster;
+       const dir=sub(pos,origin),dist=dot(dir,[dot(cam.f,car.r),dot(cam.f,car.u),dot(cam.f,car.f)]);
+       if(dist<-.21)continue;
+       const r=norm([1,0,j?-.0872:0]);
+       const n=norm([j?-.0872:0,.427,-1]),u=cross(r,n);
+       gl.uniform3f(p.center,pos[0],pos[1],pos[2]);
+       gl.uniformMatrix3fv(p.panel,false,basis(r,u,n));
+       gl.uniform2f(p.span,j?.155:.211,j?.094:.116);
+       gl.viewport(320*j,0,320,160);
+       gl.drawElements(gl.TRIANGLES,span.count,format,span.start*shell.stride)
+    }
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.bindTexture(gl.TEXTURE_2D,film.texture);gl.generateMipmap(gl.TEXTURE_2D)
+ }
+})();
 function render(cam,cars,chunks,distant,models){
  passID=0;
  prepareRivals(cam,cars,models);
@@ -13468,7 +13766,18 @@ function render(cam,cars,chunks,distant,models){
            range=visible.driverRange.chase
         }
      }
-     if(obj===car&&mirrorOn)primeCabin(c,shell,range);
+     if(obj===car&&mirrorOn){
+        primeCabin(c,shell,range);
+        const parts=range?shell.driverRange.facing:shell.driverRange.turn,p=trimShader;
+        setup(p,c,center);gl.uniform1i(p.eyeView,1);gl.uniform1i(p.dialFilm,20);
+        gl.uniform1i(p.sideCasters,cast.length);
+        if(cast.length)gl.uniform3fv(p['sideOrigin[0]'],centers);
+        if(fixtures.length)configureLighting(p,fixtures);
+        setGauges(p);
+        draw(p,shell,obj,false,null,null,parts.lining);
+        gl.useProgram(coach.id);
+        range=parts.other
+     }
      else if(pass===0&&mode!=='photo'&&mode!=='setup'&&(obj===car||obj.localDetail))primeBody(c,shell,obj);
      draw(coach,shell,obj,false,null,null,range);
      if(visible.panes&&pass!==2)glazed.push(obj)
@@ -13557,6 +13866,7 @@ function render(cam,cars,chunks,distant,models){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,sea.texture);gl.generateMipmap(gl.TEXTURE_2D)
  }
  if(cam.inside){
+   instrumentImages(cam,models[car.type]);
    // A small independent pass for the glass. Use the reflection unit
    // exclusively during opaque coachwork, before wet asphalt samples it.
    if(!backGlass)backGlass=target(1152,160,5,true);
@@ -13589,6 +13899,7 @@ function render(cam,cars,chunks,distant,models){
  const haze=airPass(cam,fixtures,center,w,h);
  gl.viewport(0,0,w,h);
  gl.useProgram(post.id);gl.bindVertexArray(null);gl.uniform1i(post.scene,6);gl.uniform1i(post.lightFilm,4);
+ gl.uniform1i(post.insideCab,+!!cam.inside);
  gl.uniform1i(post.airFilm,3);gl.uniform1i(post.airOn,+haze);gl.uniform1i(post.meterTex,5);
  heatHaze(cam,car);
  gl.uniform2fv(post.center,cam.shift||[0,0]);let exposure=[0,.010,.021][settings.blur]*(mode==='race'?clamp((player.v-12)/37):0);
@@ -17599,6 +17910,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const openTop=key===7,variant=openTop?0:shellType(key);
  const cabinStart=b.n;
  const rally=variant===3,classic=variant===4,prototype=variant===5,t5=variant===6;
+ const ambient=key===0||key===1||key===2||key===8;
+ const guide=[0xe49954,0x75aff1,0xe64634,0,0,0,0,0,0x6adbbb,0][key];
  const black=0x11131a,graphite=0x242832,steel=0x90959e;
  const leather=key===8?0x263841:key===9?0x313135:openTop?0x99582e:[0x8b5233,0x575961,0x453938,0x294258,0xa3633e,0x363941,0x353945][variant];
  const accent=key===8?0x6bddca:key===9?0xff6122:openTop?0xe8ca84:[0xcc6234,0xeea74d,0xd92821,0xf6842c,0xe8bd8a,0xe54424,0xe28e39][variant];
@@ -17769,7 +18082,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
       [mix(x,xe,.86),height-.019,nose-.065],[xe,height-.008,nose-.013],
       [xe,height-.001,nose],[xe,height-.145,nose+.011]]
  });
- mesh(dash,(i,j)=>[j===1?classic?leather:0x373b44:j===8?0x0c1014:j>8?black:blackPad,0],[1,2,3,8,9,10]);
+ mesh(dash,(i,j)=>[j===1?classic?leather:0x373b44:j===8?0x0c1014:j>8?black:blackPad,j>1&&j<8?158:0],[1,2,3,8,9,10]);
  for(let sign of [-1,1]){
     const edge=sign<0?dash[0]:dash.at(-1);
     mesh(edge.map(p=>[p,[p[0]*1.033,p[1]-.105,p[2]-.015]]),()=>[black,0]);
@@ -17781,7 +18094,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
       j===2?[0x11151b,0]:[blackPad,0],[1,2,3]);
  const stitch=dash.map(row=>[.183,.217,.243,.286,.346].map((t,i)=>
     mad(blend(row[4],row[5],t),up,[.0006,.0017,.0013,.0025,.0005][i])));
- mesh(stitch,(i,j)=>[j===1?0x0c0d12:j===2?classic?0xb99065:0x727782:blackPad,0],[1,2,3]);
+ mesh(stitch,(i,j)=>[j===1?0x0c0d12:j===2?classic?0xb99065:0x818487:blackPad,j===2?157:0],[1,2,3]);
  // Follow the top skin between transverse rails, including the rollover
  // at the base of the glass. Outlets have a return under each louvre.
  const surface=(t,k,z)=>{
@@ -17934,7 +18247,41 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        const grip=surfaceRows(16,0,TAU,t=>[[.0001,.002],[.014,.002],[.016,0],[.019,.001],[.021,.004],[.022,.019],[.024,.023]]
           .map(([r,z])=>stackPoint(a,r*cos(t),r*sin(t),z)));
        mesh(grip,(i,j)=>j<2?thinBlack:j===2||j===4?alloy:j===5?gunmetal:rubber,[1,2,3,4,5]);
-       bar(stackPoint(a,0,.009,0),stackPoint(a,0,.016,0),.0015,accent,7,5)
+       // The thermostat has two coloured stops. The blower has a
+       // stepped scale cut into the bezel. Keep the white index on
+       // the face of the switch, in front of the turned surround.
+       const pixel=(x,y,z=-.003)=>stackPoint(a,x,y,z);
+       const stripe=(x,y,u,v,width,col,z=-.0027)=>{
+          const dx=u-x,dy=v-y,length=sqrt(dx*dx+dy*dy)||1;
+          const s=dy*width/length,t=-dx*width/length;
+          q(pixel(x+s,y+t,z),pixel(u+s,v+t,z),pixel(u-s,v-t,z),pixel(x-s,y-t,z),col,155)
+       };
+       const angle=t=>(t-.5)*4.89;
+       const tick=(t,r)=>[r*sin(angle(t)),r*cos(angle(t))];
+       const stop=s<0?.421:.626;
+       const mark=tick(stop,.0079),tip=tick(stop,.0129);
+       stripe(...mark,...tip,.00108,0xfff0d8,-.0037);
+       for(let j=0;j<=14;j++){
+          const at=j/14,r=s<0?.00195:j*.000156+.00088;
+          const ink=s<0?(j<5?0x46a5fc:j>9?0xf54c36:0xbcc6da):j<=8?0xd4f3fc:0x656a72;
+          stripe(...tick(at,.0144),...tick(at,.0144+r),j%7===0?.0009:.000644,ink,-.0024);
+       }
+       const glow=0xc3dae1;
+       if(s<0){
+          for(let k=0;k<6;k++){
+             const a=TAU*k/6;
+             const pt=(r,i=0)=>[r*cos(a)+i*sin(a),r*sin(a)-i*cos(a)];
+             stripe(0,0,...pt(.0067),.00064,glow);
+             for(let j of [-1,1])stripe(...pt(.0031),...pt(.0052,j*.00181),.00053,glow)
+          }
+       }else{
+          for(let k=0;k<4;k++){
+             const a=TAU*k/4;
+             const pt=(r,i)=>pixel(r*cos(a)+i*sin(a),r*sin(a)-i*cos(a),-.0028);
+             q(pt(.0016,-.0004),pt(.0044,-.0039),pt(.0066,-.0002),pt(.0051,.0016),glow,155)
+          }
+          stripe(0,-.00095,0,.0011,.00102,glow)
+       }
     }
     // The hazard switch sits between the temperature controls.
     for(let j=-1;j<=1;j++){
@@ -17945,8 +18292,27 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        mesh(rocker,(i,k)=>k===1?gunmetal:k===2?[0x33353c,0]:rubber,[1,2,3,4]);
        if(j===0){
           const edge=[[0,.006],[.007,-.005],[-.007,-.005],[0,.006]];
-          mesh(edge.map(([x,y])=>[.59,1].map(r=>stackPoint(a,r*x,r*y,-.003))),()=>[0xe34636,7])
-       }else bar(stackPoint(a,-.005,0,-.002),stackPoint(a,.005,0,-.002),.001,0x9b9d9e,0,4)
+          mesh(edge.map(([x,y])=>[.59,1].map(r=>stackPoint(a,r*x,r*y,-.003))),()=>[0xf03f2b,155])
+       }else{
+          // A rear-window grid and the curved demister arrows.
+          const at=(x,y)=>stackPoint(a,x*w,y*.009,-.0031);
+          const mark=(x,y,u,v)=>{
+             const dx=u-x,dy=v-y,k=.055/(sqrt(dx*dx+dy*dy)||1);
+             const i=dy*k,l=-dx*k*1.21;
+             q(at(x+i,y+l),at(u+i,v+l),at(u-i,v-l),at(x-i,y-l),0xabbaca,155)
+          };
+          const top=x=>j<0?.69-.208*x*x:.63;
+          for(let s of [-1,1])mark(.466*s,-.563,.549*s,top(.549));
+          for(let k=0;k<6;k++){
+             const x=(k-3)*.183;
+             mark(x,top(x),x+.183,top(x+.183))
+          }
+          mark(-.499,-.563,.499,-.563);
+          for(let k=-1;k<=1;k++){
+             const x=.263*k;
+             mark(x,-.734,x-.04,.037);mark(x-.04,.037,x,.335);mark(x,.34,x-.126,.08)
+          }
+       }
     }
  }
  function airOutlet(x,w,h,round=false){
@@ -18118,7 +18484,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
          .map(([d,y],j)=>pos(d+bow*(j<4?.38:j<8?.69:.45)-.038*(t**18+(1-t)**18),y+rise*(j<5?1:.45),z))
     });
     mesh(pocket,(i,j)=>[j<3?0x191c24:j<7?0x272931:j===10?shine(weltTone,.55):j>=11?bare:doorHide,
-       j<=3?93:j===10?142:grained],[3,4,6,7,10,11]);
+       j<=3?93:j===10?ambient?156:142:grained],[3,4,6,7,10,11]);
     const oval=(z,h,w,l,profile,soft,taper=0)=>surfaceRows(24,0,TAU,a=>{
        const round=t=>Math.sign(t)*(abs(t)<1e-7?0:abs(t)**soft);
        const u=round(cos(a)),v=round(sin(a));
@@ -18186,7 +18552,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
           const z=.247-.045*n;
           box(pos(.061,-.099,z),.033,.012,.041,bare);
           box(pos(.061,-.091,z),.026,.01,.03,0x41454c);
-          box(pos(.061,-.085,z+.006),.013,.002,.003,steel,47)
+          box(pos(.061,-.085,z+.006),.013,.002,.003,0xd6e5ed,155)
        }
     }
     // A machined trim ring sits proud of the perforated grille. Keep
@@ -18202,11 +18568,16 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  // selector sits on a separate upper panel with an aluminium reveal.
  if(!prototype&&!openTop){
     const paddle=!stickShift(key);
-    const edge=classic?.655:rally?.662:.617;
+    // Measure the underside of this car's switch panel. On low
+    // dashboards a fixed-height console would pass straight through
+    // the blower controls and the bottom of the lap display.
+    const clearance=panel[1]-.123;
+    const edge=classic?.655:rally?.662:paddle?Math.min(.617,clearance-.009):.617;
+    const rise=Math.min(.087,clearance-edge);
     const first=station-.061,span=wheelZ-first;
     const surf=(u,t,dy=0)=>{
        const front=clamp((t-1.14)*3.28),r=.106-.011*clamp((t-.23)*1.63)+.022*front;
-       const h=edge-.052*(1-clamp((t-.19)*1.95))**2+.087*front**2;
+       const h=edge-.052*(1-clamp((t-.19)*1.95))**2+rise*front**2;
        return [u*r,h+dy,first+span*t]
     };
     const pattern=[[-.935,-.276],[-1,-.11],[-.981,-.041],[-.969,-.024],[-.948,-.016],[-.884,-.009],
@@ -18236,12 +18607,12 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
           .map(([r,h])=>mad(mad(mad(dial,X,r*cos(a)),Z,r*sin(a)),up,h)));
        mesh(circle,(i,j)=>j===1||j===5?[steel,47]:j===6?[shine(accent,.774),142]:
           [j===3?(i%2?0x37393d:0x26282d):0x171a20,0],[0,1,2,3,4,5,6,7,8]);
-       box(add(dial,[0,.021,.016]),.002,.002,.01,0xfafcfe);
+       box(add(dial,[0,.025,.016]),.002,.002,.01,0xfafcfe,155);
        for(let sign of [-1,1])for(let j=0;j<3;j++){
           const origin=surf(sign*.544,.939+j*.055,.01);
           box(origin,.027,.014,.027,0x11131a);
           box(add(origin,[0,.009,0]),.024,.007,.024,graphite);
-          box(add(origin,[0,.013,.004]),.011,.002,.0024,j===1&&sign>0?accent:steel,47)
+          box(add(origin,[0,.013,.004]),.011,.002,.0024,j===1&&sign>0?accent:0xc6d2df,155)
        }
     }
  }
@@ -18893,7 +19264,11 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  attach(0);
  const crown=Math.min(head-.027,wheelY+.466)+(variant===1?.019:0),neckY=crown-.311;
  const hx=wheelX,hz=station+.2;
- const rig=driverRigs[key]={imprint,cabinMirror:mPivot,hub,shifter,neck:[hx,neckY,hz],eye:[hx,crown-.144,hz+.059],arms:[]};
+ // Both illuminators stay on the display planes. The old twin clocks
+ // have no centre screen and the touring instruments use amber lamps.
+ const instruments={cluster:[...binnacle,variant],stack:[...panel,classic?0:prototype?.77:t5?.87:1],
+    tone:rgb(guide),cove:[sill-.0275,station+.012,1/(dashZ-station+.066),+ambient]};
+ const rig=driverRigs[key]={imprint,cabinMirror:mPivot,instruments,hub,shifter,neck:[hx,neckY,hz],eye:[hx,crown-.144,hz+.059],arms:[]};
  const cloth=key===8?0x132931:key===9?0x262930:openTop?0x213850:[0x303641,0x646872,0x263844,0x274068,0x61453b,0x262e51,0x273148][variant];
  const stripe=key===8?0x37ddc4:key===9?0xff6024:openTop?0x2e8dc2:[0xf03d1c,0xffbe11,0xe23b28,0xff761a,0xbb2921,0xf4a910,0xb32d25][variant];
  const trim=[0xf2f1ee,0xf7f7eb,0xe6ebeb,0xfaf7eb,0xffefcf,0xe9f2f9,0xe7dcc6][variant];
