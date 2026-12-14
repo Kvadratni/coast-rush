@@ -1857,6 +1857,15 @@ const TRACKS=[
  {name:'Atlantic Downs',sign:'DOWNS'},
  {name:'Sakura Ridge',sign:'SAKURA'}
 ];
+// Fictional rack calibrations. Centre-equivalent road lock in degrees,
+// fraction of Ackermann correction, steering ratios at centre and lock.
+// Compare the GR86's 13.5:1 and 2.5 turns, the 911's progressive 15–12.25
+// rack, the Mustang's 15.5 and the NB MX-5's unequal 38°/33° road lock.
+const racks=[
+ [34.5,.54,15,12.25],[32.4,.57,14,12],[100/3,.5,13.5,13.5],
+ [35.4,.44,13.2,12.7],[32,.63,15.5,15.5],[29.5,.54,12.25,11.7],[34,.57,14.25,14.25],[35,.476,13.6,12.75],
+ [36,.41,12.9,11.55],[32.8,.554,13.15,11.86]
+].map(([deg,ack,centre,end])=>({lock:deg*PI/180,ack,centre,end}));
 const GARAGE=[
  {name:'Veloce GT',info:'Balanced',power:1,speed:1,steer:1,grip:1},
  {name:'Strada X',info:'Top speed',power:.96,speed:1.077,steer:.93,grip:.948},
@@ -1979,6 +1988,26 @@ function uploadField(grid){
  gl.texParameteri(s,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(s,p,gl.CLAMP_TO_EDGE);
  gl.generateMipmap(s);gl.bindTexture(s,null);return tex
+}
+
+function steeringDemand(p,slipAngle){
+ // Expose the stops when manoeuvring. At speed, feed in the smaller
+ // running angle plus tyre compliance. During drift the contact frame,
+ // rubber and driver follow the same column as grip and recovery.
+ const lock=racks[p.type].lock,v=p.v,cmd=p.steer;
+ if(p.wheelAngle!=null&&p.gripSlip!=null&&!p.rotation)return p.wheelAngle;
+ const limit=Math.atan(2.83*GARAGE[p.type].steer/(10.5+.006*v*v));
+ const bendAngle=limit+.056*clamp(v/22)+.018*clamp(p.load||0)*clamp(v/14);
+ const x=clamp((v-1)/18);
+ let demand=cmd*mix(lock,bendAngle,x*x*(3-2*x));
+ if(!p.rotation&&abs(slipAngle)>.114){
+   // When the rear steps out, unwind through centre and turn into the
+   // slide. The direction of motion at the front axle includes yaw.
+   const d=clamp((abs(slipAngle)-.114)*4.56);
+   const catchAngle=slipAngle+Math.atan2(1.395*p.yawRate,Math.max(8,v))+(.013+.101*(p.drift||0))*cmd;
+   demand=mix(demand,catchAngle,d*d*(3.-2.*d))
+ }
+ return clamp(demand,-lock,lock)
 }
 
 /*geometry:end*/
@@ -7427,7 +7456,9 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
 }`
 })();
 
-const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:true,powerPreference:'high-performance'});
+// Only a full-screen triangle reaches the browser's framebuffer. The
+// scene is sampled in its own buffer, before exposure and lens effects.
+const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'high-performance'});
 if(!gl){$('error').hidden=false; throw Error('WebGL 2 required')}
 // Queue links before querying them. Immediate status queries serialize
 // the browser's shader compiler and block input on the loading screen.
@@ -8263,6 +8294,8 @@ uniform sampler2D decals,mirrorMap,terrain,foliage,stucco;
 uniform vec3 paint,prismEdge,mirrorEye,vehiclePos;
 uniform mat3 mirrorView,vehicleAxes,view;
 uniform bool lampResolve,tailResolve,eyeView,rewind;
+uniform vec4 screenLine;
+uniform vec3 screenEdge;
 uniform mat3 prevRays;
 uniform vec2 prevLens;
 uniform vec3 travelEye;
@@ -8844,8 +8877,16 @@ float sq(float v){return v*v;}
 vec4 panelWater(vec3 localPos,vec3 localNormal,float moisture,inout vec3 waterTrace){
      vec4 damp=surfaceDrops(localPos,localNormal)*moisture;
      if(code==45&&uv.x>.5&&uv.x<1.5){
-        waterTrace=clearedFilm(localPos);
-        damp+=beadStrike(localPos,slipstream.xyz)*moisture;
+        float x=localPos.x;
+        float flux=mix(slipWash.y,x<0.?slipWash.x:slipWash.z,smoothstep(.0,.51,abs(x)));
+        waterTrace=clearedFilm(localPos,flux);
+        damp+=beadStrike(localPos,slipstream.xyz,47.)*moisture;
+        if(flux>.006){
+           // Flecks torn from a tyre are finer than falling raindrops.
+           // Deposit them behind the same swept arc as the larger beads.
+           damp+=beadStrike(localPos+vec3(.873,0.,.524),slipstream.xyz,81.)*(1.36*flux);
+           waterTrace.y+=flux*waterTrace.x*.191;
+        }
         damp.w=min(1.,damp.w);
         damp*=waterTrace.x;
         float rim=waterTrace.z*moisture;
@@ -9772,23 +9813,78 @@ void main(){
    ao*=.58+.42*smoothstep(.01,.38,rel.y);
    lighting*=ao;
  }
- // The cabin has two large light sources, the windscreen and the
- // driver's window. Account for their direction, the roof overhang and
- // the warm lift from passing pools of street light. Keep the sun test.
+ // The car's separate sun map already excludes the clear panes. A
+ // window lets direct sun reach the dash even if the underside of the
+ // screen is sheltered from skylight. Only diffuse bounce uses cavity AO.
  bool cabin=automobile>.5&&uv.x<=-79.5&&uv.x>=-91.5;
  if(cabin){
     vec3 nn=n*model;
     float face=max(0.,dot(nn,vec3(-.291,.271,.917)));
     float side=max(0.,dot(nn,vec3(-.956,.223,-.146)));
     float exposure=(uv.x< -87.5?.53:.88)*(.68+.32*ao);
-    vec3 indirect=skyFill*vec3(1.119,1.037,.976)*(.143+.4*face+.324*side);
-    indirect+=vec3(.196,.255,.381)*lamps*(.27+.76*face+.39*side);
+    // The sill, headliner and tunnel receive less of the forward sky.
+    float high=smoothstep(.578,.963,rel.y);
+    float top=max(0.,nn.y);
+    float skylight=.28+.38*top+.45*face+.29*side;
+    float freedom=mix(.41,1.,high)*(.44+.56*ao);
+    vec3 ambient=skyFill*(.26+freedom*skylight)*(.87+.13*exposure);
+    ambient*=1.-.688*tunnel;
+    // The road and terrain are a large, lower source of warm light.
+    vec3 bounce=mix(vec3(.131,.126,.11),vec3(.224,.129,.078),float(region==1.));
+    ambient+=bounce*daylight*freedom*(1.-tunnel)*(.48+face+.39*side);
+    float value=dot(albedo,vec3(.28,.57,.15));
+    float response=1./(1.+2.07*value);
+    float rim=1.-min(1.,abs(dot(n,ray)));
+    float fabric=float(code==93||uv.x< -82.5&&uv.x> -87.5);
+    vec3 reflectRay=reflect(ray,n);
+    float sunImage=clamp(dot(reflectRay,sun),.0,1.);
+    float polish=mix(.095,.032,fabric)+.083*rim*rim;
+    float lobe=specLobe(sunImage,4.)+.89*specLobe(sunImage,26.);
+    vec3 direct=beam*shadowing;
+    lighting=ambient+direct*(.034+diffuse*(.509+2.28*response));
+    // A rough dielectric return on black vinyl, a broader nap on the
+    // gloves. Keep the same shadow boundary as the underlying material.
+    emission+=direct*(.016+.071*rim*rim+polish*lobe)*(.057+.943*diffuse);
     if(lamps>.01){
-       vec3 from=lampWorld[0]-world,other=lampWorld[1]-world;
-       float d2=min(dot(from,from),dot(other,other));
-       indirect+=vec3(.347,.224,.116)*lamps*min(1.,47./(d2+1.))*(.21+.44*face+.52*max(0.,nn.x));
+       vec3 bounceLamp=vec3(.137,.177,.262)*(.24+.81*face+.35*side);
+       vec3 hue=mix(vec3(1.,.69,.433),vec3(1.,.835,.657),tunnel);
+       for(int i=0;i<4;i++){
+          if(i>=2&&tunnel<.5)break;
+          vec3 v=lampWorld[i]-world;
+          float d2=max(.1,dot(v,v));
+          vec3 l=v*inversesqrt(d2);
+          // Project the moving pool through the measured windscreen
+          // and side opening. A pillar separates the two paths.
+          vec3 ld=l*model;
+          vec3 pt=(world-loc)*model;
+          float through=smoothstep(.04,.412,ld.z+.306*abs(ld.x));
+          if(body>.5&&passID==0){
+             vec2 dr=screenLine.zw-screenLine.xy;
+             vec2 normPane=vec2(dr.y,-dr.x);
+             float dis=dot(screenLine.xy-pt.yz,normPane)/max(.001,dot(ld.yz,normPane));
+             vec3 hit=pt+ld*dis;
+             float u=(hit.y-screenLine.x)/max(.01,dr.x);
+             float edge=mix(screenEdge.x,screenEdge.y,clamp(u,.0,1.))-abs(hit.x);
+             float glass=smoothstep(-.057,.057,edge)*smoothstep(-.117,.084,min(u,1.-u))*step(.0,dis);
+             float sideSign=ld.x<0.?-1.:1.;
+             float a=.166/max(.24,dr.x);
+             float dSide=(.863-sideSign*pt.x-a*(pt.y-screenLine.x))/max(.01,abs(ld.x)+a*ld.y);
+             vec3 wall=pt+ld*dSide;
+             float v=(wall.y-screenLine.x)/max(.01,dr.x);
+             float sideZ=mix(screenLine.y,screenLine.w,clamp(v,.0,1.))-.12;
+             float pane=smoothstep(-.081,.081,min(sideZ-wall.z,wall.z+.462));
+             pane*=smoothstep(-.149,.086,min(v+.14,.974-v))*step(.0,dSide);
+             through=max(glass,pane);
+             if(screenEdge.z>.5)through=max(through,smoothstep(.2,.61,ld.y));
+          }
+          float fall=min(1.,39./(d2+1.));
+          float amount=fall*fall*(.095+1.625*through);
+          float angle=max(0.,dot(l,n));
+          bounceLamp+=hue*amount*(.087+1.419*angle*response);
+          emission+=lamps*hue*amount*angle*(.037+polish*specLobe(dot(reflectRay,l),9.));
+       }
+       lighting+=lamps*bounceLamp;
     }
-    lighting+=indirect*exposure;
     if(code==93){
        // Interior microfibre velvet. The glancing component changes across
        // the grain with the window as source, with fine local pile noise.
@@ -11863,8 +11959,13 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  if(p===coach)gl.uniform1f(p.automobile,!pose.color?0:mode==='race'&&settings.blur&&player.v>12&&!pose.dents?2:1);
  if(p===coach&&pose.color){gl.uniform3fv(p.paint,pose.color);gl.uniform1f(p.brake,pose.brake||0)}
  }
- if(mesh.wiper&&panes&&pose===car&&p===coach&&passID===0&&lighting.climate[3]>.01)
+ if(mesh.wiper&&!panes&&pose===car&&p===coach&&passID===0){
+    gl.uniform4fv(p.screenLine,mesh.wiper.line);gl.uniform3fv(p.screenEdge,mesh.wiper.edge)
+ }
+ if(mesh.wiper&&panes&&pose===car&&p===coach&&passID===0&&lighting.climate[3]>.01){
     gl.uniform4fv(p['sweepLink[0]'],mesh.wiper.uniform);
+    gl.uniform3fv(p.slipWash,tyreWake.wash)
+ }
  if(mesh.stride){
    const width=mesh.stride===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
    let offset=panes?mesh.count:0,count=panes?mesh.panes:mesh.count;
@@ -12172,6 +12273,18 @@ function render(cam,cars,chunks,distant,models){
  if(fixtures.length)projectShadows(fixtures,chunks,cars,models);
  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,models[car.type].field);
  gl.disable(gl.POLYGON_OFFSET_FILL);
+ function surfaceLayers(){
+   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);
+   gl.useProgram(solid.id);
+   if(distant.regatta){
+      gl.bindVertexArray(distant.vao);
+      gl.drawArrays(gl.TRIANGLES,distant.count,distant.regatta.wakeCount)
+   }
+   drawRubber();gl.useProgram(coach.id);
+   exhaust(cam,car);
+   tyreWake.draw(cam,cars);
+   gl.depthMask(true);gl.disable(gl.BLEND);
+ }
  function scenePass(c,pass,rows){
    passID=pass;
    gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -12228,6 +12341,17 @@ function render(cam,cars,chunks,distant,models){
    gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
    setup(background,c);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
    gl.depthFunc(gl.LESS);gl.depthMask(true);gl.useProgram(coach.id);
+   // The windscreen writes depth so that droplets and the wiper can
+   // overlap correctly. Finish the outside world behind the glass first,
+   // including other drivers' lenses and the spray moving between cars.
+   if(mirrorOn){
+     gl.enable(gl.BLEND);
+     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+     gl.uniform1i(coach.lampResolve,0);
+     for(const obj of glazed)if(obj!==car)draw(coach,vehicleMesh(obj),obj,true);
+     surfaceLayers();
+     gl.useProgram(coach.id)
+   }
    if(pass!==2&&models[car.type].panes){
      const refract=lensResolve(c);
      const tail=!refract&&hdr&&passID===0&&!c.inside&&
@@ -12236,7 +12360,7 @@ function render(cam,cars,chunks,distant,models){
      gl.uniform1i(coach.lampResolve,+refract);
      gl.enable(gl.BLEND);
      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
-     for(const obj of glazed)draw(coach,vehicleMesh(obj),obj,true,null,refract&&obj===car&&!c.inside?c:null,obj===car&&(mirrorOn?models[car.type].driverRange:wetRange))
+     for(const obj of glazed)if(!mirrorOn||obj===car)draw(coach,vehicleMesh(obj),obj,true,null,refract&&obj===car&&!c.inside?c:null,obj===car&&(mirrorOn?models[car.type].driverRange:wetRange))
      gl.disable(gl.BLEND);
      if(tail)gl.uniform1i(coach.tailResolve,0);
      if(refract||tail){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,textures[3]);gl.uniform1i(coach.lampResolve,0)}
@@ -12294,16 +12418,8 @@ function render(cam,cars,chunks,distant,models){
  gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb||null);
  gl.viewport(0,0,w,h);
  scenePass(cam,0);
- gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);
- gl.useProgram(solid.id);
- if(distant.regatta){
-    gl.bindVertexArray(distant.vao);
-    gl.drawArrays(gl.TRIANGLES,distant.count,distant.regatta.wakeCount)
- }
- drawRubber();gl.useProgram(coach.id);
- exhaust(cam,car);
- tyreWake.draw(cam,cars);
- gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
+ if(!cam.inside)surfaceLayers();
+ gl.disable(gl.DEPTH_TEST);
  resolveFilm(scene);
  scene.windshield=cam.inside&&hdr&&mode==='race'&&wetness()>.01&&!interior()&&flash<.075?{...cam,subject:player}:null;
  scatterFilm(w,h);
@@ -12604,10 +12720,11 @@ const tyreWake=(()=>{
  // A short sheet of water still attached to the tread has no lifetime.
  // Keep these contacts separate from the budget of free-flying particles.
  const roots=[];
+ const wash=new Float32Array(3),deposit=new Float32Array(3);
  let sheets=0;
  let stamp=-1,rand=rng(547),shader,vao,buffer,dirty=false;
  function reset(){
-    stamp=-1;sheets=0;roots.length=0;rand=rng(547);
+    stamp=-1;sheets=0;roots.length=0;rand=rng(547);wash.fill(0);
     for(let t of tracks){t.stamp=-1;t.budget.fill(0)}
  }
  function init(){
@@ -12629,6 +12746,7 @@ out vec3 st;
 // outward falloff of the tail lights gives the nearby mist a warm edge.
 vec3 scatter(vec3 p,bool water){
  vec3 light=vec3(0.);
+ vec3 towardEye=normalize(eye-p);
  for(int i=0;i<8;i++){
     if(i>=cars)break;
     vec3 d=p-lights[i].xyz,f=axes[i].xyz;
@@ -12639,16 +12757,20 @@ vec3 scatter(vec3 p,bool water){
        float w=.43+.148*(a-2.);
        vec2 b=vec2(lateral-.74,h+.022*(a-2.))/vec2(w,.64*w);
        float spot=max(0.,1.-dot(b,b));
-       light+=vec3(.93,1.04,1.18)*weather.y*spot*spot*(1.-a/26.)*.78;
+       // From behind the beam most light continues down the road.
+       // Looking towards an oncoming lamp reveals a much brighter cone.
+       float forward=max(0.,dot(f,towardEye));
+       float gain=water?.358+.843*forward*forward:.78;
+       light+=vec3(.935,1.012,1.093)*weather.y*spot*spot*(1.-a/26.)*gain;
     }else if(a<-1.75&&a>-8.){
        float r=-2.28-a,t=(water?.54:.41)+.24*max(0.,r);
        vec2 b=vec2(lateral-.75,h-.07)/t;
-       float halo=1./(1.+dot(b,b)+.47*r*r);
-       float red=(water?.68:.73)*lights[i].a+(water?.185:.27)*weather.y;
-       light+=vec3(1.,.117,.034)*halo*red*(1.-.67*min(1.,fill.g));
+       float halo=1./(1.+dot(b,b)+(water?.39:.47)*r*r);
+       float red=(water?1.073:.73)*lights[i].a+(water?.216:.27)*weather.y;
+       light+=vec3(1.,.093,.032)*halo*red*(1.-.774*min(1.,fill.g));
     }
  }
- return light;
+ return water?light/(1.+.519*max(light.r,light.b)):light;
 }
 // Crossed fans fixed to the shoulder, banked with the pavement. The
 // lower fan spreads over the road, the taller one leaves the trailing
@@ -12727,10 +12849,14 @@ void main(){
           +vec3(.05,.069,.085)*weather.y;
     alpha*=(1.-smoothstep(.02,.96,t))*smoothstep(0.,.009,age)*smoothstep(.29,1.09,depth);
  }else if(vapor){
-    float disperse=(wet?1.826:type==1?1.63:1.26)*(.79+.47*seed);
+    float disperse=(wet?2.006:type==1?1.63:1.26)*(.79+.47*seed);
     radius+=age*disperse;
     // Bound screen coverage when following a car through its wake.
-    if(wet)radius=min(radius,.185*depth);
+    if(wet){
+       radius=min(radius,.166*depth);
+       // Fade softly while driving into the floating spray of a rival.
+       alpha*=1.-.71*smoothstep(.22,.53,age)*(1.-smoothstep(2.2,8.4,depth));
+    }
     size=radius*vec2(1.04+.69*smoothstep(0.,25.,roll),wet?.635:type==1?.77:.89);
     float swirl=(seed-.5)*.83+age*(seed-.5)*1.37;
     tangent=mat2(cos(swirl),sin(swirl),-sin(swirl),cos(swirl))*tangent;
@@ -12739,8 +12865,10 @@ void main(){
     if(type==1)tint*=.87+.26*smoothstep(.08,.64,loft);
     color=tint*(illumination+carsLight*1.31)+vec3(.047,.073,.094)*weather.y;
     if(wet){
-       color+=tint*(beam*(.21+2.02*sunGlow)+.099*fill);
-       color*=.83+.17*smoothstep(.0,.43,loft);
+       color+=tint*(beam*(.21+1.82*sunGlow)+.059*fill);
+       color*=.771+.183*smoothstep(.0,.47,loft);
+       // Fine drops scatter distant headlamps over a much larger area.
+       alpha*=.967-.207*weather.y*smoothstep(.04,.23,age);
     }
     float dissolve=1.-smoothstep(.026,.967,t);
     alpha*=dissolve*smoothstep(.0,.011,age)*(wet?smoothstep(1.09,2.84,depth):smoothstep(1.01,3.83,depth));
@@ -12880,6 +13008,7 @@ void main(){
        const j=i*stride,age=stamp-data[j+3];
        if(age>=data[j+7])continue;
        if(n!==i)data.copyWithin(n*stride,j,j+stride);
+       life[n].wash=life[i].wash;
        life[n++].l=Math.max(0,age)
     }
     effects.length=n
@@ -12931,6 +13060,23 @@ void main(){
              along=.373+.29*seed;lateral=-1.16-amount*(3.41+5.54*seed);
              upward=.47+amount*(1.83+1.71*z)*frame.rotation;
              parcel*=.81;duration*=.91
+          }
+          // No extra draw calls or release budget. Preserve the short,
+          // heavy sheet right at the tyre. A smaller part of the spray
+          // rises on the return flow, curls inward and then sheds speed.
+          const veil=frame.trail*clamp((z-.43)*6.2);
+          if(veil>0){
+             const loft=frame.volume*veil;
+             along+=.04*veil;
+             upward+=(veil*(.346+.766*seed)+loft*.373)*frame.rotation;
+             lateral*=1.-.21*loft;
+             drag-=.55*veil;
+             duration+=.031*veil+loft*(.276+.124*seed);
+             radius+=.038*veil+.078*loft;
+             advection+=.32*loft;
+             parcel*=1+.161*veil+.57*frame.cloud;
+             // Heterogeneous filaments move with the air along the track.
+             parcel*=1+.123*loft*sin(.418*station+side*1.43)
           }
        }else if(kind===smoke){
           // A narrow hot core breaks into a cooler rolling plume. Signed
@@ -12988,6 +13134,7 @@ void main(){
        data[i+3]=stamp-age;data[i+7]=duration;data[i+11]=drag;
        data[i+12]=kind+(kind<3||kind===fan||kind===drop?clamp(upward*.08,0,.95):0);
        data[i+13]=radius;data[i+14]=opacity*parcel*(.68+.56*rand());data[i+15]=seed;
+       life[index].wash=kind===spray&&frame.volume>0;
        life[index].l=age;effects.push(life[index])
     }
  }
@@ -13017,6 +13164,47 @@ void main(){
     }
     data[i+12]=9;data[i+13]=.311*side+(front?.23:.61)+(high?.78:bow?.427:.15);
     data[i+14]=frame.opacity*(high?.84:bow?.91:.8);data[i+15]=mod(-s*(high?.025:bow?.017:.043),1)
+ }
+ // Measure the airborne mist meeting the left, centre and right of
+ // the windscreen. Sample actual rival releases, so a lane change,
+ // a bend or the crosswind can carry a plume clear of the glass.
+ function collect(car,dt){
+    const pane=models?.[car.type]?.wiper?.centre;
+    if(!pane){wash.fill(0);return}
+    const {f,r,u}=car;
+    const mid=mad(mad(car.p,u,pane[1]),f,pane[2]);
+    deposit.fill(0);
+    for(let k=0;k<effects.length;k++){
+       if(!life[k].wash)continue;
+       const i=k*stride,t=stamp-data[i+3],drag=data[i+11],seed=data[i+15];
+       const fall=Math.exp(-t*drag),flight=(1-fall)/drag,drift=t-flight;
+       const x=data[i]-mid[0]+data[i+4]*flight+data[i+8]*drift;
+       const z=data[i+2]-mid[2]+data[i+6]*flight+data[i+10]*drift;
+       if(x*x+z*z>18)continue;
+       // Match the return eddy in the vertex shader.
+       const roll=t*(1-fall),phase=seed*TAU+t*11;
+       const dx=x+.48*roll*sin(phase),dz=z+.48*roll*cos(phase);
+       const dy=data[i+1]-mid[1]+data[i+5]*flight+data[i+9]*drift+.58*roll;
+       const a=dx*f[0]+dy*f[1]+dz*f[2],b=dx*u[0]+dy*u[1]+dz*u[2];
+       const w=data[i+13]+t*2.006*(.79+.47*seed);
+       const l=w+.78,h=.255+.633*w;
+       const weight=1-a*a/(l*l)-b*b/(h*h);
+       if(weight<=0)continue;
+       const side=dx*r[0]+dy*r[1]+dz*r[2];
+       const density=data[i+14]*(1-(t/data[i+7])**2);
+       for(let j=0;j<3;j++){
+          const q=(side+.51*(1-j))/(.34+w);
+          const overlap=Math.max(0,weight-q*q);
+          deposit[j]+=density*overlap*overlap
+       }
+    }
+    // The spray arrives in bursts. Keep droplets on the glass briefly
+    // when leaving its path. The blade shader clears each wiped sector.
+    for(let j=0;j<3;j++){
+       const q=deposit[j]*(.49+clamp(car.speed/54));
+       const level=1-Math.exp(-2.26*q);
+       wash[j]=mix(wash[j],level,1-Math.exp(-dt*(level>wash[j]?16.7:3.58)))
+    }
  }
  function advance(cars){
     if(mode!=='race'||elapsed===stamp)return;
@@ -13065,6 +13253,12 @@ void main(){
              frame.f=tire?.f||course;
              if(tire)frame.u=cross(frame.f,r);
              frame.front=front;frame.forward=dot(course,frame.f);
+             // Finer droplets are carried much farther in the low pressure
+             // behind a fast car. At racing distances they share a larger
+             // volume per sample as the individual jets become subpixel.
+             frame.trail=front?0:clamp((speed-14)/25)*wet;
+             frame.volume=own?0:.18+.82*clamp((car.d-7)/17);
+             frame.cloud=frame.trail*frame.volume*(1.03+.99*(1-quality));
              frame.rotation=.45+.55*roll;
              frame.squeeze=clamp(.93+.07*load+.59*side*shear,.52,1.49);
              const energy=power*clamp((.74+.26*load+.17*slip)*frame.squeeze,.32,1.38);
@@ -13113,6 +13307,7 @@ void main(){
           }
        }
     }
+    if(wet)collect(cars[0],dt);else wash.fill(0);
     // Append only in unused space. The next step overwrites these vertices
     // after retiring the actual particles in their original release order.
     for(const frame of roots){
@@ -13160,46 +13355,56 @@ void main(){
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,countFX);
     gl.bindVertexArray(null)
  }
- return {advance,reset,draw}
+ return {advance,reset,draw,wash}
 })();
 
 // Render to a high precision color buffer if supported. Resolve the multi-sampled
 // image once, using its fourth channel for camera-space depth and body coverage.
 const filmCap=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'));
-const halfMS=filmCap&&Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)||[]).includes(4);
+const sampleCounts=format=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)||[]);
+const depthSamples=sampleCounts(gl.DEPTH_COMPONENT24);
+const halfMS=filmCap&&depthSamples.includes(4)&&sampleCounts(gl.RGBA16F).includes(4);
 let hdr=false;
 function makeFilm(w,h){
  hdr=false;
- if(filmCap&&halfMS&&w*h<=4340000){
+ // The normal and the 8-bit path both resolve once. Intersect colour
+ // and depth support before trying the 8-bit path on a mobile GPU.
+ const film=(format,samples)=>{
     const fb=gl.createFramebuffer(),resolve=gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
     function attach(format,point){
        let id=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,id);
-       gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,format,w,h);
+       gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,format,w,h);
        gl.framebufferRenderbuffer(gl.FRAMEBUFFER,point,gl.RENDERBUFFER,id);return id
     }
-    let light=attach(gl.RGBA16F,gl.COLOR_ATTACHMENT0),rb=attach(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT);
+    let light=attach(format,gl.COLOR_ATTACHMENT0),rb=attach(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT);
     const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
     gl.activeTexture(gl.TEXTURE6);
     let tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
-    gl.texStorage2D(gl.TEXTURE_2D,1+Math.floor(Math.log2(Math.max(w,h))),gl.RGBA16F,w,h);
+    gl.texStorage2D(gl.TEXTURE_2D,1+Math.floor(Math.log2(Math.max(w,h))),format,w,h);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     for(let a of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,a,gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER,resolve);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
     const result={w,h,texture:tex,fb,rb,light,resolve};
-    hdr=ok&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    const complete=ok&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    if(hdr)return result;
+    if(complete)return result;
     disposeTarget(result);
+ };
+ if(halfMS&&w*h<=4340000){
+   const main=film(gl.RGBA16F,4);
+   if(main){hdr=true;return main}
  }
- return target(w,h,6,false)
+ const counts=sampleCounts(gl.RGBA8);
+ const samples=[4,2].find(n=>depthSamples.includes(n)&&counts.includes(n));
+ return (samples&&film(gl.RGBA8,samples))||target(w,h,6,false)
 }
 function resolveFilm(t){
  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,t.texture);
  const w=t.w,h=t.h;
- if(hdr){
+ if(t.resolve){
    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,t.resolve);
    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT]);
@@ -18951,7 +19156,9 @@ function wiperRig(rows,carId){
     uniform[7]=duty;uniform[15]=freq;uniform[18]=phase;uniform[19]=amount;
     return pose(amount)
  }
- return {data,count,indices,source,uniform,units,animate,pose,height,base,span,slope}
+ return {data,count,indices,source,uniform,units,animate,pose,height,base,span,slope,centre:blend(top,base,.5),
+   line:[base[1],base[2],top[1],top[2]],
+   edge:[abs(rows.at(-1)[6][0]),abs(rows[0][6][0]),+(carId===7)]}
 }
 
 // Keep blade topology in an immutable index buffer. Only the near cars
@@ -18980,7 +19187,8 @@ function drawWipers(rig){
 function sweptGlass(){
  return `
 uniform vec4 sweepLink[5];
-vec3 wiped(vec2 p,vec4 pivot,vec3 arc,vec2 cycle,float duty,float frequency,float pitch){
+uniform vec3 slipWash;
+vec3 wiped(vec2 p,vec4 pivot,vec3 arc,vec2 cycle,float duty,float frequency,float pitch,float flux){
    vec2 d=p-pivot.xy;
    bool parallelArm=pivot.z<0.;
    float r,t;
@@ -19002,7 +19210,7 @@ vec3 wiped(vec2 p,vec4 pivot,vec3 arc,vec2 cycle,float duty,float frequency,floa
    float thread=textureLod(noiseTex,vec2(r*1.56,.318),0.).r;
    float rivulet=textureLod(noiseTex,vec2(r*.471,.645),0.).r;
    float ridge=smoothstep(.671,.878,rivulet)*smoothstep(.48,.94,thread);
-   float refill=smoothstep(.016,.88,age*(.67+.48*frequency)+.126*(rivulet-.5));
+   float refill=smoothstep(.016,.88,age*(.67+.48*frequency+1.71*flux)+.126*(rivulet-.5));
    float sheen=(.013+.039*thread+.16*ridge)*(1.-smoothstep(.0,.38,age));
    float wetAgain=mix(1.,clamp(.036+.34*ridge+.92*refill,0.,1.),blend);
    float travel=arc.y+arc.z*cycle.y;
@@ -19017,9 +19225,9 @@ vec3 wiped(vec2 p,vec4 pivot,vec3 arc,vec2 cycle,float duty,float frequency,floa
 // Short-lived impacts. Stagger the arrival at every site so that a
 // recently cleared pane picks up individual fresh drops, including at rest.
 // Gravity wins at rest, airflow wins at speed. Fade subpixel impacts.
-vec4 beadStrike(vec3 p,vec3 airflow){
+vec4 beadStrike(vec3 p,vec3 airflow,float rate){
    vec4 info=sweepLink[4];
-   vec2 grid=vec2(p.x,(info.x-p.z)*info.y)*47.;
+   vec2 grid=vec2(p.x,(info.x-p.z)*info.y)*rate;
    float foot=length(fwidth(grid))*.67;
    if(foot>.49)return vec4(0.);
    vec2 cell=floor(grid);
@@ -19045,13 +19253,13 @@ vec4 beadStrike(vec3 p,vec3 airflow){
    vec3 n=vec3(q.x,0.,0.)+tangent*q.y;
    return vec4(n/(size+.018),1.)*mask;
 }
-vec3 clearedFilm(vec3 p){
+vec3 clearedFilm(vec3 p,float flux){
    vec4 info=sweepLink[4];
    vec2 pane=vec2(p.x,(info.x-p.z)*info.y);
    float aa=max(.0004,.63*length(fwidth(pane)));
-   vec3 first=wiped(pane,sweepLink[0],sweepLink[1].xyz,info.zw,sweepLink[1].w,sweepLink[3].w,aa);
+   vec3 first=wiped(pane,sweepLink[0],sweepLink[1].xyz,info.zw,sweepLink[1].w,sweepLink[3].w,aa,flux);
    if(sweepLink[2].w<.01)return first;
-   vec3 second=wiped(pane,sweepLink[2],sweepLink[3].xyz,info.zw,sweepLink[1].w,sweepLink[3].w,aa);
+   vec3 second=wiped(pane,sweepLink[2],sweepLink[3].xyz,info.zw,sweepLink[1].w,sweepLink[3].w,aa,flux);
    return vec3(min(first.x,second.x),max(first.yz,second.yz));
 }
 `
@@ -35570,6 +35778,16 @@ function rebuildTrack(){
     course.flags.dispose();course=fresh;decals();reset()
  }
 
+// Settle the two axles at constant speed on a dry, flat skidpad.
+// Cache once per car so refreshing the setup never advances the race.
+const skidpad=[];
+function steadyCorner(id,v){
+ if(skidpad[id]!=null)return skidpad[id];
+ const vehicle=GARAGE[id],mu=18.4*vehicle.grip;
+ const axle={type:id,steer:1,yawRate:0,v,longG:0};
+ for(let i=0;i<200;i++)axleGrip(axle,vehicle,0,mu,0,0,1/120);
+ return skidpad[id]=axle.yawRate*v
+}
 // Read-only setup data. No changes to the selected car, road tables or clock.
 function carSpecs(carId){
  const car=GARAGE[carId],v100=100/3.6,dt=1/120;
@@ -35585,7 +35803,7 @@ function carSpecs(carId){
  }
  // Lateral limit at 100 km/h, with no transient brake load. Straight-line
  // dry braking uses constant deceleration for every car in this game.
- const lateral=maxLateral(v100,18.4*car.grip);
+ const lateral=steadyCorner(carId,v100);
  return {speed:terminal*3.6,accel:time,grip:lateral/9.81,brake:v100*v100/(2*21.8),
          gears:ratioSpeeds[carId].length-1,gearbox:stickShift(carId)?'Stick':'Paddles'}
 }
@@ -36623,15 +36841,6 @@ function restRide(){
    load:new Float32Array([1,1,1,1]),spin:blank4(),rpm:blank4(),steer:blank4(),skid:blank4(),
    heat:blank4(),patches:[],camber:blank4(),lift:blank4(),roll:0,pitch:0,heave:0,hand:0,rack:0,columnRate:0}
 }
-// Fictional rack calibrations. Centre-equivalent road lock in degrees,
-// fraction of Ackermann correction, steering ratios at centre and lock.
-// Compare the GR86's 13.5:1 and 2.5 turns, the 911's progressive 15–12.25
-// rack, the Mustang's 15.5 and the NB MX-5's unequal 38°/33° road lock.
-const racks=[
- [34.5,.54,15,12.25],[32.4,.57,14,12],[100/3,.5,13.5,13.5],
- [35.4,.44,13.2,12.7],[32,.63,15.5,15.5],[29.5,.54,12.25,11.7],[34,.57,14.25,14.25],[35,.476,13.6,12.75],
- [36,.41,12.9,11.55],[32.8,.554,13.15,11.86]
-].map(([deg,ack,centre,end])=>({lock:deg*PI/180,ack,centre,end}));
 function steeringPair(rack,out,type=0){
  const k=Math.tan(rack)/2.83,scale=racks[type].ack;
  for(let j=0;j<2;j++)out[j]=Math.atan2(k*2.83,1-k*axleX[j]*scale)
@@ -36659,24 +36868,6 @@ function steerPose(h,type,desired,dt,parked=false){
  if(abs(h.rack-target)<.00016&&abs(h.columnRate)<.073){h.rack=target;h.columnRate=0}
  steeringPair(h.rack,h.steer,type);
  if(parked)for(let j=0;j<2;j++)h.camber[j]=(j?-1:1)*.012+.089*sin(h.steer[j])
-}
-function steeringDemand(p,slipAngle){
- // Expose the stops when manoeuvring. At speed, feed in the smaller
- // running angle plus tyre compliance. The input to the driving model
- // is untouched. The contact frame, rubber and driver see this same pose.
- const lock=racks[p.type].lock,v=p.v,cmd=p.steer;
- const limit=Math.atan(2.83*GARAGE[p.type].steer/(10.5+.006*v*v));
- const bendAngle=limit+.056*clamp(v/22)+.018*clamp(p.load||0)*clamp(v/14);
- const x=clamp((v-1)/18);
- let demand=cmd*mix(lock,bendAngle,x*x*(3-2*x));
- if(!p.rotation&&abs(slipAngle)>.114){
-   // When the rear steps out, unwind through centre and turn into the
-   // slide. The direction of motion at the front axle includes yaw.
-   const d=clamp((abs(slipAngle)-.114)*4.56);
-   const catchAngle=slipAngle+Math.atan2(1.395*p.yawRate,Math.max(8,v))+(.013+.101*(p.drift||0))*cmd;
-   demand=mix(demand,catchAngle,d*d*(3.-2.*d))
- }
- return clamp(demand,-lock,lock)
 }
 // The strip diagonals matter on twisting climbs. Cache adjacent road
 // sections and intersect the actual triangles along the unsprung up axis.
@@ -36838,7 +37029,9 @@ function updateRide(p,dt,rain=0){
  const hand=p.rearBrake;
  h.hand=ease(h.hand,hand,hand?29:19,dt);
  const slipAngle=wrap(p.travel-p.angle);
- steerPose(h,p.type,steeringDemand(p,slipAngle),dt);
+ if(p.rack!=null){
+    h.rack=p.rack;h.columnRate=p.columnRate;steeringPair(h.rack,h.steer,p.type)
+ }else steerPose(h,p.type,steeringDemand(p,slipAngle),dt);
  const speed=clamp(p.v/42),forward=p.v*cos(slipAngle),across=p.v*sin(slipAngle);
  const loadX=clamp(lateral*.37,-.56,.56),loadZ=accel*.278;
  const vertical=clamp(p.v*p.v*h.grade,-5.5,6);
@@ -36961,6 +37154,113 @@ function stepOversteer(p,vehicle,wet,nitro,dt){
  p.loss=clamp((abs(p.beta)-.422)/((loose?.421:.355)-.069*wet));
  if(p.loss>=1&&p.v>14&&p.grace<=0)startSpin(p,Math.sign(p.beta),clamp(p.v/59))
 }
+// Planar bicycle model. Front and rear axle forces turn the velocity
+// vector. Their moments turn the chassis. Neither sees the road spline.
+const wheelbase=2.83,frontArm=1.395,rearArm=1.435;
+function steerInput(p,command,dt){
+ const returning=!command||p.steer*command<0;
+ const sliding=p.rearBrake||p.drift||p.swing||abs(p.beta)>.001||p.driveSpin>.013||p.lever||p.tapped||held('Handbrake');
+ const speed=clamp(p.v/72);
+ // In grip driving, a short correction uses just the first part of
+ // the travel. Preserve quick opposite lock to catch a powered slide.
+ const rate=sliding?(returning?25:16-4.5*speed):
+    returning?(command?27:23):17-6.9*speed;
+ p.steerInput=command;
+ p.steer=ease(p.steer,command,rate,dt);
+ if(!sliding&&!command&&abs(p.steer)<.0004)p.steer=0
+}
+// Speed and acceleration are bounded in handwheel space. The same
+// pinion position feeds the tyres, front hubs and the driver's hands.
+function rackStep(p,target,dt){
+ const {lock,centre,end}=racks[p.type];
+ const rack=p.rack||0,x=clamp(abs(rack)/lock);
+ const ratio=mix(centre,end,x*x*(3-2*x));
+ const error=(target-rack)*ratio,returning=error*rack<0;
+ const fade=clamp((abs(rack*ratio)-2.41)/1.73);
+ const limit=mix(returning?14.3:12.6,returning?8.9:7.7,fade);
+ const velocity=clamp(error*35,-limit,limit);
+ p.columnRate=ease(p.columnRate||0,velocity,83,dt);
+ p.rack=clamp(rack+p.columnRate*dt/ratio,-lock,lock);
+ if(abs(p.rack-target)<.00006&&abs(p.columnRate)<.061){
+    p.rack=target;p.columnRate=0
+ }
+ return p.rack
+}
+// Additional high-speed tyre load from the wings and underbody.
+const aeroBalance=[.099,.121,.092,.087,.063,.151,.089,.096,.084,.136];
+function gripLimit(v,mu,id){
+ return maxLateral(v,mu)+mu*aeroBalance[id]*clamp((v*v-774)/2190,0,1.51)
+}
+function axleGrip(p,vehicle,wet,mu,drive,nitro,dt){
+ const v=p.v,cmd=p.steer,turn=abs(cmd);
+ const g=gripLimit(v,mu,p.type);
+ const brake=21.8-5.5*wet;
+ const use=clamp(Math.max(turn,abs(p.yawRate)*v/g));
+ const pedal=clamp((use-.025)*1.79);
+ // A key press is binary, wheel torque isn't. Build pressure and
+ // reapply power over a short interval on loaded tyres. Full control
+ // on a straight keeps the original launch and stopping distances.
+ const delivered=ease(p.delivered??0,drive,drive<0?24:16,dt);
+ p.delivered=mix(drive,delivered,pedal);
+ const drag=3.65+.00096*v*v;
+ const rolling=clamp(-p.delivered,0,drag);
+ const raw=p.delivered+rolling;
+ const full=raw<0?brake-drag:Math.max(g,14.05*vehicle.power,raw*(nitro?1.12:1));
+ // Combined longitudinal and lateral grip, with an ABS pressure
+ // reduction on turn-in. Aerodynamic drag still acts at full lock.
+ const ratio=abs(raw)/full;
+ const load=use*use+ratio*ratio;
+ const share=raw<0?.37:.48;
+ const applied=raw*(1+share*Math.max(0,load-1))**(-1.35);
+ const x=applied/full;
+ const available=sqrt(Math.max(.0204,1-x*x));
+ const transfer=clamp(-p.longG,-.94,1);
+ const cf=0.037*(1-.111*transfer)/vehicle.steer;
+ const cr=0.019*(1+.074*transfer);
+ const rearReserve=1.107-.034*transfer;
+ const G=g*available;
+ const Gf=G,Gr=G*rearReserve;
+ // Pick a running lock from wheelbase and speed. Below walking speed
+ // use the car's mechanical steering stops. At speed include the slip
+ // angles that tyres need to develop lateral force.
+ const stop=racks[p.type].lock;
+ const speedSq=v*v;
+ const R0=wheelbase/Math.tan(stop)+.014*speedSq/vehicle.steer;
+ const R1=speedSq/g;
+ const radius=(R0**4+R1**4)**.25;
+ const request=cmd*(0.86+0.14*turn);
+ const loading=request*R1/radius;
+ const target=.979*loading;
+ const desired=clamp(Math.atan(wheelbase*request/radius)+
+   0.037/vehicle.steer*Math.atanh(target)-0.019*1.107*Math.atanh(target/1.107),-stop,stop);
+ const delta=rackStep(p,desired,dt);
+ p.wheelAngle=delta;
+ // A geometric solution at parking speeds avoids dividing by a tiny
+ // forward speed, then fades continuously into the two axle forces.
+ const w=clamp((v-14)/11),moving=w*w*(3-2*w);
+ // At walking speed there is little compliance. With more speed,
+ // subtract the tyre deflection that produced this angle of lock.
+ const steer=Math.tan(delta)/(wheelbase+Math.max(0,cf-cr)*R1);
+ const ratioLow=steer*speedSq/G;
+ const lowRate=v*steer/(1+ratioLow**8)**.125;
+ const lowAngle=cr*Gr/g*Math.atanh(v*lowRate/Gr)-Math.atan2(rearArm*lowRate,Math.max(1,v));
+ const slip=p.gripSlip||0,yaw=p.bodyRate??p.yawRate;
+ const vx=Math.max(7,v*cos(slip)),vy=v*sin(slip);
+ const af=delta+Math.atan2(vy-frontArm*yaw,vx);
+ const ar=Math.atan2(vy+rearArm*yaw,vx);
+ const F=Gf*Math.tanh(af*g/(Gf*cf))*rearArm/wheelbase;
+ const R=Gr*Math.tanh(ar*g/(Gr*cr))*frontArm/wheelbase;
+ const moment=frontArm*F-rearArm*R;
+ const rate=(F+R)/Math.max(7,v);
+ const next=yaw+dt*moment/1.36;
+ p.bodyRate=mix(lowRate,next,moving);
+ p.yawRate=mix(lowRate,rate,moving);
+ p.gripSlip=mix(lowAngle,clamp(slip+dt*((yaw+next)*.5-rate),-.21,.21),moving);
+ p.chassisSlip=p.gripSlip*mix(.079*clamp(v/9),1,moving);
+ const scrub=clamp((abs(af)/cf-1.18)*.68)*moving;
+ p.frontSlip=scrub;
+ return applied-rolling-drive;
+}
 function steerCar(p,vehicle,wet,nitro,dt){
  stepOversteer(p,vehicle,wet,nitro,dt);
  const hand=p.rearBrake;
@@ -36968,7 +37268,7 @@ function steerCar(p,vehicle,wet,nitro,dt){
  p.contact=Math.max(0,(p.contact||0)-dt);
  p.grace=Math.max(0,p.grace-dt);
  p.sparks=Math.max(0,p.sparks-dt);p.scrapeSound-=dt;
- if(p.rotation){spinning(p,wet,dt);return}
+ if(p.rotation){p.gripSlip=null;p.bodyRate=null;p.delivered=0;spinning(p,wet,dt);rackStep(p,steeringDemand(p,0),dt);return}
  const drive=(1-.19*p.damage)*14.05*(1-(p.v/(70.4*vehicle.speed*(1-.08*p.damage)))**2.37)*vehicle.power;
  let thrust=p.braking?-(21.8-5.5*wet):p.gas?drive:-3.65-.00096*p.v*p.v;
  thrust+=(nitro?18:0)-hand*11.4;
@@ -36983,6 +37283,8 @@ function steerCar(p,vehicle,wet,nitro,dt){
     thrust-= (Math.max(0,drive)+(nitro?18:0))*(1-pull*transfer*limiter);
     thrust-=2.1*clamp((band-1)*28)
  }
+ const loose=hand||p.drift||abs(p.beta)>.001||p.swing||abs(p.betaRate)>.24;
+ if(!loose)thrust+=axleGrip(p,vehicle,wet,mu,thrust,nitro,dt);
  if(p.drift){
     const slipDrag=abs(sin(p.beta))*(5.5+.114*p.v);
     thrust-=slipDrag+p.driveSpin*(.32*Math.max(0,drive)+2.31)
@@ -37001,25 +37303,40 @@ function steerCar(p,vehicle,wet,nitro,dt){
  // Weight transfer on brake application helps initiate a turn. Let the
  // front settle progressively when throttle replaces the brake.
  p.load=ease(p.load,p.braking?1:p.gas?0:.18,p.braking?13:3.5,dt);
- const grip=maxLateral(p.v,mu)*(1+.128*p.load)*(hand?.88:1)*(nitro?.918:1);
- const kick=hand?1+.3*hand:1;
- const lock=vehicle.steer/(10.5+.006*p.v*p.v);
- const curvatureMax=Math.min(lock,kick*grip/Math.max(1,p.v*p.v));
- const wheelbase=2.83;
- const steerCurve=cmd*(.91+.09*turn);
- const delta=Math.atan(wheelbase*steerCurve*curvatureMax);
- p.wheelAngle=clamp(delta*1.95,-.17,.17);
- let target=p.v*Math.tan(delta)/wheelbase;
- if(p.drift){
-    // Front contact force follows the driver's lock while rear tyre
-    // thrust points along the body. A neutral wheel still carves a bend.
-    const side=Math.sign(p.beta);
-    const driveArc=(.452+.121*p.driveSpin)*clamp(abs(p.beta)/.29);
-    const path=clamp(side*driveArc+.579*cmd,-1,1);
-    target=mix(target,path*p.v*curvatureMax,p.drift);
+ let grip=gripLimit(p.v,mu,p.type);
+ // Torque builds the driven axle's lateral load over a sustained
+ // powerslide. A quick left-right transition carries much less of it.
+ p.slideLoad=ease(p.slideLoad||0,p.gas*p.drift*clamp(p.driveSpin*1.85),1.12,dt);
+ if(loose){
+   p.gripSlip=p.bodyRate=null;p.frontSlip=p.delivered=0;
+   grip=maxLateral(p.v,mu)*(1+.128*p.load)*(hand?.88:1)*(nitro?.918:1);
+   const kick=hand?1+.3*hand:1;
+   const lock=vehicle.steer/(10.5+.006*p.v*p.v);
+   const curvatureMax=Math.min(lock,kick*grip/Math.max(1,p.v*p.v));
+   const wheelbase=2.83;
+   const steerCurve=cmd*(.91+.09*turn);
+   const delta=Math.atan(wheelbase*steerCurve*curvatureMax);
+   p.wheelAngle=clamp(delta*1.95,-.17,.17);
+   let target=p.v*Math.tan(delta)/wheelbase;
+   if(p.drift){
+      // Front contact force follows the driver's lock while rear tyre
+      // thrust points along the body. A neutral wheel still carves a bend.
+      const side=Math.sign(p.beta);
+      // As throttle lifts, the rear tyres pick up side force while the
+      // chassis still points into the slide. The catch fades with yaw.
+      const recovery=(!p.gas&&!hand)?clamp(-side*p.betaRate*.79):0;
+      const driveArc=(.452+.121*p.driveSpin+.36*recovery)*clamp(abs(p.beta)/.29);
+      const path=clamp(side*driveArc+.579*cmd,-1,1);
+      target=mix(target,path*p.v*curvatureMax,p.drift);
+      // During a powered catch the available front force is partly
+      // spent arresting yaw, then builds again in the next direction.
+      const oppose=clamp(-side*p.steer*1.45);
+      const balance=clamp(abs(p.beta)/.04);
+      target*=1-clamp((p.slideLoad-.68)*7.5)*.92*p.gas*oppose*clamp((.27-abs(p.beta))*9)*balance;
+   }
+   const rate=p.drift?10.5:hand?11:(!p.steerInput||p.yawRate*target<0?31:20);
+   p.yawRate=ease(p.yawRate,target,rate,dt);
  }
- const rate=p.drift?10.5:hand?11:(!p.steerInput||p.yawRate*target<0?31:20);
- p.yawRate=ease(p.yawRate,target,rate,dt);
  const lat=p.yawRate*p.v;
  let heading=p.travel+p.yawRate*dt;
  if(turn<.01&&p.v<.5)heading=0;
@@ -37031,17 +37348,29 @@ function steerCar(p,vehicle,wet,nitro,dt){
  // Convert the world-space heading into the new road frame. No input
  // supplies any road-following yaw, including on long sweepers.
  p.travel=clamp(heading-k*ds,-1.05,1.05);
- // Let go of the keys to unwind on a straight. Do not turn into the
- // next bend for the driver.
- if(turn<.16&&!p.drift)p.travel*=Math.exp(-dt*(.44+.87*clamp(1-abs(k)*170)));
+ // Releasing the wheel unwinds the tyres. Keep the resulting
+ // world heading, even when it is not parallel to the road.
  p.vx=sin(p.travel)*p.v;
  let saturation=abs(lat)/Math.max(1,grip);
  let slide=clamp((saturation-.87)*3.7+.075*p.braking+.76*(+hand))*clamp((p.v-9)/25);
- p.slip=ease(p.slip,Math.max(slide,p.drift*.88,p.driveSpin),6,dt);
+ p.slip=ease(p.slip,Math.max(slide,p.drift*.88,p.driveSpin,.62*p.frontSlip*clamp((p.v-11)/14)),6,dt);
  barrier(p,dt);
  if(p.rotation)return;
  const angle=cmd*(.016+.066*p.slip)*clamp(p.v/13)*(1-p.drift);
- p.angle=ease(p.angle,clamp(p.travel+angle+p.beta,-1.36,1.36),17,dt);
+ p.angle=loose?ease(p.angle,clamp(p.travel+angle+p.beta,-1.36,1.36),17,dt):clamp(p.travel+p.chassisSlip,-1.36,1.36);
+ // Keep column momentum even as the rear axle catches. Starting
+ // the next step from dead centre would teleport the hands and hubs.
+ if(loose){
+   const slip=p.travel-p.angle;
+   const releasing=p.beta*p.betaRate<0;
+   // Unwind as yaw decays. Account for the time the driver needs
+   // to bring the column back before grip returns at the rear.
+   const predict=releasing?clamp(abs(p.betaRate)*.21/Math.max(.01,abs(slip))):0;
+   const demand=steeringDemand(p,slip*(1-predict));
+   const catchWeight=clamp((-Math.sign(p.beta)*p.steer-.12)*1.55);
+   const unwind=(p.swing?0:clamp(predict*2))*catchWeight;
+   rackStep(p,demand*(1-unwind),dt)
+ }
  p.roll=ease(p.roll,clamp(lat*.0034,-.078,.078),8,dt)
 }
 // Peak comfortable approach speed, using a lookahead long enough to include
@@ -37587,9 +37916,7 @@ function simulate(dt){
  if(elapsed>1.2&&p.s<.4&&!notice&&!p.gas)setMessage('HOLD ↑ TO ACCELERATE','',true,2);
  if(p.gas&&notice==='HOLD ↑ TO ACCELERATE')setMessage('','',false,0);
  let steering=+held('ArrowRight')-(+held('ArrowLeft')),curve=bend(p.s),power=held('Space');
- p.steerInput=steering;
- const returning=!steering||p.steer*steering<0;
- p.steer=ease(p.steer,steering,returning?25:16-clamp(p.v/72)*4.5,dt);
+ steerInput(p,steering,dt);
  p.delay=Math.max(0,p.delay-dt);
  let nitro=power&&!p.rotation&&!p.braking&&p.fuel>0&&p.delay===0;
  if(nitro){
