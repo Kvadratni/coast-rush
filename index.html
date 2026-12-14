@@ -993,6 +993,8 @@ const ratioSpeeds=[
 const shellType=id=>id===8?6:id===9?1:id;
 const TIMES=['Day','Sunset','Night','Dawn'],WEATHER=['Clear','Overcast','Fog','Rain','Thunderstorm'];
 const PAINTS=[['Rosso',0xff150c],['Citrus',0xffb408],['Cobalt',0x0860f7],['Glacier',0xe8eeff],['Turquoise',0x09ccbf],['Violet',0x8041ef],['Graphite',0x303542]];
+// Secondary colours in the same order as the seven paint swatches.
+const PRISM_EDGE=[0xff8308,0x139654,0xca21b7,0xff8f6f,0x4711d9,0xd80839,0x167799].map(rgb);
 const formats=[
  {name:'Circuit',laps:3,summary:'3 laps',help:'Race seven rivals over three laps.'},
  {name:'Sprint',laps:1,summary:'1 lap',help:'One lap to get from last to first.'},
@@ -1001,7 +1003,7 @@ const formats=[
  {name:'Elimination',laps:Infinity,summary:'30s cuts',help:'Every 30 seconds the last racer drops out.'}
 ];
 const settings={event:0,blur:1,track:0,car:0,time:1,weather:0,paint:0,finish:0,view:0};
-const opts={event:formats,blur:['Off','Light','Strong'],track:TRACKS,car:GARAGE,time:TIMES,weather:WEATHER,paint:PAINTS,finish:['Metallic','Satin','Pearl','Chrome'],view:['Chase','Close','Wide','Cockpit']};
+const opts={event:formats,blur:['Off','Light','Strong'],track:TRACKS,car:GARAGE,time:TIMES,weather:WEATHER,paint:PAINTS,finish:['Metallic','Satin','Pearl','Chrome','Prism'],view:['Chase','Close','Wide','Cockpit']};
 try{
  let saved=JSON.parse(localStorage.getItem('coastRush.setup'));
  if(saved)for(let k of Object.keys(settings))if(Number.isInteger(saved[k])&&opts[k][saved[k]])settings[k]=saved[k];
@@ -1643,9 +1645,9 @@ class RaceAudio {
         const gain=balance*(.135+.94*pattern[j])*Math.max(.112,1+rand()*.353+previousBurn[j]*character.texture+breath*.135);
         const residualGain=gain*(.074+(.502+.5*rand())**3*1.91);
         let c=wrap(e+Math.round(18*rand()+spec.scatter*sway));
-        const bleed=character.bleed+.115*rand(),reflection=.423+.151*rand();
+        const bleed=character.bleed+.115*rand(),reflection=.351+.105*rand();
         const echo=spec.echo+(side?11:-12)+Math.round(11*rand());
-        const jetEnergy=character.jet*1.42+character.texture*(1.82+.61*rand());
+        const jetEnergy=character.jet*.745+character.texture*(.94+.384*rand());
         // The previous pressure wave changes the next cylinder's
         // scavenging. Fast neighbouring pulses share a collector,
         // unlike the independent short inlet runners.
@@ -1654,8 +1656,8 @@ class RaceAudio {
         const front=turbulence[order+36048];
         const fill=1-.46*front;
         returnPressure[port]=.44*remnant+.79*front;
-        const body=discharge*(.51*remnant+.64*front);
-        const rasp=discharge*(.404*turbulence[order+24595]-.192*remnant);
+        const body=discharge*(.219+.34*remnant+.416*front);
+        const rasp=discharge*(.287*turbulence[order+24595]-.127*remnant);
         const valve=rasp*.671;
         let air=0,roar=0,chuff=0,n=Math.round(rand()*32938);
         for(let k=0;k<size;k++){
@@ -1724,6 +1726,27 @@ class RaceAudio {
     for(let j=0;j<cycle;j++)energy+=(note[j]-=mean)**2;
     const strength=character.pulse*character.bodyMix/Math.sqrt(energy/cycle);
     const heavy=id===4,mountMix=heavy?1.32:id===0?1.021:1.013;
+    // A short positive pressure wave, its negative return and a weaker
+    // second arrival through the other branch. Build one two-revolution
+    // cycle at the actual port spacing, then vary travel time and pressure
+    // on each stroke. This preserves the firing harmonics even when a
+    // silencer notch cancels one of them at the tailpipe.
+    const caseNote=new Float32Array(cycle);
+    const mass=[.571,.135,.292,.385,1.19,.326,.356,.566,.344,.549][id];
+    const overtone=[.148,.104,.12,.129,.261,.064,.097,.131,.156,.123][id];
+    const period=cycle/cylinders;
+    for(let j=0;j<cylinders;j++){
+      const side=spec.order[j]==='L'?1:-1;
+      const arrival=Math.round(j*period+spec.length[j]*.74);
+      const strength=(.91+.09*pattern[j])*(1+side*(heavy?.065:.144));
+      for(let k=0;k<2*period;k++){
+        const u=k/period;
+        const pulse=Math.min(1,27*u)*Math.exp(-u*5.65);
+        const vacuum=Math.max(0,u-.164);
+        const second=Math.max(0,u-.618-.04*side);
+        caseNote[(arrival+k)%cycle]+=strength*(pulse-5.15*vacuum*Math.exp(-5.05*vacuum)+2.94*second*Math.exp(-7.65*second))
+      }
+    }
     let previous=0,envelope=1,prevHorn=0;
     for(let i=0;i<=N;i+=4){
       const turn=i/cycle,t=turn*Math.PI*2;
@@ -1770,7 +1793,17 @@ class RaceAudio {
       const head=interpolated(rough,turn*4+1.21);
       const breathing=Math.max(.278,1+roughness*(heavy?.642:.487)+.218*head+.294*seat);
       const beat=interpolated(note,i+cycle+roughness*spec.scatter*3);
-      const fundamental=(spec.loft*character.torque*bass*mountMix+beat*strength)*(1+roughness*.401);
+      const offsetCycle=.035*head+.031*flow+.019*roughness;
+      const wave=interpolated(caseNote,i+cycle+period*offsetCycle);
+      // The twin pressure peaks at the collector are unequally spaced.
+      // Each has a slightly different arrival time as its runner heats.
+      const phase2=2*cylinders*t+12.56637*offsetCycle+.176*seat;
+      const overtoneWave=Math.sin(phase2-.48)+.19*Math.sin(phase2*1.5+.28*seat);
+      // The ten has two long five-branch collectors. Keep their alternating
+      // arrival audible below the common ten-cylinder exhaust note.
+      const branches=id===1?.205*Math.sin(5*t+.52*roughness+.39*seat+.741):0;
+      const block=(mass*wave+overtone*overtoneWave+branches)*(.934+.14*seat+.137*wander);
+      const fundamental=(spec.loft*character.torque*bass*mountMix*(heavy?.753:id===1?1.13:cylinders>=10?1.057:.874)+beat*strength*.81)*(1+roughness*.317)+block;
       const charge=horn*character.swell*(1+.375*head);
       if(i>0)for(let j=0;j<4;j++){
         const k=i-4+j,x=j*.25;
@@ -2152,6 +2185,13 @@ class RaceAudio {
     this.coastLevel=this.gain(this.coastFilter);
     this.headerLevel=this.gain(this.pipesEQ);
     this.tappetLevel=this.gain(this.camcase);
+    const modes=[[388,913,2440,3550],[377,1108,2670,4190],[335,768,2120,3450],[297,716,1880,3710],
+      [296,679,1920,3170],[435,1141,2570,4110],[341,754,2060,3430],[352,921,2360,3490],
+      [324,735,2250,4010],[375,892,2290,3620]][id];
+    this.caseModes.forEach((filter,i)=>{
+       this.aim(filter.frequency,modes[i],.013);
+       (i<2?this.sourceLevel:this.headerLevel).connect(filter)
+    });
     for(const layer of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel])layer.gain.setTargetAtTime(1,start,.009);
     const spin=this.profiles[id][4]/4800;
     this.engine=this.loop(unit.exhaust,this.sourceLevel,spin,0,start);
@@ -2300,20 +2340,21 @@ class RaceAudio {
     // rest and the sprint through the gears both follow the tach input.
     const slip=(.372-.787*s.shift)*this.throttle*this.unit(v*45)*this.unit(1-v/.224);
     const rev=Math.min(1,Math.hypot(rpm+rise*(1-rpm),slip));
-    // Follow the virtual transmission during a pull. Near the top the
-    // ratio is taller. Launch and revs in the garage remain independent.
+    // Keep the launch and unloaded garage revs independent of road speed.
     const drive=typeof mode!=='undefined'&&mode==='race';
     const speed=Number.isFinite(p.v)?p.v:75*v;
     const steps=drive?ratioSpeeds[this.driver]:this.gearSteps;
     let g=drive&&p.shift?p.shift.gear:1;
     if(!drive||!p.shift)while(g<6&&speed>=steps[g])g++;
     const band=this.unit(speed/steps[g]);
-    const roadRPM=band;
-    const stage=this.unit((rev-.26)*3.4);
-    const roadMix=drive&&g>1&&down>.176?stage:0;
-    const weight=roadMix*this.unit((shifted-s.shift)/.14)*this.unit((down-.176)*9)*(g===6?.28:.43);
+    // With the clutch closed the gear and wheel speed set shaft RPM.
+    // Soften the coupling during a launch, wheelspin or a shift. The
+    // rev counter follows this same shaft, including a downshift blip.
+    const coupling=drive&&p.shift?this.unit((band-.13)*4.2)*(1-this.spinClutch):0;
+    const link=coupling*coupling*(3-2*coupling);
+    const weight=link*this.unit((shifted-s.shift)/.16)*this.unit((down-.176)*9)*.969;
     const driveRPM=idle+(redline-idle)*rev;
-    const target=driveRPM+(redline*roadRPM-driveRPM)*weight;
+    const target=driveRPM+(Math.max(idle,redline*band)-driveRPM)*weight;
     // The rear tyres can spin up under power. During handbraking unload
     // the motor, and pull it back onto the shaft as the rear hooks up.
     const hand=drive?this.unit(p.ride?.hand):0;
@@ -2395,27 +2436,28 @@ class RaceAudio {
       this.driver===8?.613+.708*this.pressure+.295*surge:
       this.driver===9?.784+.309*this.pressure+.227*path+.383*bite+.277*surge:
       boxer?.671+.577*path+.318*surge:1-(1-filling)*.41;
-    this.aim(this.runner.gain,2.04+1.46*load+2.36*surge+openPath*cam*(boxer?10.17:7.8)+1.18*this.ripple,.026);
+    this.aim(this.runner.gain,1.44+.48*load+2.06*surge+openPath*cam*(boxer?7.02:4.78)+.93*this.ripple,.026);
     const lengthScale=boxer?.694+.216*gate+.315*openPath+.261*surge:.742+.179*gate+cam*openPath+.267*surge;
     this.aim(this.runner.frequency,s.trumpet*lengthScale,.046);
-    this.aim(this.bark.frequency,s.collector*(1.43+.678*openPath+.49*revMatch-.306*surge),.057);
-    this.aim(this.pipesLevel.gain,character.drive*(.247+.809*gate)*fire*valve*(cut?.243+overlap:1)*texture,cut?.006:.017);
-    this.aim(this.pipesEQ.gain,.246+1.49*load+1.31*bite+.513*openPath,.027);
+    this.aim(this.bark.frequency,s.collector*(1.74+.724*openPath+.49*revMatch-.306*surge),.057);
+    this.aim(this.pipesLevel.gain,character.drive*(1-(this.driver===5?.217:.081)*gate)*(.247+.809*gate)*fire*valve*(cut?.243+overlap:1)*texture,cut?.006:.017);
+    this.aim(this.castLevel.gain,(.025+.046*torque+.021*gate+.149*surge+.158*bite+.046*compress+.077*lift+.046*revMatch)*(cut?.45:1),.013);
+    this.aim(this.pipesEQ.gain,.184+1.16*load+1.77*bite+.357*openPath,.027);
     this.aim(this.pipesEQ.frequency,character.bell*(.841+.172*this.heat+.068*bite+.4*cam*openPath),.118);
     const cross=this.driver===4;
     const mechanical=(.013+.104*(1-gate)+.033*lift+.032*load+.051*compress)*(cross?1.074:boxer?1.159:1.035);
     this.aim(this.tappetsLevel.gain,mechanical*(1-.75*gate)*(cut?.54:1),.035);
-    this.aim(this.thump.frequency,character.form*(.912+.129*this.heat),.14);
-    this.aim(this.thump.gain,(1.14+2.21*bite+1.76*lift+.727*load+.67*overrun+1.26*compress)*character.thump,.031);
-    this.aim(this.motor.gain,(1-.109*pull-.26*overrun)*tone*this.engineLevel*texture*(cross?1.23-.359*gate:1)*(cut?.53+.62*overlap:1-.58*limiter),cut?.009:limit>.4?.01:.031);
+    this.aim(this.thump.frequency,Math.min(character.form,435)*(.895+.124*this.heat),.14);
+    this.aim(this.thump.gain,(1.27+2.79*bite+1.89*lift+1.271*load+.64*overrun+1.36*compress)*character.thump,.031);
+    this.aim(this.motor.gain,(.978-.057*pull-.205*overrun)*tone*this.engineLevel*texture*(cross?1.23-.359*gate:1)*(cut?.53+.62*overlap:1-.58*limiter),cut?.009:limit>.4?.01:.031);
     this.aim(this.intake.frequency,(587+rpm*747+load*(709+1081*rpm)+torque*427+intakeSurge*471)*bright,cut?.016:.036);
-    this.aim(this.collector.gain,.337+1.885*load+1.339*revMatch+3.52*surge+cam*4.17*openPath+.621*this.ripple,.03);
+    this.aim(this.collector.gain,.337+.815*load+1.26*revMatch+3.26*surge+cam*2.52*openPath+.621*this.ripple,.03);
     this.aim(this.collector.frequency,s.collector*(.872+.119*this.heat+.12*surge+.405*cam*openPath),.092);
-    this.aim(this.resonator.gain,s.bodyGain+(1.37+(cross?1.87*(1-gate):0))*(1-load)+1.46*intakeSurge+1.21*bite,.048);
-    this.aim(this.plenum.gain,(.009+.067*torque+.024*this.flow+.051*revMatch+(boxer?.128:.099)*surge+cam*(boxer?.143:.115)*openPath)*s.inlet*(1-(forced?.293:.165)*takeUp+.195*this.manifoldFlow),.024);
+    this.aim(this.resonator.gain,s.bodyGain-(cross?1.42:.68)*gate+(1.37+(cross?1.87*(1-gate):0))*(1-load)+1.46*intakeSurge+1.21*bite,.048);
+    this.aim(this.plenum.gain,(1-(this.driver===5?.34:.196)*gate)*(.009+.067*torque+.024*this.flow+.051*revMatch+(boxer?.128:.099)*surge+cam*(boxer?.143:.115)*openPath)*s.inlet*(1-(forced?.293:.165)*takeUp+.195*this.manifoldFlow),.024);
     this.aim(this.throat.frequency,pipe*2.36+rpm*683+takeUp*(forced?131:345),.048);
     this.aim(this.intakeAir.gain,(.011+.096*load+.043*this.flow+(forced?.228:.256)*surge)*(.53+.79*rpm),.049);
-    this.aim(this.raspBody.gain,(.018+.090*load+.198*surge+.128*openPath*cam+.087*takeUp+.031*compress)*(.286+.92*rpm),.02);
+    this.aim(this.raspBody.gain,.77*(.018+.090*load+.198*surge+.128*openPath*cam+.087*takeUp+.031*compress)*(.286+.92*rpm),.02);
     this.driveline(ratio,v,load,lift,dt,now,boost,cut)
   }
   startRain() {
@@ -2953,6 +2995,12 @@ class RaceAudio {
     this.intake.connect(this.bark);
     this.pipesLevel=this.gain(this.exterior);
     this.pipesEQ=this.filter(this.filter(this.pipesLevel,'lowpass',6300,-3),'peaking',1400,1.13);
+    // Impact energy also reaches the cabin and road through the block,
+    // heat shields and valve cover. Unlike crank orders, structural modes
+    // ring at fixed frequencies as the engine sweeps past them.
+    this.castLevel=this.gain(this.exterior);
+    this.caseModes=[[342,3.87,1.15],[913,8.4,.47],[2324,18.1,.53],[3617,23.6,.37]].map(([f,q,level])=>
+      this.filter(this.gain(this.castLevel,level),'bandpass',f,q));
     this.tappetsLevel=this.gain(this.exterior);
     this.clatter=this.filter(this.tappetsLevel,'lowpass',2400,-1.3);
     // Pressure fluctuations act on each firing and valve opening.
@@ -6593,7 +6641,7 @@ uniform mat3 unsprung;
 uniform vec3 wingPose;
 uniform vec4 powertrain,supercharger;
 uniform float driveSoft;
-uniform mat4 joints[12];
+uniform mat4 joints[16];
 uniform vec4 crush;
 ${wearUniforms}
 uniform float body;
@@ -6714,13 +6762,18 @@ vec3 wheel(vec3 v,bool normalOnly){
  if(body>.5&&((mat.y<=-80.&&mat.y>=-87.)||mat.y==-90.||mat.y==-91.)){
    int j=int(-mat.y-79.5)-(mat.y<=-90.?2:0);
    vec4 rel=vec4(v,normalOnly?0.:1.);
+   int next=j;
+   float weight=mat.z;
+   if(j==2||j==4)next=j+1;
+   else if(j==3||j==5){
+      // Upper forearm -> pronated cuff -> wrist -> closed glove.
+      int arm=(j-3)/2;
+      if(weight<1.)next=12+arm;
+      else if(weight<2.){j=12+arm;next=14+arm;weight-=1.;}
+      else{j=14+arm;next=6+arm;weight-=2.;}
+   }else if(j==6||j==7)next=j+4;
    vec3 moved=(joints[j]*rel).xyz;
-   if(j>=2&&j<=5){
-      int next=j%2==0?j+1:(j==3?6:7);
-      moved=mix(moved,(joints[next]*rel).xyz,mat.z);
-   }else if((j==6||j==7)&&mat.z>0.){
-      moved=mix(moved,(joints[j+4]*rel).xyz,mat.z);
-   }
+   if(j!=next&&weight>0.)moved=mix(moved,(joints[next]*rel).xyz,weight);
    return moved;
  }
  if(abs(mat.y)!=9.||mat.x==1.)return v;
@@ -7220,6 +7273,13 @@ void main(){
     // spray toward the sun, without another wind lookup.
     vec2 lean=(world.xz-pos.xz)*(.208+.437*flexion.y)-(world.y-pos.y)*breeze.xy*.676;
     normal+=vec3(lean.x*nor.y,-dot(nor.xz,lean),lean.y*nor.y);
+    // Gradually settle the smallest grasses below the shoulder as the
+    // projected area of each blade falls below a pixel. The grass
+    // flexion coefficient stores the height of each tip above its root.
+    if(uv.x>.75&&uv.y>.75&&uv.y<1.){
+       float fade=smoothstep(12.,62.,distance(pos,eye));
+       world.y-=flexion.x*8.76*fade;
+    }
  }
  if(code>=512){
     sailboat(world,normal,code,uv);
@@ -7239,7 +7299,7 @@ uniform highp sampler2DShadow shadow;
 ${skylineVisibility}
 uniform highp samplerCube envMap;
 uniform sampler2D decals,mirrorMap,terrain,foliage,stucco;
-uniform vec3 paint,mirrorEye,vehiclePos;
+uniform vec3 paint,prismEdge,mirrorEye,vehiclePos;
 uniform mat3 mirrorView,vehicleAxes,view;
 uniform bool lampResolve,tailResolve,eyeView,rewind;
 uniform mat3 prevRays;
@@ -7782,8 +7842,10 @@ vec3 wetReflect(vec3 env,vec3 poolGloss,float city,float crossStrip,vec3 cool){
       // A reflected lamp or window is brighter than the sky at night.
       // Preserve that exposure difference on curved doors and glass.
       float localGlow=smoothstep(.165,.584,max(env.r,max(env.g,env.b)));
-      env*=1.12+1.035*localGlow;
-      env+=cool*crossStrip*.217*city;
+      env*=1.12+.811*localGlow;
+      env+=cool*crossStrip*.227*city;
+      float peak=max(env.r,max(env.g,env.b));
+      env/=1.+.306*max(.0,peak-1.09);
       return env;
 }
 vec4 fromInside(vec3 ray,vec3 n){
@@ -8965,6 +9027,12 @@ void main(){
      float weather=.92+.55*(stoneMix.r-.282)-.163*wear.r-.22*wear.g-.281*wear.b;
      c*=shade*weather*(1.-.39*roadBand(seam,.013,px.y)-.36*lip);
      c=mix(c,c.ggg,region==1.?.12:.56);
+     // Damp sediment lodges where the footing meets the strip. Use
+     // its existing weather samples and let the band dissolve at speed.
+     float base=abs(x-.853);
+     float damp=(1.-smoothstep(.013,.139+.173*wear.b,base))*(1.-smoothstep(18.,51.,dist));
+     c*=1.-damp*(vec3(.351,.337,.394)+.281*wear.r+.179*stoneMix.g);
+     c*=1.-.337*damp*(1.-smoothstep(.011,.048,base));
      if(region==1.)c*=vec3(1.13,.937,.813);
      if(region==3.)c*=vec3(.79,.822,.87);
      if(region==4.)c*=vec3(.86,.861,.804);
@@ -9003,6 +9071,27 @@ void main(){
 #ifdef CAR
  ${typeof coachShader==='function'?coachShader():''}
  if(code==58||code==4||code==5||code==6||code==45||code==49||code==50||code==46||code==47||code==48||code==11&&automobile>.5){
+   if(code==45&&uv.x<1.5){
+     // The screen shares control points with the roof and cowl. Fit a
+     // single convex optical face between them so the two tangent
+     // transitions don't split a passing reflection into two images.
+     float side=dot(n,model[1])<0.?-1.:1.;
+     vec3 pane=n*model*side;
+     bool front=uv.x>.5;
+     float x=(uv.x-(front?1.:0.))/.39;
+     // Prototype glass already wraps tightly around the front pillars.
+     float crown=1.-smoothstep(.11,.268,abs(pane.x));
+     pane.x+=.131*x*(.59+.41*x*x)*crown;
+     if(front){
+       // The estimated header height distinguishes the shallow GT,
+       // the taller coupés and the nearly upright hatchback.
+       float roof=((world-loc)*model).y+.435*uv.y+.027*x*x;
+       float rake=.513+.51*max(0.,roof-1.203)+.156*(uv.y-.48);
+       pane.z=mix(pane.z,rake,.931*(1.-clamp(distress,0.,1.)));
+       pane.y=sqrt(max(.041,1.-pane.z*pane.z));
+     }
+     n=normalize(model*pane)*side;
+   }
    vec3 localPos=(world-loc)*model;
    vec3 localNormal=n*model;
    float V=clamp(dot(-ray,n),0.,1.);
@@ -9012,19 +9101,25 @@ void main(){
    // a curved shoulder. Filter before adding the narrower water highlights.
    // Spray finish has slight long waves and finer orange peel. Evaluate
    // in object space, with the highlight following the changing eye.
-   vec2 surfacePt=vec2(.78*localPos.x+localPos.z,localPos.y-.46*localPos.z+.37*localPos.x);
    vec2 fineSlope=vec2(0.);
-   if(code==4&&body>.5&&passID==0){
-      vec2 peel=texture(noiseTex,surfacePt*.653).rg-.5;
-      vec2 fold=texture(noiseTex,surfacePt*.114-.306).gr-.5;
-      fineSlope=texture(noiseTex,surfacePt*1.74).rg-.5;
-      vec2 slope=.0022*peel+.0011*fold+.0014*fineSlope;
-      vec3 local=vec3(.78*slope.x+.37*slope.y,slope.y,slope.x-.46*slope.y);
-      r=reflect(ray,normalize(n+model*local*(1.-wet*.77)));
-   }
+   // Estimate the ray footprint on the unperturbed sheet. Fine varnish
+   // and water should not blur the entire reflected scene as they pass.
    vec3 dx=dFdx(r),dy=dFdy(r);
    float footprint=max(dot(dx,dx),dot(dy,dy));
    float surfaceLod=clamp(.5*log2(1.+29400.*footprint),.0,4.64);
+   if(code==4&&body>.5&&passID==0){
+      vec2 st=vec2(.78*localPos.x+localPos.z,localPos.y-.46*localPos.z+.37*localPos.x);
+      vec2 peel=texture(noiseTex,st*.563).rg-.5;
+      vec2 roll=texture(noiseTex,st*.074-.306).gr-.5;
+      fineSlope=texture(noiseTex,st*1.74).rg-.5;
+      vec2 slope=.0034*peel+.0024*roll+.0012*fineSlope;
+      vec3 perturb=vec3(.78*slope.x+.37*slope.y,slope.y,slope.x-.46*slope.y);
+      r=reflect(ray,normalize(n+model*perturb*(1.-wet*.77)));
+      // Sample the shoulder of a reflection between the major and minor
+      // axes. Preserve long highlights on the creases at the waist.
+      float crossFoot=min(dot(dx,dx),dot(dy,dy));
+      surfaceLod=clamp(.5*log2(1.+21200.*footprint+8200.*crossFoot),.0,4.64);
+   }
    vec4 damp=vec4(0.);
    float moisture=wet*(1.-.87*tunnel);
    vec3 waterTrace=vec3(1.,0.,0.);
@@ -9065,7 +9160,7 @@ void main(){
    float satin=body>.5&&detailMode.x==1.?1.:0.;
    float pearl=body>.5&&detailMode.x==2.?1.:0.;
    float metal=body>.5&&detailMode.x==3.?1.:0.;
-   float rough=code==4?mix(mix(.958,.88,moisture),4.62,satin*(1.-moisture*.72)):(code==46?4.:code==6?1.68:code==47?1.58:code==48?1.15:.76);
+   float rough=code==4?mix(mix(.822,.752,moisture),4.49,satin*(1.-moisture*.72)):(code==46?4.:code==6?1.68:code==47?1.58:code==48?1.15:.76);
    // A machined face reflects broad patches of the surroundings.
    if(code==47)rough=mix(3.31,2.15,smoothstep(.71,.989,albedo.g));
    rough=max(rough,surfaceLod);
@@ -9121,6 +9216,15 @@ void main(){
         float nacre=.5+.5*cos(9.64*V+2.53*dot(n,sun));
         pigment+=vec3(.086,.089,.131)*flip*(.38+.62*nacre);
      }
+     if(body>.5&&detailMode.x==4.){
+        // Two interference pigments. Vary their relative contribution
+        // across each curved panel, underneath the stripe and clear coat.
+        float angle=1.-V+.073*dot(n,sun);
+        float change=smoothstep(.105,.74,angle);
+        vec3 edge=prismEdge;
+        vec3 pair=mix(paint,edge,change);
+        pigment=mix(pair,pair*pair,.32)+.056*change*(1.-change);
+     }
      // The stripe is under the lacquer. Local coordinates stay attached to
      // the moving door even when a side impact bends its underlying skin.
      if(uv.x< -65.5&&uv.x> -66.5){
@@ -9169,93 +9273,92 @@ void main(){
         }
      }
      vec3 base=pigment*c;
-     // Pigmented base and a wider, anisotropic flake lobe under a
-     // dielectric top coat. The rest of the scene supplies display values.
-     // Combine energy with a square approximation to linear light.
-     float mid=specLobe(solar,31.);
-     // Aluminium flakes below clearcoat glisten on the bright side
-     // and turn away from the viewer as the panel rotates away.
-     vec3 halfVector=normalize(sun-ray);
-     vec3 facet=normalize(n+model*vec3(fineSlope.x,.76*fineSlope.y,speck.x-.35*speck.y)*.273);
-     float fleckGlint=specLobe(dot(facet,halfVector),188.);
-     float travel=smoothstep(-.08,.86,dot(n,sun));
-     float faceUp=smoothstep(-.65,.28,r.y);
-     float deep=smoothstep(.18,.92,V);
-     float flip=smoothstep(-.32,.47,r.y);
-     float edgeLift=(1.-smoothstep(.0,.415,V));
-     // The pigment layer absorbs more on a grazing path through the binder.
-     // Keep the sky and moving tree line in the top dielectric reflection.
-     float shape=.55+.247*faceUp+.069*wall+.023*max(.0,n.y);
-     shape*=1.-.15*edgeLift*(1.-.7*metal);
-     shape*=.954+.112*travel+.061*deep;
-
-     float strength=(1.-.061*edgeLift)*(1.-.39*metal);
-     // The nearest metallic scales can return an isolated point of
-     // sunlight. Blend their mean energy into the unresolved highlights.
-     vec3 flakes=mix(base,sqrt(max(base,vec3(0.))),.302);
-     vec3 bounce=mix(vec3(.18,.161,.151),vec3(.041,.056,.086),night);
-     // Avoid a flat shoulder where a saturated red or gold panel
-     // rolls from open skylight into the solar highlight.
-     vec3 undercoat=base*(lighting+accent*.97)*shape;
-     float bright=max(undercoat.r,max(undercoat.g,undercoat.b));
-     float directTone=clamp(.68*(bright-.635),0.,.72);
-     undercoat*=1.-.38*directTone;
-     undercoat+=vec3(.014,.014,.013)*directTone;
-     undercoat+=base*bounce*(1.-smoothstep(-.73,.11,n.y))*.453*ao;
-     // The diffuse sky is much cooler than the base pigment. In shadow
-     // a thin pearl layer picks up the neighbourhood of the horizon.
-     undercoat+=flakes*(direct*(.014+mid*.209)+indirect*(.024+.027*flip))*ao;
-     vec3 spark=mix(flakes,vec3(1.),.34);
-     undercoat+=spark*direct*ao*(.094*fleckGlint+.012*travel)*(.33+.67*faceUp);
-     float fleck=.027+.022*wall+.012*metal;
-     undercoat+=flakes*(fleck+.072*mid)*(speck.x*.74+speck.y*.31)*indirect*ao;
-     undercoat+=base*(.058+.051*wall)*ao*broad;
-     // Clear lacquer reflects ~4% face-on. Near grazing incidence,
-     // the bright shoulder runs across the panel without tinting it pink.
-     float glossiness=1.-satin*(1.-.71*moisture);
-     float f0=.046+.024*moisture+.009*pearl;
-     float fresnel=mix(f0,.966,fr*(1.-.47*V));
-
-     float weight=clamp(fresnel+.342*metal+.072*sheen,.0,.945);
-     // A rough lobe beneath the lacquer softens the edges of
-     // foliage, while the outside surface still picks up sharp glints.
-     vec3 glossBand=paintSample(reflectionPoint,r,3.46);
-     vec3 reflected=mix(broad,mix(glossBand,env,.902+.049*metal+.041*moisture),.17+.83*glossiness);
-     vec3 envelope=shoulder*(.481+.31*sheen)+wall*.049*indirect;
-     vec3 horizonGlow=indirect*exp(-sq((r.y-.075)*5.4))*(.101+.194*wall);
-     // Recover the brightness range compressed into the reflection map.
-     // Filtering before restoring the specular peak prevents distant
-     // foliage shimmering along the beltline as the car moves.
-     float exposure=smoothstep(.21,.78,dot(reflected,vec3(.235,.643,.122)));
+     // The lacquer reflects the sky. Light reaching the base travels
+     // through dyed binder, scatters off aluminium, then crosses it again.
+     // Use separate broad and fine lobes so a black panel can read as
+     // black even while it carries a bright reflection of the tree line.
+     const vec3 Y=vec3(.23,.667,.103);
      float daylight=(1.-.87*night)*(1.-tunnel);
-     reflected*=1.+daylight*mix(-.127,.438,exposure);
-     vec3 clear=reflected+.526*envelope+.592*horizonGlow;
-     float washLuma=dot(clear,vec3(.241,.651,.108));
-     clear=mix(clear,vec3(washLuma),.17*(1.-metal));
-     clear*=mix(block,sqrt(block),sheen)*mix(.73,1.,ao);
-     clear*=1.114+.305*metal+.15*night;
-     clear=mix(clear,clear*(.51+pigment*.72),metal*.914);
-     float intense=smoothstep(.47,1.07,max(env.r,max(env.g,env.b)));
-     clear*=1.+(.278+.04*night+.09*moisture)*intense*glossiness;
-     vec3 detail=max(vec3(.0),env-glossBand*.874);
-     clear+=detail*(.196+.21*sheen+.124*moisture)*glossiness*block;
-     undercoat*=strength*sqrt(1.-fresnel);
-     // Warm the reflected light under the waist, lifting only those
-     // facets that face the pavement. Preserve occlusion in the ducts.
-     undercoat+=pigment*vec3(.137,.118,.101)*max(.0,-n.y)*ao*daylight;
-     c=sqrt(undercoat*undercoat+clear*clear*weight*(.559+.441*glossiness));
-     vec3 rim=(broad*.384+indirect*.211)*ao;
-     c+=rim*(.041+.054*flip+.047*metal+.051*night+.003*moisture);
-     vec3 tight=direct*block*specLobe(solar,2950./(1.+190.*footprint));
-     // Add sharp sun images in radiometric space. A second, broader
-     // reflection belongs to the varnish, with a weaker skirt at grazing.
-     vec3 hotter=direct*block*specLobe(solar,1380./(1.+109.*footprint));
-     vec3 sunspot=hotter*2.62/(1.+151.*footprint)+tight*2.03/(1.+229.*footprint);
-     vec3 corona=direct*block*(specLobe(solar,139.)*.394+specLobe(solar,26.)*.124);
-     vec3 sharp=(sunspot+corona+litStrip*block*.761)*glossiness;
-     c=sqrt(c*c+sharp*sharp)+.181*corona*glossiness;
-     c+=glint*(.093*(1.-glossiness))+direct*(1.-glossiness)*specLobe(solar,8.)*.174;
-     c+=vec3(.97,.91,.79)*lamps*wall*.045;
+     float glossiness=1.-satin*(1.-.71*moisture);
+     float facing=smoothstep(-.38,.59,r.y);
+     float roll=smoothstep(-.66,.48,n.y);
+     float travel=smoothstep(-.06,.82,dot(n,sun));
+     float mid=specLobe(solar,24.);
+     float scatter=specLobe(solar,3.3);
+     float chroma=max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b));
+     vec3 glossBand=paintSample(reflectionPoint,r,3.36);
+     float tone=dot(broad,Y);
+     // Low-frequency light travelling in the direction of the reflector
+     // gives the steel beneath the tint its characteristic angular shift.
+     float form=.566+.164*roll+.166*facing+.067*wall;
+     form*=.927+.196*travel+.072*V;
+     form*=mix(1.,.82+.318*smoothstep(.085,.766,tone),daylight*glossiness);
+     float varnish=1.-smoothstep(.0,.29,V);
+     form*=1.-.21*varnish*(1.-.74*metal);
+     vec3 tint=mix(base,base*sqrt(max(base,vec3(0.))),(.136+.164*(1.-facing))*(1.-metal));
+     vec3 under=tint*(lighting+accent*1.13)*form;
+     // A low, warm road return keeps downward facets out of black.
+     under+=base*vec3(.131,.107,.082)*max(.0,-n.y)*ao*(.61+.39*daylight);
+     under+=base*ao*broad*(.06+.085*wall);
+     vec3 flakeTint=mix(base,sqrt(max(base,vec3(.0))),.275);
+     under+=flakeTint*(direct*(.009+.218*mid+.074*scatter)+indirect*(.016+.025*facing))*ao;
+     vec3 halfway=normalize(sun-ray);
+     vec3 facet=normalize(n+model*vec3(fineSlope,.74*speck.x-.35*speck.y)*.326);
+     float blaze=specLobe(dot(facet,halfway),297.);
+     vec3 spark=mix(flakeTint,vec3(1.),.233);
+     float glitter=(.016+.069*mid+.028*scatter)*(speck.x*.85+speck.y*.31);
+     under+=spark*direct*ao*(.164*blaze+.009*travel)*(.33+.67*facing);
+     under+=flakeTint*glitter*indirect*ao;
+     // Preserve hue through the shoulder of the display curve.
+     float peak=max(under.r,max(under.g,under.b));
+     under/=1.+.414*max(0.,peak-.688);
+     // The clearcoat carries an untinted, narrow image over the softer
+     // coloured return. Blend in squared display values to preserve
+     // energy as glassy panels turn toward grazing.
+     float fresnel=mix(.042+.008*pearl+.008*moisture,.965,fr*(1.-.37*V));
+     float reflectivity=clamp(fresnel+.34*metal+.073*sheen,.0,.941);
+     vec3 reflected=mix(broad,mix(glossBand,env,.922+.033*metal+.029*moisture),.21+.79*glossiness);
+     float front=dot(reflected,Y);
+     float source=smoothstep(.19,.917,front);
+     // Reflected sky at steep angles has a broad diffuse component.
+     // Keep its colour distinct from the clear image of lamps and buildings.
+     float canopy=smoothstep(.085,.59,r.y)*daylight;
+     float clarity=smoothstep(.12,.57,front-dot(glossBand,Y));
+     reflected*=1.+daylight*mix(-.155,.597,source);
+     reflected*=1.-canopy*chroma*.36*(1.-clarity);
+     reflected*=1.+.174*daylight*(1.-canopy)*smoothstep(.161,.48,front);
+     reflected*=1.+.324*night*smoothstep(.06,.51,front);
+     // A band of clear sky beyond the road forms a long, low softbox
+     // on the shoulder, clipped by darker objects in the captured scene.
+     float gap=smoothstep(.071,.415,front);
+     vec3 line=indirect*exp(-sq((r.y-.079)*6.4))*(.135+.195*wall);
+     vec3 clear=reflected+(.747*line+shoulder*(.74+.46*sheen))*mix(.21,1.,gap);
+     clear=mix(clear,vec3(dot(clear,Y)),.113*(1.-metal));
+     clear*=mix(block,sqrt(block),sheen)*mix(.71,1.,ao);
+     clear*=1.12+.272*metal+.29*night;
+     clear=mix(clear,clear*(.525+pigment*.71),metal*.911);
+     // Restore detail after filtering. Use the local difference from
+     // the coarser lobe, avoiding a bright contour along a dark gutter.
+     float contrast=clamp(1.+(front-dot(glossBand,Y))*(1.06+.39*moisture),.718,1.236);
+     clear*=mix(1.,contrast,glossiness);
+     clear*=1.+(.233+.099*night+.087*moisture)*source*glossiness;
+     // Light from a tree line, arch or flag fills part of the hemisphere
+     // above a panel. The reflected horizon moves with the viewing ray.
+     float cut=smoothstep(-.25,.82,r.y);
+     float relief=clamp((front-tone)*1.6,-.351,.151);
+     under*=sqrt(1.-fresnel)*(1.-.415*metal);
+     under*=1.+glossiness*daylight*(.22*relief-.057*chroma*(1.-cut));
+     under*=1.-.144*night*glossiness;
+     c=sqrt(under*under+clear*clear*reflectivity*(.554+.446*glossiness));
+     c+=(broad*.351+indirect*.16)*ao*(.036+.066*facing+.038*metal+.062*night+.011*moisture);
+     vec3 core=direct*block*specLobe(solar,4950./(1.+334.*footprint));
+     vec3 penumbra=direct*block*specLobe(solar,972./(1.+106.*footprint));
+     vec3 sunspot=penumbra*1.65/(1.+103.*footprint)+core*5.4/(1.+347.*footprint);
+     vec3 corona=direct*block*(specLobe(solar,117.)*.347+specLobe(solar,22.)*.138);
+     vec3 sharp=(sunspot+corona+litStrip*block*.887)*glossiness;
+     c=sqrt(c*c+sharp*sharp)+.122*corona*glossiness;
+     c+=glint*(.11*(1.-glossiness))+direct*(1.-glossiness)*specLobe(solar,8.)*.207;
+     c+=vec3(.97,.91,.79)*lamps*wall*.056;
    }else if(code==58){
      // Vacuum-deposited visor coating. The windscreen reflects in a
      // horizontal strip, bounded by the roof above and the dash below.
@@ -9274,37 +9377,123 @@ void main(){
      float face=dot(normalize(normal),-ray);
      float edge=pow(clamp(1.-abs(face),0.,1.),3.4);
      vec3 skyGloss=(env+.35*shoulder)*vec3(.801,.932,1.06);
-     // Laminated windscreen, sides and privacy glass have different
-     // transmission. A pane catches a second reflection of the sky at
-     // glancing angles. Keep head-on transmission clear enough to see in.
-     bool front=uv.x>.5&&uv.x<1.5,back=uv.x<.5;
-     float tint=back?.57:front?.248:.409;
-     float spec=back?.241:front?.185:.237;
-     vec3 colour=vec3(.016,.033,.041)*(.39+.61*lighting);
-     vec3 doublet=mix(skyGloss,broad*.95,.116);
-     float gleam=smoothstep(.22,.827,dot(doublet,vec3(.272,.64,.088)));
-     c=colour+doublet*(spec+.68*edge)*(.904+.412*gleam)+glint*.542;
-     alpha=clamp(tint+(.91-tint)*edge,.15,.95);
-     ceramicBand(front,skyGloss,c,alpha);
-     if(front&&body>.5&&passID==0){
-       float film=moisture*(.142*waterTrace.x+1.19*waterTrace.y+waterTrace.z*.195);
-       c+=(skyGloss*.74+vec3(.053,.074,.096)*(.41+.59*skyFill))*film;
-       alpha=min(1.,alpha+film*.59);
-       if(lampResolve&&damp.w>.013&&face>0.){
-          vec2 dims=vec2(textureSize(decals,0));
-          vec2 delta=((model*damp.xyz)*view).xy;
-          delta*=min(10.,.009*dims.y*lens.y*gl_FragCoord.w)/max(1.,length(delta));
-          vec4 through=textureLod(decals,clamp((gl_FragCoord.xy-delta)/dims,.0001,.9999),0.);
-          float behind=8./max(.012,abs(through.a))-1./gl_FragCoord.w;
-          if(through.a<0.&&behind>.006&&behind<2.86){
-            float amount=.84*(1.-alpha)*damp.w;
-            c+=through.rgb*amount;
-            alpha+=amount;
-          }
+     if(uv.x<2.5){
+       // Fresnel response of the two air/glass boundaries. The return
+       // from the inner sheet crosses the tinted layer twice. At a
+       // grazing angle most light returns at the outside face instead.
+       bool front=uv.x>.5&&uv.x<1.5,back=uv.x<.5;
+       float eta=.659;
+       float cosine=sqrt(1.-eta*eta*(1.-V*V));
+       float rs=(eta*V-cosine)/(eta*V+cosine);
+       float rp=(V-eta*cosine)/(V+eta*cosine);
+       float R=.5*(rs*rs+rp*rp);
+       float transmit=1.-R;
+       float path=1./cosine;
+       float filmPass=back?.723:front?.844:.786;
+       filmPass+=.023*night;
+       filmPass*=1.-(path-1.)*(1.-filmPass);
+       float secondary=transmit*transmit*filmPass*filmPass;
+       // The ceramic border is fired onto the inside of the laminate.
+       // Trace the eye through a few millimetres of glass to the edge.
+       vec3 slide=(ray+n*V)*model*(eta*path);
+       float pane=front?.0056:back?.0047:.004;
+       vec2 border;
+       float top=uv.y;
+       if(uv.x<1.5){
+          vec2 field=vec2(.707,(front?.771:.85));
+          vec2 st=vec2((uv.x-(front?1.:0.))/.39,uv.y)*field;
+          vec2 shift=pane*vec2(slide.x,(front?slide.z:-slide.z)*.89-slide.y*.47);
+          border=vec2(field.x-abs(st.x),min(st.y,field.y-st.y));
+          st+=shift;
+          top=st.y/field.y;
+          vec2 inset=vec2(field.x-abs(st.x),min(st.y,field.y-st.y));
+          // Radiused ceramic corners. The carrier wraps behind the
+          // rear-view mirror with a gradient of smaller dots.
+          float corner=.053;
+          vec2 bevel=max(vec2(0.),corner-inset);
+          float d=max(corner,min(inset.x,inset.y))-length(bevel);
+          if(front)d=min(d,st.y-.073*(1.-smoothstep(.061,.193,abs(st.x))));
+          float px=max(.0001,length(fwidth(st)));
+          float seal=1.-smoothstep(.023-px*.5,.023+px*.5,d);
+          float size=.46*(1.-smoothstep(.022,.061,d));
+          vec2 cell=st*vec2(166.,170.);
+          cell.x+=mod(floor(cell.y),2.)*.5;
+          float radius=length(fract(cell)-.5),aa=clamp(px*83.,.036,.34);
+          float pattern=1.-smoothstep(size-aa,size+aa,radius);
+          float cover=mix(pattern,3.14159*size*size,smoothstep(.0018,.0051,px));
+          float trim=max(seal,cover*(1.-smoothstep(.056,.062,d)));
+          filmPass*=1.-trim;
+       }else{
+          top-=slide.y*pane/.32;
+          border=vec2(.5,.32*min(uv.y,1.-uv.y));
+          filmPass*=smoothstep(.0,.046,min(top,1.-top));
        }
-     }
-     if(face<0.){c*=.30;alpha=max(alpha,.49+.28*edge);}
-     if(uv.x>3.5){
+       float depth=min(border.x,border.y);
+       float band=1.-smoothstep(.018,front?.307:.266,top);
+       float shade=front?.514:back?.19:.246;
+       float density=1.-filmPass*filmPass*(1.-band*shade);
+       alpha=mix(density,1.,R+R*secondary);
+       // Shift the second image along the glass curvature. This uses
+       // the same depth-corrected ray as the first face, with the two
+       // reflections converging at normal incidence.
+       vec3 inner=env;
+       if(body>.5&&passID==0&&face>0.){
+          vec3 tangent=vec3(slide.x*.37,slide.y*.65,slide.z*.55);
+          vec3 echo=reflectionPoint+model*tangent*(pane*(2.+2.6*length(reflectionPoint)));
+          inner=paintSample(echo,r,min(5.,rough+1.16));
+          inner*=mix(1.+night*.3,.66,tunnel);
+       }
+       // The silicate edge is greener and catches a narrow second
+       // highlight where the outer lip rolls down into the moulding.
+       float feather=max(.0008,fwidth(depth));
+       float lip=1.-smoothstep(.0,.046,depth);
+       float bevel=1.-smoothstep(.0,.0029+feather,abs(depth-.0157));
+       bevel*=min(1.,.0049/feather);
+       float frost=1.-smoothstep(.012,.026,depth);
+       vec3 edgeTint=mix(vec3(.971,.996,1.02),vec3(.61,.938,.859),lip);
+       vec3 tint=mix(vec3(.822,.994,1.046),vec3(.527,.782,.798),band);
+       vec3 doublet=(inner+.23*shoulder)*tint;
+       float coverage=1.-.68*frost;
+       float coating=R+(front?.153:back?.092:.119)*transmit;
+       coating*=1.-.108*moisture;
+       float returnLight=secondary*(.94-.43*band)*coverage;
+       vec3 outside=(env+.36*shoulder)*edgeTint;
+       // Slight desaturation of bright sky. A near-horizontal
+       // reflected ray samples the bright edge of the cloud layer.
+       float skyline=1.-smoothstep(.08,.89,abs(r.y));
+       float luma=dot(outside,vec3(.213,.715,.072));
+       outside=mix(outside,luma*vec3(.93,1.,1.03),.258);
+       float skylight=smoothstep(.16,.63,r.y)*(1.-tunnel);
+       float cosineBias=1.+.24*skyline-.215*band;
+       c=coating*(outside+doublet*returnLight)*cosineBias;
+       c+=skyFill*skylight*(.021+.049*skyline)*(.52+.48*V);
+       float shadeMask=band*(1.-lip);
+       c+=shadeMask*vec3(.007,.027,.025)*skyFill;
+       c*=1.-shadeMask*.135;
+       vec3 edgeLight=(.121*env+.045*indirect)*vec3(.575,1.047,.986);
+       c+=edgeLight*bevel+.025*indirect*lip*edgeTint;
+       c+=vec3(.006,.024,.025)*(.3+.7*lighting)*(1.+.91*band);
+       vec3 sparkle=direct*(4.94*specLobe(solar,3250.)+.214*specLobe(solar,123.));
+       c+=(sparkle+litStrip)*(.59+.32*R)/(1.+29.*footprint+1.12*damp.w);
+       if(front&&body>.5&&passID==0){
+         float film=moisture*(.142*waterTrace.x+1.19*waterTrace.y+waterTrace.z*.195);
+         c+=(skyGloss*.74+vec3(.053,.074,.096)*(.41+.59*skyFill))*film;
+         alpha=min(1.,alpha+film*.59);
+         if(lampResolve&&damp.w>.013&&face>0.){
+            vec2 dims=vec2(textureSize(decals,0));
+            vec2 delta=((model*damp.xyz)*view).xy;
+            delta*=min(10.,.009*dims.y*lens.y*gl_FragCoord.w)/max(1.,length(delta));
+            vec4 through=textureLod(decals,clamp((gl_FragCoord.xy-delta)/dims,.0001,.9999),0.);
+            float behind=8./max(.012,abs(through.a))-1./gl_FragCoord.w;
+            if(through.a<0.&&behind>.006&&behind<2.86){
+              float amount=.84*(1.-alpha)*damp.w;
+              c+=through.rgb*amount;
+              alpha+=amount;
+            }
+         }
+       }
+       if(face<0.){c*=.30;alpha=max(alpha,.49+.28*edge);}
+     }else if(uv.x>3.5){
        ${opticGlass}
      }else if(uv.x>2.5){
         alpha=.13+.35*edge;
@@ -9341,21 +9530,47 @@ void main(){
      c=c*(lighting+.119*accent+fill*exposed*(.16+.42*clearArch)*(1.-ao*.62))+env*(.032+.14*fr+.095*moisture)*mix(ao,1.,clearArch*.81)*rubberSheen;
      c+=direct*(.12+.162*moisture)*specLobe(solar,14.)*block*rubberSheen;
    }else if(code==11){
-     // The red resin remains visible in daylight on an unpowered lamp.
-     // Power the running light and stop light separately. The cells sit
-     // on a silver carrier beneath the coloured light pipe.
+     // Red PMMA over a silvered well. The moulded guide and reflector
+     // use separate light distributions. Integrate the prisms at distance.
      float power=clamp((body>.5?lowBeam:lamps)+tunnel,0.,1.);
      float fire=smoothstep(.28,.97,c.r);
      float crystal=smoothstep(.064,.259,c.g);
      float axial=abs(dot(ray,model[2]));
-     float lobe=.72+.28*axial;
-     vec3 backplate=c*vec3(1.,.51,.57);
-     vec3 directRed=backplate*(.173+.368*lighting+.224*env+.054*beam);
-     vec3 polished=(.127+.216*fr)*env*mix(vec3(.64,.326,.418),vec3(1.,.486,.571),crystal);
-     float run=.706*power*(1.-.62*crystal);
-     float stop=brake*(1.074+.324*fire+.839*crystal);
-     vec3 flux=c*vec3(1.,.873,.634)*(run+stop)*lobe;
-     c=directRed+polished+glint*(.229+.134*crystal)+flux+vec3(.014,.0006,.001);
+     float lobe=.59+.41*axial*axial;
+     float extraction=.66+.38*fire;
+     float focus=crystal;
+     float cut=1.,spark=0.;
+     if(uv.x>52.5){
+       bool guide=uv.x<56.,bulb=uv.x>60.;
+       float side=uv.x-(guide?54.:bulb?62.:58.);
+       vec2 footprint=fwidth(uv);
+       float fine=1.-smoothstep(.176,.86,footprint.y);
+       float detail=1.-smoothstep(.141,.69,footprint.x);
+       float rib=fract(uv.y)-.5;
+       vec2 source=vec2(side,rib*2.);
+       float core=exp(-sq((side-(guide?.177:0.))*(guide?6.79:bulb?2.44:2.9)));
+       float gate=1.-smoothstep(.56,1.,abs(side));
+       float notch=smoothstep(.341,.488,abs(rib))*fine;
+       float pupil=exp(-dot(source,source)*4.);
+       float broad=guide?.436:bulb?.401:.32;
+       focus=mix(broad,guide?core:bulb?.72*core+.28*pupil:pupil,detail*(guide?.95:fine));
+       cut=(.956+.044*gate)*(1.-notch*(guide?.124:bulb?.371:.49));
+       extraction=(guide?.573:bulb?.649:.611)+focus*(guide?1.431:1.644);
+       // A moving, refracted strip on each canted reflector cell.
+       vec3 eye=-ray*model;
+       float phase=rib+.136*side+.356*eye.y+.244*abs(eye.x);
+       spark=exp(-sq(phase*8.5))*fine*(guide?.41:.91);
+       spark+=(guide?.76:.47)*exp(-sq((side-.52+.239*eye.y)*14.))*detail;
+       c*=.797+.192*gate+.054*cos(12.56637*uv.y)*fine;
+     }
+     vec3 dye=vec3(1.,.038,.048);
+     vec3 resin=c*vec3(1.,.391,.556)*(.137+.418*lighting+.173*env+.087*beam);
+     vec3 silver=(.091+.16*fr)*env*vec3(.83,.294,.408);
+     vec3 glimmer=(.148*skyFill+.231*env)*spark*vec3(1.,.42,.463);
+     float run=power*(.51+.34*focus);
+     float stop=brake*(1.176+.42*fire+1.014*focus);
+     vec3 flux=mix(dye,vec3(1.,.144,.066),focus)*c.r*(run+stop)*extraction*lobe;
+     c=(resin+silver+glimmer+flux)*cut+glint*(.208+.15*crystal)+vec3(.009,.0004,.001);
    }else if(code==5){
      c=c*(fill+.056)+env*vec3(.84,.94,1.012)*(.27+.571*fr)+glint;
    }else if(code==47){
@@ -9571,6 +9786,16 @@ void main(){
     vec3 green=c*vec3(.886,.914,1.054)+skyFill*vec3(.003,.009,.026);
     green=mix(green,vec3(dot(green,vec3(.268,.624,.108))),.139);
     c=mix(c,green,leaf*(1.-.48*night));
+ }
+ #endif
+ // Radiant sign faces and practical lights occupy only a fraction of
+ // a mip texel. Preserve their energy in the floating-point cube before
+ // filtering, with unchanged radiance in the road and camera passes.
+ #ifndef CAR
+ if(passID==2&&lamps>.1){
+    float source=max(emission.r,max(emission.g,emission.b));
+    emission*=1.+lamps*smoothstep(.064,.409,source)*(region==3.?1.67:1.17);
+    if(code==7||code==14||code==15)c*=1.+lamps*1.315;
  }
  #endif
  c+=emission;
@@ -10115,6 +10340,7 @@ function setup(p,cam,anchor){
    gl.uniform1i(p.shellField,6);
    const ports=CAR_FX[player.type].pipes;
    gl.uniform1f(p.outlet,(ports[0]+ports[ports.length-1])*.5);
+   if(p===coach&&settings.finish===4)gl.uniform3fv(p.prismEdge,PRISM_EDGE[settings.paint]);
    gl.uniform4f(p.detailMode,settings.finish||0,clamp(player.v/72),boostFx,clamp(1-(sceneClock-afterfire)*7.8));
    if(p===solid){pavementProfile();gl.uniform2f(p.routeSpan,trackLen,1/trackLen)}
    gl.uniform1i(p.pavement,10);gl.uniform1i(p.graniteMap,11);gl.uniform1i(p.sandMap,12);gl.uniform1i(p.meadow,13);
@@ -13046,6 +13272,171 @@ function villa(B,p,scale,yaw,detail,isFar){
  }
 }
 
+// The upper half of tile 7 keeps the long meadow grass. Five seedling
+// varieties share its lower half, with gutters for anisotropic filtering.
+const vergeCells=[[0,0,258],[258,0,254],[0,128,168],[168,128,173],[341,128,171],[0,-256,512]];
+function vergeAtlas(c){
+ c.save();c.translate(0,256);c.scale(1,.5);meadowTile(c);c.restore();
+ const r=rng(719305),tone=(a,k)=>'rgb('+a.map(n=>Math.round(n*k))+')';
+ const blade=[129,161,65],stem=[175,180,85],sage=[105,145,66],gold=[194,157,88];
+ const arc=(x,y,b,h,u,v,s,color)=>{
+   c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(b,h,u,v);
+   c.lineWidth=s;c.strokeStyle=color;c.stroke()
+ };
+ const bud=(x,y,a,w,h,color)=>{
+   c.beginPath();c.ellipse(x,y,w,h,a,0,TAU);
+   c.fillStyle=color;c.fill()
+ };
+ function pin(x,y,u,v,z){
+   // The grains bend in pairs on opposite sides of the rachis.
+   const color=tone(gold,z),k=(u-x)/Math.max(1,y-v);
+   arc(x,y,x+.64*(u-x),v+12,u,v,1.41,tone(stem,z));
+   for(let i=0;i<7;i++){
+      const d=i*1.93;
+      const side=i%2?1:-1;
+      bud(u-d*k+side*1.12,v+d,-1.571+k+side*.418,2.48,.87,color)
+   }
+ }
+ function tuft(x,y,h,w,n,dry=false){
+   for(let i=0;i<n;i++){
+     const a=r()*2-1,g=.65+.51*r();
+     const left=x+a*w*.284,base=y-3*r(),f=h*(.36+.64*r())*(1.-.36*a*a);
+     const u=left+w*.67*a+4*r(),v=base-f+(a*a)*h*.212;
+     const cx=left+(u-left)*(.14+.27*r()),cy=base-f*.814;
+     const size=.61+1.11*r(),hue=dry?gold:r()<.21?stem:blade;
+     const stroke=c.createLinearGradient(0,base,0,v);
+     stroke.addColorStop(0,'#3e381d');
+     stroke.addColorStop(.45,tone(hue,g*.69));stroke.addColorStop(1,tone(hue,g*1.25));
+     c.beginPath();c.moveTo(left-size,base);c.lineTo(left+size,base);
+     c.quadraticCurveTo(cx+size,cy,u,v);
+     c.quadraticCurveTo(cx-size,cy-2,left-size,base);
+     c.fillStyle=stroke;c.fill();
+   }
+ }
+ function leaf(x,y,l,a,g){
+   c.save();c.translate(x,y);c.rotate(a);
+   const w=l*(.129+.079*r());
+   for(const side of [-1,1]){
+      c.beginPath();c.moveTo(0,0);
+      c.bezierCurveTo(w*side*.13,-l*.48,w*side*1.61,-l*.61,.01,-l);
+      c.lineTo(0,0);c.fillStyle=tone(sage,g*(side<0?.736:1.18));c.fill()
+   }
+   arc(0,0,0,-l*.52,0,-l*.919,.83,tone(blade,g*1.19));
+   c.restore()
+ }
+ function florets(x,y){
+   for(let i=0;i<8;i++){
+      const a=i*TAU/8;
+      bud(x+2.74*cos(a),y+2.28*sin(a),a,2.88,1.19,tone([255,241,195],.74+.31*r()))
+   }
+   bud(x,y,0,2.23,1.68,'#ffab0b')
+ }
+ for(let j=0;j<5;j++){
+    const [u,v,w]=vergeCells[j];
+    c.save();c.translate(1536+u,768+v);
+    c.beginPath();c.rect(6,5,w-12,118);c.clip();
+    if(j===0||j===1){
+       const dry=j===1,groups=dry?4:6;
+       for(let i=0;i<groups;i++){
+          let x=48+156*(i+r()*.62)/(groups-.31);
+          const h=(.58+.39*r())*(.71+.29*sin(PI*x/w))*94;
+          for(let k=0;k<2;k++){
+             const d=(x-125)*.177+34*r()-17;
+             pin(x,124,x+d,Math.max(11,99-h*(.66+.37*r())),.82+.29*r())
+          }
+          tuft(x,124,h*1.066,27+21*r(),dry?47:71,dry)
+       }
+    }else if(j===4){
+       for(let i=0;i<14;i++){
+          const x=57+r()*52;
+          pin(x,124,x+72*(r()-.61),11+62*r(),.75+.46*r())
+       }
+       tuft(72,125,75,55,71);tuft(102,125,58,39,42);
+    }else{
+       for(let k=0;k<6;k++){
+          const x=49+r()*70,h=43+52*r(),u=x+48*r()-29,v=121-h;
+          arc(x,124,x-.38*(x-u),v+18,u,v,1.8,tone(sage,1.21));
+          for(let i=0;i<6;i++){
+             let t=.11+i*.135;
+             leaf(mix(x,u,t*.773),123-h*t,15+12*r(),(i%2?1:-1)*(.54+r()*.684),.53+t*.65)
+          }
+          if(j===3)florets(u,v);
+       }
+       for(let k=0;k<46;k++){
+          const x=44+74*r();
+          leaf(x,124,23+32*r(),(x-79)*.023+1.5*(r()-.5),.57+.44*r())
+       }
+       tuft(56,124,39,31,22);
+       tuft(121,124,37,26,17);
+    }
+    c.restore()
+ }
+}
+// Region-specific foliage. Galvanized rails allow light and seed through
+// to their bases, while sealed concrete and the pit apron remain clear.
+const vergeTint=[
+ [1.03,.985,.886],[1.261,.831,.673],[.88,1.03,1.087],null,
+ [1.136,.916,.728],[.911,1.044,.913],[.901,1.047,.963]
+];
+function wayside(B,i,J,K,s){
+ const track=settings.track;
+ if(track===3||s<73||s>trackLen-23||track===6&&sakuraWall(s)||
+    track===5&&(s<323||s>4238||s>2482&&s<2680))return;
+ const desert=track===1,field=track===5;
+ for(const side of [-1,1]){
+    if(field&&(downsConcrete(s,side)||side*curvature(s+1,28)<-.0081))continue;
+    const r=rng(Math.imul(i+361,16832315)^Math.imul(side*13347+track,9154793));
+    const damp=terrainField(s*.052,track*1.725+side*8.26)+.45*terrainField(s*.149,side*5.29);
+    const belt=r()<(field?.79:desert?.263:.532)+.64*damp;
+    const joint=!field&&r()<(desert?.193:track===0?.382:.476)+.468*damp;
+    if(!joint&&!belt)continue;
+    const ripe=desert||r()<(track===4?.418:track===0?.242:.079);
+    const tint=shine(vergeTint[track],.905+.274*r());
+    // Lower the roots below the sampled mesh. Sloped and banked sections
+    // share both endpoints with the strip, including the grade break.
+    function bed(t,x,y){return blend(J.at(side*x,y),K.at(side*x,y),t)}
+    function plant(p,f,u,lean,h,cell,brightness=1){
+       const [x,y,w]=vergeCells[cell],a=(1536+x+4)/2048,b=(1536+x+w-4)/2048;
+       const flip=r()<.5,lo=flip?b:a,hi=flip?a:b,v=(768+y+4)/1024;
+       const dv=cell===5?.241:.117;
+       const left=mad(mad(p,J.f,-f),J.r,-u*side),right=mad(mad(p,J.f,f),J.r,u*side);
+       const reach=mad(mul(J.u,h),J.r,-lean*side);
+       const skew=.164*sin(73*p[0]+41*p[2]);
+       const tipLeft=mad(left,reach,1+skew),tipRight=mad(right,reach,1-skew);
+       const toward=norm(mad(J.u,J.r,-.51*side));
+       const light=shine(tint,brightness),root=shine(light,.44);
+       if(ripe&&cell===5){light[0]*=1.19;light[1]*=.898;light[2]*=.712}
+       const start=B.n;
+       B.pt(left,toward,root,16,lo,v+dv);B.pt(right,toward,root,16,hi,v+dv);B.pt(tipRight,toward,light,16,hi,v);
+       B.pt(tipRight,toward,light,16,hi,v);B.pt(tipLeft,toward,light,16,lo,v);B.pt(left,toward,root,16,lo,v+dv);
+       flexPlant(B,start,mad(p,J.u,h*.51),h,5)
+    }
+    if(belt){
+       // A patch behind the shoe, visible through the lower opening.
+       const x=8.996+.269*r(),t=.317+.366*r();
+       const coast=track===0&&side<0;
+       const level=field?-.127:track===6?-.091:coast?-.177:track===0?-.007:track===4?-.081:-.154;
+       const h=(.621+.424*r())*(field?.854:desert?.954:1.);
+       const pos=bed(t,x,level-.077);
+       plant(pos,.561+.446*r(),.489*(r()-.5),.134*r(),h,5,.872);
+       if(r()<.368)plant(pos,.238+.318*r(),-.312,.082,h*(.612+.184*r()),r()<.19?4:ripe?1:0,.904)
+    }
+    if(joint){
+       // Seedlings only take root in the tight seam of the cast shoe,
+       // never on lane paint, kerbs, drainage slots or colored runoffs.
+       const t=.162+.653*r(),h=.168+.227*r(),w=h*(.852+.845*r());
+       const pos=bed(t,8.385,-.014-.139*h);
+       const species=ripe?(r()<.63?1:4):r()<.236?3:r()<.291?2:r()<.596?0:4;
+       plant(pos,species===0||species===1?w:w*.667,.039*r(),.065+.061*r(),h,species,1.064);
+       if(r()<.777){
+          const spread=mad(mad(pos,J.f,(r()-.5)*w*1.36),J.r,-.033*side);
+          plant(spread,w*(.451+.51*r()),-.066-r()*.044,.046,h*(.598+.321*r()),ripe?1:r()<.427?2:0,.957)
+       }
+    }
+ }
+}
+
+
 // Arc-shaped blades and wild oat panicles occupy the second row’s last tile.
 // A dark, compact root mass keeps the silhouette when viewed in the distance.
 function meadowTile(ctx){
@@ -13426,7 +13817,7 @@ function canopyAtlas(){
       bough(12+f*329,236+26*r(),(j%2?1:-1)*(.87-.19*f),145+73*r()-58*f,.324+.15*r(),13)
    }
  });
- meadowTile(c);
+ vergeAtlas(c);
  // Small procedural placeholders keep the first frame complete.
  for(const [i,slot] of [[0,5],[1,5],[2,1],[3,5]]){
     c.drawImage(c.canvas,(slot%4)*512,(slot>>2)*512,512,512,512*i,1024,512,512)
@@ -13490,14 +13881,14 @@ function leafPanel(B,center,wide,tall,tile,c,flip=false,normal=up){
        br=add(sub(center,tall),wide),bl=sub(sub(center,tall),wide);
  const u=(tile%4)*.25,v=(tile>>2)*.5;
  const x=u+(flip?.247:.003),y=u+(flip?.003:.247);
- const grass=tile===7;
+ const grass=tile===7,bottom=grass?.746:v+.495;
  const root=shine(c,grass?.51:.75),top=shine(c,grass?1:1.093);
  const w=norm(wide),d=norm(tall);
  const spread=grass?.37:1.04,vertical=grass?.31:.86;
  const corner=(i,j)=>norm(mad(mad(normal,w,spread*i),d,vertical*j));
  const a=corner(-1,1),b=corner(1,1),e=corner(1,-1),f=corner(-1,-1);
- B.pt(tl,a,top,16,x,v+.005);B.pt(tr,b,top,16,y,v+.005);B.pt(br,e,root,16,y,v+.495);
- B.pt(br,e,root,16,y,v+.495);B.pt(bl,f,root,16,x,v+.495);B.pt(tl,a,top,16,x,v+.005);
+ B.pt(tl,a,top,16,x,v+.005);B.pt(tr,b,top,16,y,v+.005);B.pt(br,e,root,16,y,bottom);
+ B.pt(br,e,root,16,y,bottom);B.pt(bl,f,root,16,x,bottom);B.pt(tl,a,top,16,x,v+.005);
  if(grass)flexPlant(B,start,center,tall[1]*1.7544,5);
  else if(tile===0)flexPlant(B,start,mad(center,tall,-.585),tall[1]*1.585,4)
 }
@@ -13856,10 +14247,10 @@ function palm(B, origin, height, rnd, near = true) {
 }
 
 // Wheel, helmet, shoulders, forearms and two independent gloves. Rest
-// positions belong to the car so the same rig fits all six seat layouts.
+// positions belong to the car so the same rig fits every seat layout.
 const driverRigs=[];
 function rigPose(carType,steering,yaw,shift={gear:1}){
- const rig=driverRigs[carType],out=new Float32Array(12*16);
+ const rig=driverRigs[carType],out=new Float32Array(16*16);
  function place(j,rotation,pivot,destination=pivot){
     const d=sub(destination,rotation(pivot));
     out.set([...rotation(X),0,...rotation(up),0,...rotation(Z),0,...d,1],16*j)
@@ -13910,7 +14301,7 @@ function rigPose(carType,steering,yaw,shift={gear:1}){
     place(j,x=>mad(rot(x),v,scale*dot(x,u)),origin,p)
  }
  for(let i=0;i<2;i++){
-   const {shoulder:A,elbow:B,hand:C}=rig.arms[i];
+   const {shoulder:A,elbow:B,wrist:W,hand:C}=rig.arms[i];
    const s=i?1:-1,sign=Math.sign(column),upper=s*sign<0;
    // Stay planted past a quarter turn. At parking lock feed the rim
    // under the gloves, lifting just one hand at a time to take a new hold.
@@ -13922,8 +14313,15 @@ function rigPose(carType,steering,yaw,shift={gear:1}){
    let angle=sign*carry*(1-reset);
    if(phase>TAU-.48)angle+=sign*(phase-TAU)*smooth(TAU-.48,TAU,phase);
    const grip=about(axis,-angle);
-   let goal=mad(add(rig.hub,grip(sub(C,rig.hub))),axis,-.046*lift);
-   const handoff=i?reach:0,pinch=pull===i?pressure:0;
+   const anchor=grip(sub(C,rig.hub));
+   let goal=mad(mad(rig.hub,anchor,1+.121*lift),axis,-.037*lift);
+   const pinch=pull===i?pressure:0;
+   // Uncurl from the leather before sweeping inboard past the spokes.
+   const leave=i?smooth(0,.205,reach):0;
+   const handoff=i?smooth(.15,.999,reach):0;
+   const unhook=leave*(1-lift);
+   goal=mad(mad(goal,anchor,.146*unhook),axis,-(.037+.029*smooth(.12,.34,reach))*unhook);
+   if(i)goal=mad(goal,[.044,-.012,0],smooth(.9,2.,angle)*unhook);
    let move=grip;
    if(handoff>0){
       goal=mad(blend(goal,knob,handoff),[.009,.042,-.058],4*handoff*(1-handoff));
@@ -13948,14 +14346,50 @@ function rigPose(carType,steering,yaw,shift={gear:1}){
    const old=[s*.52,-1,-.18],pole=norm(mad(old,dir,-dot(old,dir)));
    const joint=mad(mad(base,dir,x),pole,y);
    bone(2+2*i,A,B,base,joint);
-   bone(3+2*i,B,C,joint,goal);
-   place(6+i,move,C,goal);
-   if(unit?.paddles){
-      // Let the two fingertips close around the back of the blade
-      // independently of the palm, which remains planted on the rim.
-      const bend=about(norm([0,1,.31]),-s*.141*pinch);
-      place(10+i,v=>move(bend(v)),C,goal)
+   // A closed hand can roll around the tangent of the leather grip.
+   // Let the fingers stay on the rim and the palm follow the elbow.
+   const fore=norm(sub(goal,joint)),radial=norm(sub(C,rig.hub));
+   const tangent=cross(axis,radial),reachAxis=norm(sub(C,W));
+   const wheelGrip=move;
+   const dr=dot(fore,wheelGrip(radial)),df=dot(fore,wheelGrip(axis));
+   const wrap=Math.atan2(dr,df)+.188;
+   const travel=unit?.paddles ? .172 : .405;
+   const roll=about(tangent,travel*Math.tanh(wrap*.663/travel)*(1-.849*pinch));
+   move=v=>wheelGrip(roll(v));
+   // Pose the heel first, below the knuckles. Limit the arc between
+   // the metacarpals and the forearm with a smooth end stop.
+   const handDir=move(reachAxis),hinge=cross(handDir,fore),radius=len(hinge);
+   const flex=Math.atan2(radius,dot(handDir,fore));
+   const relieve=radius<1e-7?v=>v:about(mul(hinge,1/radius),flex-.311*Math.tanh(flex/.45));
+   const heel=v=>relieve(move(v)),wrist=add(goal,heel(sub(W,C)));
+   place(14+i,heel,W,wrist);
+   // Transport the wrist's orientation down the forearm. Split its
+   // axial twist over the length of the sleeve so the elbow stays full.
+   const shaft=sub(W,B),length=len(shaft),rest=mul(shaft,1/length);
+   const aimed=sub(wrist,joint),v=norm(aimed);
+   const aim=align(rest,v),end=align(heel(rest),v);
+   const reference=norm(cross(rest,up));
+   const r=aim(reference),dorsal=end(heel(reference));
+   const twist=Math.atan2(dot(v,cross(r,dorsal)),dot(r,dorsal));
+   const scale=len(aimed)/length-1;
+   function sleeve(id,t){
+     const spin=about(v,twist*t);
+     place(id,u=>mad(spin(aim(u)),v,scale*dot(u,rest)),B,joint)
    }
+   sleeve(3+2*i,.34);
+   sleeve(12+i,1);
+   place(6+i,move,C,goal);
+   // Open before carrying a hand around the rim or moving to the
+   // shifter. A partial opening lets the fingers cup the round knob.
+   // At full contact the paddle pull takes over without a pose jump.
+   const liftOff=smooth(0,.565,lift+unhook);
+   const transit=smooth(.127,.54,handoff);
+   const release=liftOff*(1-transit);
+   const center=mad(mul(radial,.047),axis,.032);
+   const extend=about(tangent,release*(1.122+.652*leave));
+   const press=about(norm([0,1,.31]),-s*.163*pinch*(1-release));
+   const offset=add(goal,move(sub(center,extend(center))));
+   place(10+i,v=>move(press(extend(v))),C,offset)
  }
  return out
 }
@@ -14568,7 +15002,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  function attach(joint,blendBy){
    for(let i=jointStart;i<b.n;i+=12){
      b.data[i+10]=(joint>=8?-82:-80)-joint;
-     b.data[i+11]=blendBy?blendBy([b.data[i],b.data[i+1],b.data[i+2]]):0
+     b.data[i+11]=blendBy?blendBy([b.data[i],b.data[i+1],b.data[i+2]],(i-jointStart)/12):0
    }
    jointStart=b.n
  }
@@ -15053,15 +15487,18 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    const hand=rim(grip);
    const shoulder=[hx+s*.178,neckY-.078,station+.171];
    const elbow=[hx+s*(prototype?.235:.251),Math.min(hand[1]-.131,shoulder[1]-.18),mix(shoulder[2],hand[2],.389)];
-   rig.arms.push({shoulder,elbow,hand});
-   const fore=t=>blend(elbow,hand,t),upper=t=>blend(shoulder,elbow,t);
    // Slip the long cuff over the suit. The last forearm rings continue
    // into the same surface as the palm, with no open end facing the eye.
-   const direction=norm(sub(hand,elbow));
    const away=radial(grip),alongGrip=mul(radial(grip+PI*.5),s);
    const contact=(h,r,d)=>rim(grip+s*h/R,R+r,d);
    const glovePos=(h,r,d)=>mad(mad(mad(hand,away,r),alongGrip,h),axis,d);
-   const pointAt=d=>mad(hand,direction,-d);
+   // Use the wrist crease as the end of the radius and ulna. The
+   // grip anchor stays at the wheel centreline inside the fingers.
+   const wrist=glovePos(-.031,.015,-.079),palmLength=len(sub(hand,wrist));
+   rig.arms.push({shoulder,elbow,wrist,hand});
+   const direction=norm(sub(wrist,elbow));
+   const fore=t=>blend(elbow,wrist,t*1.25),upper=t=>blend(shoulder,elbow,t);
+   const pointAt=d=>mad(wrist,direction,palmLength-d);
    const leatherTop=[0x414752,0xe6e6dc,0x154a40,0x244f9c,0x7c4630,0x173466,0x343240][variant];
    const palmHide=[0x262832,0x323641,0x252a2e,0x2c323f,0x492d26,0x171d32,0x181d27][variant];
    const piping=key===8?0x52b8b0:key===9?0xeb5514:[0xdd6b30,0xeab222,0xe13c26,0xff711c,0xdca56c,0xf7b618,0xb7391b][variant];
@@ -15075,15 +15512,18 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
      [upper(.86),.063],[upper(.934),.063],[elbow,.064],[fore(.084),.064],
      [fore(.136),.061],[fore(.178),.064],[fore(.23),.062],[fore(.286),.06],
      [fore(.328),.056],[fore(.374),.057],[pointAt(.185),.054],
-     [pointAt(.179),.05],[pointAt(.177),.056],[pointAt(.168),.056],
-     [pointAt(.162),.055],[pointAt(.145),.05],[pointAt(.143),.047],
-     [pointAt(.137),.046],[pointAt(.135),.048],[pointAt(.114),.044],[pointAt(.111),.041]
+     [pointAt(.179),.05],[pointAt(.176),.053],[pointAt(.168),.053],
+     [pointAt(.162),.052],[pointAt(.145),.047],[pointAt(.143),.043],
+     [pointAt(.137),.042],[pointAt(.135),.044],[pointAt(.114),.041],[pointAt(.111),.038]
    ];
    const sections=16;
    const back=norm(mad(away,direction,-dot(direction,away)));
    const edge=mul(cross(direction,back),s);
+   // A soft fold follows the point of the elbow. Average the seam
+   // direction across it so the rings cannot turn through one another.
    const sleeveGrid=sleeve.map(([p,r],i)=>{
-      const d=norm(sub(sleeve[Math.min(i+1,sleeve.length-1)][0],sleeve[Math.max(0,i-1)][0]));
+      const width=i>=11&&i<21?4:1;
+      const d=norm(sub(sleeve[Math.min(i+width,sleeve.length-1)][0],sleeve[Math.max(0,i-width)][0]));
       // Carry the suit's outer seam into the back of the hand.
       const tangent=norm(cross(d,X)),rotation=clamp((i-21)/8);
       const u=norm(blend(mul(cross(tangent,d),s),back,rotation)),v=mul(cross(d,u),s);
@@ -15091,7 +15531,6 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
          const fold=i>8&&i<25?.0027*sin(a*2+i*1.571):0;
          let c=mad(mad(p,u,(r+fold)*cos(a)),v,(r+fold)*sin(a));
          if(i>24)c=mad(c,d,-.0035*sin(a+.34)-.0013*cos(a*2));
-         if(i>22)c=mad(c,axis,-(variant===1?.011:.0035)*clamp((i-22)*.23));
          return c
       })
    });
@@ -15099,13 +15538,13 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    // across the knuckles and D points into the dashboard. A cupped
    // backhand flattens through the wrist and curls over the leather.
    const palm=[
-     [-.085,.006,-.062,.039,.041,.63],
-     [-.071,.007,-.059,.036,.039,.607],
-     [-.064,.008,-.056,.033,.038,.588],
-     [-.058,.009,-.054,.034,.039,.58],
-     [-.049,.011,-.051,.031,.041,.542],
-     [-.041,.012,-.05,.032,.043,.505],
-     [-.027,.012,-.049,.032,.046,.463],
+     [-.041,.018,-.099,.036,.039,.45],
+     [-.038,.017,-.093,.035,.039,.425],
+     [-.035,.016,-.087,.033,.038,.397],
+     [-.031,.015,-.079,.032,.037,.398],
+     [-.027,.014,-.071,.032,.038,.401],
+     [-.023,.014,-.063,.031,.041,.412],
+     [-.019,.014,-.054,.031,.044,.391],
      [-.012,.015,-.045,.031,.046,.355],
      [-.003,.017,-.039,.029,.045,.254],
      [.003,.022,-.029,.024,.043,.169],
@@ -15123,11 +15562,10 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
          const p=glovePos(height,outward,depth);
          const bent=contact(height,outward,depth);
          const shape=blend(p,bent,clamp((i-6)*.2));
-         if(i>=7)return shape;
-         const tangent=[.102,.094,.09,.086,.078,.071,.059][i];
-         const offset=variant===1?.011:.0035;
-         const cuff=mad(mad(mad(pointAt(tangent),axis,-offset),back,width*cos(a)),edge,v);
-         return blend(cuff,shape,.12+.88*clamp(i/6))
+         if(i>=3)return shape;
+         const at=pointAt([.106,.099,.093][i]);
+         const cuff=mad(mad(at,back,width*cos(a)),edge,v);
+         return blend(cuff,shape,.2+.8*(i/3))
       }))
    }
    const gauntlet=(i,j)=>{
@@ -15156,10 +15594,26 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    // A pair of tangents straddles each skinning boundary. Adjacent
    // rings share positions, normals and the same terminal bone weight.
    const join=startPalm+8;
-   mesh(sleeveGrid.slice(0,26),(i,j)=>i<24?gauntlet(i,j):null);
-   const along=norm(sub(hand,shoulder));
-   attach(s<0?2:4,p=>clamp(.5+dot(sub(p,elbow),along)*9.2));
-   mesh(sleeveGrid.slice(23,join+2),(i,j)=>i&&i+23<join?gauntlet(i+23,j):null,[],[3,9,10]);
+   mesh(sleeveGrid.slice(0,22),(i,j)=>i<20?gauntlet(i,j):null);
+   const rowAt=(i,cols=sections,quad=false)=>{
+      const k=i%6,hi=quad?k>=2&&k<=4:k>0&&k<4;
+      return Math.floor(i/(6*cols))+(hi?1:0)
+   };
+   attach(s<0?2:4,(_,i)=>{
+      const x=clamp((rowAt(i)-12)/8);
+      return x*x*(3-2*x)
+   });
+   // Assign a consistent weight to each ring. This avoids
+   // diagonally shearing the glove when the arm pronates at full lock.
+   // Each span uses two matrices: forearm, rolled cuff, palm, grip.
+   const twistLength=len(sub(sleeve[31][0],sleeve[20][0]));
+   const twistWeight=sleeve.map(([p],i)=>i<20?0:i>=31?1:len(sub(p,sleeve[20][0]))/twistLength);
+   const bindSleeve=(at,cols=1,quad=false)=>attach(s<0?3:5,(_,i)=>{
+      const u=at(rowAt(i,cols,quad));
+      return (u>=31?1:twistWeight[u])+clamp((u-31)/7)+clamp((u-38)/5)
+   });
+   mesh(sleeveGrid.slice(19,join+2),(i,j)=>i&&i+19<join?gauntlet(i+19,j):null,[],[7,13,14]);
+   bindSleeve(i=>20+i,sections);
    // The reinforcement patches and the embroidered mark use the
    // same triangle split and skinning weights as the cloth beneath.
    const skinPoint=(grid,x,y,z=.00071)=>{
@@ -15177,7 +15631,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
          const skew=lead*(t-a)/(d-a);
          return [patch(t,u+skew),patch(t,v+skew)]
       });
-      mesh(grid,()=>[c,0])
+      mesh(grid,()=>[c,0]);bindSleeve(i=>mix(a,d,i/6))
    };
    // Double piping ends on the index-side pull tab.
    embroidered(32.14,32.88,10.2,10.32,.18,piping);
@@ -15190,9 +15644,44 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    }
    for(let i=0;i<13;i++){
       let a=startPalm+1+i*.483,t=11.101;
-      q(patch(a,t),patch(a,t+.064),patch(a+.308,t+.082),patch(a+.308,t+.018),panel)
+      q(patch(a,t),patch(a,t+.064),patch(a+.308,t+.082),patch(a+.308,t+.018),panel);
+      bindSleeve(j=>a+.308*j,1,true)
    }
-   attach(s<0?3:5,p=>clamp((.175+dot(sub(p,hand),direction))/.102));
+   // Four raised inserts flex independently over the back of the
+   // hand. The dark returns stop just short of each finger joint.
+   const knuckle=[6.12,7.376,8.584,9.817];
+   for(let f=0;f<4;f++){
+      const shell=[0,.14,.35,.62,.84,1,1.08];
+      const y=knuckle[f],start=startPalm+[4.81,4.54,4.43,4.59][f];
+      const rows=shell.map((t,i)=>{
+         const distance=mix(start,startPalm+8.38,t);
+         const width=[.237,.355,.394,.463,.502,.457,.326][i];
+         const center=8+(y-8)*(.84+.16*t);
+         return [-1,-.88,-.683,0,.683,.88,1].map((k,j)=>{
+             const raised=[0,.0023,.0033,.0041,.0037,.0023,.00006][i]*(1.-k*k);
+             return skinPoint(sleeveGrid,distance,center+k*width,.00062+raised)
+         })
+      });
+      mesh(rows,(i,j)=>{
+         if(i===5||j===0||j===5)return [palmHide,0];
+         if(i===0)return [shine(leatherTop,.815),0];
+         if(j===1||j===4)return [shine(leatherTop,.61),0];
+         if(i===4)return [classic?panel:piping,0];
+         return [shine(leatherTop,1.187),0]
+      });bindSleeve(i=>mix(start,startPalm+8.38,shell[i]),6)
+   }
+   // A stitched strap and small embroidered emblem on the gauntlet.
+   for(let j=0;j<3;j++){
+      let y=7.063+.548*j;
+      embroidered(32.16,32.87,y,y+.3,.36,j===2?piping:trim)
+   }
+   for(let i=0;i<9;i++){
+      const u=startPalm+1.24+.545*i;
+      for(const y of [5.81,10.19]){
+         q(patch(u,y),patch(u,y+.066),patch(u+.294,y+.066),patch(u+.294,y),panel);
+         bindSleeve(j=>u+.294*j,1,true)
+      }
+   }
    mesh(sleeveGrid.slice(join-1),(i,j)=>i?gauntlet(i+join-1,j):null);
    // The four fingers share a grip but have individual proximal
    // knuckles, tips and lengths. The middle and ring fingers close
@@ -15212,7 +15701,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
       // The index and middle fingers curve behind a paddle. Keep the
       // other fingers curled tightly around the leather during a pull.
       const trigger=paddled&&k>=2;
-      if(trigger)attach(s<0?6:7);
+      attach(s<0?6:7);
       const fingertip=trigger?[
         [.035,-.023],[.035,-.015],[.033,-.004],[.031,.006],
         [.029,.017],[.025,.029],[.019,.040],[.012,.050],
@@ -15246,18 +15735,20 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
       });
       const tip=finger[finger.length-1],middle=blend(tip[0],tip[4],.5);
       for(let j=0;j<8;j++)b.tri(tip[j],tip[j+1],middle,palmHide,0);
-      if(trigger)attach(s<0?6:7,p=>clamp((dot(sub(p,hand),axis)-.019)/.038))
+      // The paddle pair is already extended and needs less travel.
+      const extension=trigger?.69:.979+.021*(k===2);
+      attach(s<0?6:7,(_,i)=>clamp((rowAt(i,8)-1)/5)*extension)
    }
    // The thumb wraps across the near face of the rim. Transport a
    // small oval down its centreline to keep the folded seams together.
    const thumbPath=[
       [-.032,.011,-.046,.009,.011],[-.024,.008,-.047,.016,.015],
-      [-.013,-.001,-.048,.021,.019],[-.005,-.007,-.049,.021,.019],
-      [.004,-.012,-.048,.019,.018],[.013,-.017,-.047,.017,.016],
-      [.02,-.021,-.043,.016,.015],[.026,-.025,-.037,.015,.015],
-      [.032,-.029,-.033,.014,.014],[.034,-.033,-.028,.014,.014],
-      [.035,-.034,-.021,.013,.014],[.034,-.034,-.013,.012,.012],
-      [.032,-.033,-.007,.009,.009],[.03,-.032,-.004,.006,.006],
+      [-.013,-.002,-.049,.021,.019],[-.005,-.009,-.052,.021,.019],
+      [.004,-.015,-.053,.019,.018],[.013,-.021,-.052,.018,.017],
+      [.021,-.027,-.048,.017,.016],[.027,-.032,-.042,.016,.016],
+      [.033,-.036,-.036,.015,.015],[.036,-.04,-.029,.015,.014],
+      [.037,-.041,-.022,.014,.014],[.036,-.039,-.013,.012,.012],
+      [.034,-.036,-.007,.009,.009],[.031,-.033,-.004,.006,.006],
       [.029,-.031,-.003,.002,.002]
    ];
    const spine=thumbPath.map(([h,r,d])=>contact(h,r,d));
@@ -16656,7 +17147,7 @@ else if(code==37){
    c*=mix(.106,metal,visibility);
    emission+=(skyFill+beam*.3)*(.016+.107*visibility*edge*tilt+.026*(1.-visibility));
    emission+=beam*shadowing*visibility*edge*tilt*.217*specLobe(max(.0,dot(reflect(ray,n),sun)),20.);
- }else if(code==11){
+ }else if(code==11&&uv.x<52.5){
    // Facets under the coloured cover are only resolved at close range.
    vec2 p=uv*vec2(102.,137.);
    float detail=1.-smoothstep(.33,.92,length(fwidth(p)));
@@ -16914,7 +17405,7 @@ function coupe(carId=0,low=false,mid){
          n=pt.flankWeight?norm(blend(n,target,pt.flankWeight)):target
       }
       if(skin&&m===4&&j>=13&&(rs||hatch||v8))b.pt(pt,n,c,m,(rs?-32:hatch?-42:-52)+pt[2],pt[1]);
-      else if(m===49||m===50||(m===45||m===7||m===6&&pt[3]>=30)&&pt.length===5)b.pt(pt,n,c,m,pt[3],pt[4]);
+      else if(m===49||m===50||(m===45||m===7||m===6&&pt[3]>=30||m===11&&pt[3]>=53)&&pt.length===5)b.pt(pt,n,c,m,pt[3],pt[4]);
       else b.pt(pt,n,c,m)
     }
     if(indices)indices[i*lastCol+j]=b.n+1;
@@ -16938,6 +17429,14 @@ function coupe(carId=0,low=false,mid){
  // Rear lenses share the existing transparent pass. UV.x measures the
  // distance from the ground edge, UV.y counts the fine moulded ribs.
  // The three colour channels store dye, rib depth and internal scatter.
+ // The opaque emitters carry a transverse coordinate and a continuous
+ // distance along the formed optic. 54 is a light guide, 58 a reflector
+ // cell and 62 a filament bowl. This also works around curved returns.
+ const emitter=(p,kind,edge,pitch)=>[...p,kind+clamp(edge,-1,1),pitch];
+ function jewel(a,d,e,c){
+    const n=norm(cross(sub(d,a),sub(e,a)));
+    for(let p of [a,d,e])b.pt(p,n,c,11,p[3],p[4])
+ }
  const rearLenses=[];
  function rearLens(grid,dye,ribs,scatter){rearLenses.push([grid,[dye,ribs,scatter]])}
  function formLens(grid,finish){
@@ -18770,7 +19269,7 @@ function coupe(carId=0,low=false,mid){
        d[i+11]=d[i+1]-d[i+2]*.773
      }else if(m===38&&abs(d[i+2])<1.1&&abs(d[i])>(lm?.675:.83)){
        d[i+10]=d[i+2];d[i+11]=d[i+1]
-     }else if(m===38||m===11){
+     }else if(m===38||m===11&&d[i+10]<53){
        d[i+10]=d[i];
        d[i+11]=d[i+1]
      }
@@ -21602,15 +22101,25 @@ function coupe(carId=0,low=false,mid){
          colors[13]=[0x24101a,6];colors[15]=[0x481024,6];
          colors[16]=[0x27121c,6];colors[17]=[0xa9b8c0,6];
        }
-       mesh(seq(N,t=>layers.map(([v,d])=>pt(t*TAU,v,d))),(i,j)=>colors[j],[1,3,4,5,6,12,13,14,15,16,17]);
+       mesh(seq(N,t=>layers.map(([v,d])=>emitter(pt(t*TAU,v,d),54,(v-.764)*7.7,t*80))),(i,j)=>colors[j],[1,3,4,5,6,12,13,14,15,16,17]);
        for(let i=0;i<N;i++){
           const a=TAU*i/N;
           // The chips are staggered below a continuous luminous fillet.
           const f=(u,v,d)=>pt(a+u*TAU/N,v,d);
-          q(f(.084,.859,-.018),f(.879,.859,-.018),f(.962,.786,-.013),f(.172,.786,-.013),0xff7939,11);
-          q(f(.02,.724,-.014),f(.98,.724,-.014),f(.98,.693,-.016),f(.02,.693,-.016),0xff4726,11);
+          const start=b.n;
+          const bead=(u,r,d)=>emitter(f(u,r,d),58,(r-.817)*23.7,u);
+          const a0=bead(.062,.858,-.0141),a1=bead(.938,.858,-.0141);
+          const a2=bead(.946,.777,-.012),a3=bead(.097,.777,-.012);
+          const ridge=bead(.483,.816,-.0122);
+          jewel(a0,a1,ridge,0xf54a25);jewel(a1,a2,ridge,0xc61217);
+          jewel(a2,a3,ridge,0xff5121);jewel(a3,a0,ridge,0xff2e12);
+          if(patches)patches.push({start,end:b.n,closeOnly:true});
+          const inner=(u,r,d)=>emitter(f(u,r,d),54,(r-.71)*57,u);
+          const r0=inner(0,.73,-.013),r1=inner(1,.73,-.013);
+          const r2=inner(1,.693,-.016),r3=inner(0,.693,-.016);
+          jewel(r0,r1,r2,0xff281e);jewel(r2,r3,r0,0xff281e);
           if(i%2===0){
-             const center=f(.87,.469,-.048),fill=k?0x87101b:0x94adbe;
+             const center=f(.87,.469,-.051),fill=k?0x87101b:0x94adbe;
              const a=f(.07,.554,-.05),z=f(1.88,.554,-.05),u=f(2.06,.341,-.057),v=f(.411,.341,-.057);
              b.tri(a,z,center,fill,6);b.tri(z,u,center,k?0x360911:0x38404e,6);
              b.tri(u,v,center,k?0xa11b21:0xbac8d3,6);b.tri(v,a,center,k?0x50111e:0x545968,6)
@@ -21618,11 +22127,19 @@ function coupe(carId=0,low=false,mid){
        }
        // The centre optic sits inside a second reflector cup. Its
        // flutes scatter in a different direction from the outer ring.
-       for(let j=0;j<10;j++){
-          const a=j*TAU/10,p=(u,v,d)=>pt(a+u,v,d);
-          q(p(0,.229,-.04),p(.404,.229,-.04),p(.513,.103,-.035),p(.139,.103,-.035),
-            k?0xa52226:0xaebdce,6)
-       }
+       const recessStart=b.n,slot=patches?.length;
+       // Raised annular retainers and the smooth focal cap of each nested
+       // reflector catch narrow, independent highlights under the lens.
+       const spinner=seq(28,t=>{
+          const row=[[.525,-.046],[.517,-.04],[.508,-.039],[.491,-.045],
+            [.36,-.047],[.35,-.038],[.334,-.035],[.31,-.041],[.252,-.042],
+            [.224,-.033],[.192,-.031],[.163,-.028],[.113,-.025],[.001,-.024]];
+          return row.map(([r,d])=>emitter(pt(TAU*t,r,d),62,(r-.186)*20,t*24))
+       });
+       mesh(spinner,(i,j)=>j===0||j===3||j===7?null:j===1||j===5||j===9?
+          [k?0x913338:0xbcc7d3,6]:j>=10?(k?(j===10?[0x9c1413,11]:[j===11?0x771522:0x5c101d,6]):[j===10?0x849ba9:0xbacedd,6]):
+          [k?0x420714:0x46515d,6],[1,3,5,6,8,9,10]);
+       if(patches){patches.length=slot;patches.push({start:recessStart,end:b.n,closeOnly:true})}
        if(openTop){
           // Two short bridge sections, mounted in front of the faceted
           // centre cup. The inner unit also carries a clear reverse strip.
@@ -21687,12 +22204,12 @@ function coupe(carId=0,low=false,mid){
      });
      const base=[rubber,satin,[0x4d1420,6],[0x7f0611,11],[0xdb0a15,11],
        [0xff5021,11],[0xf5110c,11],[0xb0070c,11],[0x67071a,6],satin,rubber];
-     const pipe=stack.map(({tap,w})=>[
+     const pipe=stack.map(({tap,w,pitch})=>[
        tap(w+.006,-.085),tap(w+.006,-.019),tap(w+.004,-.012),
        tap(w*.96,-.023),tap(w*.844,-.016),tap(w*.456,-.012),
        tap(w*.21,-.011),tap(-w*.609,-.012),tap(-w*.954,-.02),
        tap(-w-.004,-.013),tap(-w-.006,-.019),tap(-w-.006,-.086)
-     ]);
+     ].map((p,j)=>emitter(p,54,[1,1,1,1,.82,.46,.21,-.609,-1,-1,-1,-1][j],pitch)));
      mesh(pipe,(i,j)=>base[j],[1,2,3,8,9,10]);
      const glass=stack.map(({tap,w,pitch},i)=>{
        const a=w+.005,s=1-ramp(stack.length-4,stack.length-1,i);
@@ -21725,14 +22242,17 @@ function coupe(carId=0,low=false,mid){
      const rim=seq(num,t=>[[-.125,-.052],[-.125,-.023],[-.041,-.019],[.027,-.032],
        [.974,-.035],[1.06,-.022],[1.141,-.026],[1.141,-.062]].map(([v,d])=>lens(t,v,d)));
      mesh(rim,(i,j)=>j===1||j===5?[0x3c1420,6]:j===3?rubber:satin,[1,2,3,4,5,6]);
-     for(let i=0;i<num;i++){
-        const s=(u,v,d)=>lens((i+u)/num,v,d);
+     // R uses larger, canted double emitters inside the shared housing.
+     const countLED=trackR?18:num;
+     for(let i=0;i<countLED;i++){
+        const s=(u,v,d)=>lens((i+u+(trackR?.22*(.5-v):0))/countLED,v,d);
         const block=[[.021,-.04],[.033,-.029],[.115,-.019],[.241,-.015],
           [.777,-.015],[.9,-.021],[.967,-.034],[.98,-.04]];
-        const crystal=[[.034,-.001],[.134,.001],[.73,0],[.975,-.013]]
-          .map(([v,d])=>block.map(([u,z])=>s(u,v,d+z)));
+        const crystal=[[.034,-.001],[.134,.001],[.46,.002],[.821,-.002],[.975,-.013]]
+          .map(([v,d])=>block.map(([u,z])=>emitter(s(u,v,d+z),58,(u-.5)*2.63,v*(lm?3:trackR?2:1))));
         mesh(crystal,(k,j)=>j===0||j===6?rubber:j===1||j===5?[0x690611,6]:
-          [k===0?0xff783d:k===2?0xb30b11:j===2?0xe51613:j===4?0xb80511:lm?0xff1308:0xfd2114,11],[1,2,3,4,5,6],[1,2]);
+          [k===0?0xff603d:k===3?0xa40b11:j===2?0xe51613:j===4?0xb80511:lm?0xff230d:0xeb2414,11],[1,2,3,4,5,6],[1,2,3]);
+        if(patches)Object.assign(patches.at(-1),{distantRows:[0,2,4],distantCols:[0,2,5,7]});
      }
      const shield=seq(num,t=>[[-.078,-.021],[0,-.011],[.184,-.006],[.478,-.004],[.84,-.006],
        [1,-.011],[1.088,-.022]].map(([v,d])=>lensPoint(lens(t,v,d),
@@ -22259,6 +22779,18 @@ function coupe(carId=0,low=false,mid){
    function cells(x0,x1,y,h,d,c,m,count,map=mount){
      for(let i=0;i<count;i++){
         const u=mix(x0,x1,(i+.08)/count),v=mix(x0,x1,(i+.92)/count);
+        if(hatch){
+           // A fluted return around the reverse and amber lenses. Each
+           // pocket has two pitches and a recessed, silvered crossing.
+           const seat=[[0,-.002],[.29,.0001],[.68,.0017],[1,-.003]];
+           const cup=seat.map(([x,z])=>[-1,-.35,.32,1].map((t,k)=>{
+              const p=map(mix(u,v,x),y+t*h*.5,d+z+.0018*t*t-.0006*t);
+              return m===11?emitter(p,58,t,x):p
+           }));
+           mesh(cup,(j,k)=>[shine(c,[.81,1.04,.76][j]*[1.12,.76,.94][k]),m],[1],[2]);
+           if(patches)Object.assign(patches.at(-1),{distantRows:[0,1,3],distantCols:[0,3]});
+           continue
+        }
         const a=map(u,y-h*.5,d),b0=map(v,y-h*.5,d),e=map(u,y+h*.5,d),f=map(v,y+h*.5,d);
         const p=map((u+v)*.5,y,d+.002);
         b.tri(a,b0,p,shine(c,.47),m);b.tri(f,e,p,c,m);
@@ -22329,7 +22861,7 @@ function coupe(carId=0,low=false,mid){
          const slat=line(4,t=>{
             const u=2*t-1,x0=x+.037*u,amp=1-.214*u*u;
             return [[.009,.012],[.008,.021],[.005,.024],[.002,.024],[-.006,.021],[-.008,.016],[-.008,.012]]
-             .map(([v,d])=>mount(x0,h+amp*v,d-.002*u*u))
+             .map(([v,d])=>emitter(mount(x0,h+amp*v,d-.002*u*u),58,v/.008,t*7))
          });
          mesh(slat,(a,j)=>j===0||j===5?wine:[j===1?0xf34021:j===2?0xd7130e:j===3?0xb10613:0x630719,11],[1,2,4,5]);
          for(const j of [0,4]){
@@ -22375,7 +22907,7 @@ function coupe(carId=0,low=false,mid){
        const a=contour[Math.max(0,i-1)],g=contour[Math.min(i+1,contour.length-1)];
        const nx=a[1]-g[1],ny=g[0]-a[0],scale=w/Math.hypot(nx,ny);
        return [[1,.01],[1,.021],[.785,.027],[.511,.028],[-.41,.028],[-.79,.025],[-1,.017],[-1,.009]]
-         .map(([r,d])=>map(x+r*nx*scale,y+r*ny*scale,d))
+         .map(([r,d])=>emitter(map(x+r*nx*scale,y+r*ny*scale,d),54,r,i*2))
      });
      mesh(guide,(i,j)=>j===0||j===6?wine:[j===2?0xff5624:j===3?0xfc100d:j===4?0xe4100d:0x940610,11],[1,6]);
      for(const end of [guide[0],guide.at(-1)]){
@@ -22426,10 +22958,12 @@ function coupe(carId=0,low=false,mid){
          const bed=line(9,t=>[[.021,.022],[.019,.031],[.016,.034],[.012,.028],
             [-.012,.028],[-.017,.035],[-.02,.023]].map(([h,d])=>mount(x-.126+.252*t,y+h,d)));
          mesh(bed,(i,k)=>k===0||k===5?wine:[k===1?0xfd3419:k===2?0x850613:j===0?0xa30e11:0x870712,11],[1,2,3,4,5]);
+         // The light spreads radially through the three rows of stamped
+         // flutes. They share a broad central hot spot behind each lens.
          for(let c=0;c<17;c++){
            const left=x-.124+.248*c/17;
            const flute=[[0,.028],[.003,.033],[.009,.036],[.013,.031],[.014,.028]]
-             .map(([w,d])=>[-1,0,1].map(a=>mount(left+w,y+a*.012,d+.001*(1-a*a))));
+             .map(([w,d])=>[-1,0,1].map(a=>emitter(mount(left+w,y+a*.012,d+.001*(1-a*a)),62,((c-8)*.092+.217*a+.096*j),w/.014)));
            mesh(flute,(i,k)=>[i===0||i===3?0x600510:i===1?k?0xff6036:0xda2f1a:k?0xff2210:0x9d0d13,11],[],[1,2,3])
          }
        }
@@ -24415,7 +24949,7 @@ function coupe(carId=0,low=false,mid){
             [.815,-.028],[.764,-.038],[.676,-.047],[.603,-.041],[.546,-.032],
             [.507,-.021],[.481,-.014],[.447,-.013],[.432,-.026],[.401,-.03],
             [.369,-.04],[.281,-.059],[.195,-.063],[.134,-.056],[.092,-.044],[.001,-.042]];
-         const surface=line(N,t=>ring.map(([v,d])=>p(t,v,d)));
+         const surface=line(N,t=>ring.map(([v,d])=>emitter(p(t,v,d),62,(v-.711)*4,t*48)));
          const iris=k?[0xb42013,11]:[0xd2dce2,6],irisEdge=k?[0x6f130e,6]:alloy;
          const finishes=[well,rubber,satin,gun,cap,rubber,wine,red,wine,red,red,hot,red,
             red,hot,red,wine,gun,irisEdge,iris,irisEdge,irisEdge,gun,irisEdge,iris];
@@ -24424,14 +24958,14 @@ function coupe(carId=0,low=false,mid){
          fine(()=>{
             // Fluted metal leaves alternate pitch around the incandescent bulb.
             for(let i=0;i<N;i++){
-               const pt=(u,v,d)=>p((i+u)/N,v,d);
+               const pt=(u,v,d)=>emitter(p((i+u)/N,v,d),62,(v-.672)*6.1,u);
                const a=pt(.034,.834,-.015),c=pt(.946,.834,-.015);
                const d=pt(.949,.514,-.017),e=pt(.036,.514,-.017);
                const ridge=pt(.453,.672,-.022);
-               b.tri(a,c,ridge,0xd51c11,11);
-               b.tri(c,d,ridge,i%2?0xfa3e1c:0xe62b17,11);
-               b.tri(d,e,ridge,0xbb0f0c,11);
-               b.tri(e,a,ridge,i%3?0xb40c0a:0xdd2715,11);
+               jewel(a,c,ridge,0xd51c11);
+               jewel(c,d,ridge,i%2?0xfa3e1c:0xe62b17);
+               jewel(d,e,ridge,0xbb0f0c);
+               jewel(e,a,ridge,i%3?0xb40c0a:0xdd2715);
                if(!(i%2)){
                   const u=pt(.062,.368,-.034),v=pt(1.96,.368,-.034);
                   const w=pt(1.551,.121,-.047),o=pt(.379,.121,-.047);
@@ -24531,7 +25065,8 @@ function coupe(carId=0,low=false,mid){
             for(let k=base;k<b.n;k+=12){
                const r=Math.hypot(data[k]-bulb[0],1.24*(data[k+1]-bulb[1]));
                const f=.82*bell(r,0,.06)+.17*bell(r,.048,.025);
-               data[k+6]=.62+f*.42;data[k+7]=.039+f*.153;data[k+8]=.029+f*.061
+               data[k+6]=.54+f*.49;data[k+7]=.039+f*.153;data[k+8]=.029+f*.061;
+               data[k+10]=62+clamp(r/.108);data[k+11]=(data[k]-bulb[0])*97
             }
          }
          cuts([0,2,4,6],[0,3,6,9,12]);
@@ -24541,9 +25076,13 @@ function coupe(carId=0,low=false,mid){
                   const a=TAU*t;
                   return [[.057,-.024],[.055,-.021],[.047,-.02],[.046,-.022],
                      [.027,-.024],[.023,-.028],[.018,-.024],[.016,-.032]].map(([r,z])=>
-                     lensFace(source+r*cos(a),v+.83*r*sin(a),z))
+                     emitter(lensFace(source+r*cos(a),v+.83*r*sin(a),z),62,r/.076,t*30))
                });
                mesh(ring,(i,j)=>j===3?[0xee2717,11]:j%2?glow:red,[1,2,3,4,5,6]);
+               // A deeper tungsten core behind the pressed reflector.
+               const globe=line(18,t=>[[.026,-.028],[.017,-.023],[.012,-.016],[.004,-.013],[.001,-.013]]
+                 .map(([r,d])=>emitter(lensFace(source+r*cos(TAU*t),v+.83*r*sin(TAU*t),d),62,r/.032,.5+r*sin(TAU*t)*14)));
+               mesh(globe,(i,j)=>[j===0?0x801018:j===1?0xc72314:0xff471a,11],[1]);
             }
             for(let k=1;k<(lit?6:4);k++){
                const y=mix(c+.009,e-.009,k/(lit?6:4));
@@ -31062,7 +31601,10 @@ function makeCourse(){
     B.box(old.at(6.4,6.667),.97,.149,.426,0x424b55,0,old.yaw);
     B.box(old.at(6.4,6.55),.886,.107,.382,0xffdfac,14,old.yaw);
   }
-  if(!bridge&&!tunnel&&settings.track<5)verge(B,i,old,cur,s);
+  if(!bridge&&!tunnel){
+     if(settings.track<5)verge(B,i,old,cur,s);
+     wayside(B,i,old,cur,s)
+  }
   if(extra)extra.build(B,i,old,cur);
   else{
   if(bridge && [419,469,523,568].includes(i)){
