@@ -2072,9 +2072,9 @@ function indexedCar(data,n){
 // preserve triangle order and reserve a separate run for translucent panes.
 // The cockpit range covers the driver's full head motion. Shadow, photo
 // and road-facing views retain the complete shell.
-function driverElements(car,panes,eye,guards){
+function driverElements(car,panes,eye,guards,variant){
  const {vertices:v,index:ix}=car,split=ix.length-panes;
- const out=new ix.constructor(3*ix.length),active=new Uint8Array(v.length/12);
+ const out=new ix.constructor(4*ix.length),active=new Uint8Array(v.length/12);
  out.set(ix);
  // yaw <= .24, downward slope <= .216. Include seat translation, shake,
  // a folded rear panel and the full radius of a rotating, sprung tyre.
@@ -2121,6 +2121,14 @@ function driverElements(car,panes,eye,guards){
       z< -1.74||y<.259||x>1.025||z<.56&&(m===4||x>.89||y>1.04))
  }
  view.reflected=append();
+ // Keep the cabin as it is visible through the back and quarter glass.
+ // The rear tyre shoulders and the main body silhouette remain intact.
+ for(let a=0,j=0;a<v.length;a+=12,j++){
+    const x=abs(v[a]),y=v[a+1],z=v[a+2],m=v[a+9],tag=v[a+10];
+    if(abs(tag)===9)active[j]=+(m===46);
+    else active[j]=+(variant===5||z<1.86||y>.492||x>.78||m===4||m===11)
+ }
+ view.chase=append();
  car.index=out.subarray(0,write);
  return view
 }
@@ -2223,7 +2231,7 @@ class Batch {
     let field=Number.isInteger(variant)&&!low?bodyField(this.data,this.n-panes*12):null;
     if(typeof document==='undefined'&&Number.isInteger(variant)){
        const car=indexedCar(this.data,this.n);
-       const driverRange=!low&&panes?driverElements(car,panes,driverRigs[variant].eye,this.guardCount||0):null;
+       const driverRange=!low&&panes?driverElements(car,panes,driverRigs[variant].eye,this.guardCount||0,variant):null;
        return {count:this.n/12-panes,panes,projectors,driverRange,field,vertices:car.vertices,indices:car.index}
     }
     let vao=gl.createVertexArray(),buf=gl.createBuffer();
@@ -2232,7 +2240,7 @@ class Batch {
     gl.bufferData(gl.ARRAY_BUFFER,car?car.vertices:this.data.subarray(0,this.n),gl.STATIC_DRAW);
     let stride=0,driverRange=null;
     if(car){
-       if(!low&&panes)driverRange=driverElements(car,panes,driverRigs[variant].eye,this.guardCount||0);
+       if(!low&&panes)driverRange=driverElements(car,panes,driverRigs[variant].eye,this.guardCount||0,variant);
        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,car.index,gl.STATIC_DRAW);
        stride=car.index.BYTES_PER_ELEMENT
@@ -8026,7 +8034,7 @@ uniform mat3 unsprung;
 uniform vec3 wingPose;
 uniform vec4 powertrain,supercharger;
 uniform float driveSoft;
-uniform mat4 joints[16];
+uniform mat4 joints[18];
 uniform vec4 crush;
 ${wearUniforms}
 uniform float body;
@@ -8156,7 +8164,10 @@ vec3 wheel(vec3 v,bool normalOnly){
       if(weight<1.)next=12+arm;
       else if(weight<2.){j=12+arm;next=14+arm;weight-=1.;}
       else{j=14+arm;next=6+arm;weight-=2.;}
-   }else if(j==6||j==7)next=j+4;
+   }else if(j==6||j==7){
+      next=j+(weight<0.?10:4);
+      weight=abs(weight);
+   }
    vec3 moved=(joints[j]*rel).xyz;
    if(j!=next&&weight>0.)moved=mix(moved,(joints[next]*rel).xyz,weight);
    return moved;
@@ -8640,7 +8651,7 @@ void main(){
     if(code==11){uv=pos.xy;albedo*=mix(.037,1.,brake);}
  }
  // Keep the weave anchored while the elbow bends and fingers rotate.
- if(mat.x==0.&&mat.y<=-80.&&mat.y>=-88.){
+ if((mat.x==0.||mat.x>=147.&&mat.x<=153.)&&mat.y<=-80.&&mat.y>=-88.){
     uv.x+=(pos.x-.32*pos.z)*.242;
     uv.y=pos.y+.48*pos.z+.127*pos.x;
  }
@@ -9501,6 +9512,111 @@ vec3 wetReflect(vec3 env,vec3 poolGloss,float city,float crossStrip,vec3 cool){
       env/=1.+.306*max(.0,peak-1.09);
       return env;
 }
+// Fine grit lies in the plane of the laminate, just outside the focal
+// distance. It becomes visible against a low sun. The arcs are measured
+// from the same two motor spindles as the swept rain film.
+float sunOnPane(vec3 at,vec3 worldPoint,vec3 map){
+   vec3 q=light*(at-vec3(0.,.8,0.))*vec3(58./6.35,58./6.35,2.8)+.5;
+   q.xy=(q.xy+vec2(2.,0.))*vec2(.33333333,.5);
+   q.z-=.000854;
+   vec3 scene=vec3(map.x*.66666667,map.y,map.z-.00041);
+   vec3 d=vec3(sunTexel*vec2(.739,1.34),0.);
+   vec3 t=vec3(sunTexel*vec2(-1.34,.739),0.);
+   float selfLight=.25*(textureLod(shadow,q+d,0.)+textureLod(shadow,q-d,0.)+
+                         textureLod(shadow,q+t,0.)+textureLod(shadow,q-t,0.));
+   float value=selfLight*textureLod(shadow,scene,0.);
+   if(cityShadows)value*=citySun(worldPoint,.000356);
+   return value;
+}
+float wiperDust(vec2 pane,vec4 pivot,vec3 link){
+   vec2 d=pane-pivot.xy;
+   float r,a;
+   if(pivot.z<0.){
+      float height=sqrt(max(.00001,link.x*link.x-d.x*d.x));
+      r=d.y-height;
+      a=atan(height,d.x);
+   }else{
+      r=sqrt(max(.00001,dot(d,d)-link.x*link.x));
+      a=atan(d.y,d.x)-atan(link.x,r);
+   }
+   float travel=(a-link.y)/link.z;
+   float end=min(travel,1.-travel)*(pivot.z<0.?.29:r)*link.z;
+   float edge=min(min(r-pivot.z,pivot.w-r),end);
+   float clean=smoothstep(-.006,.002,edge);
+   // Wear tracks on the glass run in the direction of the rubber.
+   vec2 scratch=textureLod(noiseTex,vec2(2.037*r+.726,pivot.x+.063*a),.71).rg;
+   float mark=smoothstep(.55,.742,scratch.r)*smoothstep(.233,.704,scratch.g);
+   return .54*clean-.18*exp(-170.*abs(edge))-.53*mark*clean;
+}
+vec3 solarDust(vec3 ray,vec3 local,vec3 at){
+   float alignment=dot(sun,ray);
+   if(alignment<.759||night>.1||clouds>.59||tunnel>.5)return vec3(0.);
+   float amount=sunOnPane(at,world,shadowCoord)*smoothstep(.759,.88,alignment);
+   if(amount<.004)return vec3(0.);
+   float cover=cloudCover(noiseTex,world,sun,skyMotion.xy);
+   vec4 info=sweepLink[4];
+   vec2 pane=vec2(local.x,(info.x-local.z)*info.y);
+   float clear=wiperDust(pane,sweepLink[0],sweepLink[1].xyz);
+   if(sweepLink[2].w>.01)clear=max(clear,wiperDust(pane,sweepLink[2],sweepLink[3].xyz));
+   // A soft out-of-focus halo with a much smaller glint at its centre.
+   vec2 grain=textureLod(noiseTex,pane*1.337,.69).rg;
+   vec2 grit=textureLod(noiseTex,pane*.758+.075,0.).rg;
+   vec2 stain=textureLod(noiseTex,pane*.128+.317,1.).rg;
+   float spots=smoothstep(.578,.834,grain.r)*smoothstep(.62,.848,grit.x);
+   float glints=smoothstep(.698,.881,grit.y)*smoothstep(.51,.797,grain.y);
+   float lint=1.09-clear+.57*(stain.y-.5);
+   float sheen=.58+1.94*glints+2.86*spots+.96*abs(grain.y-.5);
+   float phase=.086*specLobe(alignment,12.)+.148*specLobe(alignment,77.);
+   return beam*amount*(1.-.6*cover)*phase*max(0.,lint)*sheen;
+}
+uniform vec4 dashSpan;
+// The driver's reflected eye ray meets the rolled pad at a different
+// point as the head turns. Refine the flat estimate against the measured
+// height twice, keeping the vents and the instrument hood in perspective.
+vec3 dashReflection(vec3 r,float angle,inout float veil){
+   vec3 rd=r*model,p=(world-loc)*model;
+   if(rd.y>-.121)return vec3(0.);
+   vec2 inv=vec2(dashSpan.x,dashSpan.w);
+   vec2 base=vec2(.5,0.)+(p.xz-vec2(0.,dashSpan.z))*inv;
+   vec2 slope=inv*rd.xz/rd.y;
+   vec2 start=base+slope*(dashSpan.y-p.y);
+   vec2 st=start+.023*slope;
+   if(any(greaterThan(abs(st-.5),vec2(.74,.95))))return vec3(0.);
+   float h=textureLod(registrations,st,2.1).r*.30-.102;
+   st=start+slope*h;
+   h=textureLod(registrations,st,1.06).r*.30-.102;
+   st=start+slope*h;
+   vec4 pad=textureLod(registrations,st,1.31);
+   float bound=smoothstep(.0,.114,min(st.y,1.-st.y));
+   bound*=1.-smoothstep(.412,.498,abs(st.x-.5));
+   bound*=smoothstep(.06,.28,pad.r)*smoothstep(.0,.09,p.y-dashSpan.y-h);
+   if(bound<.004)return vec3(0.);
+   vec2 tilt=pad.ba*2.-1.;
+   vec3 up=vec3(tilt.x,sqrt(max(.0,1.-dot(tilt,tilt))),tilt.y);
+   vec3 point=p+rd*((dashSpan.y+h-p.y)/rd.y);
+   vec3 delta=model*point;
+   vec3 illum=skyFill*.57*(1.-.76*tunnel);
+   if(night<.5&&tunnel<.5){
+      // Test this point against both the car and the track sun maps.
+      vec3 scene=shadowCoord+.5*light*(delta-(world-loc));
+      float direct=sunOnPane(delta,loc+delta,scene);
+      direct*=1.-.618*cloudCover(noiseTex,loc+delta,sun,skyMotion.xy);
+      vec3 ld=sun*model;
+      float gloss=specLobe(max(0.,dot(reflect(rd,up),ld)),12.);
+      illum+=beam*direct*max(0.,dot(up,ld))*(1.78+1.22*gloss);
+   }
+   if(lamps>.01){
+      vec3 v=lampWorld[0]-loc-delta;
+      float fall=min(1.,40./(1.+dot(v,v)));
+      illum+=lamps*vec3(1.,.715,.562)*fall*fall*.861*max(.0,dot(up,normalize(v)*model));
+   }
+   float fresnel=pow(max(0.,1.-angle),4.);
+   float reflection=bound*(.092+fresnel*.368);
+   float albedo=min(.37,pad.g);
+   vec3 tone=vec3(.891,.943,1.)*albedo;
+   veil+=.294*reflection;
+   return illum*tone*reflection;
+}
 vec4 fromInside(vec3 ray,vec3 n){
    vec4 damp=vec4(0.);
    vec3 r=reflect(ray,n),poolGloss=vec3(0.),litStrip=vec3(0.),lightWash;
@@ -9519,6 +9635,10 @@ vec4 fromInside(vec3 ray,vec3 n){
    float echo=front?smoothstep(.56,1.,uv.y):.22;
    c=(.078*skyFill+vec3(.009,.023,.029))*veil+echo*.016*(.18+skyFill);
    alpha=veil;
+   if(front){
+      c+=dashReflection(r,abs(dot(n,ray)),alpha);
+      c+=solarDust(ray,(world-loc)*model,world-loc);
+   }
    if(moisture>.02){
       vec3 waterTrace=vec3(1.,0.,0.);
       damp=panelWater((world-loc)*model,n*model,moisture,waterTrace);
@@ -10366,6 +10486,91 @@ void main(){
           c*=1.+.25*mottling+.21*leather+holes*(.38*raised-1.09*pit);
           lighting+=vec3(.19,.211,.232)*(.18+.62*nap+.56*highlight)*(.38+skyFill);
           emission+=vec3(.011,.012,.014)*highlight*(.45+skyFill);
+       }
+    }
+    if(code==150||code==151||code==152){
+       // Satin cut edges return the side window and the upper screen.
+       // The shadowed parts of a wheel still see those broad sources.
+       vec2 p=vec2((uv.x-floor(uv.x+.5))/.242,uv.y);
+       vec2 grain=texture(noiseTex,p*2.97).rg-.5;
+       float mm=length(fwidth(p));
+       vec3 rd=reflectRay*model;
+       float window=.15+.83*smoothstep(-.05,.62,rd.y)+.33*abs(rd.x);
+       float arc=specLobe(dot(rd,normalize(vec3(-.71,.405,-.39))),4.);
+       float band=specLobe(dot(rd,normalize(vec3(.62,.344,-.78))),5.);
+       if(code==150){
+          // Satin aluminium sees a dark footwell, headliner, and bright
+          // ribbons through the side glass and lower windscreen. Preserve
+          // the horizon as a broad highlight on each turned shoulder.
+          float brushed=1.+grain.y*.082+.047*sin(p.y*3513.)*(1.-smoothstep(.00062,.0021,mm));
+          float top=rd.y+.135*rd.z;
+          float aperture=smoothstep(-.18,.146,top)*(1.-smoothstep(.56,.868,top));
+          float sideLight=smoothstep(.276,.847,abs(rd.x));
+          float rear=smoothstep(.17,.82,-rd.z)*.21;
+          float sunStripe=specLobe(dot(rd,normalize(vec3(-.417,.411,-.79))),24.);
+          float horizon=specLobe(1.-abs(top-.081),7.);
+          float strip=aperture*(.13+.92*sideLight+rear)+horizon*.33+sunStripe*.691;
+          vec3 apertureLight=skyFill*(.106+.172*rim+.796*strip+.211*band+.247*arc);
+          vec3 broadSource=skyEnv(reflectRay,3.98);
+          c*=brushed;
+          lighting=.412*lighting+apertureLight+broadSource*(.058+.276*strip)+vec3(.038);
+          emission+=skyFill*(.009+.024*window+.049*rim+.11*strip+.059*arc+.053*band);
+          emission+=direct*(.03+.329*specLobe(sunImage,39.))*diffuse;
+       }else if(code==151){
+          // Carbon twill runs diagonally in paired strands. A hand that
+          // turns the wheel carries the weave with it.
+          vec2 strand=mat2(.973,.231,-.231,.973)*p*436.;
+          vec2 tile=floor(strand);
+          float over=step(2.,mod(tile.x-tile.y,4.));
+          float t=mix(strand.x,strand.y,over);
+          float fibre=sin(6.283185*t);
+          float contrast=(.11*(over-.5)+.056*fibre+.101*grain.y);
+          c*=.863+contrast*(1.-smoothstep(.00103,.0032,mm));
+          lighting+=.072+.289*skyFill;
+          emission+=skyFill*(.009+.031*window+.068*arc+.044*band+.063*rim*rim);
+          emission+=direct*(.153*specLobe(sunImage,32.)+.019)*diffuse;
+       }else{
+          c*=.998+.23*grain.x+.119*(texture(noiseTex,p*1.177).g-.5);
+          lighting+=skyFill*(.166+.28*rim);
+          emission+=skyFill*(.017+.022*window+.03*arc+.021*rim);
+       }
+    }
+    if(code==153){
+       emission+=albedo*(.432+.467*lamps);
+       lighting*=.716;
+    }
+    if(code==154){
+       float level=meterState.z/max(1000.,meterState.w);
+       vec3 hue=albedo.g<.3?vec3(.126,1.,.62):albedo.g<.731?vec3(1.,.706,.09):vec3(1.,.106,.036);
+       float power=smoothstep(albedo.r-.016,albedo.r,level);
+       c=hue*.164;
+       emission+=hue*(.043+power*1.377)+power*vec3(.294)+.038*skyFill;
+    }
+    if(code>=147&&code<=149){
+       // The texture coordinates come from the rest pose before
+       // skinning. Resolving broad and fine yarn scales independently
+       // keeps the seams stationary in cross-hand steering.
+       vec2 st=vec2((uv.x-floor(uv.x+.5))/.242,uv.y);
+       float px=max(length(dFdx(st)),length(dFdy(st)));
+       vec2 knit=texture(noiseTex,st*2.262).rg-.5;
+       vec2 weave=texture(noiseTex,st*.797).rg-.5;
+       vec2 q=mat2(.8,.6,-.6,.8)*st;
+       float yarn=cos(6.2831853*q.y*358.)*cos(6.2831853*q.x*277.);
+       float fibre=(1.-smoothstep(.00066,.0029,px))*yarn;
+       float brushed=specLobe(sunImage,15.);
+       float pile=1.-abs(dot(n,ray));
+       float nap=pile*pile;
+       if(code==148){
+          float rib=sin(6.2831853*77.*(q.x+.125*q.y)+.369*weave.x);
+          c*=.959+.18*knit.y+.096*weave.x+.069*fibre+.033*(1.-smoothstep(.0034,.0071,px))*rib;
+          lighting+=skyFill*(.077+.227*nap);
+          emission+=skyFill*(.008+.012*nap);
+       }else{
+          float dark=code==149?.879:1.;
+          c*=dark*(1.+.183*knit.x+.108*weave.y+.039*fibre);
+          lighting+=skyFill*(.136+.289*nap+.107*weave.x);
+          emission+=direct*(.017+.056*brushed)*diffuse*(.94+knit.x*.52);
+          emission+=skyFill*(.009+.027*nap);
        }
     }
     if(code==0&&uv.y<3.95){
@@ -12399,7 +12604,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  if(mesh.wiper&&!panes&&pose===car&&p===coach&&passID===0){
     gl.uniform4fv(p.screenLine,mesh.wiper.line);gl.uniform3fv(p.screenEdge,mesh.wiper.edge)
  }
- if(mesh.wiper&&panes&&pose===car&&p===coach&&passID===0&&lighting.climate[3]>.01){
+ if(mesh.wiper&&panes&&pose===car&&p===coach&&passID===0){
     gl.uniform4fv(p['sweepLink[0]'],mesh.wiper.uniform);
     gl.uniform3fv(p.slipWash,tyreWake.wash)
  }
@@ -12764,7 +12969,15 @@ function render(cam,cars,chunks,distant,models){
         const d=sub(c.p,obj.p);
         if(dot(d,obj.f)<-3.35&&abs(dot(d,obj.r))<.655)shell=visible.centerView
      }
-     draw(coach,shell,obj,false,null,null,obj===car&&(mirrorOn?(c.looking?null:visible.driverRange):wetRange));
+     let range=obj===car&&(mirrorOn?(c.looking?null:visible.driverRange):wetRange);
+     if(obj===car&&pass===0&&!c.inside&&mode!=='photo'&&mode!=='setup'&&visible.driverRange?.chase){
+        const delta=sub(c.p,obj.p),height=dot(delta,obj.u),h=obj.ride;
+        if(dot(delta,obj.f)<-5.67&&height>1.38&&height<3.37&&abs(dot(delta,obj.r))<.65&&
+             h&&abs(h.steer[0])<.086&&abs(h.steer[1])<.086&&player.damage<.04){
+           range=visible.driverRange.chase
+        }
+     }
+     draw(coach,shell,obj,false,null,null,range);
      if(visible.panes&&pass!==2)glazed.push(obj)
    }
    if(mirrorOn){gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture)}
@@ -12799,8 +13012,14 @@ function render(cam,cars,chunks,distant,models){
      gl.uniform1i(coach.lampResolve,+refract);
      gl.enable(gl.BLEND);
      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+     if(mirrorOn){
+       const {atlas,span}=driverRigs[car.type].imprint;
+       gl.activeTexture(gl.TEXTURE0+17);gl.bindTexture(gl.TEXTURE_2D,atlas);
+       gl.uniform4fv(coach.dashSpan,span)
+     }
      for(const obj of glazed)if(!mirrorOn||obj===car)draw(coach,vehicleMesh(obj),obj,true,null,refract&&obj===car&&!c.inside?c:null,obj===car&&(mirrorOn?(c.looking?null:models[car.type].driverRange):wetRange))
      gl.disable(gl.BLEND);
+     if(mirrorOn){gl.activeTexture(gl.TEXTURE0+17);gl.bindTexture(gl.TEXTURE_2D,textures[17])}
      if(tail)gl.uniform1i(coach.tailResolve,0);
      if(refract||tail){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,textures[3]);gl.uniform1i(coach.lampResolve,0)}
    }
@@ -16632,7 +16851,7 @@ function palm(B, origin, height, rnd, near = true) {
 // positions belong to the car so the same rig fits every seat layout.
 const driverRigs=[];
 function rigPose(carType,steering,yaw,shift={gear:1}){
- const rig=driverRigs[carType],out=new Float32Array(16*16);
+ const rig=driverRigs[carType],out=new Float32Array(18*16);
  function place(j,rotation,pivot,destination=pivot){
     const d=sub(destination,rotation(pivot));
     out.set([...rotation(X),0,...rotation(up),0,...rotation(Z),0,...d,1],16*j)
@@ -16772,6 +16991,14 @@ function rigPose(carType,steering,yaw,shift={gear:1}){
    const extend=about(tangent,release*(1.122+.652*leave));
    const press=about(norm([0,1,.31]),-s*.163*pinch*(1-release));
    const offset=add(goal,move(sub(center,extend(center))));
+   // As the glove lifts, oppose the four fingers with the thumb.
+   // Move around the base joint, not the centre of the steering wheel.
+   // The thumb clears the near edge before the hand passes over a spoke.
+   const saddle=mad(mul(radial,.006),axis,-.051);
+   const stretch=clamp((lift+unhook)*1.916);
+   const openThumb=about(tangent,-.559*stretch*(1-transit));
+   const baseThumb=add(goal,move(sub(saddle,openThumb(saddle))));
+   place(16+i,v=>move(openThumb(v)),C,baseThumb);
    place(10+i,v=>move(press(extend(v))),C,offset)
  }
  return out
@@ -16779,6 +17006,42 @@ function rigPose(carType,steering,yaw,shift={gear:1}){
 
 /*geometry:end*/
 /*geometry:begin*/
+// Rasterise the upper surface of the actual dash once on the garage
+// worker. Each sample holds height, reflectance and the horizontal
+// components of its normal. Keep the highest overlapping piece (for
+// example a vent blade above the black pad).
+function dashImprint(d,start,end,xMax,y0,z0,z1){
+ const w=448,h=192,texels=new Uint8Array(w*h*4);
+ const span=[.5/xMax,y0,z0,1/(z1-z0)];
+ const sx=w*span[0],sz=h*span[3],ox=(w-1)*.5,oz=-z0*sz-.5;
+ for(let a=start;a<end;a+=36){
+    const b=a+12,c=b+12;
+    const ax=d[a]*sx+ox,ay=d[a+2]*sz+oz;
+    const bx=d[b]*sx+ox,by=d[b+2]*sz+oz;
+    const cx=d[c]*sx+ox,cy=d[c+2]*sz+oz;
+    const ux=bx-ax,uy=by-ay,vx=cx-ax,vy=cy-ay,det=ux*vy-vx*uy;
+    if(abs(det)<.0001)continue;
+    const u=vy/det,v=-vx/det,s=-uy/det,t=ux/det;
+    const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.floor(Math.max(ax,bx,cx)));
+    const yMin=Math.max(0,Math.ceil(Math.min(ay,by,cy))),yMax=Math.min(h-1,Math.floor(Math.max(ay,by,cy)));
+    const shade=Math.round(clamp(.27*d[a+6]+.61*d[a+7]+.12*d[a+8])*255);
+    const direction=d[a+4]+d[b+4]+d[c+4]>=0?1:-1;
+    for(let j=yMin;j<=yMax;j++){
+       for(let i=x0;i<=x1;i++){
+          const B=(i-ax)*u+(j-ay)*v,C=(i-ax)*s+(j-ay)*t,A=1-B-C;
+          if(Math.min(A,B,C)<-.00001)continue;
+          const y=A*d[a+1]+B*d[b+1]+C*d[c+1],k=4*(j*w+i);
+          const height=clamp(Math.round((y-y0+.102)*850),0,255);
+          if(height<=texels[k])continue;
+          texels[k]=height;texels[k+1]=shade;
+          texels[k+2]=Math.round(127.5*(1+direction*clamp(A*d[a+3]+B*d[b+3]+C*d[c+3],-1,1)));
+          texels[k+3]=Math.round(127.5*(1+direction*clamp(A*d[a+5]+B*d[b+5]+C*d[c+5],-1,1)))
+       }
+    }
+ }
+ return {w,h,texels,span}
+}
+
 // Local coordinates follow the loft in coupe(). X is across the cabin
 // and positive Z points toward the nose. Only the full player mesh has a cabin.
 function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
@@ -16943,6 +17206,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const anchorZ=dashZ-[.033,.034,.032,.021,.023,.019,.031][variant];
  const spread=prototype?.216:classic?.275:.249;
  const blackPad=classic?0x372b26:prototype?0x1c2026:0x21252d;
+ const padStart=b.n;
  const dash=surfaceRows(30,-1,1,t=>{
     const x=sideWidth*.975*t,h=dashY-.019*t*t,xe=t*edgeWidth;
     const height=sillHeight(xe);
@@ -17011,6 +17275,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     const badge=(u,t)=>speaker(.088*k+u+.097*(t+.872),t,.014);
     q(badge(-.026,-.981),badge(.026,-.981),badge(.026,-.714),badge(-.026,-.714),k?0xbac1c9:accent,47)
  }
+ const imprint=dashImprint(b.data,padStart,b.n,Math.max(sideWidth,edgeWidth)+.027,dashY,dashZ,nose);
  // Work in the inclined instrument plane. Positive depth faces the
  // engine bay. The dial artwork uses the vertex colour for face-local
  // coordinates, leaving both the driver and UV tags untouched.
@@ -17854,12 +18119,60 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const metal=classic?0xc3bfb6:touring?0xb5ada5:coupeRS?0x8b9097:speedster?0x949ba3:0x646975;
  const hornR=prototype?.0395:classic?.043:touring?.051:speedster?.047:.044;
  const deflection=[-.114,-.194,-.061,-.101,-.042,-.076,-.063][variant];
- const buttonPaint=classic?0x922718:prototype?0xde361b:welt;
- const push=(p,r,color,depth=.0026)=>{
-    b.tube(p,mad(p,axis,-depth),r,r*.84,color,0,9);
-    const center=mad(p,axis,-depth);
-    for(let j=0;j<9;j++)b.tri(center,mad(center,radial(TAU*j/9),r*.84),mad(center,radial(TAU*(j+1)/9),r*.84),color,0)
+ // A small set of common machining operations. The contours below are
+ // specified in the wheel's own plane, so the badge, fasteners and raised
+ // switch caps rotate together on the column even when a hand lets go.
+ const billet=[0xbcc1c6,150],steelEdge=[0xe3e3dd,150],nickel=[0x797e87,150];
+ const lacquer=[0x171a20,151],nappa=[0x262932,152],gasket=[0x090c11,0];
+ const lettering=[0xd7e1e5,153],dull=[0x252a2d,150];
+ function turnPart(p,contour,materials,count=14,offset=0){
+    const shape=surfaceRows(count,offset,offset+TAU,a=>
+        contour.map(([r,z])=>mad(mad(p,radial(a),r),axis,-z)));
+    mesh(shape,(i,j)=>materials[j],Array.from({length:contour.length-2},(_,k)=>k+1))
+ }
+ function wheelStroke(p,x,y,u,v,width,finish,z=0){
+    const scale=.5*width/(Math.hypot(x-u,y-v)||1);
+    const dx=(y-v)*scale,dy=(u-x)*scale;
+    const spot=(a,b)=>mad(mad(mad(p,X,a),vertical,b),axis,-z);
+    q(spot(x+dx,y+dy),spot(u+dx,v+dy),spot(u-dx,v-dy),spot(x-dx,y-dy),...finish)
+ }
+ function socket(p,r=.0038){
+    turnPart(p,[[r,0],[r*.95,.00068],[r*.73,.0011],[r*.58,.0011],[r*.49,.00033],[.0001,.00033]],
+       [dull,billet,nickel,dull,gasket],6,.16)
+ }
+ const crownSwitch=(p,r,finish,mark)=>{
+    turnPart(p,[[r*1.19,-.0003],[r*1.17,.0025],[r*1.05,.0035],[r*.919,.0035],
+      [r*.92,.0044],[r*.76,.0058],[.00002,.006]],
+      [gasket,nickel,gasket,[0x282c32,0],[finish,152],[finish,0]],14);
+    if(!mark)return;
+    const glyph=(x,y,u,v)=>wheelStroke(p,x*r,y*r,u*r,v*r,r*.155,lettering,.00613);
+    if(mark==='up'||mark==='down'){
+       glyph(-.425,0,.425,0);
+       if(mark==='up')glyph(0,-.425,0,.425)
+    }else if(mark==='flash'){
+       glyph(.149,.408,-.212,-.037);glyph(-.212,-.037,.224,.06);glyph(.224,.06,-.084,-.441)
+    }else{
+       for(let k=-1;k<2;k++)glyph(-.411,k*.274,.411,k*.274)
+    }
  };
+ function knurledDial(p,sign,tone){
+    // Machined centre with a rubber grip, radial flutes and an index.
+    const ring=surfaceRows(32,0,TAU,(a)=>{
+       const peak=Math.round(a*32/TAU)%2?.0091:.00965;
+       return [[.013,0],[.0124,.0035],[.0096,.0044],[peak,.0054],[peak,.0106],[.0084,.0118],
+         [.0079,.0122],[.00003,.0123]].map(([r,d])=>mad(mad(p,radial(a),r),axis,-d))
+    });
+    mesh(ring,(i,j)=>[dull,[0x181a20,0],nickel,i%2?gasket:[0x36363a,0],[tone,150],nickel,
+       [0x1f2227,152]][j],[1,2,3,4,5,6]);
+    for(let i=-4;i<=4;i++){
+       const a=i*.528,c=sin(a),d=cos(a),inside=i%2?.01125:.01046;
+       wheelStroke(p,c*inside,d*inside,c*.01228,d*.01228,.00068,lettering,.00434)
+    }
+    const d=sign*.495;
+    wheelStroke(p,.003*d,.0026,.0077*d,.00664,.00143,[tone,153],.01246)
+ }
+ const club=rally||prototype,sprint=speedster||club;
+ const trackWheel=key===9,roadWheel=touring||speedster&&!trackWheel;
  const lower=-PI*.5;
  for(let s of [-1,0,1]){
     const tilt=s===0?lower:s>0?deflection:PI-deflection;
@@ -17876,9 +18189,9 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        [-1,.014],[-1,.003],[-.89,0],[-.749,.0008],[.749,.0008],[.89,0],[1,.003],[1,.014],[-1,.014]
     ].map(([v,k])=>local(l,v*w,d+k)));
     mesh(web,(i,j)=>{
-       if(j===2||j===4)return [metal,6];
+       if(j===2||j===4)return [sprint?0x52565c:metal,150];
        if(narrow&&(j===3||j===7))return null;
-       if(j===3)return [s===0&&touring?0x9c9895:0x303542,0];
+       if(j===3)return s===0&&touring?[0x989895,150]:sprint?[0x242930,151]:[0x232734,152];
        return [j===1||j===5?graphite:0x12151c,0]
     },[0,1,2,3,4,5,6,7]);
     if(narrow){
@@ -17908,49 +18221,129 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
           });
           for(let j=1;j<cross.length;j++){
              const a=cross[j-1],d=cross[j];
-             q(a[0],a[1],d[1],d[0],metal,6);
+             q(a[0],a[1],d[1],d[0],key===6?0x959192:key===8?0xafbbc4:metal,150);
              q(a[2],a[3],d[3],d[2],0x292d32);
-             if(a[4]+d[4]>.0001)q(a[1],a[2],d[2],d[1],side===1?0x363b41:0x585e64,6)
+             if(a[4]+d[4]>.0001)q(a[1],a[2],d[2],d[1],side===1?0x33373c:0x5c636b,150)
           }
        }
     }
-    if(!s)continue;
-    if(!narrow){
-       const base=prototype?.063:.073;
-       const buttons=rally?[0]:[-1,1];
-       for(let j of buttons){
-          const center=local(base,s*.01*j,-.0138),r=rally?.009:.007;
-          const dye=rally?(s>0?0xeb7715:0x386aaa):j<1?prototype?(s>0?0x315985:0xbca31d):0x242832:buttonPaint;
-          push(center,r+.002,0x11141a,.004);
-          push(mad(center,axis,-.004),r,dye,.0026);
-          const line=(u,v)=>mad(mad(mad(center,axis,-.00682),X,u),vertical,v);
-          q(line(-.003,-.00074),line(.003,-.00074),line(.003,.00074),line(-.003,.00074),0xeeeeee);
-          if(j>0||rally&&s>0)q(line(-.00074,-.003),line(.00074,-.003),line(.00074,.003),line(-.00074,.003),0xeeeeee)
+    if(!s||narrow)continue;
+    const keyAt=(l,h,d=.0141)=>local(l,s*h,-d);
+    if(roadWheel){
+       // Two small thumb switches and a central rocker sit below a
+       // recessed rim. Round the ends of the control pod independently.
+       const pod=surfaceRows(20,0,TAU,a=>{
+          const c=cos(a),u=sin(a),x=Math.sign(c)*abs(c)**.68,y=Math.sign(u)*abs(u)**.68;
+          return [[.028,.021,.007],[.0278,.0203,.015],[.0266,.0194,.0166],[.0258,.0181,.0169],
+             [.024,.0164,.0167],[.00001,.00001,.0169]].map(([w,h,d])=>keyAt(.092+x*w,y*h,d))
+       });
+       mesh(pod,(i,j)=>[gasket,nickel,speedster?[welt,150]:billet,gasket,[0x20232a,152]][j],[1,2,3,4]);
+       for(let t of [-1,1]){
+          const p=keyAt(.0811,t*.0073,.01694);
+          crownSwitch(p,.00611,speedster?0x292b2f:0x191c20,t>0?'up':'down')
+       }
+       const p=keyAt(.103,0,.0171);
+       const at=(x,y,d)=>mad(mad(mad(p,X,x),vertical,y),axis,-d);
+       const tread=surfaceRows(14,-1,1,t=>{
+          const y=.0107*t,z=.0033+.0037*(1-t*t);
+          return [-1,-.782,.782,1].map((u,j)=>at(u*.00598,y,j===1||j===2?z:0))
+       });
+       mesh(tread,(i,j)=>j!==1?gasket:i===6||i===7?[welt,153]:i%2?nickel:billet,[1,2],Array.from({length:13},(_,j)=>j+1));
+    }else{
+       const start=prototype?.0574:rally?.064:.067;
+       const p=keyAt(start,.0099,.01356),lower=keyAt(start,-.00986,.01356);
+       crownSwitch(p,.00755,s===1?0xd24530:0xe9b83b,s>0?'up':'flash');
+       crownSwitch(lower,.00733,s===1?0x1e5a84:0x2c553f,s>0?'down':'menu');
+       knurledDial(keyAt(start+.0261,0,.0128),s,s>0?0xeaa13b:0x52b4e1)
+    }
+ }
+ // Padded horn covers on the road cars, exposed hubs on the race cars.
+ // The pad spans the roots of the spokes. An inset seam follows its
+ // perimeter through the sloping lower corners.
+ if(roadWheel){
+    const cover=surfaceRows(48,0,TAU,a=>{
+       const c=cos(a),v=sin(a);
+       const x=Math.sign(c)*abs(c)**(speedster?.942:.697);
+       const y=Math.sign(v)*abs(v)**(speedster?.984:.755);
+       // Six mild flats with rolled corners on the Strada pad.
+       const phase=mod(a+PI/6,PI/3)-PI/6;
+       const fac=speedster?1+.809*(.921/cos(phase)-1):1;
+       const u=(speedster?.062:openTop?.055:.064)*x*(.895+.156*y)*fac;
+       const h=(speedster?.047:.05)*y*fac-.006;
+       return [[.709,.036],[.981,.008],[1,-.014],[.997,-.018],[.982,-.0196],
+               [.962,-.0206],[.937,-.0213],[.884,-.0235],[.864,-.0233],
+               [.849,-.0239],[.718,-.0275],[.473,-.0294],[.125,-.03]]
+        .map(([r,d])=>wheelPoint(u*r,h*r,d))
+    });
+    const pad=openTop?[0x372b25,152]:[0x282b31,152];
+    mesh(cover,(i,j)=>[gasket,[0x1c1e23,0],gasket,nickel,speedster?[welt,150]:billet,
+       gasket,pad,[0x0a0c11,0],[0x454248,152],pad,pad,pad][j],[1,2,3,4,5,6,7,8,9]);
+    const middle=wheelPoint(0,0,-.03001);
+    for(let i=0;i<cover.length-1;i++){
+       const row=cover[i],next=cover[i+1];
+       b.tri(middle,row.at(-1),next.at(-1),...pad);
+       const a=blend(row[9],row[10],.271),c=blend(next[9],next[10],.271);
+       for(let j of [0,.5]){
+          const q=(t,w)=>mad(blend(a,c,t),axis,-.00035+w);
+          const u=blend(row[10],next[10],j),v=blend(row[10],next[10],j+.31);
+          b.quad(q(j,0),q(j+.31,0),mad(blend(q(j+.31,0),v,.129),axis,-.00005),
+            mad(blend(q(j,0),u,.129),axis,-.00005),speedster?welt:openTop?0xbe916a:0x8b8986,149)
+       }
+    }
+    // Sloped metal insert at the base of the pad and embossed horn icon.
+    const p=wheelPoint(0,-.0338,-.0282);
+    const etch=(x,y,u,v)=>wheelStroke(p,x*.001,y*.001,u*.001,v*.001,.00069,[0x66696d,152],.00093);
+    for(let d of [-1,1]){etch(-5,1.1*d,1,1.1*d);etch(1,1.1*d,4,2.6*d)}
+    etch(-5,-1.1,-5,1.1);etch(4,-2.6,4,2.6)
+ }else{
+    const edgeTone=key===8?0x8cefe3:classic?0xd1aa74:key===6?0xbc8550:prototype?0xe34328:metal;
+    const radius=classic?.0494:prototype?.0395:key===8?.0463:.044;
+    const root=wheelPoint(0,0,0);
+    turnPart(root,[[.021,-.046],[.032,-.019],[radius*.977,-.002],[radius,.017],[radius*.95,.022],
+      [radius*.92,.023],[radius*.885,.023],[radius*.872,.0236],[radius*.647,.0236],
+      [radius*.633,.024],[radius*.597,.025],[.022,.029],[.019,.029]],
+      [gasket,dull,[0x242932,152],classic?billet:nickel,[edgeTone,150],gasket,
+       classic?billet:steelEdge,classic?[0x574234,152]:key===8?[0x556065,150]:lacquer,
+       dull,[edgeTone,150],gasket,nickel],36);
+    for(let i=0;i<6;i++){
+       const angle=TAU*(i+.5)/6;
+       socket(rim(angle,radius*.771,-.02337),classic?.00327:.00397)
+    }
+    if(club||trackWheel){
+       const lamps=surfaceRows(10,-1,1,u=>{
+          const a=1-.094*u*u;
+          return [[.032,.019],[.044*a,.019],[.044*a,.028],[.042*a,.0296],[.033*a,.0296],[.032,.025]]
+            .map(([h,d])=>wheelPoint(u*.023,h,-d))
+       });
+       mesh(lamps,(i,j)=>j===2?nickel:gasket,[1,2,3,4]);
+       for(let j=-3;j<=3;j++){
+          const p=wheelPoint(j*.00564,.037-.0011*(j/3)**2,-.0298);
+          const ink=[.615+.052*(j+3),j<0?0:j===0||j===1?.5:1,0];
+          turnPart(p,[[.00241,0],[.00208,.001],[.00001,.00126]],[dull,[ink,154]],8)
        }
     }
  }
- // Turned bosses, pressed horn button and cast badge. The outer shell
- // is shallow to let the instruments read over the upper edge.
- const horn=surfaceRows(28,0,TAU,a=>[
-    [.044,.023],[.014,.032],[.002,hornR*.957],[-.017,hornR],[-.023,hornR*.962],
-    [-.026,hornR*.871],[-.026,hornR*.735],[-.024,hornR*.697],[-.026,.025],
-    [-.031,.022],[-.032,.019],[-.033,.016]
- ].map(([d,r])=>rim(a,r,d)));
- mesh(horn,(i,j)=>j===5||j===9?[metal,6]:[j===10?buttonPaint:j===7||j===1?black:graphite,0],[1,2,3,5,6,7,8,9,10]);
- const cap=wheelPoint(0,0,-.0333);
- for(let i=0;i<28;i++)b.tri(cap,horn[i][11],horn[i+1][11],classic?0x672517:0x151920,0);
+ // A machined ring beneath the enamel inlay. The small bar reliefs use
+ // the same angled motif as the driver's cuffs and the coachwork.
+ const badge=wheelPoint(0,roadWheel?.0025:0,roadWheel?-.0308:-.0285);
+ const badgeR=roadWheel?.0188:classic?.0244:key===8?.0224:.0197;
+ const enamel=classic?0x581e14:openTop?0x372014:key===8?0x103134:0x15191d;
+ turnPart(badge,[[badgeR+.0019,-.0022],[badgeR+.0019,.0005],[badgeR,.0019],[badgeR-.0011,.0022],
+      [badgeR-.0017,.0019],[badgeR-.003,.0028],[.00003,.00351]],
+      [gasket,nickel,classic?[0xdec197,150]:steelEdge,dull,[welt,150],[enamel,152]],32);
  for(let i=-1;i<=1;i++){
-    const p=(x,y)=>wheelPoint(i*.007+y*.32+x,y,-.0337);
-    q(p(-.0021,-.0062),p(.0021,-.0062),p(.0021,.0062),p(-.0021,.0062),i===1&&!classic?welt:0xeceeed)
- }
- if(coupeRS||rally||prototype)for(let i=0;i<6;i++){
-    const p=rim(TAU*i/6,hornR*.802,-.026);
-    b.tube(p,mad(p,axis,-.0019),.0032,.0028,0x191b20,0,6,true)
+    const height=badgeR*.332;
+    const x=i*height;
+    const p=(u,v,d)=>mad(mad(mad(badge,X,x+(u+v*.325)*height),vertical,v*height),axis,-d);
+    for(let j of [-1,1])q(p(.31*j,-.961,.00345),p(.31*j,.961,.00345),
+       p(.219*j,.861,.0044),p(.219*j,-.861,.0044),j<0?0x666974:0xced1d4,150);
+    q(p(-.224,-.869,.0044),p(.224,-.869,.0044),p(.224,.869,.0044),p(-.224,.869,.0044),
+       i===1&&!classic?welt:classic?0xf6d6a1:0xe3e8ec,150)
  }
  attach(0);
  const crown=Math.min(head-.027,wheelY+.466)+(variant===1?.019:0),neckY=crown-.311;
  const hx=wheelX,hz=station+.2;
- const rig=driverRigs[key]={hub,shifter,neck:[hx,neckY,hz],eye:[hx,crown-.144,hz+.059],arms:[]};
+ const rig=driverRigs[key]={imprint,hub,shifter,neck:[hx,neckY,hz],eye:[hx,crown-.144,hz+.059],arms:[]};
  const cloth=key===8?0x132931:key===9?0x262930:openTop?0x213850:[0x303641,0x646872,0x263844,0x274068,0x61453b,0x262e51,0x273148][variant];
  const stripe=key===8?0x37ddc4:key===9?0xff6024:openTop?0x2e8dc2:[0xf03d1c,0xffbe11,0xe23b28,0xff761a,0xbb2921,0xf4a910,0xb32d25][variant];
  const trim=[0xf2f1ee,0xf7f7eb,0xe6ebeb,0xfaf7eb,0xffefcf,0xe9f2f9,0xe7dcc6][variant];
@@ -18208,7 +18601,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    // The shoulder and forearm share a skinned strip across the elbow.
    // A second transition follows the glove cuff onto the wrist.
    jointStart=b.n;
-   const grip=s>0?.343:PI-.343;
+   const hold=prototype?.298:paddled?.271:.254;
+   const grip=s>0?hold:PI-hold;
    const hand=rim(grip);
    const shoulder=[hx+s*.178,neckY-.078,station+.171];
    const elbow=[hx+s*(prototype?.235:.251),Math.min(hand[1]-.131,shoulder[1]-.18),mix(shoulder[2],hand[2],.389)];
@@ -18295,26 +18689,26 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    }
    const gauntlet=(i,j)=>{
       if(i<25){
-         if(i===3||i===5)return [variant===1||prototype?band:trim,0];
-         if(i===4||j===7&&i<17)return [stripe,0];
-         if(i>=6&&i<9&&j>=8&&j<10)return [i===7?band:trim,0];
-         return [j===6||j===8?0x4f565f:cloth,0]
+         if(i===3||i===5)return [variant===1||prototype?band:trim,148];
+         if(i===4||j===7&&i<17)return [stripe,148];
+         if(i>=6&&i<9&&j>=8&&j<10)return [i===7?band:trim,148];
+         return [j===6||j===8?0x4f565f:cloth,148]
       }
-      if(i===25||i===30||i===31||i===33)return [palmHide,0];
-      if(i===26)return [classic?panel:piping,0];
-      if(i===27)return [classic?palmHide:trim,0];
-      if(i===29)return [leatherTop,0];
-      if(i===32)return [j>10?graphite:palmHide,0];
-      if(i<startPalm)return [leatherTop,0];
+      if(i===25||i===30||i===31||i===33)return [palmHide,148];
+      if(i===26)return [classic?panel:piping,148];
+      if(i===27)return [classic?palmHide:trim,148];
+      if(i===29)return [leatherTop,148];
+      if(i===32)return [j>10?graphite:palmHide,148];
+      if(i<startPalm)return [leatherTop,148];
       const k=i-startPalm;
-      if(j<4||j===15)return [palmHide,0];
-      if(j===4||j===14)return [k<7?panel:palmHide,0];
-      if(j===5||j===11)return [palmHide,0];
-      if(k===1||k===3)return [shine(j===13?panel:leatherTop,.898),0];
-      if(j===12&&k===7)return [classic?panel:piping,0];
-      if(k>=8&&k<10)return [k===8?piping:classic?panel:trim,0];
-      if(k>10)return [palmHide,0];
-      return [j===13?panel:leatherTop,0]
+      if(j<4||j===15)return [palmHide,147];
+      if(j===4||j===14)return [k<7?panel:palmHide,147];
+      if(j===5||j===11)return [palmHide,147];
+      if(k===1||k===3)return [shine(j===13?panel:leatherTop,.898),147];
+      if((j===11||j===12)&&k===7)return [classic?panel:shine(leatherTop,1.086),149];
+      if(k>=8&&k<10)return [k===8?shine(piping,.918):classic?panel:shine(leatherTop,1.116),147];
+      if(k>10)return [palmHide,149];
+      return [j===13?panel:leatherTop,147]
    };
    // A pair of tangents straddles each skinning boundary. Adjacent
    // rings share positions, normals and the same terminal bone weight.
@@ -18372,28 +18766,39 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
       q(patch(a,t),patch(a,t+.064),patch(a+.308,t+.082),patch(a+.308,t+.018),panel);
       bindSleeve(j=>a+.308*j,1,true)
    }
-   // Four raised inserts flex independently over the back of the
-   // hand. The dark returns stop just short of each finger joint.
-   const knuckle=[6.12,7.376,8.584,9.817];
+   // A shallow pad follows each metacarpal. Its ends taper into the
+   // back of the hand and the seam sinks into the flex groove.
+   const knuckle=[6.08,7.37,8.62,9.905];
    for(let f=0;f<4;f++){
-      const shell=[0,.14,.35,.62,.84,1,1.08];
-      const y=knuckle[f],start=startPalm+[4.81,4.54,4.43,4.59][f];
+      const y=knuckle[f],start=startPalm+[4.85,4.47,4.28,4.39][f];
+      const end=startPalm+[8.36,8.51,8.56,8.42][f];
+      const shell=[0,.073,.178,.349,.548,.754,.912,1];
       const rows=shell.map((t,i)=>{
-         const distance=mix(start,startPalm+8.38,t);
-         const width=[.237,.355,.394,.463,.502,.457,.326][i];
-         const center=8+(y-8)*(.84+.16*t);
-         return [-1,-.88,-.683,0,.683,.88,1].map((k,j)=>{
-             const raised=[0,.0023,.0033,.0041,.0037,.0023,.00006][i]*(1.-k*k);
-             return skinPoint(sleeveGrid,distance,center+k*width,.00062+raised)
+         const pad=Math.max(0,sin(t*PI));
+         const width=.259+.299*Math.pow(pad,.437);
+         const centre=8+(y-8)*(.855+.145*t);
+         return [-1,-.808,-.57,0,.57,.808,1].map(k=>{
+             const raised=(classic?.00118:.00208)*pad**.73*(1.-k*k);
+             return skinPoint(sleeveGrid,mix(start,end,t),centre+k*width,.00024+raised)
          })
       });
       mesh(rows,(i,j)=>{
-         if(i===5||j===0||j===5)return [palmHide,0];
-         if(i===0)return [shine(leatherTop,.815),0];
-         if(j===1||j===4)return [shine(leatherTop,.61),0];
-         if(i===4)return [classic?panel:piping,0];
-         return [shine(leatherTop,1.187),0]
-      });bindSleeve(i=>mix(start,startPalm+8.38,shell[i]),6)
+         let cord=i===0||i===6||j===0||j===5;
+         if(cord)return [shine(leatherTop,.74),149];
+         if(i===5)return [shine(leatherTop,.921),148];
+         return [shine(leatherTop,j===1||j===4?1.081:1.172),147]
+      });bindSleeve(i=>mix(start,end,shell[i]),6)
+   }
+   // Piped flanks continue onto the index finger. A few short thread
+   // runs follow the edge of the stripe instead of crossing its corners.
+   for(let sign of [-1,1]){
+      const flank=[.5,1,2,3,4,5,6,7,7.55,8,8.63,9];
+      const fold=flank.map(k=>[-1,-.42,.42,1].map(t=>{
+         const j=sign>0?13.079-.065*k:4.558+.031*k;
+         return skinPoint(sleeveGrid,startPalm+k,j+.13*t,.00048+.00078*(1-t*t))
+      }));
+      mesh(fold,(i,j)=>[j===1?(classic?panel:shine(piping,.91)):palmHide,149]);
+      bindSleeve(i=>startPalm+flank[i],3)
    }
    // A stitched strap and small embroidered emblem on the gauntlet.
    for(let j=0;j<3;j++){
@@ -18464,44 +18869,90 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
       const extension=trigger?.69:.979+.021*(k===2);
       attach(s<0?6:7,(_,i)=>clamp((rowAt(i,8)-1)/5)*extension)
    }
-   // The thumb wraps across the near face of the rim. Transport a
-   // small oval down its centreline to keep the folded seams together.
+   // The thumb saddle cups the near face of the grip. The inner pad
+   // follows the car's actual leather radius. Sweep the proximal and
+   // distal joints around the inside edge and tuck the tip under it.
+   // Each row is distance along the rim, curl, half width, thickness,
+   // and lift from the leather. Only the heel stands clear of the rim.
    const thumbPath=[
-      [-.032,.011,-.046,.009,.011],[-.024,.008,-.047,.016,.015],
-      [-.013,-.002,-.049,.021,.019],[-.005,-.009,-.052,.021,.019],
-      [.004,-.015,-.053,.019,.018],[.013,-.021,-.052,.018,.017],
-      [.021,-.027,-.048,.017,.016],[.027,-.032,-.042,.016,.016],
-      [.033,-.036,-.036,.015,.015],[.036,-.04,-.029,.015,.014],
-      [.037,-.041,-.022,.014,.014],[.036,-.039,-.013,.012,.012],
-      [.034,-.036,-.007,.009,.009],[.031,-.033,-.004,.006,.006],
-      [.029,-.031,-.003,.002,.002]
+      [-.017,-.21,.003,.003,.022],[-.013,-.127,.008,.007,.017],
+      [-.009,-.053,.011,.011,.012],[-.006,.053,.014,.013,.009],
+      [-.003,.198,.017,.015,.005],[.002,.345,.018,.016,.0022],
+      [.009,.495,.0175,.016,.0006],[.016,.701,.0167,.0152,.0003],
+      [.023,.925,.016,.0146,.0002],[.028,1.132,.0154,.014,.0001],
+      [.031,1.317,.015,.0134,-.0001],[.0326,1.481,.0146,.0129,-.00025],
+      [.0335,1.642,.0134,.0116,-.00025],[.0334,1.761,.011,.0094,.0009],
+      [.0328,1.842,.0084,.007,.0027],[.0322,1.901,.0048,.004,.0051],
+      [.0314,1.939,.0017,.0017,.0077]
    ];
-   const spine=thumbPath.map(([h,r,d])=>contact(h,r,d));
+   const spine=thumbPath.map(([h,a,w,d,lift])=>{
+      const r=contactR+d+lift;
+      return contact(h,-r*sin(a),-r*cos(a))
+   });
+   const cols=16;
    const thumb=spine.map((p,i)=>{
       const tangent=norm(sub(spine[Math.min(i+1,spine.length-1)],spine[Math.max(i-1,0)]));
-      const u=mul(norm(cross(tangent,away)),s),v=mul(cross(u,tangent),s);
-      const [,,,w,h]=thumbPath[i];
-      return surfaceRows(10,-PI,PI,a=>mad(mad(p,u,w*cos(a)),v,h*sin(a)))
+      const [h,,width,depth]=thumbPath[i];
+      const side=mul(norm(cross(tangent,sub(p,contact(h,0,0)))),s),cap=mul(cross(side,tangent),s);
+      return surfaceRows(cols,-PI,PI,a=>{
+        const seam=(i===8||i===11)?.00059:0;
+        return mad(mad(p,cap,(depth-seam)*cos(a)),side,width*sin(a))
+      })
    });
    mesh(thumb,(i,j)=>{
-      if(j===2||j===7)return [i>8?graphite:panel,0];
-      if(j<3||j>6)return [palmHide,0];
-      if(i===7)return [piping,0];
-      if(i===8)return [palmHide,0];
-      if(j===3&&i<6)return [panel,0];
-      if(j===6&&i>2)return [palmHide,0];
-      return [i<5?leatherTop:thumbTop,0]
+      const tip=i>=10;
+      if(j<4||j>=12)return [palmHide,147];
+      if(j===4||j===11)return [tip?palmHide:shine(panel,.87),147];
+      if(i===10)return [shine(palmHide,1.23),147];
+      if(i>=11)return [shine(leatherTop,.84),147];
+      if(i===8)return [piping,147];
+      if(i===9)return [leatherTop,147];
+      if(j===5||j===10)return [leatherTop,147];
+      return [classic?thumbTop:i<5?leatherTop:shine(thumbTop,.848),147]
    });
-   // Reinforced seam from the thumb saddle to the end of its cap.
-   for(let i=0;i<12;i++){
-      const a=3.18+i*.69,t=5.838;
-      const at=(x,y)=>skinPoint(thumb,x,y,.00049);
-      q(at(a,t),at(a,t+.104),at(a+.424,t+.082),at(a+.424,t-.022),i<5?piping:panel)
+   const skin=(x,y,z)=>skinPoint(thumb,x,y,z);
+   for(let y of [4.89,11.11]){
+      const lip=surfaceRows(13,2.19,13.06,u=>[-.154,-.024,.123].map((j,k)=>skin(u,y+j,k===1?.0009:.00024)));
+      mesh(lip,(i,j)=>[j?palmHide:panel,0]);
+      for(let i=0;i<15;i++){
+         const a=2.24+i*.709,k=y<8?y+.26:y-.334;
+         q(skin(a,k,.00062),skin(a,k+.071,.00062),skin(a+.398,k+.071,.00062),
+              skin(a+.398,k,.00062),i>=7?panel:piping)
+      }
    }
    const end=thumb.length-1;
-   for(let i=0;i<10;i++)b.tri(thumb[end][i],thumb[end][i+1],spine[end],palmHide,0);
-   attach(s<0?6:7);
-   b.tube([hx+s*.085,.487,station+.263],[hx+s*.118,.496,wheelZ+.134],.084,.069,cloth,0,10)
+   for(let i=0;i<cols;i++)b.tri(thumb[end][i],thumb[end][i+1],spine[end],palmHide,0);
+   // A negative blend goes to the thumb rather than the other fingers.
+   // Keep the root in the palm and blend the saddle in continuously.
+   attach(s<0?6:7,p=>{
+      const t=clamp((dot(sub(p,hand),alongGrip)+.024)/.034);
+      return -t*t*(3-2*t)
+   });
+   // A tailored trouser leg, with a separate fold over the kneecap.
+   // It turns down into the shadow of the footwell behind the column.
+   const thigh=[[-.065,.085,.434,.086,.091],[.065,.083,.451,.085,.09],[.159,.082,.47,.083,.088],
+      [.241,.089,.478,.081,.086],[.279,.094,.49,.079,.082],[.304,.098,.49,.08,.084],
+      [.346,.101,.495,.077,.081],[.372,.104,.498,.079,.082],[.399,.109,.497,.078,.08],
+      [.441,.111,.492,.074,.078],[.476,.113,.496,.072,.075],[.50,.114,.492,.071,.074],
+      [.526,.115,.492,.069,.073],[.551,.116,.485,.066,.069],[.571,.118,.469,.061,.065],
+      [.586,.118,.458,.054,.057],[.601,.118,.425,.044,.042],[.602,.118,.409,.035,.029]];
+   const knee=wheelZ+.164-station;
+   const stitch=(i,a,h=0)=>{
+      const [z,x,y,w,r]=thigh[i];
+      const pleat=sin(a*2+i*1.287)*.0033*sin(PI*i/(thigh.length-1));
+      return [hx+s*(x+(w+h+pleat)*sin(a)),y+(r+h+pleat)*cos(a),
+          station+knee*z/.602+.007*sin(a+.76*i)+.002*cos(2*a)]
+   };
+   const leg=thigh.map((_,i)=>surfaceRows(18,-PI,PI,a=>stitch(i,a)));
+   mesh(leg,(i,j)=>[j===12?stripe:j===13||j===5?band:cloth,148]);
+   for(const side of [-1,1]){
+      let a=side>0?PI/3:-PI/3;
+      const edge=thigh.map((_,i)=>[[-.03,.0002],[0,.00157],[.03,.0002]].map(([t,h])=>stitch(i,a+t,h)));
+      mesh(edge,(i,j)=>[j?band:shine(cloth,1.21),149])
+   }
+   const last=leg.at(-1),centre=blend(last[0],last[9],.5);
+   for(let k=0;k<18;k++)b.tri(centre,last[k],last[k+1],cloth,148);
+   b.tube([hx+s*.116,.451,wheelZ+.085],[hx+s*.115,.239,wheelZ+.201],.058,.048,cloth,148,12)
  }
  // Distinguish fixed cockpit trim from joints and exterior paint.
  // Emitting a large mesh can change the backing typed array.
@@ -29421,6 +29872,7 @@ function garageWorker(){
        buffers.push(mesh.vertices.buffer,mesh.indices.buffer);
        if(mesh.field)buffers.push(mesh.field.buffer)
     }
+    buffers.push(driverRigs[i].imprint.texels.buffer);
     self.postMessage({i,full,mid:mid[i],low,rig:driverRigs[i],mirror:CAR_FX[i].mirror},buffers)
  }
 }
@@ -29490,6 +29942,22 @@ function garageJobs(){
     }}
  }catch{stop();return null}
 }
+// The driver can only see the registration artwork on opaque surfaces.
+// Reuse that texture unit during the one transparent windscreen draw.
+function mountDash(rig){
+ const {w,h,span,texels}=rig.imprint;
+ const atlas=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE0+17);
+ gl.bindTexture(gl.TEXTURE_2D,atlas);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,texels);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.generateMipmap(gl.TEXTURE_2D);
+ gl.bindTexture(gl.TEXTURE_2D,textures[17]);
+ rig.imprint={atlas,span}
+}
 async function makeModels(progress,jobs){
  decals();
  const models={low:[],mid:[]};
@@ -29505,6 +29973,7 @@ async function makeModels(progress,jobs){
        models[i]=coupe(i,false,models.mid);
        models.low[i]=coupe(i,true)
     }
+    mountDash(driverRigs[i]);
     await progress((i+1)/CAR_FX.length,i)
  }
  return models
@@ -29864,10 +30333,19 @@ function drawRanges(cam,mesh,pass,clip){
  const sx=(1+abs(cam.shift?.[0]||0))/cam.lens[0],sy=(1+abs(cam.shift?.[1]||0))/cam.lens[1];
  gl.bindVertexArray(mesh.vao);gl.uniform1f(solid.rack,0);gl.uniform1f(solid.spin,0);
  gl.uniform3fv(solid.loc,zero);gl.uniformMatrix3fv(solid.model,false,I);
- for(let item of mesh.ranges){
+ // Opaque peaks can fill the same part of the sky several times. Visit
+ // nearby shoulders first so their depth hides distant rock and tree cards.
+ // Keep the original order within each patch and cull spans as before.
+ const visible=[],rx=sqrt(1+sx*sx),ry=sqrt(1+sy*sy);
+ for(const item of mesh.ranges){
     let d=sub(item.center,cam.p),depth=dot(d,f),rad=item.radius;
-    if(depth<-rad||depth>1540+rad||abs(dot(d,r))>depth*sx+rad*sqrt(1+sx*sx)||abs(dot(d,u))>depth*sy+rad*sqrt(1+sy*sy))continue;
+    if(depth<-rad||depth>1540+rad||abs(dot(d,r))>depth*sx+rad*rx||abs(dot(d,u))>depth*sy+rad*ry)continue;
     if(pass===2&&depth-rad>370)continue;
+    item.near=Math.max(0,sqrt(dot(d,d))-.64*rad)+.22*depth;
+    visible.push(item)
+ }
+ visible.sort((a,b)=>a.near-b.near);
+ for(const item of visible){
     // Adjacent visible runs remain a single draw in the original order.
     let start=-1,end=0;
     for(const span of item.spans){
