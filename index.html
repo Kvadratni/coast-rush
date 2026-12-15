@@ -8876,6 +8876,7 @@ uniform vec4 plane;
 uniform float brake,tunnel,repeatLength,outlet,startSignal;
 uniform highp int passID;
 uniform int lightsOnRoad;
+uniform vec4 contactLight;
 uniform vec4 fleet[8],heading[8];
 ${projectLight}
 in vec3 normal,albedo,world,shadowCoord;
@@ -12432,6 +12433,25 @@ void main(){
     if(code==7||code==14||code==15)c*=1.+lamps*1.315;
  }
  #endif
+ #ifndef CANOPY
+ // The closest hot contact illuminates the beam, road and bodywork.
+ // This light lives in the world. It stays in place in the wet-road pass
+ // and during a pause, even if the driver turns to the other side.
+ if(contactLight.w>.0){
+    vec3 separation=contactLight.xyz-world;
+    float span=dot(separation,separation);
+    if(span<8.){
+       vec3 wi=separation*inversesqrt(max(.0001,span));
+       float front=max(0.,dot(n,wi));
+       float glancing=clamp(dot(reflect(ray,n),wi),0.,1.);
+       float lobe=pow(glancing,21.+43.*water);
+       float response=contactLight.w*(1.-smoothstep(1.6,8.,span))/(1.+span*3.16);
+       vec3 diffuse=(c*.67+vec3(.13))*front;
+       vec3 specular=vec3(lobe*(.66+1.84*water))*smoothstep(0.,.11,front);
+       c+=vec3(1.59,.525,.068)*response*(diffuse+specular);
+    }
+ }
+ #endif
  c+=emission;
  // An aerosol layer near the ground brings out the receding planes
  // of a ridge. Thin air above it retains detail in distant rock and snow.
@@ -13798,6 +13818,7 @@ function render(cam,cars,chunks,distant,models){
  if(fixtures.length)projectShadows(fixtures,chunks,cars,models);
  for(const p of [solid,coach]){
     gl.useProgram(p.id);
+    gl.uniform4fv(p.contactLight,tyreWake.hot);
     gl.uniform1i(p.sideCasters,cast.length);
     if(cast.length)gl.uniform3fv(p['sideOrigin[0]'],centers)
  }
@@ -13943,6 +13964,8 @@ function render(cam,cars,chunks,distant,models){
      if(tail)gl.uniform1i(coach.tailResolve,0);
      if(refract||tail){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,textures[3]);gl.uniform1i(coach.lampResolve,0)}
    }
+   if(pass===1)tyreWake.reflected(c,cars,mirror.h,1.02);
+   else if(pass===4)tyreWake.reflected(c,cars,backGlass.h,1.33)
  }
  // Dynamic cubemap centered on the driver's car, amortized across six frames.
  let tag=settings.track+':'+settings.time+':'+settings.weather+':'+mode+':'+lighting.beams;
@@ -14347,7 +14370,7 @@ function heatHaze(cam,obj){
 const tyreWake=(()=>{
  const capacity=2304,stride=16,center=[0,0],shutter=[0,.00287,.00456];
  const data=new Float32Array(capacity*stride),life=Array.from({length:capacity},()=>({l:0}));
- const tracks=Array.from({length:34},()=>({p:[0,0,0],budget:new Float32Array(9),stamp:-1}));
+ const tracks=Array.from({length:32},()=>({p:[0,0,0],budget:new Float32Array(9),stamp:-1}));
  const fleet=new Float32Array(32),heading=new Float32Array(32);
  const spray=0,smoke=1,dust=2,drop=3,spark=4,grit=5,chip=6,crumb=7,fan=8;
  // A short sheet of water still attached to the tread has no lifetime.
@@ -14356,7 +14379,102 @@ const tyreWake=(()=>{
  const wash=new Float32Array(3),deposit=new Float32Array(3);
  let sheets=0;
  let stamp=-1,rand=rng(547),shader,vao,buffer,dirty=false;
+ // Drive the hot material from resolved physics contacts. An impact can
+ // last one 120 Hz step and be gone before the next rendered frame.
+ const queue=[],contacts=new Map(),hot=new Float32Array(4);
+ let debris=rng(1219),radiance=0,hotTime=-1,litUntil=-1;
+ function clearImpacts(){
+    queue.length=0;contacts.clear();debris=rng(1219);
+    hot.fill(0);radiance=0;hotTime=litUntil=-1
+ }
+ function contact(key,s,x,side,speed,closing,sliding,dt,rail,end,height=0){
+    if(!Number.isFinite(closing+sliding+speed)||queue.length>=48)return;
+    const w=abs(sliding),force=Math.max(0,closing);
+    if(force<1.76&&w<(rail?8:4.8))return;
+    let hist=contacts.get(key);
+    if(!hist||elapsed-hist.t>.084){
+       hist={t:elapsed,last:-1,amount:0};contacts.set(key,hist)
+    }
+    hist.t=elapsed;
+    const bang=force>(rail?1.76:2.05)&&elapsed-hist.last>.083;
+    if(bang)hist.last=elapsed;
+    const strength=clamp((force-1.45)/12.2);
+    // Hot fragments on a rail depend on distance swept along it. A
+    // car-to-car scrape needs relative tangential speed, not road speed.
+    const rasp=clamp((w-(rail?8:4.8))/(rail?32:19));
+    const heat=bang?clamp(.19+.77*sqrt(strength)+.23*rasp):rasp*.65;
+    hist.amount+=w*dt*rasp*(rail?12.9:13.8);
+    const pieces=Math.floor(hist.amount);
+    hist.amount-=pieces;
+    const count=pieces+(bang?Math.round(8+(rail?88:69)*strength+13*rasp):0);
+    if(!count)return;
+    queue.push({s,x,side,speed,rail,heat,count,end,dt:bang?0:dt,time:elapsed,
+       height:clamp(height,0,1.68),chips:bang?Math.floor(3+strength*13):0})
+ }
+ function wall(p,side,normal,sliding,dt){
+    const angle=p.rotation?p.angle:p.travel+p.beta;
+    // Project the leading corner onto the beam. A sideways car contacts
+    // the rear quarter first if its tail is rotating out toward the wall.
+    const z=side*sin(angle),along=clamp(6*z,-1,1)*1.925*cos(angle)-1.04*z;
+    contact(side,p.s+along,side*8.215,-side,sliding,normal,sliding,dt,true,false,p.flight?.height)
+ }
+ function between(a,b,d,x,end,dt){
+    if(a!==player&&abs(gap(a.s,player.s))>73)return;
+    const key=(a===player?1:a.index+2)*16+(b.index+2);
+    const dv=a.v-b.v,dvx=a.vx-b.vx;
+    const closing=end?(d>0?dv:-dv):(x>0?dvx:-dvx);
+    if(closing<-.19)return;
+    const speed=(a.v+b.v)*.5;
+    contact(key,a.s+d*.5,a.x+x*.5,Math.sign(x)||1,speed,closing,end?dvx:dv,dt,false,end,
+       ((a.flight?.height||0)+(b.flight?.height||0))*.5)
+ }
+ function impacts(){
+    let peak=radiance*Math.exp(-Math.max(0,stamp-hotTime)*23);
+    hotTime=stamp;
+    for(const q of queue){
+       const {s,x,side,speed,rail,heat,count,time,end,dt,chips}=q;
+       const basis=road(s),{f,r,u}=basis;
+       const y=q.height+(rail?.518:end?.354:.398);
+       const source=basis.at(x,y);
+       const lit=heat*(.69+.47*debris())*Math.exp(-Math.max(0,stamp-time)*23);
+       if(lit>peak){peak=lit;hot.set(source)}
+       litUntil=Math.max(litUntil,time+.599);
+       const wet=wetness()*(settings.track===0&&mod(s,trackLen)>1930&&mod(s,trackLen)<2090?0:1);
+       // Heavy pieces retain more momentum. Fast glancing blows throw a
+       // narrow train along the rail. A hard hit scatters hot filings
+       // toward both edges of the bumper, even if the car has stopped.
+       for(let j=0;j<count+chips&&effects.length<capacity;j++){
+          const slot=effects.length,i=slot*stride,flake=j>=count;
+          const age=debris()*dt,seed=debris(),wide=debris();
+          const kick=debris(),hard=heat*(.7+.3*debris());
+          const h=y+(debris()-.5)*(rail?.238:.263);
+          const across=end?(seed<.5?-1:1):rail?side:(debris()<.59?side:-side);
+          const dx=end?across*(.17+.61*wide):rail?side*debris()*.037:(debris()-.5)*.109;
+          const dz=(debris()-.5)*(rail?.26:end?.2:.92)-speed*age;
+          const forward=rail?speed*(.129+.624*kick)-.51:Math.max(0,speed)*(.28+.827*kick)+(debris()-.5)*(end?7:15)*hard;
+          const lateral=across*(rail?.037+wide**2*(1.01+6.67*hard):end?1.91+(2.8+9.79*hard)*wide:.68+5.7*wide*hard);
+          const vy=(debris()<.47&&!flake?-1:1)*(.12+debris()**1.73*(flake?4.59:6.93)*(.53+hard));
+          for(let k=0;k<3;k++){
+             data[i+k]=source[k]+dx*r[k]+dz*f[k]+(h-y)*u[k];
+             data[i+4+k]=forward*f[k]+lateral*r[k]+vy*u[k];
+             data[i+8+k]=0
+          }
+          data[i+3]=time-age;
+          data[i+7]=flake?.265+.254*seed:(.167+debris()*.38)*(.79+.29*hard)*(1.-.35*wet);
+          data[i+11]=flake?1.87:1.42+2.8*wide;
+          data[i+12]=flake?chip:spark+h*.25;
+          data[i+13]=flake?.009+.037*debris()**2:.0039+.008*debris()**1.67;
+          data[i+14]=flake?.99:(.47+.65*hard)*(.7+.51*debris());
+          data[i+15]=seed;
+          if(!flake)data[i+9]=vy;
+          life[slot].wash=false;life[slot].l=stamp-time+age;effects.push(life[slot])
+       }
+    }
+    queue.length=0;
+    hot[3]=radiance=peak<.013?0:peak
+ }
  function reset(){
+    clearImpacts();
     stamp=-1;sheets=0;roots.length=0;rand=rng(547);wash.fill(0);
     for(let t of tracks){t.stamp=-1;t.budget.fill(0)}
  }
@@ -14370,6 +14488,7 @@ uniform mat3 view;
 uniform vec3 eye,velocity,sun,fill,beam,soil,bodyPaint;
 uniform vec2 lens,offset;
 uniform vec3 timeLens,weather;
+uniform float echo;
 uniform int cars;
 uniform vec4 lights[8],axes[8];
 flat out vec4 tone;
@@ -14422,6 +14541,7 @@ void shoulder(){
  st=vec3(uv,0.);
 }
 void main(){
+ if(echo>0.&&(props.x<4.||props.x>=5.)){gl_Position=vec4(0.,0.,2.,1.);return;}
  if(props.x>=9.){shoulder();return;}
  float age=max(0.,timeLens.x-atBirth.w);
  float t=clamp(age/impulse.w,0.,1.),seed=props.w;
@@ -14444,11 +14564,33 @@ void main(){
     p.xz+=vec2(sin(phase),cos(phase))*(wet?.48:type==1?.96:.64)*eddy;
     float lift=(wet?.58:type==1?1.33+.61*sin(phase):.84)*eddy;
     p.y+=lift;loft+=lift;
+ }else if(type==4){
+    // Project the flight onto the local road tangent. Keep the car's
+    // vertical road velocity separate from the fragment's launch speed.
+    float rise=drift.y;
+    float above=fract(props.x)*4.;
+    float incoming=sqrt(rise*rise+19.62*above);
+    float touchdown=(rise+incoming)/9.81;
+    float skip=max(0.,age-touchdown);
+    float rebound=(.239+.284*seed)*incoming;
+    float freeFall=min(age,touchdown);
+    float h=above+freeFall*(rise-4.905*freeFall)+skip*(rebound-4.905*skip);
+    if(h<-.002){gl_Position=vec4(0.,0.,2.,1.);return;}
+    p.y+=h-above-rise*age;
+    v.y+=(skip>0.?rebound-9.81*skip-rise:-9.81*age);
+    if(skip>0.){
+       // The skip bleeds off tangential speed as well as vertical speed.
+       float grab=.29+.31*seed;
+       float slide=grab*(exp(-drag*touchdown)-damping)/drag;
+       vec3 along=impulse.xyz-vec3(0.,rise,0.);
+       p-=slide*along;
+       v-=grab*damping*along;
+       t=min(1.,t+.143);
+    }
  }else{
-    float gravity=type==4?12.4:10.7;
-    p.y-=.5*gravity*age*age;
-    v.y-=gravity*age;
-    if(jet||type==3)loft-=.5*gravity*age*age;
+    p.y-=5.35*age*age;
+    v.y-=10.7*age;
+    if(jet||type==3)loft-=5.35*age*age;
  }
  vec3 q=(p-eye)*view;
  // Cull near droplets before a billboard grows to fill the frame.
@@ -14512,8 +14654,13 @@ void main(){
     float width=max(radius,.57*depth*timeLens.z);
     float sweep=min(.153,roll*timeLens.y*(.419+.43*seed));
     if(type==4){
-       sweep=max(sweep,.046*(.68+seed));
-       color=mix(vec3(5.44,3.01,.93),vec3(2.89,.32,.018),sqrt(t));
+       // A slender incandescent centre cools to a dark red tip. The
+       // projected velocity of each chip determines the streak direction.
+       float hot=1.-smoothstep(.06,.91,t);
+       sweep=clamp(roll*(.00348+timeLens.y*.63)*(.53+.79*seed),.006,.22);
+       color=mix(vec3(2.94,.159,.004),vec3(7.2,3.18,.69),hot*hot);
+       color*=.63+.59*seed+.18*cos(94.*age+seed*24.);
+       alpha*=(1.-smoothstep(.52,1.,t))*(echo>0.?echo:1.);
     }else if(type==3){
        color=vec3(.865,.948,1.)*(illumination*(1.32+.83*seed+sunGlow)+carsLight*1.69+vec3(.14)*weather.y);
        sweep*=.76;
@@ -14534,6 +14681,7 @@ void main(){
     }
     alpha*=min(1.,1.3*radius/width)*smoothstep(.31,type==3?.946:1.55,depth);
     size=vec2(width+sweep,width);
+    if(type==4)size=vec2(2.9*width+sweep,3.45*width);
     if(type==3)size=vec2(1.35*width+1.38*sweep,3.21*width);
  }
  // Cull nearly transparent, fully dispersed clouds before their large
@@ -14617,7 +14765,12 @@ void main(){
  }else{
     float section=max(0.,1.-r2);
     a*=section*section;
-    if(state.x==4.)c*=.51+1.04*section;
+    if(state.x==4.){
+       float tip=1.-smoothstep(.31,.994,abs(p.x));
+       float core=1.-smoothstep(.039,.384,abs(p.y));
+       a*=.159+tip*core*(.769+.511*p.x);
+       c.gb*=.647+.451*core;
+    }
  }
  // Premultiplied light with additive incandescent cores. The target's
  // separate alpha blend leaves the reciprocal-depth channel untouched.
@@ -14653,7 +14806,7 @@ void main(){
     const count=Math.min(96,Math.floor(quota));
     history.budget[kind]=quota-Math.floor(quota);
     const old=history.p;
-    for(let j=0;j<count&&effects.length<capacity;j++){
+    for(let j=0;j<count&&effects.length<capacity-184;j++){
        const index=effects.length,i=index*stride,z=rand(),seed=rand();
        const t=kind===fan?clamp((j+1-owed)/(rate*dt)):(j+.02+.96*rand())/count,age=dt*(1-t);
        // Draw the launch point across the finite width of the tyre,
@@ -14733,16 +14886,6 @@ void main(){
           offset=side*(.13+.089*rand());height=.045;behind=z>.667?.172:-.133;
           upward=.79+amount*(1.33+5.98*rand()**1.61)*frame.rotation;duration=.127+.23*rand();
           drag=2.77;radius=.0035+.0071*rand()**2;advection=.49
-       }else if(kind===spark){
-          along=.155+.54*z;lateral=.161+3.47*seed;
-          height=.144+rand()*.244;behind=.163-rand()*.84;
-          upward=-.68+rand()**2*5.53;duration=.116+.271*rand();
-          drag=1.79;radius=.0064+.0073*rand();advection=.12
-       }else if(kind===chip){
-          offset=.056*side;behind=-.34*rand();
-          along=.2+.66*z;lateral=.43+4.8*seed;
-          height=.287+rand()*.41;upward=-.57+4.49*rand();duration=.23+.263*rand();
-          drag=1.42;radius=.014+.036*rand()**2;advection=.15
        }else if(kind===crumb){
           offset=.136*side;lateral=.37+seed*2.92;
           sideDrift=-frame.shear*2.31;
@@ -14845,7 +14988,7 @@ void main(){
     const dt=clamp(elapsed-Math.max(prev,0),0,.12);
     stamp=elapsed;
     if(dt<=0)return;
-    expire();sheets=0;roots.length=0;
+    expire();impacts();sheets=0;roots.length=0;
     dirty=true;
     const wet=wetness();
     for(let car of cars){
@@ -14921,24 +15064,6 @@ void main(){
           }
           h.p[0]=p[0];h.p[1]=p[1];h.p[2]=p[2]
        }
-       if(own&&(src.sparks>0||shake>.028)){
-          for(let side of [-1,1]){
-             const scrape=src.sparks>0;
-             if(scrape&&src.scrapeSide!==side)continue;
-             // Use the struck corner for the burst. As the car separates
-             // from the rail, cut off emission and let the fragments coast.
-             const section=road(src.s),touch=scrape?clamp((side*src.x+1.62*abs(sin(src.angle))-5.86)/.74):1;
-             if(touch<=0)continue;
-             const x=scrape?side*8.016:src.x+side*.97;
-             const p=section.at(x,0,scrape?.98:1.72);
-             const frame={p,f:scrape?section.f:car.f,r:section.r,u:section.u,speed,wind,side:-side,amount,dt};
-             const h=attach(side<0?32:33,frame,prev);
-             const energy=touch*clamp(.44+5.31*shake+2.09*src.sparks);
-             release(spark,h,frame,(scrape?212+speed*2.28:93)*energy,1.11*energy);
-             if(energy>.56)release(chip,h,frame,103*energy,.96);
-             h.p[0]=p[0];h.p[1]=p[1];h.p[2]=p[2]
-          }
-       }
     }
     if(wet)collect(cars[0],dt);else wash.fill(0);
     // Append only in unused space. The next step overwrites these vertices
@@ -14948,7 +15073,15 @@ void main(){
     }
  }
  const soil=[[.794,.731,.622],[.98,.631,.379],[.696,.672,.601],[.662,.623,.572],[.714,.673,.514],[.838,.774,.631],[.697,.637,.488]];
- function draw(cam,cars){
+ // Reproject just the hot metal into the rear, door and wet surface
+ // reflections. Read the live stream without integrating or reuploading.
+ function reflected(cam,cars,rows,level){
+    if(stamp<0||stamp>litUntil||!effects.length)return;
+    gl.enable(gl.BLEND);gl.depthMask(false);
+    draw(cam,cars,rows,level);
+    gl.depthMask(true);gl.disable(gl.BLEND)
+ }
+ function draw(cam,cars,rows=canvas.height,echo=0){
     const countFX=effects.length+sheets;
     if(!countFX)return;
     if(!shader)init();
@@ -14981,14 +15114,15 @@ void main(){
     gl.uniform3fv(g.fill,lighting.fill);gl.uniform3fv(g.beam,lighting.direct);
     gl.uniform3fv(g.soil,soil[settings.track]||soil[0]);
     gl.uniform3fv(g.bodyPaint,player.color||zero);
-    gl.uniform3f(g.timeLens,stamp,shutter[e],2/(canvas.height*cam.lens[1]));
+    gl.uniform1f(g.echo,echo);
+    gl.uniform3f(g.timeLens,stamp,shutter[e],2/(rows*cam.lens[1]));
     gl.uniform3f(g.weather,lighting.air[0],lighting.air[3],+interior());
     gl.uniform1i(g.grain,1);
     gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,countFX);
     gl.bindVertexArray(null)
  }
- return {advance,reset,draw,wash}
+ return {advance,reset,draw,wash,wall,between,hot,reflected}
 })();
 
 // Render to a high precision color buffer if supported. Resolve the multi-sampled
@@ -37993,7 +38127,9 @@ function driveBots(dt){
      const b=rivals[j];if(b.done)continue;
      const d=gap(a.s,b.s),x=a.x-b.x;
      if(abs(d)>=4.66||abs(x)>=2.22)continue;
-     if(abs(d)>3.73&&abs(x)<1.96){
+     const end=abs(d)>3.73&&abs(x)<1.96;
+     if(typeof tyreWake!=='undefined')tyreWake.between?.(a,b,-d,-x,end,dt);
+     if(end){
         const front=d>0?a:b,back=d>0?b:a;
         back.s-=4.66-abs(d);back.v=Math.min(back.v,front.v);
         back.plan=0;back.ax=Math.min(0,back.ax)
@@ -39658,6 +39794,7 @@ function spinning(p,wet,dt){
    p.x=edge*side;
    if(side*p.vx>0){
      p.v*=cos(p.travel);p.travel*=-.21;
+     if(typeof tyreWake!=='undefined')tyreWake.wall?.(p,side,abs(p.vx),p.v,dt);
      if(abs(p.vx)>3){hit(.43);addDamage(p,side,cos(p.angle)>=0,abs(p.vx)*.008,abs(p.vx),p.v*cos(p.travel))}
      p.vx=p.v*sin(p.travel)
    }
@@ -39687,6 +39824,7 @@ function barrier(p,dt){
  p.swing=0;
  let incidence=impact/p.v;
  let parallel=Math.max(0,p.v*cos(p.travel));
+ if(typeof tyreWake!=='undefined')tyreWake.wall?.(p,side,impact,parallel,dt);
  const restitution=.072+.198*clamp(incidence*1.65);
  const load=clamp(impact*1.9);
  p.rubbing+=dt;
@@ -41132,7 +41270,9 @@ function simulate(dt){
    let ds=gap(ai.s,p.s),dx=ai.x-p.x;
    if(abs(ds)>=4.42||abs(dx)>=2.12)continue;
    if(ai.tandem)eventState.touch=elapsed+.28;
-   if(abs(ds)>3.58&&abs(dx)<1.86){
+   const end=abs(ds)>3.58&&abs(dx)<1.86;
+   if(typeof tyreWake!=='undefined')tyreWake.between?.(p,ai,ds,dx,end,dt);
+   if(end){
       if(ds>0){
          let closing=p.v-ai.v;
          if(closing>2)hit(clamp(closing/19,.13,.83),{side:clamp(dx*.54,-1,1),slide:p.vx-ai.vx,front:true});
