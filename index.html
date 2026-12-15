@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 65.0</title>
+<title>Coast Rush · 65.1</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -2571,6 +2571,16 @@ function driverElements(car,panes,eye,guards,variant){
        active[j]=+(z-eye[2]+.25*abs(x-eye[0])+.23*abs(y-eye[1])+margin>0)
     }
  }
+ // Hide the enclosed wheel barrels in the forward view. Retain the
+ // tyre shoulder, the complete bonnet, trim and the moving pedal box.
+ // A glance or loss of a panel switches to the full geometry below.
+ for(let a=0,j=0;a<v.length;a+=12,j++){
+    if(!active[j])continue;
+    const tag=v[a+10];
+    if(tag<=-79.5&&tag>=-102.5)continue;
+    if(abs(tag)===9)active[j]=+(v[a+9]===46);
+    else if(variant!==5&&v[a+9]!==4&&v[a+1]<.293)active[j]=0
+ }
  let write=ix.length;
  function append(){
    const start=write;
@@ -2629,7 +2639,7 @@ function driverElements(car,panes,eye,guards,variant){
  // each material group, including the parts behind the driver.
  function upholstered(i){
     const k=i*12,m=v[k+9],tag=v[k+10];
-    return tag<=-79.5&&tag>=-102.5&&(m===0||m===93||m>=95&&m<=99||m>=142&&m<=158)
+    return tag<=-79.5&&tag>=-102.5&&(m===0||m===93||m>=95&&m<=99||m>=142&&m<=161)
  }
  function partition(first,last,at){
     let a=at,b=0;
@@ -8769,6 +8779,10 @@ function setGauges(p){
  gl.uniform4fv(p.guideSpan,emitters.cove);
  gl.uniform4fv(p.stackLight,emitters.stack);
  const preview=mode==='setup'&&!setupFromPause;
+ if(p.carMotion){
+    const a=!preview&&player.body?.meter;
+    gl.uniform4f(p.carMotion,a?.side||0,a?.drive||0,a?.tailX||0,a?.tailY||0)
+ }
  const profile=sound.profiles[preview?settings.car:player.type];
  const grid=(mode==='count'||mode==='pause'&&prior==='count')&&machinery.grid;
  const revs=preview?revRPM:clamp((rpm-.13)/.84);
@@ -8980,6 +8994,84 @@ vec3 gAux(vec2 p,float aa,float value,bool turbo,vec3 ink,vec3 bg){
 }
 #ifdef UPHOLSTERY
 uniform highp sampler2D dialFilm;
+uniform vec4 carMotion;
+// An independent stopwatch or accelerometer on a recessed, domed face.
+// The seconds hand uses the lap clock. The inner hand makes one full
+// turn in ten minutes. Both stop with the simulation, including Photo.
+vec3 gPod(vec3 a,vec3 n,vec3 ray){
+   vec2 p=a.xy;
+   float r=length(p);
+   float aa=clamp(.538*max(length(dFdx(p)),length(dFdy(p))),.0004,.25);
+   int id=int(a.z+.5);
+   bool watch=id==0||id==4||id==7;
+   bool warm=id==4||id==7;
+   vec3 ink=warm?vec3(1.43,1.09,.739):vec3(1.22,1.485,1.632);
+   vec3 hot=id==8?vec3(.142,1.84,1.58):id==3?vec3(2.19,.742,.118):vec3(2.07,.103,.055);
+   vec3 bg=warm?vec3(.058,.032,.019):vec3(.017,.029,.038);
+   if(body<.5||aa>.225)return bg;
+   vec3 face=bg*(.538+.321*(1.-p.y)+.086*cos(185.*r)*(1.-smoothstep(.008,.021,aa)));
+   if(watch){
+      float sec=mod(meterData.w,60.);
+      float u=atan(p.x,p.y+1.e-6)*9.54929659;
+      float major=abs(mod(u+2.5,5.)-2.5);
+      float tick=abs(fract(u+.5)-.5);
+      float mark=min(gBox(vec2(tick*.101,r-.914),vec2(.008,.039)),
+                     gBox(vec2(major*.101,r-.861),vec2(.019,.091)));
+      face=mix(face,ink,gInk(mark,aa));
+      if(r>.495&&r<.816){
+         float k=15.*round(u/15.);
+         vec2 q=vec2(sin(k*.104719755),cos(k*.104719755));
+         face=mix(face,ink,gNumber(p-q*.614,mod(k+60.,60.),.191,aa,false));
+      }
+      face+=ink*.265*gInk(abs(r-.465)-.008,aa);
+      face+=ink*.676*gInk(max(abs(r-.407)-.049,abs(fract(u*.166667+.5)-.5)*.24-.013),aa);
+      face=mix(face,ink*.655,gLabel(p+vec2(0.,.232),${legend('LAP')},.112,aa));
+      for(int j=0;j<2;j++){
+         float theta=j==1?sec*.104719755:meterData.w*.010471976;
+         vec2 d=vec2(sin(theta),cos(theta));
+         vec2 q=vec2(dot(p,vec2(d.y,-d.x)),dot(p,d));
+         float needle=j==1?gBox(q-vec2(0.,.318),vec2(.028-.011*q.y,.592)):
+                             gBox(q-vec2(0.,.119),vec2(.044-.012*q.y,.272));
+         face*=1.-.645*gInk(needle-.037,aa);
+         face=mix(face,j==1?hot:ink,gInk(needle,aa));
+      }
+      face=mix(face,ink*.479,gInk(r-.102,aa));
+      face=mix(face,bg,gInk(r-.074,aa));
+   }else{
+      // One and two g graticules. Clip radially to preserve direction
+      // even when a kerb or a barrier briefly saturates the instrument.
+      face+=ink*.173*gInk(min(abs(p.x),abs(p.y))-.008,aa);
+      float rings=min(abs(r-.41)-.013,abs(r-.82)-.009);
+      face+=ink*.386*gInk(rings,aa);
+      vec2 s=abs(p);
+      if(s.y>s.x)s=s.yx;
+      float rule=gBox(vec2(abs(mod(s.x+.1025,.205)-.1025),s.y),vec2(.012,.047));
+      face+=ink*.51*gInk(rule,aa);
+      vec2 letter=p-vec2(0.,.605);
+      float arc=max(abs(length(letter)-.074)-.014,min(letter.x-.036,.0-letter.y));
+      float leg=gBox(letter-vec2(.074,-.025),vec2(.014,.033));
+      float bar=gBox(letter-vec2(.044,.0),vec2(.043,.014));
+      face=mix(face,ink*.824,gInk(min(arc,min(leg,bar)),aa));
+      face+=ink*.417*gNumber(p-vec2(.493,.119),1.,.145,aa,false);
+      face+=ink*.417*gNumber(p-vec2(.894,.108),2.,.133,aa,false);
+      vec2 pos=carMotion.xy*min(.41,.878/max(.001,length(carMotion.xy)));
+      vec2 last=carMotion.zw*min(.41,.878/max(.001,length(carMotion.zw)));
+      vec2 span=pos-last;
+      float f=clamp(dot(p-last,span)/max(.00001,dot(span,span)),.0,1.);
+      float path=length(p-last-f*span);
+      float dist=length(p-pos);
+      face+=hot*(.18+.42*f)*gInk(path-.041,aa);
+      face=mix(face,hot,gInk(dist-.089,aa));
+      face+=ink*.72*gInk(dist-.042,aa);
+      face+=hot*.29/(1.+77.*dist*dist);
+   }
+   face+=ink*.27*gInk(abs(r-.964)-.013,aa);
+   float day=1.-.24*night-.105*tunnel;
+   vec3 film=textureLod(envMap,reflect(ray,n),2.44).rgb;
+   float sky=smoothstep(.093,.884,p.y-.191*p.x);
+   return face*day*(1.-.38*smoothstep(.878,1.,r))+
+          film/(1.+film)*(.079+.214*sky)*(1.-.69*night);
+}
 vec3 dialCoat(int kind,vec3 pos,vec3 normal,vec3 ray,vec3 ink,vec2 face){
    bool stack=kind==98;
    vec3 center=stack?stackLight.xyz:clusterLight.xyz;
@@ -9102,6 +9194,354 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
         vec3(.807,.888,1.)*glare*(1.-night)*(.68-.19*clouds);
 }`
 })();
+
+// Tileable, uncompressed material maps. Generate once on a worker while
+// the garage is building. RG is tangent slope, B is small-scale height,
+// A carries wax, pile direction or fibre orientation. Linear mip filtering
+// therefore preserves the average reflectance as the eye moves away.
+function trimTiles(n=512){
+ let seed=17135481;
+ const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+ const dst=new Uint8ClampedArray(n*n*4*3),mask=n-1;
+ const index=(x,y)=>(y&mask)*n+(x&mask),size=n*n;
+ const h=new Float32Array(size),wax=new Float32Array(size);
+ const smooth=x=>x*x*(3-2*x);
+ const sat=x=>Math.max(0,Math.min(1,x));
+ const field=k=>{
+    const raw=Float32Array.from({length:k*k},()=>random()-.5),a=new Float32Array(size);
+    for(let y=0;y<n;y++){
+       const v=y*k/n,j=Math.floor(v),q=smooth(v-j),u0=j*k,u1=(j+1)%k*k;
+       for(let x=0;x<n;x++){
+          const u=x*k/n,i=Math.floor(u),d=smooth(u-i),t=(i+1)%k;
+          const lo=raw[u0+i]*(1-d)+raw[u0+t]*d,hi=raw[u1+i]*(1-d)+raw[u1+t]*d;
+          a[y*n+x]=lo+(hi-lo)*q
+       }
+    }
+    return a
+ };
+ function store(layer,power){
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+       const i=y*n+x,b=4*(i+layer*size);
+       dst[b]=128+power*(h[index(x-1,y)]-h[index(x+1,y)]);
+       dst[b+1]=128+power*(h[index(x,y-1)]-h[index(x,y+1)]);
+       dst[b+2]=255*h[i];dst[b+3]=255*wax[i]
+    }
+ }
+ // Flattish raised islands split by shallow branching creases. A
+ // correlated warp pulls the grain across individual pieces of hide.
+ const u=field(11),v=field(9),m=field(22),a=field(49),c=field(86),fleck=field(193);
+ const nx=34,ny=42,seeds=new Float32Array(nx*ny*3);
+ for(let i=0;i<seeds.length;i++)seeds[i]=random()-.5;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const p=y*n+x;
+    const s=x*(nx/n)+u[p]*1.36+a[p]*.267+fleck[p]*.076;
+    const t=y*(ny/n)+v[p]*1.64+c[p]*.233+fleck[p]*.052;
+    const i=Math.floor(s),j=Math.floor(t);
+    let d=10,next=10,tone=0;
+    for(let l=j-1;l<=j+1;l++)for(let k=i-1;k<=i+1;k++){
+       const base=3*((l+ny)%ny*nx+(k+nx)%nx);
+       const dx=s-k-.5-.876*seeds[base],dy=t-l-.5-.897*seeds[base+1];
+       const r=dx*dx+dy*dy;
+       if(r<d){next=d;d=r;tone=seeds[base+2]}
+       else if(r<next)next=r
+    }
+    const split=Math.sqrt(next)-Math.sqrt(d);
+    const ridge=smooth(sat((split-.006)*3.83));
+    const furrow=smooth(sat(1-split*12.19)),pore=random()**28;
+    const fine=.13*fleck[p]+.085*a[p]+(random()-.5)*.073;
+    h[p]=.385+.238*ridge-.132*furrow-.147*d+.082*tone-.178*pore+fine;
+    wax[p]=.363+.194*ridge+.375*tone-.195*pore+.16*m[p]+.21*fleck[p]
+ }
+ store(0,239);
+ // Short brushed fibres, produced in two scales. The pile bends together
+ // across a panel while individual fibres change the sheen at grazing.
+ const tuft=new Float32Array(size);
+ for(let i=0;i<35500;i++){
+    const x=random()*n,y=random()*n,k=index(x|0,y|0);
+    const theta=.408+1.12*v[k]+.596*u[k]+(random()-.5)*1.54;
+    const dx=Math.cos(theta),dy=Math.sin(theta),l=2+((random()*9)|0);
+    const shade=(random()-.5)*.22;
+    for(let j=0;j<=l;j++){
+       const fx=x+j*dx,fy=y+j*dy,ix=Math.floor(fx),iy=Math.floor(fy);
+       const f=fx-ix,g=fy-iy,b=shade*(.5+.5*Math.sin(j*3.14159265/l));
+       tuft[index(ix,iy)]+=b*(1-f)*(1-g);tuft[index(ix+1,iy)]+=b*f*(1-g);
+       tuft[index(ix,iy+1)]+=b*(1-f)*g;tuft[index(ix+1,iy+1)]+=b*f*g
+    }
+ }
+ for(let i=0;i<size;i++){
+    h[i]=.493+.119*c[i]+.051*a[i]+.146*fleck[i]+.185*(random()-.5)+tuft[i];
+    wax[i]=.5+.41*v[i]+.237*a[i]+.277*c[i]+.18*m[i]+1.21*tuft[i]
+ }
+ store(1,212);
+ // Two-over, two-under twill. Every bundle curves out of the laminate
+ // on the exposed side. Crossing bundles cast into the fold.
+ const cycles=32,traces=Float32Array.from({length:2*n},()=>random()-.5);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=y*n+x,X=x*cycles/n+.034*m[i],Y=y*cycles/n+.038*v[i];
+    const ix=Math.floor(X),iy=Math.floor(Y),k=(ix-iy+4)&3;
+    const warp=k<2;
+    const along=warp?1-k+(Y-iy):k-2+(X-ix);
+    const cross=warp?X-ix:Y-iy,fibres=traces[warp?x:n+y];
+    const crown=Math.sin(Math.PI*cross)**.48;
+    const roll=Math.sin(.5*Math.PI*along)**.56;
+    const lift=crown*(.115+.803*roll);
+    h[i]=.162+.613*lift+.065*fibres+.041*(random()-.5);
+    wax[i]=.5+(warp?.5:-.5)*(.47+.47*lift)+.067*fibres
+ }
+ store(2,167);
+ return dst
+}
+
+function prepareTrim(){
+ const n=512;
+ const generate=()=>new Promise(resolve=>{
+    let url,worker,timer,done=false;
+    function finish(data){
+       if(done)return;
+       done=true;clearTimeout(timer);worker?.terminate();if(url)URL.revokeObjectURL(url);
+       resolve(data)
+    }
+    try{
+       const src='const bytes=('+trimTiles.toString()+')('+n+');postMessage(bytes,[bytes.buffer])';
+       url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));worker=new Worker(url);
+       worker.onmessage=e=>finish(e.data);
+       worker.onmessageerror=worker.onerror=e=>{e.preventDefault();finish(null)};
+       timer=setTimeout(()=>finish(null),5000)
+    }catch{finish(null)}
+ });
+ return generate().then(data=>{
+    const unit=22,target=gl.TEXTURE_2D_ARRAY,prev=gl.getParameter(gl.ACTIVE_TEXTURE);
+    gl.activeTexture(gl.TEXTURE0+unit);
+    const texture=gl.createTexture();gl.bindTexture(target,texture);
+    gl.texImage3D(target,0,gl.RGBA8,n,n,3,0,gl.RGBA,gl.UNSIGNED_BYTE,data||trimTiles(n));
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    if(anisotropy)gl.texParameterf(target,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    gl.generateMipmap(target);gl.activeTexture(prev)
+ })
+}
+
+function trimGLSL(){return `
+uniform highp sampler2DArray trimTex;
+
+// P and D are points and directions in the rigid cell. The base of the
+// measured glass lies FORWARD of the top. The outward normal in the YZ
+// plane therefore has two positive components. Back-facing intersections
+// are discarded before comparing the distance with a pillar.
+float windowPath(vec3 p,vec3 d,float blur){
+ vec2 rise=screenLine.zw-screenLine.xy;
+ if(rise.x<.036)return smoothstep(.015,.457,d.z+.458*abs(d.x));
+ vec2 plane=vec2(-rise.y,rise.x);
+ float visible=0.;
+ float along=dot(d.yz,plane);
+ if(along>.0001){
+    float t=dot(screenLine.xy-p.yz,plane)/along;
+    vec3 q=p+t*d;
+    float h=q.y-screenLine.x;
+    float width=mix(screenEdge.x,screenEdge.y,clamp(h/rise.x,0.,1.));
+    float margin=min(min(h,rise.x-h),width-abs(q.x));
+    visible=smoothstep(-blur,blur,margin)*smoothstep(-.053,.011,t);
+ }
+ float side=d.x<.0?-1.:1.,sill=screenLine.x-.033;
+ float taper=(screenEdge.x-screenEdge.y)/(rise.x+.033);
+ float facing=abs(d.x)+taper*d.y;
+ if(facing>.001){
+    float t=(screenEdge.x+.021-side*p.x-taper*(p.y-sill))/facing;
+    vec3 q=p+d*t;
+    float v=clamp((q.y-sill)/(rise.x+.033),0.,1.);
+    float nose=mix(screenLine.y,screenLine.w,v)-.076;
+    float release=side<0.?releaseSky.x:releaseSky.y;
+    float margin=min(q.z+.581,nose-q.z);
+    margin=min(margin,min(q.y-sill+.39*release,screenLine.z-q.y));
+    float window=smoothstep(-blur,blur,margin)*smoothstep(-.039,.017,t);
+    visible=max(visible,window);
+ }
+ if(d.z<-.001){
+    vec3 q=p+((-1.04-p.z)/d.z)*d;
+    float margin=min(.611-abs(q.x),min(q.y-sill-.024,screenLine.z-.048-q.y));
+    visible=max(visible,smoothstep(-blur,blur,margin)*.478);
+ }
+ if(screenEdge.z>.5)visible=max(visible,smoothstep(.06,.29,d.y));
+ return visible;
+}
+
+// The steering rim is unwrapped about the column. A glove retains its
+// rest coordinates through skinning. Construct each tangent frame from
+// the displaced surface in view, including a door swinging on its hinges.
+vec3 trimNormal(vec3 n,vec3 dx,vec3 dy,vec2 tx,vec2 ty,vec2 slope){
+ vec3 a=cross(dy,n),b=cross(n,dx);
+ vec3 u=a*tx.x+b*ty.x,v=a*tx.y+b*ty.y;
+ float k=inversesqrt(max(1.e-22,max(dot(u,u),dot(v,v))));
+ return normalize(n+(u*slope.x+v*slope.y)*k);
+}
+
+struct Upholstery{
+ float relief;
+ float polish;
+ float hole;
+ float weave;
+};
+Upholstery readTrim(vec3 p,bool grip,bool suede,bool twill,inout vec3 n){
+ Upholstery field=Upholstery(.0,.0,.0,.0);
+ bool glove=code==147||code==149;
+ bool curves=glove||code==158||code==148||code==152||code==142||code==93||code==146;
+ float rate=glove?19.64:code==152?15.52:grip?12.:code==158?10.295:
+            code==93?3.51:suede?5.163:twill?10.425:11.73;
+ float layer=twill?2.:suede?1.:0.;
+ float strength=glove?.409:grip?.567:suede?.552:twill?.543:code==158?.591:.486;
+ if(curves){
+    // Follow the unbent leather in three planes. Interpolate the
+    // material gradient and use the derivatives of the skinned mesh
+    // to carry it into the current wrist, thumb or seat orientation.
+    vec3 a=abs(trimFace);a*=a;a*=a;a*=a;
+    vec3 w=a/max(1.e-14,a.x+a.y+a.z);
+    vec3 coord=p*rate;
+    vec4 x=texture(trimTex,vec3(coord.zy,layer));
+    vec4 y=texture(trimTex,vec3(coord.xz,layer));
+    vec4 z=texture(trimTex,vec3(coord.xy,layer));
+    vec4 m=x*w.x+y*w.y+z*w.z;
+    float scale=inversesqrt(max(.333,dot(w,w)));
+    field.relief=(m.b-.5)*scale;
+    field.polish=(m.a-.5)*scale;
+    vec2 zero=vec2(128./255.);
+    vec3 g=(vec3(0.,x.gr-zero)*w.x+vec3(y.r-zero.x,0.,y.g-zero.y)*w.y+
+            vec3(z.rg-zero,0.)*w.z)*scale;
+    vec3 f=dFdx(world),h=dFdy(world),u=cross(h,n),v=cross(n,f);
+    float area=dot(f,u);
+    vec3 grad=dot(g,dFdx(p))*u+dot(g,dFdy(p))*v;
+    float limit=inversesqrt(max(1.e-23,max(dot(grad,grad),area*area)));
+    n=normalize(n+sign(area)*grad*(strength*limit));
+    if(suede){
+       // Large, brushed changes of direction beneath the small fibres.
+       vec2 pile=vec2(p.z+.53*p.x,p.y-.816*p.x);
+       vec4 nap=texture(trimTex,vec3(pile*1.283,1.));
+       field.relief+=.672*(nap.b-.5)+.132*(nap.a-.5);
+       field.polish+=.63*(nap.a-.5);
+       n=trimNormal(n,f,h,dFdx(pile),dFdy(pile),(nap.rg-zero)*.192);
+    }else if(glove){
+       vec2 fine=texture(trimTex,vec3(vec2(p.x-.47*p.z,p.y+.616*p.z)*4.93,1.)).ba;
+       field.relief+=.465*(fine.x-.5);
+       field.polish=field.polish*.616+.415*(fine.y-.5);
+    }
+    return field;
+ }
+ vec2 t=vec2(p.x,p.z-.87*p.y);
+ if(grip)t=vec2((-80.-uv.x)*2.5*1.047,(uv.y-4.)*.111);
+ else if(code==143)t=vec2(p.x,p.z-p.y);
+ else if(code==145)t=p.zy;
+ else if(code==160)t=p.xz;
+ else if(code==161)t=p.xy;
+ else if(abs(p.x)>.631)t=vec2(p.z,p.y-.73*abs(p.x));
+ else t=vec2(p.x+.32*p.z,p.y-p.z);
+ vec2 st=(twill?mat2(.8271,.5621,-.5621,.8271)*t:t)*rate;
+ vec4 mask=texture(trimTex,vec3(st,layer));
+ field.relief=mask.b-.5;
+ field.polish=mask.a-.5;
+ field.weave=twill?mask.a-.5:0.;
+ vec2 slope=(mask.rg-128./255.)*strength;
+ if(grip||code==143||code==145||code==160){
+    // A rolled, staggered perforation with a bevel on the near lip.
+    // Taper to mean transmission before a hole becomes subpixel.
+    bool grille=code==145||code==160;
+    vec2 grid=grip?vec2((-80.-uv.x)*2.5*190.,(uv.y-4.)*20.):t*(code==160?479.:grille?288.:198.);
+    float spread=length(fwidth(grid));
+    float k=1.-smoothstep(.333,.951,spread);
+    grid.x+=mod(floor(grid.y),2.)*.5;
+    vec2 q=fract(grid)-.5;
+    float r=length(q),size=grille?.363:grip?.154:.163;
+    float edge=clamp(spread*.183,.026,.134);
+    float puncture=1.-smoothstep(size-edge,size+edge,r);
+    float bevel=1.-smoothstep(.0,.097+edge,abs(r-size-.023));
+    float cover=grip?smoothstep(.156,.45,abs(cos((-80.-uv.x)*15.707963))):1.;
+    field.hole=mix(3.14159*size*size,puncture,k)*cover;
+    field.relief+=cover*k*bevel*(.096-.436*q.y);
+    slope-=cover*k*q*inversesqrt(max(1.e-8,dot(q,q)))*bevel*.298;
+ }
+ if(code==161){
+    // A sliced veneer has wavy annual rings and much finer vessels
+    // under a level lacquer layer. Let the grain bend around knots.
+    vec2 wave=texture(noiseTex,t*vec2(.056,.121)).rg-.5;
+    vec2 x=t-vec2(.472,.681);
+    float curl=.073*exp(-36.*abs(x.x)-13.*abs(x.y));
+    float arc=t.y+curl+.0032*wave.g+.0089*sin(22.1*t.x+9.44*t.y)
+                  +.0046*sin(37.9*t.x-5.45*t.y);
+    float rings=arc*104.+1.73*sin(15.14*t.y);
+    float aa=1.-smoothstep(.22,.62,fwidth(rings));
+    float vessel=texture(noiseTex,vec2(t.x*.162,arc*2.87)).g-.5;
+    float taper=cos(rings*6.28318)*(.116+.047*wave.r)+.068*sin(rings*12.56636+.697);
+    field.relief=aa*taper+.447*vessel+.154*wave.r+.209*cos(102.4*arc-4.3*t.x);
+    field.polish=.099*field.relief+.103*vessel;
+    slope*=.069;
+ }
+ n=trimNormal(n,dFdx(world),dFdy(world),dFdx(st),dFdy(st),slope);
+ return field;
+}
+
+// The diffuse and specular sources occupy different solid angles. A
+// window contributes to a pad even if its reflected image misses it.
+// Integrate the windscreen and the two side openings as soft area lights.
+vec3 dashBounce(vec3 p,vec3 nn,float ao){
+ float sill=screenLine.x;
+ vec3 window=vec3(0.,mix(sill,screenLine.z,.452),mix(screenLine.y,screenLine.w,.452));
+ vec3 w=window-p;
+ vec3 a=vec3(-.765,window.y,.017)-p,b=a+vec3(1.53,.0,.0);
+ float front=clamp((dot(nn,w)*inversesqrt(max(.001,dot(w,w)))+.354)*.738,0.,1.);
+ float port=clamp((dot(nn,a)*inversesqrt(max(.001,dot(a,a)))+.375)*.727,0.,1.);
+ float starboard=clamp((dot(nn,b)*inversesqrt(max(.001,dot(b,b)))+.375)*.727,0.,1.);
+ float glass=smoothstep(sill-.43,sill+.062,p.y);
+ float light=front*.654/(.465+dot(w,w));
+ light+=port*.332/(.422+dot(a,a))+starboard*.332/(.422+dot(b,b));
+ light+=screenEdge.z*(.34+.57*max(.0,nn.y));
+ float k=(.119+.881*glass)*(.218+.782*ao);
+ vec3 sky=mix(skyFill,vec3(dot(skyFill,vec3(.278,.581,.141))),.33);
+ return sky*(.127+.868*light)*k*(1.-.795*tunnel);
+}
+
+// A lobe of side light reveals the texture of a grained black surface.
+// Use the filtered probe seen through the glass. The direct source still
+// comes from the shadow atlas for the dashboard, arms and steering wheel.
+vec3 litTrim(Upholstery m,vec3 pt,vec3 n,vec3 ray,vec3 direct,vec3 bounce,float ao,bool grip,bool suede,bool twill,inout vec3 c){
+ vec3 nn=n*model,rr=reflect(ray,n),r=rr*model;
+ float reach=windowPath(pt,r,twill?.095:suede?.236:.154);
+ float nv=clamp(abs(dot(n,ray)),0.,1.);
+ float rim=sq(1.-nv);
+ float light=max(0.,dot(n,sun));
+ float gathering=clamp(1.+m.relief*(grip?.553:twill?.353:suede?.844:code==147?.407:.587),.45,1.5);
+ float wax=clamp(1.+m.polish*(suede?.7:1.27)+m.relief*.523,.37,1.91);
+ float visibility=(1.-.941*m.hole)*(.376+.624*ao);
+ float high=smoothstep(screenLine.x-.236,screenLine.x+.151,pt.y);
+ float gloss=code==160?.077:code==161?.195:grip?.15:code==152?.121:code==158?.084:code==147?.089:.131;
+ float lod=code==161?3.21:twill?3.32:suede?5.95:4.91;
+ vec3 env=skyEnv(rr,lod);
+ vec3 source=mix(skyFill,env,.675)*(.976-.633*tunnel);
+ source=mix(source,vec3(dot(source,vec3(.256,.593,.151))),.28);
+ vec3 veil=skyFill*(1.-.78*tunnel);
+ float spec=specLobe(max(dot(rr,sun),0.),twill?40.:suede?4.:grip?12.:9.);
+ vec3 shine=direct*light*(.019+spec*(gloss+.17*rim));
+ vec3 edge=source*reach*(gloss+.138*rim);
+ edge+=(.012+.036*rim)*veil*(.377+.623*high);
+ vec3 scatter=bounce*(.045+.094*rim);
+ if(suede){
+    // Short fibres bend towards the nearest opening. Their soft sheen
+    // changes sign as the head looks across the pile.
+    float pile=smoothstep(-.65,.91,dot(nn,vec3(-.704,.665,.253))+.372*m.polish);
+    scatter+=veil*(.012+.066*rim)*(.43+.57*pile)*(.35+.65*high);
+    edge*=.291;shine*=.486;
+ }else if(twill){
+    float rotation=m.weave*(r.x-r.y);
+    float silk=.836+.847*rotation+.376*m.relief;
+    c*=silk;edge*=.62+.51*silk;
+    scatter+=bounce*(.055+.107*rotation);
+ }else if(code==161){
+    c*=1.+m.relief*vec3(1.037,.843,.62);
+    scatter+=vec3(.156,.081,.032)*bounce*(.482+.681*rim);
+ }else if(grip){
+    scatter+=bounce*(.042+.059*rim);
+ }
+ c*=gathering*(1.-.899*m.hole);
+ return visibility*(scatter+shine*sqrt(wax)+edge*wax)*(.646+.354*gathering);
+}
+`}
 
 // Only a full-screen triangle reaches the browser's framebuffer. The
 // scene is sampled in its own buffer, before exposure and lens effects.
@@ -10350,7 +10790,7 @@ uniform vec4 wheelHeat;
 out vec3 normal,albedo,world,shadowCoord;
 out float distress;
 #ifdef CAR
-out vec3 panelShift;
+out vec3 panelShift,trimRest,trimFace;
 #endif
 out vec2 uv;
 flat out int code;
@@ -10373,6 +10813,7 @@ void main(){
  vec3 moved=settledMetal()?fixedP:deform(rest);
  world=loc+partBasis()*moved;
  panelShift=moved-rest;
+ trimRest=pos;trimFace=nor;
  distress=0.;
  if(!straightPanels()){
  if(abs(mat.y)!=9.)distress=damageAt(pos);
@@ -10436,7 +10877,7 @@ void main(){
  // Unwrap the rigid grip in its rest frame, before it turns.
  if(mat.y==-80.&&mat.z>=2.){
     float segment=floor((mat.z-2.)*.5);
-    uv=vec2(-80.-segment*.005,mat.z+2.-2.*segment);
+    uv=vec2(-80.-segment*.0025,mat.z+2.-2.*segment);
  }
 
 #else
@@ -10509,7 +10950,7 @@ ${projectLight}
 in vec3 normal,albedo,world,shadowCoord;
 in float distress;
 #ifdef CAR
-in vec3 panelShift;
+in vec3 panelShift,trimRest,trimFace;
 ${wearUniforms}
 uniform vec4 strikePaint[${maxStrikes}];
 uniform vec4 lampSite;
@@ -11259,6 +11700,7 @@ ${rollingFS()}
 float sq(float v){return v*v;}
 #ifdef CAR
 
+${trimGLSL()}
 // A thin sprayed film slices a 3D field of small flake clusters.
 // Surface position and normal are in the unrolled car frame. Sampling a
 // volume avoids a flattened glitter pattern along the crown of a panel.
@@ -12830,6 +13272,25 @@ void main(){
  bool cabin=automobile>.5&&uv.x<=-79.5&&uv.x>=-102.5;
  #endif
  if(cabin){
+    vec3 trimPoint=(world-loc)*model;
+    bool grip=uv.x> -80.5&&uv.y>3.95&&code==0;
+    bool suede=code==93||code==146||code==148;
+    bool twill=code==144||code==151;
+    // Only the interior program needs the high-frequency material
+    // layers. Compiling these into the body shader increases register
+    // pressure even when shading an unrelated mirror or lamp.
+    #ifdef UPHOLSTERY
+    bool closeTrim=body>.5&&passID==0&&dist<9.;
+    #else
+    const bool closeTrim=false;
+    #endif
+    bool textured=closeTrim&&(grip||suede||twill||code==142||code==143||code==145||
+                   code==147||code==149||code==152||code==158||code==160||code==161);
+    Upholstery upholstery;
+    if(textured){
+       upholstery=readTrim(trimRest,grip,suede,twill,n);
+       diffuse=max(.0,dot(n,sun));
+    }
     vec3 nn=n*model;
     float face=max(0.,dot(nn,vec3(-.291,.271,.917)));
     float side=max(0.,dot(nn,vec3(-.956,.223,-.146)));
@@ -12870,10 +13331,17 @@ void main(){
     float polish=mix(.095,.032,fabric)+.083*rim*rim;
     float lobe=specLobe(sunImage,4.)+.89*specLobe(sunImage,26.);
     vec3 direct=beam*shadowing;
-    lighting=ambient+direct*(.034+diffuse*(.509+2.28*response));
+    vec3 windowFill=vec3(0.);
+    if(closeTrim){
+       windowFill=dashBounce(trimPoint,nn,ao);
+       ambient=ambient*.802+windowFill*.787;
+    }
+    lighting=ambient+direct*(.026+diffuse*(.457+1.84*response));
     // A rough dielectric return on black vinyl, a broader nap on the
     // gloves. Keep the same shadow boundary as the underlying material.
-    emission+=direct*(.016+.071*rim*rim+polish*lobe)*(.057+.943*diffuse);
+    if(textured){
+       emission+=litTrim(upholstery,trimPoint,n,ray,direct,windowFill,ao,grip,suede,twill,c);
+    }else emission+=direct*(.016+.071*rim*rim+polish*lobe)*(.057+.943*diffuse);
     if(lamps>.01){
        vec3 bounceLamp=vec3(.137,.177,.262)*(.24+.81*face+.35*side);
        vec3 hue=mix(vec3(1.,.69,.433),vec3(1.,.835,.657),tunnel);
@@ -12888,23 +13356,7 @@ void main(){
           vec3 pt=(world-loc)*model;
           float through=smoothstep(.04,.412,ld.z+.306*abs(ld.x));
           if(own>.0&&passID==0){
-             vec2 dr=screenLine.zw-screenLine.xy;
-             vec2 normPane=vec2(dr.y,-dr.x);
-             float dis=dot(screenLine.xy-pt.yz,normPane)/max(.001,dot(ld.yz,normPane));
-             vec3 hit=pt+ld*dis;
-             float u=(hit.y-screenLine.x)/max(.01,dr.x);
-             float edge=mix(screenEdge.x,screenEdge.y,clamp(u,.0,1.))-abs(hit.x);
-             float glass=smoothstep(-.057,.057,edge)*smoothstep(-.117,.084,min(u,1.-u))*step(.0,dis);
-             float sideSign=ld.x<0.?-1.:1.;
-             float a=.166/max(.24,dr.x);
-             float dSide=(.863-sideSign*pt.x-a*(pt.y-screenLine.x))/max(.01,abs(ld.x)+a*ld.y);
-             vec3 wall=pt+ld*dSide;
-             float v=(wall.y-screenLine.x)/max(.01,dr.x);
-             float sideZ=mix(screenLine.y,screenLine.w,clamp(v,.0,1.))-.12;
-             float pane=smoothstep(-.081,.081,min(sideZ-wall.z,wall.z+.462));
-             pane*=smoothstep(-.149,.086,min(v+.14,.974-v))*step(.0,dSide);
-             through=max(glass,pane);
-             if(screenEdge.z>.5)through=max(through,smoothstep(.2,.61,ld.y));
+             through=windowPath(pt,ld,.071);
           }
           float fall=min(1.,39./(d2+1.));
           float amount=fall*fall*(.095+1.625*through);
@@ -12964,57 +13416,6 @@ void main(){
           lighting+=glow*.45;
        }
     }
-    if(code>=142&&code<=146){
-       // Keep grain, perforations and weave in the car's local frame.
-       // Fade the pattern into its average before it can alias.
-       vec3 p=(world-loc)*model;
-       vec2 st=vec2(p.x+.34*p.y+.36*p.z,p.z-p.y*.913);
-       vec2 grain=texture(noiseTex,st*1.766).rg-.5;
-       float pores=texture(noiseTex,st*4.521).r-.5;
-       float nap=grain.x*.163+grain.y*.155+pores*.219;
-       float cut=0.;
-       if(code==143||code==145){
-          bool speaker=code==145;
-          vec2 a=(speaker?p.zy*245.:vec2(p.x,p.z-p.y)*199.);
-          float spread=max(fwidth(a.x),fwidth(a.y));
-          a.x+=mod(floor(a.y),2.)*.5;
-          vec2 q=fract(a)-.5;
-          float d=length(q);
-          float k=1.-smoothstep(.18,.79,spread);
-          float hole=1.-smoothstep(.115,.247,d);
-          float lip=1.-smoothstep(.0,.087,abs(d-.239));
-          float radius=speaker?.255:.145;
-          cut=mix(radius,hole-lip*(.233+.993*q.y),k)*(speaker?.94:.805);
-       }
-       if(code==144||code==146){
-          vec2 a=vec2(st.x+st.y,st.y-st.x)*(code==144?137.:264.);
-          float k=1.-smoothstep(.153,.655,max(fwidth(a.x),fwidth(a.y)));
-          vec2 waves=cos(a*6.283);
-          float twill=cos((a.y+a.x*.5)*3.1416);
-          nap+=k*(waves.y*waves.x*.137+.103*twill);
-          if(code==144)emission+=skyFill*(.016+.043*rim*rim)*(.64+.8*k*twill);
-       }
-       c*=1.+nap-cut;
-       lighting*=code==146?.977:.956;
-       // A separate broad highlight runs across rounded upholstery. Its
-       // occlusion follows the A pillar, shoulder belt and the seat frame.
-       float broad=specLobe(sunImage,9.);
-       if(code<144)emission+=direct*(.024+.036*rim)*broad*diffuse*(1.-cut);
-       emission+=skyFill*(.004+.018*rim*rim)*(.54+nap);
-    }
-    if(code==93){
-       // Interior microfibre velvet. The glancing component changes across
-       // the grain with the window as source, with fine local pile noise.
-       vec3 pt=(world-loc)*model;
-       vec2 coarse=vec2(pt.y-pt.z*.53,pt.x+.62*pt.z+.34*pt.y);
-       float micro=texture(noiseTex,coarse*2.75).g;
-       float fleck=texture(noiseTex,coarse*.625).r;
-       c*=.815+micro*.281+fleck*.123;
-       float soft=pow(1.-min(1.,abs(dot(n,ray))),2.);
-       float accent=smoothstep(-.975,-.351,nn.z+.34*nn.x);
-       lighting+=skyFill*(.145+.247*soft+.15*accent+.039*(micro-.5));
-       emission+=vec3(.008,.011,.016)*(.18+.47*lamps);
-    }
     if(body>.5&&passID==0&&uv.x> -80.5&&uv.y>3.95&&dist<3.){
        // U circles the hub. V goes around the leather cross-section.
        vec2 st=vec2((-80.-uv.x)*2.5,uv.y-4.);
@@ -13033,22 +13434,9 @@ void main(){
           c*=1.+.16*mottling+detail*.122*grain;
           c+=vec3(.145,.074,.024)*(.29+nap)*highlight;
           emission+=vec3(.036,.015,.008)*(.58+skyFill)*nap;
-       }else{
-          vec2 p=st*vec2(186.,20.);
-          float aa=clamp(.36*length(fwidth(p)),.006,.58);
-          p.x+=.5*mod(floor(p.y),2.);
-          vec2 cell=fract(p)-.5;
-          float pit=1.-smoothstep(.112-aa,.163+aa,length(cell));
-          float raised=1.-smoothstep(.137-aa,.193+aa,length(cell+vec2(-.044,.052)));
-          float band=smoothstep(.13,.54,abs(cos(st.x*6.283)));
-          float holes=band*(1.-smoothstep(.118,.369,aa));
-          float leather=texture(noiseTex,st*vec2(9.,1.)).r-.5;
-          c*=1.+.25*mottling+.21*leather+holes*(.38*raised-1.09*pit);
-          lighting+=vec3(.19,.211,.232)*(.18+.62*nap+.56*highlight)*(.38+skyFill);
-          emission+=vec3(.011,.012,.014)*highlight*(.45+skyFill);
        }
     }
-    if(code==150||code==151||code==152){
+    if(code==150){
        // Satin cut edges return the side window and the upper screen.
        // The shadowed parts of a wheel still see those broad sources.
        vec2 p=vec2((uv.x-floor(uv.x+.5))/.242,uv.y);
@@ -13058,7 +13446,7 @@ void main(){
        float window=.15+.83*smoothstep(-.05,.62,rd.y)+.33*abs(rd.x);
        float arc=specLobe(dot(rd,normalize(vec3(-.71,.405,-.39))),4.);
        float band=specLobe(dot(rd,normalize(vec3(.62,.344,-.78))),5.);
-       if(code==150){
+       {
           // Satin aluminium sees a dark footwell, headliner, and bright
           // ribbons through the side glass and lower windscreen. Preserve
           // the horizon as a broad highlight on each turned shoulder.
@@ -13076,23 +13464,6 @@ void main(){
           lighting=.412*lighting+apertureLight+broadSource*(.058+.276*strip)+vec3(.038);
           emission+=skyFill*(.009+.024*window+.049*rim+.11*strip+.059*arc+.053*band);
           emission+=direct*(.03+.329*specLobe(sunImage,39.))*diffuse;
-       }else if(code==151){
-          // Carbon twill runs diagonally in paired strands. A hand that
-          // turns the wheel carries the weave with it.
-          vec2 strand=mat2(.973,.231,-.231,.973)*p*436.;
-          vec2 tile=floor(strand);
-          float over=step(2.,mod(tile.x-tile.y,4.));
-          float t=mix(strand.x,strand.y,over);
-          float fibre=sin(6.283185*t);
-          float contrast=(.11*(over-.5)+.056*fibre+.101*grain.y);
-          c*=.863+contrast*(1.-smoothstep(.00103,.0032,mm));
-          lighting+=.072+.289*skyFill;
-          emission+=skyFill*(.009+.031*window+.068*arc+.044*band+.063*rim*rim);
-          emission+=direct*(.153*specLobe(sunImage,32.)+.019)*diffuse;
-       }else{
-          c*=.998+.23*grain.x+.119*(texture(noiseTex,p*1.177).g-.5);
-          lighting+=skyFill*(.166+.28*rim);
-          emission+=skyFill*(.017+.022*window+.03*arc+.021*rim);
        }
     }
     if(code==155){
@@ -13116,19 +13487,6 @@ void main(){
        c*=.184+.86*thread;
        emission+=thread*skyFill*(.024+.068*sharp*(.5+.5*cos(phase*6.283)));
     }
-    if(code==158){
-       // Grained vinyl with a rolled edge. Lift the fibres in the
-       // direction of the window, away from the dark instrument well.
-       vec3 pos=(world-loc)*model;
-       vec2 grain=vec2(pos.x+.232*pos.z,pos.z-pos.y*.86);
-       vec2 skin=texture(noiseTex,grain*1.644).gr-.5;
-       float pore=texture(noiseTex,grain*3.46+skin*.0063).r-.5;
-       float nap=skin.x*.116+skin.y*.153+pore*.143;
-       float broad=specLobe(sunImage,13.);
-       vec3 sheen=skyFill*(.005+.018*rim*rim)*(.994+nap);
-       c*=.969+nap;
-       emission+=sheen+direct*(.042+.075*rim)*broad*diffuse*(1.+nap*2.);
-    }
     if(code==153){
        emission+=albedo*(.432+.467*lamps);
        lighting*=.716;
@@ -13140,33 +13498,7 @@ void main(){
        c=hue*.164;
        emission+=hue*(.043+power*1.377)+power*vec3(.294)+.038*skyFill;
     }
-    if(code>=147&&code<=149){
-       // The texture coordinates come from the rest pose before
-       // skinning. Resolving broad and fine yarn scales independently
-       // keeps the seams stationary in cross-hand steering.
-       vec2 st=vec2((uv.x-floor(uv.x+.5))/.242,uv.y);
-       float px=max(length(dFdx(st)),length(dFdy(st)));
-       vec2 knit=texture(noiseTex,st*2.262).rg-.5;
-       vec2 weave=texture(noiseTex,st*.797).rg-.5;
-       vec2 q=mat2(.8,.6,-.6,.8)*st;
-       float yarn=cos(6.2831853*q.y*358.)*cos(6.2831853*q.x*277.);
-       float fibre=(1.-smoothstep(.00066,.0029,px))*yarn;
-       float brushed=specLobe(sunImage,15.);
-       float pile=1.-abs(dot(n,ray));
-       float nap=pile*pile;
-       if(code==148){
-          float rib=sin(6.2831853*77.*(q.x+.125*q.y)+.369*weave.x);
-          c*=.959+.18*knit.y+.096*weave.x+.069*fibre+.033*(1.-smoothstep(.0034,.0071,px))*rib;
-          lighting+=skyFill*(.077+.227*nap);
-          emission+=skyFill*(.008+.012*nap);
-       }else{
-          float dark=code==149?.879:1.;
-          c*=dark*(1.+.183*knit.x+.108*weave.y+.039*fibre);
-          lighting+=skyFill*(.136+.289*nap+.107*weave.x);
-          emission+=direct*(.017+.056*brushed)*diffuse*(.94+knit.x*.52);
-          emission+=skyFill*(.009+.027*nap);
-       }
-    }
+    if(code==149)c*=.904;
     if(code==0&&uv.y<3.95){
        // Subtle rim light on the cloth and on the leather wheel.
        float nap=1.-min(1.,abs(dot(n,ray)));
@@ -13198,8 +13530,8 @@ void main(){
 #ifdef UPHOLSTERY
  // Opaque finishes inside the vehicle are well within the six metre
  // clear region of the aerial perspective model.
- vec3 finish=code>=95&&code<=99?instrumentLight(code,albedo,n,ray):c*lighting;
- if(code>=95&&code<=98)finish=dialCoat(code,here,n,ray,finish,albedo.xy);
+ vec3 finish=code==159?gPod(albedo,n,ray):code>=95&&code<=99?instrumentLight(code,albedo,n,ray):c*lighting;
+ if(eyeView&&code>=95&&code<=98)finish=dialCoat(code,here,n,ray,finish,albedo.xy);
  outc=vec4(finish+emission,-8.*gl_FragCoord.w);
 #else
  float head=0.;
@@ -14697,6 +15029,7 @@ void main(){
     }else c+=albedo*bounce*.51;
  }
  if(code>=95&&code<=99)c=instrumentLight(code,albedo,n,ray);
+ if(code==159)c=vec3(.022,.025,.029);
  if(strikeCount>0&&passID!=2&&!cabin&&abs(uv.x)!=9.&&wheelData.z<9.5&&
     (code==4||code==37||code==6||code==47||code==0)){
     vec3 sheet=here-panelShift;
@@ -15729,15 +16062,21 @@ void main(){
       gl_Position=vec4(0.,0.,2.,1.);
 }`,`void main(){}`);
 function primeCabin(cam,mesh,driverRange){
- // An open panel can move right across the windscreen. Drawing it in
- // its closed position, even to depth alone, hides what's underneath.
- if(car.parts?.shell?.open||car.parts?.tears)return;
+ // Bent or open panels can cross the screen and use different vertex
+ // streams. Let their colour pass own depth, including after a small hit.
+ if(car.parts)return;
  const p=cabinDepth;
  gl.useProgram(p.id);
  gl.colorMask(false,false,false,false);
  gl.uniform3fv(p.eye,cam.p);gl.uniformMatrix3fv(p.view,false,cam.m);
  gl.uniform2fv(p.lens,cam.lens);gl.uniform2fv(p.offset,cam.shift||[0,0]);
- draw(p,mesh,car,false,null,null,driverRange);
+ // Partitioning the forward view moves hidden door returns from the
+ // beginning of the mesh to the start of the second range. Use the same
+ // spans as the colour pass so closed pillars never leave a depth hole.
+ if(driverRange?.facing){
+    draw(p,mesh,car,false,null,null,driverRange.facing.lining);
+    draw(p,mesh,car,false,null,null,driverRange.facing.other)
+ }else draw(p,mesh,car,false,null,null,driverRange);
  gl.colorMask(true,true,true,true);
  gl.useProgram(coach.id)
 }
@@ -15910,6 +16249,7 @@ function setup(p,cam,anchor){
  gl.uniform3fv(p.anchor,anchor);gl.uniformMatrix3fv(p.light,false,light);
  if(p===solid||p===coach||p===trimShader||p===needles){
    gl.uniform1i(p.shellField,6);
+   if(p.trimTex)gl.uniform1i(p.trimTex,22);
    const ports=CAR_FX[player.type].pipes;
    gl.uniform1f(p.outlet,(ports[0]+ports[ports.length-1])*.5);
    if(p===coach&&settings.finish===4)gl.uniform3fv(p.prismEdge,player.previewPrism||PRISM_EDGE[settings.paint]);
@@ -19248,10 +19588,16 @@ function render(cam,cars,chunks,distant,models){
      if(obj.parts?.shell){
        if(mirrorOn&&!c.wing||pass===1)range=null
      }
-     if(obj===car&&mirrorOn){
-        primeCabin(c,shell,range);
+     // An open door, roadster or close inspection must get the same
+     // grain as a view through the driver's eyes. Use the complete
+     // interior range when looking into the car from outside.
+     const outsideTrim=pass===0&&obj===car&&!c.inside&&!range&&shell.driverRange?.turn&&
+         (mode==='photo'||mode==='setup'||obj.parts?.shell?.open||obj.type===7||obj.distanceToEye<5.18);
+     if(obj===car&&(mirrorOn||outsideTrim)){
+        if(mirrorOn)primeCabin(c,shell,range);
+        else if(mode!=='photo'&&mode!=='setup')primeBody(c,shell,obj);
         const parts=range?shell.driverRange.facing:shell.driverRange.turn,p=trimShader;
-        setup(p,c,center);gl.uniform1i(p.eyeView,1);gl.uniform1i(p.dialFilm,20);
+        setup(p,c,center);gl.uniform1i(p.eyeView,+!!mirrorOn);gl.uniform1i(p.dialFilm,20);
         gl.uniform1i(p.sideCasters,cast.length);
         if(cast.length)gl.uniform3fv(p['sideOrigin[0]'],centers);
         if(fixtures.length)configureLighting(p,fixtures);
@@ -24240,28 +24586,88 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     mesh(outlet,(i,j)=>!i||i===7?[0x1e2124,0]:j===1||j===17?[0x454b52,0]:
        j===5||j===9||j===13?[0x353943,0]:[0x0b0f14,0],[1,2,5,6,9,10,13,14,17,18])
  }
- // The speaker sits to the left of the prototype's centre seat and
- // over the centre console on the twin-seat cars.
- const speakerX=prototype?-.647:.058;
- const speaker=(u,t,z)=>surface(speakerX+(prototype?.159:.161)*(1-.126*t)*u,
-     6.258+.578*t,.69*z);
- const basket=surfaceRows(10,-1,1,u=>{
-    const lip=u**8;
-    return [[-1,0],[-.948,.009],[-.842,.013],[-.79,.013],[-.743,.011],
-       [-.704,.011],[.279,.008],[.325,.011],[.42,.011],[.505,.01],[.59,.009],[.635,.003],[.674,.0001]]
-      .map(([t,z])=>speaker(u,t*(1-.213*lip),z*(1-.41*lip)+.00075))
+ // The screen tweeter shares a plinth with the stopwatch on the road
+ // cars. Keep the surround clear of the moving glass and the gauge.
+ const raisedMeter=!prototype&&key!==1&&key!==6;
+ const meterX=classic?.012:variant===2||rally?.103:.067;
+ const speakerX=prototype?-.647:raisedMeter?meterX/(sideWidth*.975):.058;
+ const speaker=(u,t,z)=>surface(speakerX+(prototype?.159:raisedMeter?.129:.161)*(1-.111*t)*u,
+     (raisedMeter?6.591:6.324)+(raisedMeter?.376:.512)*t,z);
+ const basket=surfaceRows(18,-1,1,u=>{
+    const round=u**8,k=1-.578*round;
+    return [[-1,-.002],[-.963,.003],[-.918,.005],[-.874,.0051],[-.82,.0046],[-.753,.0033],
+       [-.713,.0043],[-.234,.0057],[.299,.0057],[.678,.0043],[.738,.0035],[.831,.0053],
+       [.913,.0053],[.97,.002],[1,-.002]]
+       .map(([t,z])=>speaker(u,t*(1-.272*round),z*k+.00064))
  });
- mesh(basket,(i,j)=>!i||i===9||j===0||j===11?[blackPad,0]:
-   j===2||j===7?[0x414650,0]:j===5?[0x111318,0]:[0x2a3038,0],[1,2,3,5,6,7,8]);
- for(let j=-7;j<=7;j++){
-    const u=j*.113,t=.458+.199*(1-u*u);
-    const slot=[-.039,.039].map(off=>[[-t,.0134],[-t+.08,.013],[.155,.01],[.215,.01]]
-        .map(([k,h])=>speaker(u+off,k,h)));
-    mesh(slot,(i,k)=>[k===1?0x06090d:0x0f1217,0])
+ const ducts=prototype||rally||key===9;
+ mesh(basket,(i,j)=>i===0||i===17?[blackPad,142]:i===1||i===16||j===4||j===9?[0x0b0e12,0]:
+   j===2||j===11?[classic?0xc3b1a3:0x525961,150]:j>=6&&j<=8?[ducts?0x0b0c13:classic?0x493937:0x252830,ducts?0:160]:
+   [0x27292e,0],[1,2,3,5,6,9,10,11,12,13],[1,2,16,17]);
+ if(ducts)for(let j=-6;j<=6;j++){
+    const u=j*.117;
+    const slot=[-.027,-.018,.018,.027].map((off,i)=>[-.73,-.6,.586,.68].map((k,n)=>
+       speaker(u+off,k*(1-.21*u*u),[.004,.0077,.0081,.004][i]-.0014*abs(k))));
+    mesh(slot,(i,k)=>[i===1?0x535861:0x1a1d22,i===1?150:0],[1,2],[1,2])
  }
  for(let k=-1;k<=1;k++){
-    const badge=(u,t)=>speaker(.088*k+u+.097*(t+.872),t,.014);
-    q(badge(-.026,-.981),badge(.026,-.981),badge(.026,-.714),badge(-.026,-.714),k?0xbac1c9:accent,47)
+    const badge=(u,t)=>speaker(.073*k+u+.115*(t+.765),t,.00681);
+    q(badge(-.021,-.958),badge(.021,-.958),badge(.021,-.774),badge(-.021,-.774),k?0xbac1c9:accent,150)
+ }
+ // A shallow, driver-facing stopwatch or g-meter. The foot follows
+ // the actual pad between the stitch rail and the speaker. Only the
+ // face uses dial coordinates. The visor and the stepped bezel are
+ // ordinary geometry and cast their own shadows on the dashboard.
+ if(raisedMeter){
+    const watch=variant===0||classic;
+    const x=meterX;
+    const z=dashZ+.104;
+    const small=watch?.032:.0346;
+    const origin=[x,dashY+.019+small+.0056,z];
+    const axis=norm([watch?.173:.238,-.329,1]),r=norm(cross(up,axis)),v=cross(axis,r);
+    const location=(xx,yy,zz)=>mad(mad(mad(origin,r,xx),v,yy),axis,zz);
+    const raised=watch?.010:.018;
+    const finish=classic?0x83563d:openTop?0x553523:watch?0x33343b:0x262a31;
+    const tone=classic?0xdaccab:watch?0xaab2b8:0x63676a;
+    const joint=[0x0d1014,0],outer=[finish,watch?142:144];
+    const seat=surfaceRows(48,0,TAU,t=>{
+       const upright=clamp(sin(t)*1.737);
+       return [[.972,.007],[1,.0007],[1.033,-.0007],[1.054,-.001],
+       [1.093,.0001],[1.126,.0016],[1.139,.0037],[1.173,.0008],
+       [1.207,-.0043],[1.218,-.0037-upright*raised],[1.269,.003-upright*raised],
+       [1.292,.015],[1.28,.035],[1.157,.052],[.884,.064],[.017,.067]].map(([q,d])=>
+          location(q*small*cos(t),q*small*sin(t),d))
+    });
+    mesh(seat,(i,j)=>[joint,[0x4d5054,150],[tone,150],[tone,150],[watch?0x666563:accent,150],joint,
+          [0x22262a,0],joint,[0x1b1c21,0],[finish,watch?142:144],outer,outer,outer,outer,outer][j],
+          [1,2,4,5,6,7,8,9,10]);
+    const originOnPad=x/(sideWidth*.975);
+    // The pedestal follows the pad, then sweeps behind the tilted dial.
+    // Leave a 3 mm clearance behind the crystal, including at the low
+    // inner corner where the front of the housing is closest to the eye.
+    const foot=surfaceRows(36,-1,1,t=>{
+       const lift=(1-t*t)**1.71;
+       const side=originOnPad+t*.058/(sideWidth*.975);
+       return [[4.44,-.001],[4.477,.0025],[4.503,.0033],[4.62,.0047],
+         [4.788,.015],[4.918,.033],[5.112,.049],[5.407,.051],[5.65,.034],
+         [5.868,.009],[5.948,.003],[6.064,-.002]].map(([k,y],i)=>{
+            const q=surface(side,mix(5.21,k,.779+.221*lift),y*lift-.0009*t*t);
+            const clearance=.010+clamp((i-3)/3)*.006-dot(sub(q,origin),axis);
+            return mad(q,Z,Math.max(0,clearance/axis[2]))
+       })
+    });
+    mesh(foot,(i,j)=>i===0||i===35||j<2||j>=10?joint:outer,[1,2,3,10]);
+    const face=(s,t)=>{
+       const dx=s*cos(t),dy=s*sin(t);
+       const normal=norm(mad(mad(mul(axis,-1),r,.106*dx),v,.106*dy));
+       b.pt(location(dx*small,dy*small,.0052+.0017*s*s),normal,[dx,dy,key],159)
+    };
+    for(let j=0;j<48;j++){
+       const u=TAU*j/48,v=TAU*(j+1)/48;
+       face(0,0);face(.56,u);face(.56,v);
+       face(.56,u);face(1,u);face(1,v);
+       face(1,v);face(.56,v);face(.56,u)
+    }
  }
  const imprint=dashImprint(b.data,padStart,b.n,Math.max(sideWidth,edgeWidth)+.027,dashY,dashZ,nose);
  // Work in the inclined instrument plane. Positive depth faces the
@@ -24442,16 +24848,16 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  }
  function airOutlet(x,w,h,round=false){
     const a=[x,dashY-(round?.039:.035),dashZ+.008];
-    const frame=surfaceRows(round?24:16,0,TAU,t=>{
+    const frame=surfaceRows(round?36:28,0,TAU,t=>{
        const curve=k=>round?k:abs(k)<.000001?0:Math.sign(k)*abs(k)**.251;
        return [[.0001,.016],[.794,.016],[.828,.003],[.873,-.001],[.926,-.002],[1,.004],[1.071,.057]]
           .map(([r,z])=>point(a,(w+(r-1)*h)*curve(cos(t))*(r<.1?.001:1),h*r*curve(sin(t)),z))
     });
-    mesh(frame,(i,j)=>j<2?rubber:j===3||j===4?classic?alloy:gunmetal:thinBlack,[1,2,3,4,5]);
+    mesh(frame,(i,j)=>j<2?rubber:j===3?[classic?0xd8cec0:0x8c9197,150]:j===4?[classic?0xb2aca5:0x42454d,150]:thinBlack,[1,2,3,4,5]);
     for(let i=-2;i<=2;i++){
        const y=i*h*.271,z=round?w*sqrt(.649-(y/h)**2):w-.009;
        mesh([-1,1].map(d=>[[-.001,.011],[.002,.004],[0,.002],[-.002,.003]].map(([h,z0])=>point(a,d*z,y+h,z0))),
-         (k,j)=>[j===1?0x727985:j===2?0x363e4c:0x15181d,0],[1,2])
+         (k,j)=>[j===1?0x727985:j===2?0x363e4c:0x15181d,j===1?150:0],[1,2])
     }
     const tab=point(a,0,0,-.001);
     bar(point(tab,-.014,0),point(tab,.014,0),.0043,steel,47,6);
@@ -24461,8 +24867,102 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  // Long, flush side outlets leave a channel for the side-window demister.
  if(!prototype){
     airOutlet(-.632,classic?.047:.068,classic?.047:.034,classic);
-    airOutlet(.404,.159,.034)
+    if(variant===1||classic||openTop){
+       const x=classic?.258:.321;
+       airOutlet(x,classic?.048:.041,classic?.048:.041,true);
+       airOutlet(x+.137,classic?.048:.041,classic?.048:.041,true)
+    }else airOutlet(.404,.159,.034)
  }else airOutlet(-.298,.103,.033);
+ // The passenger side is a real separate panel, set back under a
+ // rolled return. Its upper edge tucks in behind the row of vents.
+ // Race shells have a bolted blanking plate instead of a locker.
+ if(!prototype){
+    const wood=classic||openTop,sport=rally||key===9;
+    const core=wood?[classic?0x8c4925:0x622e18,161]:[key===8?0x263337:0x24282d,144];
+    const lower=wood?[classic?0x643b24:0x97582c,142]:
+       sport?[0x282c30,144]:[key===8?0x2c3639:key===3?0x303338:0x25272b,142];
+    const strip=[wood?0xd7c9b4:0xa6a9ab,150],shade=[0x0d0d11,0],seal=[0x12151b,0];
+    const lens=key===1||key===9||classic;
+    const width=sideWidth*.975;
+    const mount=(x,y,l)=>{
+       const rise=clamp((x-.224)*2.1),down=Math.max(0,-y-.095);
+       const z=.025+.296*down+(y>-.095?(y+.095)*.084:0);
+       return [x,dashY+y-.019*(x/width)**2,dashZ+z-l+.0028*rise]
+    };
+    const face=surfaceRows(24,.233,.72,x=>{
+       const t=(x-.233)/.487;
+       const wave=wood?.003:(.001+.007*sin(t*PI)+.008*t**6);
+       return [[-.066,-.018],[-.078,.009],[-.082,.011],[-.088,.012],
+         [-.09,.01],[-.091,.008],[-.093,.009],[-.098,.014],
+         [-.1,.0136],[-.102,.011],[-.109,.005],[-.109,-.01]]
+         .map(([y,l],i)=>mount(x,y+(i<3?0:wave*(i<7?.5:1)),l))
+    });
+    mesh(face,(i,j)=>[seal,core,core,core,shade,seal,strip,strip,shade,seal,seal][j],[1,2,4,5,6,7,8,9,10]);
+    const at=(x,y,l)=>mount(x,y,l+.014+(.0014-.24*(x-.46)**2*.17)*(.5+clamp((y+.17)*10)));
+    const cx=.459,w=.19,cy=-.173,h=.064;
+    fitted(cx,cy,w,h,.014,[[.004,-.022],[.004,-.006],[.002,-.004],[.0005,-.005],
+       [-.001,-.004],[-.002,-.002],[-.004,.001],[-.006,.0019],[-.009,.001],[-.011,.0018],[-.014,.0023]],
+       at,[seal,shade,shade,shade,seal,lower,lower,lower,[shine(lower[0],.58),lower[1]],lower],
+       [1,2,4,5,8,9],4,8);
+    const lid=surfaceRows(16,-1,1,s=>surfaceRows(6,-1,1,t=>
+       at(cx+s*(w-.014),cy+t*(h-.014),.0023+.00198*(1-t*t)*(1-s*s))));
+    mesh(lid,()=>lower);
+    // A narrow embossed nameplate carries the three diagonal bars on
+    // the steering cap, including on the glove box of the early car.
+    function badge(x,y,scale=1){
+       const p=(dx,dy,d)=>mount(x+dx*scale,y+dy*scale,d+(sport?.007:0));
+       fitted(0,0,.036,.013,.006,[[.003,.0],[.003,.013],[.002,.015],[.0002,.0151],
+        [-.001,.0142],[-.006,.0145]],p,[shade,strip,strip,seal,shade],[1,2,3,4]);
+       q(p(-.03,-.007,.0145),p(.03,-.007,.0145),p(.03,.007,.0145),p(-.03,.007,.0145),black,0);
+       for(let j=-1;j<=1;j++){
+          const pt=(dx,dy)=>p(j*.009+dx+.44*dy,dy,.015);
+          q(pt(-.0028,-.0052),pt(.0028,-.0052),pt(.0028,.0052),pt(-.0028,.0052),j?steel:accent,150)
+       }
+    }
+    const x=.426,y=cy+.026;
+    if(!sport){
+       // Palm recess, stainless pull and a thin black shadow reveal.
+       fitted(x,y,.057,.014,.009,[[.002,.001],[.002,.004],[0,.0059],[-.002,.0063],
+          [-.004,.0054],[-.006,.0048],[-.009,.0052]],at,[shade,seal,strip,seal,shade,shade],[1,2,3,4,5]);
+       q(at(x-.048,y-.005,.0052),at(x+.048,y-.005,.0052),at(x+.048,y+.005,.0052),at(x-.048,y+.005,.0052),0x08090c,0);
+       const latch=surfaceRows(10,-1,1,s=>[[-.004,.006],[-.002,.009],[.001,.0094],
+          [.003,.009],[.005,.007]].map(([v,d])=>at(x+.04*s,y+v,d+.003*(1-s*s))));
+       mesh(latch,(i,j)=>j===1?strip:j===2?[0x545963,150]:seal,[1,2,3]);
+       if(t5||classic){
+          const pos=at(x+.077,y,.003);
+          b.tube(pos,mad(pos,Z,-.005),.0095,.009,0xc0c2bd,150,14,true);
+          b.tube(mad(pos,Z,-.005),mad(pos,Z,-.0061),.007,.0061,0x575658,150,14,true);
+          bar(add(pos,[.0009,.003,-.0067]),add(pos,[-.0009,-.003,-.0067]),.0014,black,0,7)
+       }
+    }else{
+       for(const dx of [-1,1])for(const dy of [-1,1]){
+          const p=at(cx+.171*dx,cy+.047*dy,.003);
+          b.tube(p,mad(p,Z,-.002),.0065,.006,0x45494b,0,14,true);
+          b.tube(mad(p,Z,-.002),mad(p,Z,-.004),.0041,.004,0x96989b,150,6,true);
+          b.tube(mad(p,Z,-.004),mad(p,Z,-.0043),.0026,.0023,0x0a0e16,0,6,true)
+       }
+       for(let j=0;j<5;j++){
+          const span=.093-.005*j;
+          const lip=surfaceRows(10,-span,span,s=>[[.003,.003],[.002,.007],
+           [-.001,.008],[-.004,.006],[-.004,.003]].map(([h,l])=>
+             at(cx+s-.042,cy+.021-.011*j+h,l)));
+          mesh(lip,(i,j)=>j===0?lower:j===1?[0x606368,150]:shade,[1,2,3])
+       }
+    }
+    if(lens||sport||openTop)badge(sport?.575:.639,sport?-.17:-.038,sport?.914:1.);
+    const flank=surfaceRows(11,.583,.711,x=>[[-.072,-.017],[-.073,.004],[-.071,.006],
+       [-.061,.008],[-.027,.009],[-.016,.005],[-.008,-.023]].map(([k,h])=>mount(x,k,h)));
+    mesh(flank,(i,j)=>j<=1||j===5?seal:core,[1,2,4,5]);
+    if(wood||lens||t5){
+       // Continue the insert beneath the centre stack at each end.
+       const x0=lens?(classic?.134:.22):.224;
+       const end=surfaceRows(14,x0,.592,x=>{
+          const wave=.004*cos(x*12);
+          return [[-.066,-.019],[-.069,.006],[-.076,.009],[-.08,.009],[-.083,.006]].map(([y,d])=>mount(x,y+wave,d))
+       });
+       mesh(end,(i,j)=>j===0?seal:core,[1,2,3])
+    }
+ }
  // The open cabin is seen directly from above. Both squabs use a
  // continuous rolled surround with stitched inserts under the bolsters.
  function quiltedSeat(x){
@@ -24908,6 +25408,96 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     bar([-.612,1.439,-.718],[.612,1.439,-.718],.027,steel);
     bar([-.62,1.06,-1.075],[.62,1.06,-1.075],.021,graphite)
  }
+ // Map interior fittings onto their supporting surfaces. A corner is a
+ // true circular fillet even on a long, narrow moulding. Wide surfaces
+ // get intermediate points to follow the curvature of the underlying pad.
+ function fitted(x,y,w,h,r,layers,point,paint,breaks=[],arc=4,slices=1){
+    const grid=[];
+    const emit=(s,t,u,v)=>grid.push(layers.map(([e,l])=>
+       point(x+s*(w-r)+u*(r+e),y+t*(h-r)+v*(r+e),l)));
+    for(let m=0;m<4;m++){
+       const s=m===1||m===2?-1:1,t=m>1?-1:1;
+       for(let k=0;k<=arc;k++)emit(s,t,cos((m+k/arc)*PI*.5),sin((m+k/arc)*PI*.5));
+       if(!(m%2))for(let i=1;i<slices;i++)emit(s*(1-2*i/slices),t,0,t)
+    }
+    grid.push(grid[0]);
+    mesh(grid,(i,j)=>paint[j],breaks)
+ }
+ if(!openTop){
+    // Match the nine slightly faceted bays of the actual roof, rather
+    // than hanging the visors from an idealised flat ceiling.
+    function ceiling(x,z,d=0){
+       const j=clamp((z-lip-.007)/(wind-lip-.019)*9,0,8.9999),k=Math.floor(j);
+       const pt=t=>blend(liner[k][t],liner[k+1][t],j-k);
+       const a=pt(2),b=pt(3),c=pt(4),s=abs(x);
+       const h=s<b[0]?mix(a[1],b[1],s/b[0]):mix(b[1],c[1],(s-b[0])/(c[0]-b[0]));
+       return [x,h-d,z]
+    }
+    function cover(x,z,w,h,r,face,d,kind=93){
+       const skin=[face,kind],shadow=[0x0b0d10,0];
+       const p=(u,v,t)=>ceiling(u,v,t);
+       fitted(x,z,w,h,r,[[.002,-.002],[.002,d-.007],[0,d-.003],[-.003,d-.0007],
+          [-.005,d],[-.007,d-.0006],[-.008,d-.0016],[-.009,d-.0004],[-.012,d]],p,
+          [shadow,[shine(face,.526),kind],skin,skin,[shine(face,1.211),kind],shadow,[shine(face,.817),kind],skin],[1,4,5,6,7],4,6);
+       const pad=surfaceRows(12,-1,1,s=>surfaceRows(5,-1,1,t=>
+          p(x+s*(w-.012),z+t*(h-.012),d+.0018*(1-s*s)*(1-t*t))));
+       mesh(pad,()=>skin)
+    }
+    if(!prototype&&!rally&&key!==9){
+       const shade=classic?0x50433b:variant===2||key===6?0x45474b:0x32343a;
+       const z=wind-.112;
+       for(let sign of [-1,1]){
+          const x=sign*.345,w=.181,h=.065;
+          cover(x,z,w,h,.012,shade,.021,classic?142:93);
+          const outer=x+sign*.144,inner=x-sign*.157;
+          const a=ceiling(outer,z+h,.011),b1=ceiling(outer+.033*sign,z+h+.003,.011);
+          bar(a,b1,.0047,0x747478,150,10);
+          for(const dx of [outer,inner]){
+             const pivot=ceiling(dx,z+h,.012);
+             b.tube(mad(pivot,X,-.01),mad(pivot,X,.01),.009,.009,0x202125,0,12,true);
+             bar(pivot,mad(pivot,up,.015),.005,graphite,0,8)
+          }
+          if(classic)continue;
+          // The driver's clip wraps around a raised elastic keeper.
+          if(sign<0){
+             const keeper=surfaceRows(4,-1,1,s=>[[-.016,0],[-.015,.0016],[-.014,.002],[-.012,.0013],
+                [.012,.0013],[.014,.002],[.015,.0016],[.016,0]].map(([dx,f])=>
+                ceiling(x+.096+dx,z+s*h,.0214+.002*(1-s*s)+f)));
+             mesh(keeper,(i,j)=>[j===1||j===5?0x676768:0x21242a,146],[1,3,4,6])
+          }else{
+             // Shallow, hinged cover on the passenger side.
+             cover(x,z,.093,.044,.012,0x292b31,.026,142);
+             bar(ceiling(x-.026,z-.032,.026),ceiling(x+.026,z-.032,.026),.0022,0x777b80,0,8)
+          }
+       }
+       if(!classic){
+          cover(0,wind-.144,.106,.076,.021,0x23262a,.02,142);
+          for(let sign of [-1,1]){
+             const x=sign*.054,z=wind-.154;
+             cover(x,z,.03,.039,.012,0x4b5055,.025,0);
+             const lens=surfaceRows(10,-1,1,v=>surfaceRows(8,-1,1,u=>
+                ceiling(x+u*.022,z+v*.03,.0259+.004*(1-u*u)*(1-v*v))));
+             mesh(lens,(i,j)=>[j%2?0x555d62:0x646a6e,0]);
+             const pad=ceiling(x,z+.052,.022);
+             box(pad,.039,.007,.014,black,0);
+             box(mad(pad,up,-.0037),.008,.0007,.0015,0xa8b0b5,155)
+          }
+       }
+    }else{
+       // Exposed upper windscreen brace on race and rally shells.
+       const length=prototype?.354:.57;
+       const rail=surfaceRows(20,-length,length,x=>{
+          const [a,h,z]=ceiling(x,wind-.073,.025);
+          return surfaceRows(12,0,TAU,t=>[a,h+.019*cos(t),z+.019*sin(t)])
+       });
+       mesh(rail,(i,j)=>[(i===1||i===18)&&j>=3&&j<9?0x4f535a:0x24262d,144]);
+       for(let sign of [-1,1]){
+          const joint=ceiling(sign*(length-.009),wind-.073,.025);
+          b.tube(mad(joint,X,-.011),mad(joint,X,.011),.024,.024,0x555c62,150,12,true);
+          bar(joint,mad(joint,up,.032),.017,graphite,0,9)
+       }
+    }
+ }
  // Cabin mirror and the steering rim, tilted into the instrument binnacle.
  // The glass tilts towards the driver's seat. The post attaches on the
  // forward side and returns to a mirrorFoot on the headliner behind the seal.
@@ -24918,9 +25508,20 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const mw=prototype?.097:classic?.105:.112,mh=prototype?.033:classic?.029:.037;
  const arm=mad(mPivot,rearAxis,.011);
  const mirrorFoot=openTop?[mirrorX,section(wind)[3]-.03,wind-.006]:[mirrorX,section(wind-.057)[3]-.061,wind-.057];
- bar(arm,mad(arm,up,.031),.014,graphite,0,10);
- bar(mad(arm,up,.023),mirrorFoot,.0115,black,0,9);
- box(mirrorFoot,.077,.017,.077,graphite);
+ // Ball joint, metal collet and a rounded foot. The mounting pad stays
+ // behind the mirror, so it never takes any more of the forward view.
+ const stem=mad(arm,up,.023),footDir=norm(sub(mirrorFoot,stem));
+ bar(arm,stem,.0116,graphite,0,12);
+ bar(stem,mirrorFoot,.0098,black,0,12);
+ for(const [a,r,col,finish] of [[.331,.014,0x17191f,0],[.554,.0118,0x444850,150],[.714,.014,0x232428,142]]){
+    const k=blend(stem,mirrorFoot,a);
+    b.tube(k,mad(k,footDir,.003),(r+.00031),r,col,finish,16,true)
+ }
+ const padAxis=openTop?up:norm([0,1,.254]);
+ const toe=mad(mirrorFoot,padAxis,-.011);
+ b.tube(toe,mirrorFoot,.013,.032,0x17191c,0,20,true);
+ b.tube(mirrorFoot,mad(mirrorFoot,padAxis,.0032),.032,.033,0x48494b,150,20);
+ b.tube(mad(mirrorFoot,padAxis,.0032),mad(mirrorFoot,padAxis,.028),.034,.038,0x25272d,142,20,true);
  const mirrorEdge=surfaceRows(36,0,TAU,a=>{
    const rounded=x=>Math.sign(x)*abs(x)**(classic?.433:.352);
    return [[0,-.0165],[.882,-.0165],[.897,-.015],[.942,-.018],[.984,-.016],[1,-.011],[.997,-.004],[.973,.001],[.882,.009],[.65,.014],[0,.017]].map(([t,d])=>
@@ -25049,7 +25650,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     const apex=small?.094:raceBlade?.111:.104;
     const tipY=small?.069:.076;
     const width=small?.0124:.0144;
-    const face=key===9?0x292d34:speedster?0x797e85:prototype?0x343741:0x595d62;
+    const face=key===9?0x222630:speedster?0x65696f:prototype?0x2b2e37:0x54575c;
     const xy=(x,y,d)=>wheelPoint(sign*x,y,d);
     const pivot=xy(mount,0,.052);
     const line=(y,t,d=0)=>{
@@ -25077,7 +25678,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        [.72,.0007],[.78,0],[.93,0],[1,.001],[1,.005],[.87,.0065],[-.87,.0065],[-1,.005]]
         .map(([t,d])=>line(y*apex,w*t,d)));
     mesh(blade,(i,j)=>j===1||j===7?cutEdge:j===2||j===6?raceBlade?[accent,7]:cutEdge:
-       j===4?[face,raceBlade?93:47]:j===0||j===8?gunmetal:thinBlack,[0,1,2,3,4,5,6,7,8,9]);
+       j===4?[face,raceBlade?151:150]:j===0||j===8?gunmetal:thinBlack,[0,1,2,3,4,5,6,7,8,9]);
     for(const end of [blade[0],blade.at(-1)]){
        const center=blend(end[0],end[8],.5);
        for(let k=0;k<end.length-1;k++)b.tri(end[k],end[k+1],center,0x464b54,47)
@@ -25094,7 +25695,6 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  }
  const welt=key===8?0x73e3d4:key===9?0xf94616:[0xc17045,0xf5c03f,0xdf312c,0xff9c1f,0xd4b697,0xed3f21,0xe2a34e][variant];
  const leatherR=[.0172,.0179,.017,.0175,.0148,.0175,.0174][variant];
- const aligned=classic?0:1;
  const trimAngle=PI*.5;
  const gripSize=a=>leatherR+(classic?.0006:.00124)*cos(a)**6;
  const trimPoint=(a,t,h=0)=>{
@@ -25103,20 +25703,22 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  };
  // Welt and edge piping share the torus section with the grip. The two
  // narrow facets on the inner return follow the pulled leather seam.
- const wheelSections=80;
- const meridian=[0,.65,1.28,2.01,2.65,PI,3.453,3.579,4.206,4.826,5.586,TAU];
+ const wheelSections=160,aligned=classic?0:2;
+ const meridian=[0,.324,.65,.97,1.28,1.61,2.01,2.346,2.65,2.89,PI,3.334,
+     3.453,3.51,3.579,3.818,4.041,4.29,4.52,4.75,5.04,5.33,5.65,5.97,TAU];
+ const notch=12;
  const ring=surfaceRows(wheelSections,0,TAU,a=>
-    meridian.map((t,j)=>trimPoint(a,t,j===6&&!classic?-.0013:0)));
+    meridian.map((t,j)=>trimPoint(a,t,j===notch&&!classic?-.0013:0)));
  const rimTrim=(i,j)=>{
     const a=TAU*(i+.5)/wheelSections;
     if(classic){
-       const grain=.978+.041*cos(7*a+1.4*j)+.024*sin(17*a-j*.61);
-       const wood=[0x834223,0x90512c,0x95552e,0x7f401f,0x68341e,0x844526,0xb36b3e,0x7a3f21,0x924a24,0x904724,0x803f1d];
-       return [shine(wood[j],grain),48]
+       const t=(meridian[j]+meridian[j+1])*.5;
+       const grain=.94+.054*cos(7*a+1.47*t)+.034*sin(17*a-t*.91);
+       return [shine(0x864326,grain),48]
     }
     const mark=abs(i+.5-wheelSections/4);
-    if(mark<aligned)return [j===6?graphite:welt,0];
-    if(j===6)return [0x101117,0];
+    if(mark<aligned)return [j===notch?graphite:welt,0];
+    if(j===notch)return [0x101117,0];
     const sides=abs(cos(a))>.713;
     const rimLeather=prototype?0x21262d:coupeRS||rally?0x303439:0x191d21;
     return [sides?speedster?0x41464c:0x2d323c:rimLeather,0]
@@ -25149,7 +25751,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     // Thin stitched binding either side of the twelve o'clock wrap.
     const binding=(a,w,c)=>{
        for(let j=0;j<meridian.length-1;j++){
-          const corner=(x,k)=>trimPoint(a+x*w,meridian[k],k===6?-.00092:.00033);
+          const corner=(x,k)=>trimPoint(a+x*w,meridian[k],k===notch?-.00092:.00033);
           q(corner(-1,j),corner(1,j),corner(1,j+1),corner(-1,j+1),c)
        }
     };
@@ -25157,12 +25759,31 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     if(speedster||prototype||rally)for(let s of [-1,1]){
        binding(trimAngle+s*.111,.008,prototype?0xf1f1df:welt)
     }
-    for(let i=0;i<152;i++){
-       const a=i*TAU/152;
+    // Recessed joins between the top piece and the two perforated
+    // sides. The shallow return catches only a line of grazing light.
+    for(const position of [19,61,99,141]){
+       const a=position*TAU/wheelSections;
+       const seam=meridian.map((t,k)=>[[-.012,.00006],[-.006,.00037],[-.003,.00018],
+          [.003,.00018],[.006,.00037],[.012,.00006]].map(([off,h])=>
+             trimPoint(a+off,t,k===notch?-.00072:h)));
+       mesh(seam,(i,j)=>[j===2?0x08090a:j===1||j===3?0x393a3c:0x212326,0],[2,3])
+    }
+    for(let i=0;i<166;i++){
+       const a=i*TAU/166;
        if(abs(a-trimAngle)<.139)continue;
-       const u=3.331,v=3.777;
-       q(trimPoint(a,u,.00021),trimPoint(a+.011,u,.00028),trimPoint(a+.033,v,.00045),
-         trimPoint(a+.021,v,.00036),shine(welt,.784))
+       const u=3.313,v=3.769;
+       const color=shine(welt,.728);
+       const thread=(a,d,u,v,base)=>{
+          const row=[];
+          for(let j=0;j<=3;j++){
+             const t=j/3,x=mix(a,d,t),y=mix(u,v,t);
+             row.push([trimPoint(x-.0038,y,base),trimPoint(x,y,base+.00054*sin(t*PI)),
+                       trimPoint(x+.0038,y,base)])
+          }
+          mesh(row,(i,j)=>[j?color:shine(color,.706),149])
+       };
+       thread(a,a+.023,u,v,.00031);
+       thread(a,a+.023,v,u,.00007)
     }
  }
  // The spoke section is a returned flange around a recessed tray. Each
@@ -25692,7 +26313,9 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
      [pointAt(.162),.052],[pointAt(.145),.047],[pointAt(.143),.043],
      [pointAt(.137),.042],[pointAt(.135),.044],[pointAt(.114),.041],[pointAt(.111),.038]
    ];
-   const sections=16;
+   // Two samples per stitched panel column keep the piping and
+   // embroidery on the surface as the forearm twists.
+   const sections=32;
    const back=norm(mad(away,direction,-dot(direction,away)));
    const edge=mul(cross(direction,back),s);
    // A soft fold follows the point of the elbow. Average the seam
@@ -25704,8 +26327,13 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
       const tangent=norm(cross(d,X)),rotation=clamp((i-21)/8);
       const u=norm(blend(mul(cross(tangent,d),s),back,rotation)),v=mul(cross(d,u),s);
       return surfaceRows(sections,-PI,PI,a=>{
-         const fold=i>8&&i<25?.0027*sin(a*2+i*1.571):0;
+         const gather=clamp((i-8)/4)*clamp((26-i)/3);
+         const tension=.66+.24*cos(a-1.)+.1*cos(a*2+i*.21);
+         const twist=.67*sin(2*a+.819*i)+.31*cos(a*3-.225*i);
+         const fold=gather*tension*(.0043*sin(a*2+i*1.827+twist)+
+            .00168*cos(a*4+i*.782)-.00129*cos(3*a-i*1.54));
          let c=mad(mad(p,u,(r+fold)*cos(a)),v,(r+fold)*sin(a));
+         if(gather)c=mad(c,d,gather*(.0029*sin(a*2+i*.441)+.0011*sin(3*a-1.182*i)));
          if(i>24)c=mad(c,d,-.0035*sin(a+.34)-.0013*cos(a*2));
          return c
       })
@@ -25744,7 +26372,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
          return blend(cuff,shape,.2+.8*(i/3))
       }))
    }
-   const gauntlet=(i,j)=>{
+   const gauntlet=(i,column)=>{
+      const j=column>>1;
       if(i<25){
          if(i===3||i===5)return [variant===1||prototype?band:trim,148];
          if(i===4||j===7&&i<17)return [stripe,148];
@@ -25793,6 +26422,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    // The reinforcement patches and the embroidered mark use the
    // same triangle split and skinning weights as the cloth beneath.
    const skinPoint=(grid,x,y,z=.00071)=>{
+      y*=(grid[0].length-1)/16;
       const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
       const a=grid[i],d=grid[i+1];
       const p=mad(a[j],sub(d[j+1],a[j]),Math.min(u,v));
@@ -25895,36 +26525,39 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
         [.003,.058],[-.007,.064],[-.018,.067],[-.029,.068],
         [-.037,.068],[-.041,.068],[-.043,.068]
       ]:null;
+      const fingerCols=16;
       const finger=curl.map(([theta,lift,scale],i)=>{
          const a=theta<0?theta:theta*span;
          const radius=width*scale;
          const r=contactR+lift+radius*.952+.0032*Math.max(0,sin(a))**3;
          const h=center+.00145*sin(a)-.0013*cos(a*2);
-         return surfaceRows(8,-PI,PI,t=>{
-            const dist=r+radius*cos(t);
+         return surfaceRows(fingerCols,-PI,PI,t=>{
+            const rib=.00049*cos(t*4)*clamp(1-abs(i-6)/6);
+            const bevel=(i===9||i===6)?-.00058*clamp(cos(t)):0;
+            const dist=r+(radius+rib+bevel)*cos(t);
             const joint=h+radius*sin(t)*(i>7?1.06:.934);
             if(trigger){
                const [r,d]=fingertip[i],l=fingertip[Math.max(0,i-1)],u=fingertip[Math.min(14,i+1)];
-               const q=radius*cos(t)/Math.hypot(u[0]-l[0],u[1]-l[1]);
+               const q=(radius+rib+bevel)*cos(t)/Math.hypot(u[0]-l[0],u[1]-l[1]);
                return contact(joint,r+q*(u[1]-l[1]),d-q*(u[0]-l[0]))
             }
             return contact(joint,dist*cos(a),dist*sin(a))
          })
       });
-      mesh(finger,(i,j)=>{
-         const side=j<2||j>=6;
-         if(j===0||j===7)return [palmHide,0];
-         if(i===2&&j>1&&j<6)return [classic?panel:piping,0];
-         if(i===6||i===9)return [shine(palmHide,1.28),0];
-         if(side)return [palmHide,0];
-         if(i>9)return [panel,0];
-         return [i<2?leatherTop:thumbTop,0]
+      mesh(finger,(i,k)=>{
+         const j=k>>1;
+         if(k===3||k===12)return [shine(panel,.776),149];
+         if(i===2&&j>1&&j<6)return [classic?panel:piping,147];
+         if(i===6||i===9)return [shine(palmHide,1.26),149];
+         if(j<2||j>=6)return [palmHide,147];
+         if(i>9)return [panel,147];
+         return [i<2?leatherTop:thumbTop,147]
       });
-      const tip=finger[finger.length-1],middle=blend(tip[0],tip[4],.5);
-      for(let j=0;j<8;j++)b.tri(tip[j],tip[j+1],middle,palmHide,0);
+      const tip=finger[finger.length-1],middle=blend(tip[0],tip[fingerCols/2],.5);
+      for(let j=0;j<fingerCols;j++)b.tri(tip[j],tip[j+1],middle,palmHide,147);
       // The paddle pair is already extended and needs less travel.
       const extension=trigger?.69:.979+.021*(k===2);
-      attach(s<0?6:7,(_,i)=>clamp((rowAt(i,8)-1)/5)*extension)
+      attach(s<0?6:7,(_,i)=>clamp((rowAt(i,fingerCols)-1)/5)*extension)
    }
    // The thumb saddle cups the near face of the grip. The inner pad
    // follows the car's actual leather radius. Sweep the proximal and
@@ -25946,7 +26579,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
       const r=contactR+d+lift;
       return contact(h,-r*sin(a),-r*cos(a))
    });
-   const cols=16;
+   const cols=32;
    const thumb=spine.map((p,i)=>{
       const tangent=norm(sub(spine[Math.min(i+1,spine.length-1)],spine[Math.max(i-1,0)]));
       const [h,,width,depth]=thumbPath[i];
@@ -25956,7 +26589,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
         return mad(mad(p,cap,(depth-seam)*cos(a)),side,width*sin(a))
       })
    });
-   mesh(thumb,(i,j)=>{
+   mesh(thumb,(i,column)=>{
+      const j=column>>1;
       const tip=i>=10;
       if(j<4||j>=12)return [palmHide,147];
       if(j===4||j===11)return [tip?palmHide:shine(panel,.87),147];
@@ -52744,8 +53378,23 @@ function footwork(p,b,dt){
  }
 }
 
+// A dash-mounted accelerometer reads specific force in the car's
+// axes. Differencing world velocity keeps a slide distinct from a
+// steady turn. Subtract free fall before projecting onto the floor.
+// This is instrumentation only. Neither tyres nor steering reads it.
+function sampleMotion(b,dt){
+ const a=b.meter,v=b.v;
+ const x=(v[0]-a.x)/(gravity*dt),y=(v[1]-a.y)/(gravity*dt)+1,z=(v[2]-a.z)/(gravity*dt);
+ a.x=v[0];a.y=v[1];a.z=v[2];
+ const project=axis=>clamp(axis[0]*x+axis[1]*y+axis[2]*z,-3,3);
+ a.side=ease(a.side,project(b.r),19,dt);
+ a.drive=ease(a.drive,project(b.f),19,dt);
+ a.tailX=ease(a.tailX,a.side,4,dt);
+ a.tailY=ease(a.tailY,a.drive,4,dt)
+}
 function stepChassis(p,vehicle,wet,nitro,dt){
  const b=bodyOf(p),prior=p.v;
+ if(p===player)b.meter??={x:b.v[0],y:b.v[1],z:b.v[2],side:0,drive:0,tailX:0,tailY:0};
  b.clock+=dt;
  p.contact=Math.max(0,p.contact-dt);p.grace=Math.max(0,p.grace-dt);
  p.sparks=Math.max(0,p.sparks-dt);p.scrapeSound-=dt;
@@ -52782,6 +53431,7 @@ function stepChassis(p,vehicle,wet,nitro,dt){
  p.longG=ease(p.longG,clamp(p.ax/15,-1.5,1.4),9,dt);
  p.load=ease(p.load||0,clamp(-p.longG),9,dt);
  b.distance+=p.v*dt;
+ if(p===player)sampleMotion(b,dt);
  if(trialRails)coastExit(p,b,dt)
 }
 function steerCar(p,vehicle,wet,nitro,dt){
@@ -54509,10 +55159,10 @@ async function buildGrid(){
  }
  try{
     await landscape(5,stage);
-    const programs=startPrograms();
+    const upholstery=prepareTrim(),programs=startPrograms();
     if(jobs)await Promise.all([prepareTrack(),prepareGarage()]);
     else{await prepareTrack();await prepareGarage()}
-    await finishPrograms(programs)
+    await Promise.all([finishPrograms(programs),upholstery])
  }finally{jobs?.close()}
  installSetup();installPhoto();paddock.install();reset();
  await crLoad.step(96,'Setting up the grid');
