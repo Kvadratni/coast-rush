@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 64.2</title>
+<title>Coast Rush · 64.3</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -1084,6 +1084,30 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
  #controlsPanel.testView #lookModes{display:flex}
 }
 
+#controlsPanel #mapPreference{display:flex;align-items:center;gap:.78em;cursor:pointer;text-align:left;margin:0 0 1em;padding:0 0 .98em;border-bottom:1px solid var(--sep)}
+#mapPreference span{display:grid;gap:.24em}
+#mapPreference small{color:var(--ice);font-size:.9em;font-weight:600}
+#mapPreference input{flex:none;width:2.54em;height:1.42em;position:relative;appearance:none;background:#3a4962;border:1px solid #8199ba;border-radius:2em;font:inherit;margin:0;cursor:pointer;touch-action:manipulation}
+#mapPreference input:before{content:"";display:block;position:absolute;height:.96em;aspect-ratio:1;left:.18em;top:50%;transform:translateY(-50%);border-radius:100%;background:#e9f5ff}
+#mapPreference input:checked{background:var(--yellow);border-color:var(--yellow)}
+#mapPreference input:checked:before{background:#122035;left:auto;right:.18em}
+#mapPreference input:focus-visible{outline:2px solid white;outline-offset:3px}
+#mapPreference kbd{padding:.04em .32em;background:#ffffff14;color:#fff;border:1px solid #8da2ba;border-radius:.22em;font:900 .96em monospace}
+@media(min-width:535px){
+ #inputGrid .telemetry,#driverGuide{padding-block:1.07em}
+ #wheelTest{height:12.2em;margin-top:.39em}
+ #controlsPanel #mapPreference{padding-bottom:.78em;margin-bottom:.78em}
+ #controlsPanel .rackRead{margin-bottom:.31em}
+ #inputMeters>div{margin:.63em 0}
+ #liveButtons{margin-top:.45em}
+ #controlsPanel #railTest{margin-top:.45em;padding-top:.65em}
+ #driverGuide :is(th,td){padding-block:.35em}
+ #driverGuide p{margin:.84em 0 .9em}
+}
+@media(min-width:535px) and (max-height:751px){
+ #driverGuide :is(th,td){padding-block:.28em}
+ #wheelTest{height:11.4em}
+}
 #railTest{display:flex;align-items:flex-start;gap:.75em;cursor:pointer;text-align:left;margin:1em auto 0;border-top:1px solid #d1e5ff2f;padding:1.02em .25em .31em;width:min(25em,100%);color:#edf4ff;text-transform:none;letter-spacing:0}
 #railTest input{flex:none;appearance:auto;width:1.31em;height:1.31em;accent-color:var(--yellow);margin:0;cursor:pointer}
 #railTest strong{font-size:1em;font-weight:800}
@@ -1336,6 +1360,21 @@ body:not(.duel) #pedals #dragThrottle{width:clamp(43px,10.8vmin,95px);height:cla
 }
 </style>
 
+<style>
+#trackMap{inset:auto auto max(2.1vmin,env(safe-area-inset-bottom)) max(2vmin,env(safe-area-inset-left));width:clamp(128px,24.45vmin,328px);height:auto;aspect-ratio:1;filter:drop-shadow(0 2px 3px #060d20a8)}
+.duel #trackMap{display:none}
+@media(min-aspect-ratio:6/5) and (pointer:fine) and (min-width:721px){
+ body.seated #trackMap{width:clamp(95px,17vmin,264px);left:max(3vmin,env(safe-area-inset-left));bottom:17vmin}
+}
+@media(pointer:coarse),(max-width:720px){
+ #trackMap{width:clamp(79px,23.4vmin,240px);bottom:calc(max(3.6vmin,env(safe-area-inset-bottom)) + clamp(53px,12.8vmin,115px) + 2.6vmin)}
+ body.seated #trackMap{width:clamp(76px,20vmin,201px)}
+}
+@media(max-aspect-ratio:1/1){
+ #trackMap,body.seated #trackMap{width:28vw;max-width:285px;bottom:calc(max(3.6vw,env(safe-area-inset-bottom)) + 20vw)}
+ .manual #trackMap,.manual.seated #trackMap{bottom:calc(max(3.6vw,env(safe-area-inset-bottom)) + 32.5vw)}
+}
+</style>
 </head>
 <body data-mode="menu">
 <section id="boot" aria-label="Loading Coast Rush">
@@ -1528,6 +1567,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 <button class="icon" id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button>
 </div>
 <div class="layer" id="hud">
+<canvas id="trackMap" width="512" height="512" aria-label="Track map. Yellow is your car." hidden></canvas>
  <div class="alongside" id="watchLeft" aria-hidden="true" hidden><i></i></div><div class="alongside" id="watchRight" aria-hidden="true" hidden><i></i></div>
 <div id="places"><div><span id="rankLabel" class="caption">Position</span><strong><b id="position">8</b><small id="field"> / 8</small></strong></div><div><span id="lapLabel" class="caption">Lap</span><strong><span id="lap">1</span><small id="lapOf"> / 3</small></strong><i id="gapStrip" hidden aria-hidden="true"></i></div></div>
 <div class="raceTime"><span id="clockLabel" class="caption">Race time</span><b id="clock">0:00.000</b><span id="nextSplit" hidden></span></div>
@@ -1798,6 +1838,10 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <section id="drivePage">
   <div id="inputGrid">
    <div class="telemetry">
+    <label id="mapPreference">
+     <input id="showTrackMap" type="checkbox" autocomplete="off" aria-keyshortcuts="I">
+     <span><strong>Track map</strong><small>Your car is yellow. Toggle with <kbd>I</kbd> in a race.</small></span>
+    </label>
     <div class="rigOverline">Live inputs <i id="rigDot"></i></div>
     <svg id="wheelTest" viewBox="-116 -96 232 194" aria-hidden="true">
      <defs><linearGradient id="rigRim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7187a3"/><stop offset=".37" stop-color="#354965"/><stop offset="1" stop-color="#162337"/></linearGradient></defs>
@@ -1938,7 +1982,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 
 <div id="error" hidden>This game needs WebGL 2. Open this file in a browser with hardware acceleration enabled.</div>
 </main>
-<script>const SONGS=[{"station":"Ignition","title":"Super Wreck Roadway","genre":"Hard rock","artist":"Umplix","source":"https://opengameart.org/content/super-wreck-roadway","license":"CC0-1.0"},{"station":"Ignition","title":"Silver Bullet","genre":"Groove metal","artist":"Vitalezzz","source":"https://opengameart.org/content/silver-bullet","license":"CC0-1.0"},{"station":"After Dark","title":"Tunnel Vision FM","genre":"Dark synthwave"},{"station":"After Dark","title":"Night Run","genre":"Synthwave"},{"station":"Redline","title":"Loose Gravel","genre":"Big beat rock"},{"station":"Redline","title":"Lift Corridor","genre":"Drum and bass"},{"station":"Summit","title":"Alpenglow","genre":"Progressive house"},{"station":"Summit","title":"Switchback","genre":"Liquid breaks"},{"station":"Breakaway","title":"Drum and Bass","genre":"Electronic rock","artist":"bertsz","source":"https://opengameart.org/content/drum-and-bass","license":"CC0-1.0"},{"station":"Breakaway","title":"Shortcuts","genre":"Breakcore","artist":"Zane Little Music","source":"https://opengameart.org/content/shortcuts","license":"CC0-1.0"},{"station":"Voltage","title":"AI Fight","genre":"Industrial breaks","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"},{"station":"Voltage","title":"System Overload","genre":"Acid techno","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"},{"station":"Vector","title":"Singularity","genre":"Dark synth","artist":"Vitalezzz","source":"https://opengameart.org/content/singularity-0","license":"CC0-1.0"},{"station":"Vector","title":"Cyber Runner","genre":"Synthwave","artist":"Luis Zuno (Ansimuz)","source":"https://opengameart.org/content/cyber-runner-music","license":"CC0-1.0"},{"station":"Torque","title":"Megasong","genre":"Speed metal","artist":"Emma_MA","source":"https://opengameart.org/content/megasong","license":"CC0-1.0"},{"station":"Torque","title":"Electric Stream","genre":"Drumstep","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"}];
+<script>const SONGS=[{"station":"Ignition","title":"Super Wreck Roadway","genre":"Hard rock","artist":"Umplix","source":"https://opengameart.org/content/super-wreck-roadway","license":"CC0-1.0"},{"station":"Ignition","title":"Silver Bullet","genre":"Groove metal","artist":"Vitalezzz","source":"https://opengameart.org/content/silver-bullet","license":"CC0-1.0"},{"station":"After Dark","title":"Tunnel Vision FM","genre":"Dark synthwave"},{"station":"After Dark","title":"Night Run","genre":"Synthwave"},{"station":"Redline","title":"Loose Gravel","genre":"Big beat rock"},{"station":"Redline","title":"Lift Corridor","genre":"Drum and bass"},{"station":"Summit","title":"Alpenglow","genre":"Progressive house"},{"station":"Summit","title":"Chase","genre":"Driving techno","artist":"Adiutorium","source":"https://opengameart.org/content/chase-2","license":"CC0-1.0"},{"station":"Breakaway","title":"Drum and Bass","genre":"Electronic rock","artist":"bertsz","source":"https://opengameart.org/content/drum-and-bass","license":"CC0-1.0"},{"station":"Breakaway","title":"Devoted Guard","genre":"Heavy rock","artist":"Vitalezzz","source":"https://opengameart.org/content/devoted-guard","license":"CC0-1.0"},{"station":"Voltage","title":"AI Fight","genre":"Industrial breaks","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"},{"station":"Voltage","title":"System Overload","genre":"Acid techno","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"},{"station":"Vector","title":"Singularity","genre":"Dark synth","artist":"Vitalezzz","source":"https://opengameart.org/content/singularity-0","license":"CC0-1.0"},{"station":"Vector","title":"Cyber Runner","genre":"Synthwave","artist":"Luis Zuno (Ansimuz)","source":"https://opengameart.org/content/cyber-runner-music","license":"CC0-1.0"},{"station":"Torque","title":"Megasong","genre":"Speed metal","artist":"Emma_MA","source":"https://opengameart.org/content/megasong","license":"CC0-1.0"},{"station":"Torque","title":"Electric Stream","genre":"Drumstep","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"}];
 // Race radio. Only the active song and the outgoing fade occupy media players.
 const radio=(()=>{
  const songs=typeof SONGS!=='undefined'?SONGS:[];
@@ -2347,9 +2391,9 @@ radio.boot();
 <script>radio.receive(4,"./tracks/5.m4a");</script>
 <script>radio.receive(5,"./tracks/6.m4a");</script>
 <script>radio.receive(6,"./tracks/7.m4a");</script>
-<script>radio.receive(7,"./tracks/8.m4a");</script>
+<script>radio.receive(7,"./tracks/21.m4a");</script>
 <script>radio.receive(8,"./tracks/13.m4a");</script>
-<script>radio.receive(9,"./tracks/14.m4a");</script>
+<script>radio.receive(9,"./tracks/22.m4a");</script>
 <script>radio.receive(10,"./tracks/15.m4a");</script>
 <script>radio.receive(11,"./tracks/16.m4a");</script>
 <script>radio.receive(12,"./tracks/17.m4a");</script>
@@ -2973,7 +3017,7 @@ shapeRoad();
 line=trackLen*25/(Math.ceil(trackLen/40)*16);finish=line+formats[settings.event].laps*trackLen;
 bends=lut.map((_,i)=>curvature(i*step,13));
 let xs=lut.map(p=>p[0]),zs=lut.map(p=>p[2]),lo=Math.min(...xs),hi=Math.max(...xs),bottom=Math.min(...zs),top=Math.max(...zs);
-let factor=342/Math.max(hi-lo,top-bottom);
+let factor=316/Math.max(hi-lo,top-bottom);
 mapAt=p=>[200+(p[0]-(hi+lo)*.5)*factor,200-(p[2]-(top+bottom)*.5)*factor]
 }
 function point(s){
@@ -53302,6 +53346,71 @@ function resize(){
 window.addEventListener('resize',resize);resize();
 const getVal=k=>{try{return localStorage.getItem('coastRush.'+k)}catch{return null}};
 function save(k,v){try{localStorage.setItem('coastRush.'+k,String(v))}catch{}}
+// Fixed north-up overview of the active route. Only the marker for
+// the car follows its yaw, including during a slide or spin.
+const mapChoice=$('showTrackMap'),mapCanvas=$('trackMap');
+let trackDiagram=null;
+function setTrackMap(value,remember=true){
+ mapChoice.checked=value;
+ mapCanvas.hidden=!value;
+ if(remember)save('trackMap',value?'on':'off')
+}
+setTrackMap(getVal('trackMap')!=='off',false);
+mapChoice.onchange=()=>setTrackMap(mapChoice.checked);
+function circuitInk(){
+ const art=document.createElement('canvas');
+ art.width=art.height=mapCanvas.width;
+ const factor=art.width/400,g=art.getContext('2d');
+ g.scale(factor,factor);g.lineCap='round';g.lineJoin='round';
+ g.beginPath();
+ for(let i=0;i<countT;i+=5)g.lineTo(...mapAt(lut[i]));
+ g.closePath();
+ for(let [width,ink] of [[23,'#05102336'],[15,'#061224ed'],[8,'#eff7ff']]){
+    g.strokeStyle=ink;g.lineWidth=width;g.stroke()
+ }
+ const [x,y]=mapAt(point(line));
+ g.save();g.translate(x,y);g.rotate(road(line).yaw);
+ g.fillStyle='#0a1424';g.fillRect(-17,-10,34,20);
+ g.fillStyle='white';
+ for(let i=0;i<4;i++)g.fillRect(i*7-14,(i%2-1)*7,7,7);
+ g.restore();
+ return {art,projection:mapAt,factor}
+}
+function drawTrackMap(){
+ if(mapCanvas.hidden||player.dragRun||document.body.classList.contains('plainRace'))return;
+ if(trackDiagram?.projection!==mapAt)trackDiagram=circuitInk();
+ const {art,factor}=trackDiagram,g=mapCanvas.getContext('2d');
+ g.setTransform(1,0,0,1,0,0);
+ g.clearRect(0,0,art.width,art.height);g.drawImage(art,0,0);
+ g.scale(factor,factor);
+ const marker=clamp(676/Math.min(W,H),1,1.4);
+ const pos=p=>mapAt(p.body?.c||road(p.s).at(p.x,0));
+ const [x,y]=pos(player);
+ for(const a of rivals){
+    if(a.done||a.retired?.off)continue;
+    const pair=a.tandem,[u,v]=pos(a);
+    // A close partner and the player's car can project onto the
+    // same pixel. Keep the marker concentric with the partner.
+    const ring=pair&&Math.hypot(u-x,v-y)<marker*27;
+    g.beginPath();g.arc(u,v,marker*(ring?23:pair?12:9.2),0,TAU);
+    g.fillStyle=a.retired?'#ff8c4f':pair?'#47f7f4':'#ffffff';
+    g.strokeStyle='#071326';
+    if(ring){
+       g.lineWidth=marker*11;g.stroke();
+       g.lineWidth=marker*5;g.strokeStyle=g.fillStyle;g.stroke()
+    }else{
+       g.lineWidth=marker*5;g.fill();g.stroke()
+    }
+ }
+ g.save();g.translate(x,y);g.scale(marker,marker);
+ g.rotate(player.body?.yaw??road(player.s).yaw+player.angle);
+ g.lineJoin='round';g.strokeStyle='#071321';g.lineWidth=6.3;
+ g.fillStyle='#ffdf17';
+ g.beginPath();g.moveTo(0,-23);g.lineTo(16,16);g.lineTo(0,10);
+ g.lineTo(-16,16);g.closePath();g.fill();g.stroke();g.restore()
+}
+
+
 // The preference lives outside setup so existing setup and score records
 // (including older saves) round-trip without a migration.
 let manualMode=getVal('transmission')==='manual';
@@ -53545,6 +53654,9 @@ function keyboard(e,down){
  }
  if(down&&mode==='race'&&(e.code==='KeyQ'||e.code==='KeyE')){
    e.preventDefault();if(!e.repeat)shiftKey(e.code==='KeyE'?1:-1);return
+ }
+ if(down&&e.code==='KeyI'&&(mode==='race'||mode==='count')&&!player.dragRun){
+   e.preventDefault();if(!e.repeat)setTrackMap(!mapChoice.checked);return
  }
  if(down&&e.code==='KeyH'&&(mode==='race'||mode==='count')){
    e.preventDefault();if(!e.repeat)document.body.classList.toggle('plainRace');return
@@ -54117,7 +54229,7 @@ function hud(){
  const indicated=machinery.reading==null?rpm:clamp(machinery.reading/sound.profiles[player.type][0]);
  rpmBar.style.transform='scaleX('+indicated+')';rpmBar.style.background=indicated>.9?'#ff4b2c':'white';
  boostBar.style.transform='scaleX('+player.fuel+')';
- if(player.dragRun)stripHud();
+ if(player.dragRun)stripHud();else drawTrackMap();
  const el=$('recover'),can=mode==='race'&&!!player.canRight&&!player.retired;
  el.hidden=!can;
  if(can){
