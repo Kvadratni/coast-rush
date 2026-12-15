@@ -1415,10 +1415,15 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 <svg viewBox="0 0 64 96" aria-hidden="true">
  <path d="M12 12C13 4 51 4 52 12l2 17v50c0 7-4 11-9 12H19C14 90 10 86 10 79V29Z" fill="#1a2230" stroke="#dce6f0" stroke-width="1.6"/>
  <g fill="#080e19" stroke="#86919d" stroke-width="1.4" stroke-linejoin="round">
-  <path d="M17 16l3 9h24l3-9M15 74l5-5h24l5 5M11 29l5 1M48 30l5-1"/>
+  <path id="hoodL" d="M17 16h14v10l-11 2Z"/>
+  <path id="hoodR" d="M47 16H33v10l11 2Z"/>
+  <path id="doorL" d="M10 42h4v20l-4 7Z"/>
+  <path id="doorR" d="M54 42h-4v20l4 7Z"/>
+  <path id="deckL" d="M15 73l16 4v4l-17-4Z"/>
+  <path id="deckR" d="M49 73l-16 4v4l17-4Z"/>
   <path id="glassF" d="M14 32q18-8 36 0l-6 11q-12-3-24 0Z"/>
   <path id="glassL" d="M14 36l4 8v16l-4 9Z"/><path id="glassR" d="M50 36l-4 8v16l4 9Z"/>
-  <path id="glassB" d="M20 64h24l5 11q-17 5-34 0Z"/>
+  <path id="glassB" d="M20 63h24l5 9q-17 6-34 0Z"/>
  </g>
  <g fill="#a7b5c6" stroke="#101620" stroke-width=".82" stroke-linejoin="round">
   <path class="part" id="leftLight" d="M13 12q4-5 14-5l-3 7-10 6Z"/>
@@ -8337,7 +8342,14 @@ async function finishPrograms(batch){
 // clean, including resets and garage previews, without extra game state.
 const soilColor=[[.386,.316,.23],[.545,.244,.114],[.315,.302,.264],[.242,.232,.217],[.328,.248,.168],[.352,.314,.248],[.288,.238,.172]];
 const bodyWear=new WeakMap(),maxStrikes=6;
-const intactParts=new Float32Array(4);
+const intactParts=new Float32Array(4),flatPanels=new Float32Array(24);
+// Hood hinge, deck hinge, and the lower limit of their raised crowns.
+const rearMounts=[.42,.549,.45,.69,.259,.313,.816,.42,.813,.549];
+const panelStops=[
+ [1.04,1.57,.669,.846],[1.241,1.476,.609,.824],[1.025,1.706,.816,.871],
+ [1.027,1.978,.803,.959],[1.027,1.636,.814,.873],[1.314,1.31,.526,.787],
+ [1.025,1.593,.834,.889],[1.04,1.57,.669,.846],[1.025,1.831,.824,.926],[1.241,1.476,.609,.824]
+];
 // Y and Z are the centre of the outer lamp face, below the bonnet
 // shut line. The last coordinate is the height of the rear moulding.
 const lampSites=[
@@ -8435,6 +8447,7 @@ function bindWear(program,pose){
 }
 const wearUniforms=`
 uniform highp int strikeCount;
+uniform vec4 buckle[6],hinges;
 uniform vec4 faults;
 uniform vec4 rearLamp;
 float stopFault(vec3 pt){
@@ -8532,6 +8545,96 @@ float damageAt(vec3 p){
 bool straightPanels(){
  return strikeCount==0&&(body<.5||!any(greaterThan(crush,vec4(0.))));
 }
+uniform float plateY;
+// Shape the unsupported sheet between its stronger borders. These
+// functions are shared by the depth, reflection and main colour passes.
+vec3 foldedPanel(vec3 p){
+ vec3 move=vec3(0.);
+ float x=abs(p.x),z=abs(p.z);
+ if(x>.592&&z<1.013&&p.y<1.034){
+    vec4 q=p.x<0.?buckle[0]:buckle[1];
+    if(q.z>.0){
+       float side=sign(p.x);
+       float run=p.z-q.x,h=p.y-q.y;
+       float span=smoothstep(.592,.865,x)*(1.-smoothstep(.721,1.013,z));
+       float frame=smoothstep(.142,.368,p.y)*(1.-smoothstep(.786,1.034,p.y));
+       float width=.471+.284*q.z+.161*abs(q.w);
+       float dish=1.-smoothstep(.161,1.13,length(vec2(run/width,h/(.302+.101*q.z))));
+       float reach=1.-smoothstep(.207,width+.26,abs(run));
+       // The tin folds above the intrusion bar and doubles back where
+       // the lower press line resists it. Sliding pulls the apex aft.
+       float crease=h+.037+run*(.073+.157*q.w)-.177*abs(run+.073*q.w);
+       float rib=1.-smoothstep(.0,.136,abs(crease));
+       float pinch=1.-smoothstep(.0,.113,abs(crease-.119+.08*run));
+       float flank=1.-smoothstep(.0,.143,abs(h+.169-.091*run));
+       float pleat=1.-smoothstep(.0,.162,abs(run+.44*h+.254));
+       float dent=.126*dish+reach*(.058*rib-.026*pinch-.028*flank+.031*pleat*dish);
+       float strain=span*q.z*frame;
+       // The door card stops the skin. Leave a small outward bow near
+       // the trailing edge where the sheet has more length than room.
+       float distortion=clamp(dent,-.039,mix(.038,.192,smoothstep(.662,.938,x)));
+       move.x-=side*strain*distortion;
+       move.y+=strain*(.024*flank-.021*pinch-.018*dish)*reach;
+       move.z-=strain*(.046*q.w*dish+.014*pleat);
+    }
+ }
+ if(z>.984&&p.y>.164){
+    bool front=p.z>0.;
+    vec4 a=front?buckle[2]:buckle[4],b=front?buckle[3]:buckle[5];
+    if(a.z+b.z>.0){
+       float hinge=front?hinges.x:hinges.y;
+       // The fold crosses the centre seam. Keep its strike point and
+       // direction continuous as the load transfers to the far wing.
+       float weight=b.z*b.z/(a.z*a.z+b.z*b.z);
+       vec4 hit=mix(a,b,weight);
+       float mass=mix(a.z,b.z,smoothstep(-.436,.436,p.x));
+       float offset=p.x-hit.x;
+       float spread=abs(offset),slope=clamp(hit.w*.74+hit.x*.384,-1.,1.);
+       float local=1.-smoothstep(.114,.771+.168*mass,spread);
+       float broad=1.-smoothstep(.34,1.14,spread);
+       float load=mix(mass,max(a.z,b.z)*broad,.315)*(.183+.817*local);
+       float top=smoothstep((front?hinges.z:hinges.w)-.221,(front?hinges.z:hinges.w)+.021,p.y);
+       float outline=1.-smoothstep(.746,1.046,x);
+       float support=outline*top*(1.-smoothstep(.966,1.109,p.y));
+       float room=mix(1.,smoothstep(1.791,2.161,z),smoothstep(.552,.946,x));
+       if(front||hinge<1.82){
+          // A flattened crest runs obliquely from the corner into the
+          // centre panel. Its return lip dips below the old surface.
+          float width=2.297-hinge;
+          float along=clamp((z-hinge)/width,0.,1.);
+          float ridgeZ=hinge+width*(.592-.116*hit.z)+.249*slope*offset+.058*spread;
+          float t=z-ridgeZ;
+          float rib=max(0.,1.-abs(t)*4.18);
+          float bent=1.-smoothstep(.012,.121,abs(t+.038-.351*abs(offset+.153*slope)));
+          float returnLip=1.-smoothstep(.014,.161,abs(t-.206-.129*offset));
+          float tension=1.-smoothstep(.004,.118,abs(t+.125+.28*offset));
+          float seam=smoothstep(.0,.23,along)*(1.-smoothstep(.727,.986,along));
+          float rise=(.112*rib+.049*bent-.043*returnLip-.029*tension)*seam;
+          float edge=smoothstep(.66,.997,along);
+          move.y+=load*(support*((front?1.:.721)*rise-.035*edge)+.019*edge*(1.-top));
+          // Distribute longitudinal shortening between the leading edge
+          // and the hinges. Never collapse an entire strip into one row.
+          float crush=smoothstep(.98,2.313,z)*smoothstep(.146,.304,p.y);
+          move.z-=sign(p.z)*load*(.119*crush+.021*seam*rib*support)*room;
+          move.x+=load*crush*(hit.w*.034+sign(p.x)*(.028-.047*top))
+                     *smoothstep(.01,.41,along);
+       }else{
+          // The upright tailgate has practically no horizontal deck.
+          // Drive it into the car below the glass, with the load taken
+          // by the latch panel and the crossmember under the sill.
+          float seal=smoothstep(1.428,2.196,z)*(1.-smoothstep(.905,1.098,p.y));
+          float h=p.y-hit.y;
+          float valley=1.-smoothstep(.032,.241,abs(h-.04+offset*.125));
+          float line=1.-smoothstep(.011,.117,abs(h-.231-.159*offset));
+          float force=seal*load*smoothstep(.16,.397,p.y);
+          move.z+=force*(.084+.062*valley-.028*line)*mix(room,1.,.58);
+          move.y+=force*(.026*valley-.012*line);
+          move.x+=force*hit.w*.028;
+       }
+    }
+ }
+ return move;
+}
 vec3 deform(vec3 p){
  if(straightPanels()||abs(mat.y)==9.||mat.x==13.)return p;
  // Give way at the top of the pivot. The hood and outer broken
@@ -8601,7 +8704,36 @@ vec3 deform(vec3 p){
  float room=mix(1.,smoothstep(.45,.917,arch),smoothstep(.348,.762,abs(p.x)));
  float frame=smoothstep(.085,.254,p.y)*(1.-smoothstep(.862,1.12,p.y));
  float bend=mix(room,smoothstep(.426,.672,arch),.56);
- return p+dent*vec3(bend,room,room)*(frame/(1.+total-peak));
+ vec3 base=dent*vec3(bend,room,room)*(frame/(1.+total-peak));
+ vec3 shape=foldedPanel(p);
+ vec3 move=base+shape;
+ if(p.z< -1.84&&abs(p.x)<.498&&buckle[4].z+buckle[5].z>0.){
+    // The plate, its bracket, bolts and backing deform as one stamping.
+    // A coarser supporting mesh must not push through the numbers.
+    float y=p.y-plateY;
+    float mount=(1.-smoothstep(.257,.488,abs(p.x)))*(1.-smoothstep(.116,.267,abs(y)));
+    // The roadster and the GT carry a separate raised nameplate.
+    if(abs(plateY-.42)<.003){
+       float centre=1.-smoothstep(.222,.386,abs(p.x));
+       mount=max(mount,centre*(1.-smoothstep(.074,.182,abs(p.y-.63))));
+    }
+    mount*=smoothstep(1.84,2.076,-p.z);
+    float l=buckle[4].z,r=buckle[5].z;
+    float hit=.5*(l+r),skew=r-l;
+    float depth=.118*hit+.173*p.x*skew-.106*y*hit;
+    vec3 bracket=vec3(.016*skew,.017*hit+.029*p.x*skew,depth);
+    move=mix(move,bracket,mount);
+ }
+ if(abs(p.z)<1.038&&p.x*move.x<0.){
+    // A progressively stiffer resistance protects the trim. Keep the
+    // different layers in order even when the door takes multiple hits.
+    float inner=(hinges.z<.563?.545:.768)+.031*smoothstep(.616,.748,p.y);
+    float depth=max(.001,abs(p.x)-inner);
+    float push=abs(move.x);
+    float s=max(0.,push-.525*depth);
+    move.x=sign(move.x)*(push-s+s/(1.+s/(.428*depth)));
+ }
+ return p+move;
 }
 // Keep tires on the road while the chassis rolls on the suspension.
 mat3 partBasis(){
@@ -10467,6 +10599,61 @@ vec3 dirtyRim(vec3 clean,vec3 p,vec2 radial,vec3 lighting,float rain){
 
 // Select a contact before sampling paint grain. The mark is evaluated in
 // the original sheet, so the scratches fold into the dent with the paint.
+// Clear coat stretches across the outside of a yielded crease. The
+// tension line breaks up into flakes and hairline crazing. Position it
+// in the original sheet so that every view sees the same torn edge.
+vec3 stressedPaint(vec3 finish,vec3 p,vec3 shift,vec3 n,vec3 ray,vec3 light){
+ float severity=0.;
+ vec2 mark=vec2(0.);
+ float z=abs(p.z);
+ if(z<1.016&&abs(p.x)>.683){
+    vec4 q=p.x<0.?buckle[0]:buckle[1];
+    if(q.z<.489)return finish;
+    float u=p.z-q.x,h=p.y-q.y;
+    float line=h+.037+u*(.073+.157*q.w)-.177*abs(u+.073*q.w);
+    float nick=line-.119+.08*u;
+    mark=vec2(u,abs(line)<abs(nick)?line:nick);
+    severity=q.z*smoothstep(.046,.133,abs(shift.x))*(1.-smoothstep(.23,.612,abs(u)));
+ }else if(z>1.098&&p.y>.43){
+    bool front=p.z>0.;
+    vec4 a=front?buckle[2]:buckle[4],b=front?buckle[3]:buckle[5];
+    if(max(a.z,b.z)<.491)return finish;
+    float hinge=front?hinges.x:hinges.y;
+    float w=b.z*b.z/(a.z*a.z+b.z*b.z);
+    vec4 hit=mix(a,b,w);
+    float u=p.x-hit.x;
+    float slope=clamp(hit.w*.74+hit.x*.384,-1.,1.);
+    float ridgeZ=hinge+(2.297-hinge)*(.592-.116*hit.z)+.249*slope*u+.058*abs(u);
+    float t=z-ridgeZ;
+    float kink=t+.038-.351*abs(u+.153*slope);
+    mark=vec2(u,abs(t)<abs(kink)?t:kink);
+    severity=smoothstep(.034,.106,length(shift.yz))*max(a.z,b.z);
+    if(!front&&hinge>1.82)mark.y=p.y-hit.y-.231-.159*u;
+ }else return finish;
+ float force=smoothstep(.19,.891,severity);
+ if(force<.01||abs(mark.y)>.053)return finish;
+ float aa=clamp(fwidth(mark.y),.0004,.011);
+ vec2 base=vec2(51.,171.)+.07*sign(p.xz);
+ vec2 wavy=texture(noiseTex,(base+mark*vec2(23.,32.))/256.).rg-.5;
+ vec2 fault=texture(noiseTex,(base+mark*vec2(97.,238.))/256.).rg-.5;
+ vec2 chip=texture(noiseTex,(base+mark*vec2(268.,415.))/256.).rg-.5;
+ float depth=mark.y+.011*wavy.x+.0032*fault.y;
+ float path=smoothstep(-.336,.168,wavy.y+.627*fault.x+.357*chip.x);
+ float line=1.-smoothstep(.0005,.0016+aa,abs(depth));
+ float tear=abs(depth-.003-.0012*fault.x)+.0041*chip.y+.004*fault.y;
+ float edge=1.-smoothstep(.00033,.0022+aa,abs(tear));
+ float fracture=1.-smoothstep(-.003,.0026+aa,tear);
+ float visibility=min(1.,.0021/aa)*path*force;
+ float size=clamp(.42+.63*chip.r+.49*fault.x+.76*wavy.x,0.,1.);
+ float thread=(.72*line+.53*edge+fracture*size)*visibility;
+ float glint=1.-abs(dot(n,ray));
+ vec3 under=vec3(.37,.387,.402)*(light+.083+.18*glint);
+ float metal=smoothstep(.48,.83,size);
+ vec3 fleck=under*(.453+metal+.32*fault.y);
+ vec3 crack=finish*(.22+.116*glint);
+ vec3 exposed=mix(crack,fleck,smoothstep(-.001,.0017,depth));
+ return mix(finish,exposed,clamp(thread,0.,.94))+edge*visibility*vec3(.13,.145,.166);
+}
 vec3 scuffedFinish(vec3 base,vec3 p,vec3 n,vec3 ray,vec3 lighting,float sunlit){
    float pressure=0.;
    vec2 track=vec2(0.);
@@ -12783,6 +12970,8 @@ void main(){
     vec3 sheet=here-panelShift;
     if(sheet.y<.962&&(abs(sheet.x)>.721||abs(sheet.z)>1.692))
        c=scuffedFinish(c,sheet,n*model,ray,lighting,shadowing);
+    if(code==4&&passID==0&&dot(panelShift,panelShift)>.00114)
+       c=stressedPaint(c,sheet,panelShift,n,ray,lighting);
  }
  // Broken guides and tungsten filaments reflect their surroundings
  // but no longer emit. Include the cheaper light cards on distant cars.
@@ -13722,6 +13911,11 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  // it after a damaged car has been drawn with this same program.
  if(bits||p.hasFaults){
     gl.uniform4fv(p.faults,bits?.state||intactParts);
+    gl.uniform4fv(p['buckle[0]'],bits?.folds||flatPanels);
+    if(bits?.folds){
+       gl.uniform4fv(p.hinges,panelStops[pose.type]);
+       gl.uniform1f(p.plateY,rearMounts[pose.type]);
+    }
     const pair=bits?.rear,site=pair?stopSites[pose.type]:null;
     if(pair)gl.uniform4f(p.rearLamp,pair[0],pair[1],site[0],-site[2]);
     else gl.uniform4fv(p.rearLamp,intactParts);
@@ -39226,26 +39420,37 @@ function progressEvent(dt){
 // orbit is facing back at the driver. Only update the DOM on changes.
 let lastFailures=-1;
 function updateFailures(p){
- const f=p.parts?.state,t=p.parts?.rear;
+ const f=p.parts?.state,t=p.parts?.rear,panels=p.parts?.folds;
  const side=j=>{
+    if(j>=6){
+       const depth=panels?.[(j-6)*4+2]||0;
+       return depth>.586?2:depth>.1?1:0
+    }
     const value=j<4?f?.[j]:t?.[j-4];
     if(!value)return 0;
     if((j<2?p.parts.lights?.[j]:j<4?p.parts.caps?.[j-2]:p.parts.lights?.[j-2])?.link)return 3;
     return value>=1?2:1
  };
- const code=side(0)+4*side(1)+16*side(2)+64*side(3)+256*side(4)+1024*side(5);
+ let code=0;
+ if(f)for(let j=11;j>=0;j--)code=code*4+side(j);
  if(code===lastFailures)return;
  lastFailures=code;
  const row=$('failures');
  row.hidden=!code;
  if(!code)return;
  const labels=[];
- ['leftLight','rightLight','leftGlass','rightGlass','leftTail','rightTail'].forEach((id,j)=>{
+ ['leftLight','rightLight','leftGlass','rightGlass','leftTail','rightTail',
+  'doorL','doorR','hoodL','hoodR','deckL','deckR'].forEach((id,j)=>{
     const el=$(id),status=side(j);el.classList.toggle('fault',status>0);
     el.classList.toggle('cracked',status===1);
     el.classList.toggle('hanging',status===3);
     if(status){
-       const what=(j%2?'Right ':'Left ')+(status===3?(j<2?'headlight':j<4?'mirror':'taillight')+' hanging by wires':j>3?'taillight '+(status===1?'cracked':'out'):j>1?'mirror lost':status===1?'headlight cracked':'headlight out');
+       const half=j%2?'Right ':'Left ';
+       if(j>5){
+          labels.push(half+['door','hood','rear panel'][(j-6)>>1]+(status===1?' dented':' buckled'));
+          return
+       }
+       const what=half+(status===3?(j<2?'headlight':j<4?'mirror':'taillight')+' hanging by wires':j>3?'taillight '+(status===1?'cracked':'out'):j>1?'mirror lost':status===1?'headlight cracked':'headlight out');
        labels.push(what)
     }
  });
@@ -40999,6 +41204,58 @@ function bodyCollision(a,b,d,x,end){
 }
 // Damage is accumulated by corner in the car's own coordinate system.
 // A scrape scuffs paint, while hard contact crushes the corner and costs power.
+// Permanent crush belongs to the physical car, independently of the
+// six most recent paint transfers. Axes are measured in metres in the
+// car's local frame, so a spin can load the opposite quarter.
+function foldImpact(p,side,front,force,slide,other,offset,direct){
+ if(force<5.32)return;
+ const wall=!other,angle=p.angle||0,spin=wall&&p.rotation;
+ const v=slide||0,fraction=force/Math.max(1,Math.hypot(force,v));
+ let sign=side>0?1:-1,nose=front?1:-1;
+ const hitZ=direct?nose:!wall?0:spin?sign*sin(angle):clamp(.48*fraction+.52*sign*sin(angle),.021,.96);
+ if(spin){if(cos(angle)<0)sign=-sign;nose=hitZ<0?-1:1}
+ const axial=abs(hitZ),s=sign>0?1:0,z=Number.isFinite(offset)?offset:0;
+ const set=(index,x,y,load,shear)=>{
+    const crush=clamp((load-5.32)/18.8)**.794;
+    if(crush<.102)return;
+    const sheets=brokenParts(p).folds??=new Float32Array(24);
+    const i=index*4,prior=sheets[i+2];
+    // Keep the deepest fold when contact continues for several physics
+    // steps. A fresh strike can tighten an existing crease in the sheet.
+    if(crush<=prior+.015){
+       if(crush>prior*.72&&abs(sheets[i]-x)>.19)
+          sheets[i+2]=Math.min(1,prior+.091*crush*(1-prior));
+       return
+    }
+    sheets[i]=x;sheets[i+1]=y;
+    sheets[i+2]=Math.min(1,crush+prior*.21*(1-crush));
+    sheets[i+3]=shear
+ };
+ const h=clamp(.551-sign*(p.ride?.roll||0)-(p.ride?.heave||0),.407,.704);
+ if(!direct){
+    const at=wall?clamp((spin?hitZ*1.17:axial*.95)*(spin?1:nose)+.113*sin(.177*(p.s||0)),-.529,.514):z*.548;
+    const broad=wall?clamp(1.047-(axial-.201)*2.325):clamp((1.504-abs(at))*1.73);
+    const pull=clamp(v/29,-1,1)*(spin?cos(angle):1);
+    set(s,clamp(at,-.481,.501),h+.041*sin(3.9*at+sign),force*broad,pull);
+    if(wall&&axial>.122){
+       const toward=sign*(.918-.371*axial);
+       set((nose>0?2:4)+s,toward,h,force*clamp(.29+1.31*axial),sign*(.24+.69*axial))
+    }else if(!wall&&abs(z)>1.41){
+       set((z>0?2:4)+s,sign*.844,h,force*clamp((abs(z)-1.41)*.603)+Math.min(6,abs(v)*.201),sign*.76)
+    }
+    return
+ }
+ const hub=clamp(z*.54,-.815,.815);
+ const across=clamp(v/17+hub*.425,-1,1);
+ const f=nose>0?2:4;
+ // A centred bumper overlap folds the full width. An offset contact
+ // loads the struck side and leaves most of the far edge untouched.
+ for(let j=0;j<2;j++){
+    const dir=j?1:-1;
+    const cover=clamp(1+Math.min(0,dir*hub)*1.43);
+    set(f+j,dir*Math.max(.123,dir*hub),h,force*cover,across)
+ }
+}
 function addDamage(p,side,front,amount,force,slide,other,offset,direct){
  if(amount<=0)return;
  const end=front?0:2,sideIdx=side>0?1:0,zone=sideIdx+end;
@@ -41009,6 +41266,7 @@ function addDamage(p,side,front,amount,force,slide,other,offset,direct){
  hurt(2-end+sideIdx,amount*.29);
  p.damage=clamp(corners.reduce((a,b)=>a+b,0)*.25);
  breakAt(p,side,front,force,slide,other,offset,direct);
+ if(force>=5.32)foldImpact(p,side,front,force,slide,other,offset,direct);
  if(typeof recordWear==='function')recordWear(p,side,front,force,slide,other,offset,direct);
 }
 function startSpin(p,dir,energy){
@@ -42205,7 +42463,8 @@ const still={
  field:null,which:0,side:1,preset:0,angle:0,tilt:0,zoom:1,x:0,y:0,roll:0,focus:1,shutter:1,
  frames:[['Front',2.51,.094,1],['Rear',.71,.136,1],['Profile',1.54,.038,.96],
          ['Wheel',2.03,-.012,1.84],['Overhead',-.52,1.16,.925],
-         ['Lamp',2.643,.179,5.4],['Mirror',1.05,.126,6.62],['Tail',.518,.146,5.15]]
+         ['Lamp',2.643,.179,5.4],['Mirror',1.05,.126,6.62],['Tail',.518,.146,5.15],
+         ['Door',1.29,.126,2.012],['Hood',2.593,.458,1.932],['Rear panel',.487,.392,1.86]]
 };
 function photoSubject(){
  return still.field?.[still.which]||player
@@ -42213,8 +42472,8 @@ function photoSubject(){
 function subjectFaults(){
  const q=photoSubject().parts;
  if(!q)return [];
- const live=i=>i<2?q.lights?.[i]?.link:i<4?q.caps?.[i-2]?.link:q.lights?.[i-2]?.link;
- return [0,1,2,3,4,5].filter(i=>i<4?q.state[i]>0:q.rear?.[i-4]>0)
+ const live=i=>i>5?null:i<2?q.lights?.[i]?.link:i<4?q.caps?.[i-2]?.link:q.lights?.[i-2]?.link;
+ return [0,1,2,3,4,5,6,7,8,9,10,11].filter(i=>i<4?q.state[i]>0:i<6?q.rear?.[i-4]>0:q.folds?.[4*(i-6)+2]>.1)
    .sort((i,j)=>Number(!!live(j))-Number(!!live(i)))
 }
 function heldPart(p){
@@ -42226,7 +42485,11 @@ function setFrame(k,side){
  const p=photoSubject(),f=still.frames[still.preset=mod(k,still.frames.length)];
  const faults=still.preset===7?p.parts?.rear:p.parts?.state;
  const pair=still.preset===6?2:0;
- if(!side&&still.preset>=5&&faults&&(faults[pair]||faults[pair+1]))
+ if(!side&&still.preset>=8&&p.parts?.folds){
+    const i=(still.preset-8)*8+2;
+    if(p.parts.folds[i]||p.parts.folds[i+4])side=p.parts.folds[i+4]>p.parts.folds[i]?1:-1
+ }
+ if(!side&&still.preset>=5&&still.preset<8&&faults&&(faults[pair]||faults[pair+1]))
     side=faults[pair+1]>faults[pair]?1:-1;
  still.findAngle=true;
  still.side=side||(p.x>0?-1:1);
@@ -42295,7 +42558,11 @@ function photoCamera(){
  const local=(x,y,z)=>mad(mad(mad(car.p,car.r,x),car.u,y),car.f,z);
  // Keep a chosen socket in frame through body roll, steering and jumps.
  let focus;
- if(detail){
+ if(still.preset>=8){
+    const door=still.preset===8,hood=still.preset===9;
+    const z=p.parts?.folds?.[(still.preset-8)*8+(side>0?4:0)]||0;
+    focus=door?local(.915*side,.642,z*.54):local(.364*side,hood?.683:.746,hood?1.76:-1.854)
+ }else if(detail){
     const [x,y,z]=lamp?beamProfiles[p.type]:tail?stopSites[p.type]:wingMount(p,side>0?1:0);
     focus=local(side*abs(x)*(lamp||tail?1:.941),y-(lamp||tail?0:.014),z);
     const hanging=heldPart(p);
@@ -42310,7 +42577,7 @@ function photoCamera(){
     o[1]+=ai.flight?.height||0;
     return {o,r:mad(mul(q.r,c),q.f,-s),f:mad(mul(q.f,c),q.r,s),u:q.u}
  });
- const offset=detail?2.24:wheel?4.65:6.82;
+ const offset=still.preset>=8?3.51:detail?2.24:wheel?4.65:6.82;
  const reach=offset*cos(still.tilt),lift=offset*sin(still.tilt);
  function vantage(angle){
     const azimuth=angle-p.angle;
@@ -42337,9 +42604,9 @@ function photoCamera(){
  let view=vantage(still.angle);
  // At the instant a close-up is chosen, try positions across the front
  // if the lead car obscures the lamp. Hand orbit stays under user control.
- if(still.findAngle&&(lamp||tail)&&view.score>.293&&boxes.length){
+ if(still.findAngle&&(lamp||tail||still.preset>=8)&&view.score>.293&&boxes.length){
     for(const delta of [.324,.58,.84,1.096,1.28,-.274,-.507]){
-       const option=vantage(still.angle+(tail?-side:side)*delta);
+       const option=vantage(still.angle+(tail||still.preset===10?-side:side)*delta);
        if(option.score<view.score)view=option
     }
     still.angle=view.angle
