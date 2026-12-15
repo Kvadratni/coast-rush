@@ -13514,6 +13514,28 @@ in vec2 tc;
 uniform vec2 center;
 uniform highp sampler2D scene,lightFilm,airFilm,meterTex;
 uniform bool airOn;
+// Compensate for the display's bilinear enlargement of a smaller film.
+// Work on luminance before the shutter taps, gate isolated bright sources
+// and keep the small correction neutral around saturated paint and neon.
+uniform float detailGain;
+vec3 recoverLines(vec2 p,vec3 c){
+ vec2 pixel=1./vec2(textureSize(scene,0));
+ const vec3 weights=vec3(.2126,.7152,.0722);
+ float y=dot(c,weights);
+ vec4 a=vec4(
+    dot(textureLod(scene,p+vec2(pixel.x,0.),0.).rgb,weights),
+    dot(textureLod(scene,p-vec2(pixel.x,0.),0.).rgb,weights),
+    dot(textureLod(scene,p+vec2(0.,pixel.y),0.).rgb,weights),
+    dot(textureLod(scene,p-vec2(0.,pixel.y),0.).rgb,weights));
+ vec2 low=min(a.xz,a.yw),high=max(a.xz,a.yw);
+ float lo=min(y,min(low.x,low.y)),hi=max(y,max(high.x,high.y));
+ float span=hi-lo;
+ float signal=smoothstep(.008,.032,span)*(1.-smoothstep(.24,.79,span));
+ float delta=clamp(y-dot(a,vec4(.25)),-.074,.074);
+ float gain=detailGain*signal*smoothstep(.012,.12,y)*(1.-smoothstep(.78,1.,y));
+ float change=clamp(delta*gain,-.18*span,.18*span);
+ return max(vec3(.0),c+mix(vec3(1.),c/max(.056,y),.61)*change);
+}
 vec3 hazeAt(vec2 uv,float a){
    // Depth-weighted upsampling keeps beams behind vehicles and guard rails.
    ivec2 sz=textureSize(airFilm,0);
@@ -13662,6 +13684,7 @@ void main(){
     uv+=w.xy;drop=w.z;
  }
  vec4 base=textureLod(scene,uv,0.);
+ if(detailGain>.0)base.rgb=recoverLines(uv,base.rgb);
  if(hotCount>0&&all(greaterThan(uv,hotExtent.xy))&&all(lessThan(uv,hotExtent.zw))){
     vec2 delta=convection(uv,abs(base.a));
     if(dot(delta,delta)>1.e-12)base.rgb=textureLod(scene,uv+delta,0.).rgb;
@@ -15112,6 +15135,7 @@ function render(cam,cars,chunks,distant,models){
  const haze=airPass(cam,fixtures,center,w,h);
  gl.viewport(0,0,w,h);
  gl.useProgram(post.id);gl.bindVertexArray(null);gl.uniform1i(post.scene,6);gl.uniform1i(post.lightFilm,4);
+ gl.uniform1f(post.detailGain,mode==='photo'?0:Math.min(.792,(1-scale)*2.65));
  gl.uniform1i(post.insideCab,+!!cam.inside);
  gl.uniform1i(post.airFilm,3);gl.uniform1i(post.airOn,+haze);gl.uniform1i(post.meterTex,5);
  heatHaze(cam,car);
@@ -43747,12 +43771,61 @@ let mode='menu',prior,player,rivals,elapsed,lap,rank,times,lapStart,lights,gear,
 let afterfire=-5;
 let notice='',subtext='',noticeTime=0,dirty=true,W,H,ratio,effects=[],camTurn=0,camMove=0;
 let scale=1,frameDebt=0,cockpitTest=false;
+// Change the 3D buffer in small steps. Keep the HUD at display resolution.
+// The ends of the range match the previous 100%, 85%, 72% and 61% levels.
+// The short average includes missed refreshes. A single slow frame cannot
+// move the scale, and a failed increase delays the next attempt.
+const detailSteps=[1,.921954,.85,.783661,.7225,.666112,.614125];
+const detailBudget={mean:.021,clear:0,wait:0,probe:0,retry:0,block:1};
+function resetDetail(){
+ frameDebt=0;
+ const q=detailBudget;
+ q.mean=.021;q.clear=q.wait=q.probe=q.retry=0;q.block=1
+}
+function balanceDetail(dt){
+ if(!(dt>0))return;
+ const q=detailBudget,span=Math.min(dt,.055);
+ q.mean+=(span-q.mean)*.074;
+ q.wait=Math.max(0,q.wait-span);
+ q.probe=Math.max(0,q.probe-span);
+ const down=q.mean>.0268;
+ frameDebt=clamp(frameDebt+(down?span:-span*1.58),0,1.01);
+ if(q.mean<.0208&&frameDebt===0&&scale<1&&(!q.wait||scale<q.block))q.clear+=span;
+ else q.clear=Math.max(0,q.clear-span*2.74);
+ if(frameDebt<1&&q.clear<2.1||down&&scale===detailSteps[detailSteps.length-1])return;
+ const at=detailSteps.indexOf(scale);
+ if(at<0)return;
+ if(frameDebt>=1){
+    if(at+1===detailSteps.length)return;
+    if(q.probe>0){
+       q.retry=Math.min(24,4+q.retry*2);
+       q.wait=q.retry;q.block=detailSteps[at+1]
+    }
+    q.probe=0;
+    scale=detailSteps[at+1]
+ }else{
+    if(at===0)return;
+    scale=detailSteps[at-1];
+    q.probe=4
+ }
+ frameDebt=q.clear=0;
+ q.mean=.0228;
+ sizeScene()
+}
+function sizeScene(){
+ const px=ratio*(mode==='photo'?1:scale);
+ const w=Math.max(1,Math.round(W*px)),h=Math.max(1,Math.round(H*px));
+ if(canvas.width!==w)canvas.width=w;
+ if(canvas.height!==h)canvas.height=h;
+ dirty=true
+}
+
 // Spend spare pixels on the stationary car on standard-density displays.
-const displayRatio=()=>mode==='photo'?Math.min(3,Math.sqrt(4096000/(W*H)))/scale:Math.min(Math.max(devicePixelRatio||1,!cockpitTest&&(mode==='menu'||mode==='setup'&&!setupFromPause)?1.6:1),2,Math.sqrt(4050000/(W*H)));
+const displayRatio=()=>mode==='photo'?Math.min(3,Math.sqrt(4096000/(W*H))):Math.min(Math.max(devicePixelRatio||1,!cockpitTest&&(mode==='menu'||mode==='setup'&&!setupFromPause)?1.6:1),2,Math.sqrt(4050000/(W*H)));
 function resize(){
- W=innerWidth;H=innerHeight;
+ W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);
  ratio=displayRatio();
- canvas.width=Math.round(W*ratio*scale);canvas.height=Math.round(H*ratio*scale);
+ sizeScene();
  fx.canvas.width=Math.round(W*ratio);fx.canvas.height=Math.round(H*ratio);fx.setTransform(ratio,0,0,ratio,0,0);
  dirty=true;
 }
@@ -43789,7 +43862,8 @@ const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0')+'.'+S
 function show(next){
  if(mode==='setup'){cancelRev();setInspect(false)}
  if(next==='menu'||next==='results')document.body.classList.remove('plainRace');
- mode=next;if(ratio!==displayRatio())resize();lensLabel();document.body.dataset.mode=mode;dirty=true;radio.modeChanged(mode==='photo'?'pause':mode);
+ const refresh=scale!==1&&(mode==='photo'||next==='photo');
+ mode=next;if(ratio!==displayRatio()||refresh)resize();lensLabel();document.body.dataset.mode=mode;dirty=true;radio.modeChanged(mode==='photo'?'pause':mode);
  if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();
 }
 // Throttle angle, shaft angle and engine movement are visual. Sample
@@ -43889,7 +43963,7 @@ function reset(){
 function start(){
  sound.start();radio.start();setupFromPause=false;gridSeed=crypto.getRandomValues(new Uint32Array(1))[0];reset();autoDrive=touchUI.matches&&!controls.ready;show('count');sound.ignite(settings.car);setMessage('3',autoDrive?'AUTO ACCELERATION':controls.ready?'PRESS THE THROTTLE':'HOLD ↑ TO ACCELERATE');sound.cue('count')
 }
-function menu(){paddock.restore();reset();show('menu');if(scale!==1){scale=1;frameDebt=0;resize()}}
+function menu(){paddock.restore();reset();resetDetail();show('menu');if(scale!==1){scale=1;sizeScene()}}
 function clearInput(){
  if(typeof controls!=='undefined')controls.clear();
  previewStop(false);
@@ -44317,8 +44391,7 @@ function frame(now){
  controls.poll(now,dt);
  let active=mode==='race'||mode==='count';
  if(active){
-   frameDebt=clamp(frameDebt+(dt>.026?1:-.61),0,50);
-   if(frameDebt>=48&&scale>.69){scale*=.85;resize();frameDebt=0}
+   balanceDetail(dt);
    sceneClock+=dt;
    for(let time=dt;time>1e-6;time-=1/120)simulate(Math.min(1/120,time))
  }else if(mode==='menu'||mode==='setup')sceneClock+=dt;
