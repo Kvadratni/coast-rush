@@ -196,6 +196,11 @@ h2{font:1000 min(10.8vh,11vw)/.95 "Arial Black",Arial,sans-serif;letter-spacing:
 #failures svg{display:block;width:100%}
 #failures .fault{fill:#ff533b;stroke:#ff8971;stroke-width:1.54}
 #failures .cracked{fill:#ffcd41;stroke:#ffe090}
+#failures .hanging{fill:#ff773d;stroke:#fff4d5;stroke-width:2.1}
+@media(prefers-reduced-motion:no-preference){
+ #failures .hanging{animation:wirePull 1.24s ease-in-out infinite alternate}
+ @keyframes wirePull{to{fill:#ffe6b9;stroke:#ff552d}}
+}
 @media(min-aspect-ratio:6/5) and (min-width:721px) and (pointer:fine){
  body.seated #failures{right:auto;left:calc(100% + 1.15vmin);width:clamp(39px,6.9vmin,108px)}
 }
@@ -2372,13 +2377,13 @@ class Batch {
       // Keep the convex optics before the outer enclosure. Sort once so
       // that the second clear layer can see a resolved image of the first.
       const inside=i=>d[i+2]>1.7&&d[i+10]>7.5&&d[i+10]<9.;
-      for(let i=0;i<this.n;i+=36)if(d[i+9]===45){
+      for(let i=0;i<this.n;i+=36)if(d[i+9]===45||d[i+9]===45.375){
          panes+=3;if(inside(i))projectors+=3
       }
       if(panes){
         const windows=new Float32Array(panes*12);let inner=0,outer=projectors*12;
         for(let i=0;i<this.n;i+=36){
-          if(d[i+9]===45){
+          if(d[i+9]===45||d[i+9]===45.375){
              const dome=inside(i);
              windows.set(d.subarray(i,i+36),dome?inner:outer);
              if(dome)inner+=36;else outer+=36
@@ -2560,6 +2565,7 @@ const identity={p:zero,m:I};
 function bodyField(d,end){
  const w=128,h=96,l=256,grid=new Uint8Array(w*h*l),pitch=43;
  for(let i=0;i<end;i+=36){
+   if(d[i+9]===6.0625||d[i+9]===6.1875||d[i+9]===6.4375)continue;
    const x=d[i]*pitch+64,y=d[i+1]*pitch+9,z=d[i+2]*pitch+128;
    let ax=d[i+12]*pitch+64-x,ay=d[i+13]*pitch+9-y,az=d[i+14]*pitch+128-z;
    let bx=d[i+24]*pitch+64-x,by=d[i+25]*pitch+9-y,bz=d[i+26]*pitch+128-z;
@@ -5319,7 +5325,7 @@ class RaceAudio {
     this.last[name]=t;
     if(name==='hit')return this.strike(strength,contact);
     if(name==='scrape')return this.scrape();
-    const physical=['shift','blip','boost','vent','overrun','land','snap','shatter','clack'].includes(name);
+    const physical=['shift','blip','boost','vent','overrun','land','snap','shatter','clack','rip','tap'].includes(name);
     const dest=physical?this.exterior:name==='thunder'?this.car:this.mix;
     const sound=(type,from,to,level,length,delay=0,pan=0)=>{
       if(silent)return;
@@ -5362,6 +5368,26 @@ class RaceAudio {
           sound('sine',hz,hz*.96,strength*.0164/(1+.12*i),.102,delay,side);
           sound('noise',hz,1369,strength*.081/(1+.16*i),.061,delay,side)
         }
+        break
+      }
+      case 'rip':{
+        const pan=contact?.pan||0;
+        // Insulation stretches before the strands part in quick succession.
+        sound('noise',1024,2871,.172*strength,.079,0,pan);
+        sound('triangle',618,1272,.018*strength,.051,.013,pan);
+        for(const [i,hz] of [2351,1888,3420].entries()){
+           const delay=[.041,.057,.092][i];
+           sound('noise',hz*1.4,hz*.38,strength*.21,.036,delay,pan);
+           sound('sine',hz,hz*.48,strength*.023,.051,delay,pan)
+        }
+        sound('noise',874,211,strength*.245,.107,.089,pan);
+        break
+      }
+      case 'tap':{
+        const pan=contact?.pan||0;
+        sound('noise',1112,323,strength*.18,.065,0,pan);
+        sound('sine',401,227,strength*.046,.063,.003,pan);
+        sound('noise',2348,1336,strength*.061,.052,.007,pan);
         break
       }
       case 'clack':{
@@ -8399,17 +8425,62 @@ uniform vec4 crush;
 ${wearUniforms}
 uniform float body;
 uniform mat4 wingLeft,wingRight;
-// Housing vertices carry a quarter-unit material tag. The rigid body
-// follows its own path in world space in every colour and depth pass.
+uniform mat4 podLeft,podRight;
+uniform vec4 wires,unwind;
+uniform vec2 unitState;
+float wireTime(){
+ return mat.z>3.5?(pos.x>0.?wires.w:wires.z):(pos.x>0.?wires.y:wires.x);
+}
+// Fractional material tags keep the same shape and finish at rest.
+// The hinge, exposed socket and cast reverse face have their own spans.
 float mirrorFault(){
  float tag=fract(mat.x);
  if(tag==0.)return 0.;
+ if(tag==.0625)return wireTime()>0.?1.:2.;
+ if(tag>=.375||tag==.1875){
+    float lamp=pos.x>0.?unitState.y:unitState.x;
+    if(tag==.1875)return lamp<.5?2.:0.;
+    if(tag==.4375)return lamp==1.?1.:2.;
+    return tag==.375?lamp:0.;
+ }
  float state=pos.x>0.?faults.w:faults.z;
  if(tag==.125)return state<.5?2.:0.;
  return tag==.25?state:0.;
 }
 vec3 flung(vec3 v,float w){
- return ((pos.x>0.?wingRight:wingLeft)*vec4(v,w)).xyz;
+ bool cable=mat.x==6.0625;
+ bool bulb=cable?mat.z>3.5:fract(mat.x)>=.375;
+ mat4 transform=bulb?(pos.x>0.?podRight:podLeft):(pos.x>0.?wingRight:wingLeft);
+ if(!cable)return (transform*vec4(v,w)).xyz;
+ vec3 a=loc+model*pos,b=(transform*vec4(nor,1.)).xyz;
+ // Bend both conductors under their own weight and spread them at
+ // midspan. Damped loops tighten as the slack is pulled out.
+ float strand=mod(mat.z,4.)>1.5?1.:-1.;
+ float angle=6.2831853*mod(mat.z,2.);
+ float t=max(0.,mat.y),arc=t*(4.-4.*t),age=wireTime();
+ float parted=bulb?(pos.x>0.?unwind.w:unwind.z):(pos.x>0.?unwind.y:unwind.x);
+ if(strand>0.&&parted>0.&&mat.y>0.){
+    float weight=1.-exp(-parted*26.);
+    float kick=exp(-parted*4.8);
+    vec3 recoil=vec3(sign(pos.x)*(.041+.06*kick*sin(34.*parted)),
+       -.119+.106*kick*cos(32.*parted),bulb?.031:-.061);
+    recoil.z+=.031*sin(14.*parted+pos.x)+.054*kick*cos(19.*parted);
+    b=mix(b,a+model*recoil,weight);
+ }
+ vec3 axis=b-a;
+ vec3 forward=axis/max(.00001,length(axis));
+ vec3 guide=abs(dot(forward,model[0]))<.91?model[0]:model[2];
+ vec3 width=normalize(cross(forward,guide)+vec3(.000001));
+ vec3 height=cross(width,forward);
+ vec3 n=cos(angle)*width+sin(angle)*height;
+ if(w==0.)return n;
+ float gap=clamp(1.-length(axis)*(bulb?2.84:2.72),0.,1.);
+ float ripple=sin(t*7.61+age*11.3+strand)*(.005+.024*gap);
+ vec3 slack=width*(.013*strand+ripple)+height*(.014*strand-.009*gap);
+ slack+=model[1]*(-.009-.086*gap)+model[2]*(bulb?.018+.027*gap:-.008-.019*gap);
+ // Withdraw the loop as the connector comes out of the bucket.
+ if(bulb)a=mix(mix(model*pos+loc,b,.87),a,smoothstep(.026,.148,age));
+ return mix(a,b,t)+arc*slack+strand*.003*height+n*(strand>0.?.00235:.0039);
 }
 float damageAt(vec3 p){
  vec2 d=mix(crush.zw,crush.xy,smoothstep(-1.1,1.1,p.z));
@@ -8422,8 +8493,9 @@ vec3 deform(vec3 p){
  if(straightPanels()||abs(mat.y)==9.||mat.x==13.)return p;
  // Give way at the top of the pivot. The hood and outer broken
  // casing retain the permanent panel folds from the same impact.
- if((mat.x==49.||mat.x==50.||mat.x==45.&&mat.y>7.5&&mat.y<8.98||
-        mat.x==6.&&mat.y>30.25&&mat.y<37.75)&&pos.z>1.72&&(pos.x<0.?faults.x:faults.y)>.91){
+ float finish=floor(mat.x);
+ if((finish==49.||finish==50.||finish==45.&&mat.y>7.5&&mat.y<8.98||
+        finish==6.&&mat.y>30.25&&mat.y<37.75)&&pos.z>1.72&&(pos.x<0.?faults.x:faults.y)>.91){
     float dy=p.y-.64;
     p.x+=.019*sign(p.x);p.y-=.025+.13*(p.z-2.113);
     p.z-=.044-.21*dy;
@@ -9048,6 +9120,18 @@ void main(){
  if(detached>.5){
     world=flung(pos,1.);normal=flung(nor,0.);panelShift=vec3(0.);distress=0.;
     if(code==57||code==7){code=6;uv=vec2(0.);albedo=vec3(.47,.526,.599);}
+    if(fract(mat.x)>=.375){
+       // Cut power and keep a clear, unlit convex lens. The projector
+       // and its chrome reflector continue to catch the sky as they turn.
+       if(code==45)uv=vec2(3.,.5);
+       else {if(code==49||code==50){code=6;albedo*=vec3(.62,.76,.91);}
+          uv=vec2(0.);
+       }
+    }
+    if(mat.x==6.0625){
+       code=0;uv=vec2(0.);
+       if(col.r>.37&&fract(mat.y*5.)<.04&&mat.y<.61)albedo=mix(col,vec3(.853,.58,.27),.42);
+    }
  }
  if(mat.y==-112.&&body>.5)uv.y=driveSoft;
  if(mat.y<=-103.&&mat.y>=-105.){
@@ -13596,9 +13680,15 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
     const pair=bits?.rear,site=pair?stopSites[pose.type]:null;
     if(pair)gl.uniform4f(p.rearLamp,pair[0],pair[1],site[0],-site[2]);
     else gl.uniform4fv(p.rearLamp,intactParts);
+    gl.uniform2f(p.unitState,bits?.pods?.[0]||0,bits?.pods?.[1]||0);
+    const a=bits?.caps,b=bits?.lights;
+    gl.uniform4f(p.wires,a?.[0]?.link?.time||0,a?.[1]?.link?.time||0,b?.[0]?.link?.time||0,b?.[1]?.link?.time||0);
+    gl.uniform4f(p.unwind,a?.[0]?.link?.open||0,a?.[1]?.link?.open||0,b?.[0]?.link?.open||0,b?.[1]?.link?.open||0);
     p.hasFaults=!!bits
  }
  if(bits){
+    if(bits.lights?.[0])gl.uniformMatrix4fv(p.podLeft,false,bits.lights[0].m);
+    if(bits.lights?.[1])gl.uniformMatrix4fv(p.podRight,false,bits.lights[1].m);
     if(bits.caps[0])gl.uniformMatrix4fv(p.wingLeft,false,bits.caps[0].m);
     if(bits.caps[1])gl.uniformMatrix4fv(p.wingRight,false,bits.caps[1].m)
  }
@@ -22772,6 +22862,7 @@ function coupe(carId=0,low=false,mid){
    for(const grid of lampGlass){
      const first=b.n;
      mesh(grid,()=>[grid.finish||0x15242d,45]);
+     if(grid.movable)markUnit(first);
      if(grid.sphere){
        // The two end columns at the seam and the vertex near the pole
        // share the same spherical normal as every interior sample.
@@ -22823,6 +22914,110 @@ function coupe(carId=0,low=false,mid){
  // The cover shares the pane pass with the cabin glass. Measure the normal
  // on the curved face itself, including the local rake of the front panel.
  const lampPanes=[],lampFinishes=[];
+ // Select one removable optical unit per side, inside its fixed bezel.
+ // Close-up detailing can overwrite the coarser lamp after the rival
+ // mesh is taken. Mark the same material ranges again after that pass.
+ const units=[],spans=[];
+ function markUnit(first,last=b.n){
+    const d=b.data;
+    for(let i=first+9;i<last;i+=12)d[i]=Math.floor(d[i])+.375
+ }
+ function openUnit(c,r,axis=Z){
+    if(low||units[+(c[0]>0)])return null;
+    const j=+(c[0]>0);
+    const socket=mad(c,axis,-.094);
+    // The wire has to pass through the fractured aperture and over
+   // the bumper. Stations are measured on the actual front mouldings.
+   const lip=[2.309,2.314,2.328,2.252,2.479,2.342,2.354,2.309,2.308,2.314][carId];
+   const guide=[c[0],[.483,.448,.486,.544,.512,.441,.594,.483,.542,.448][carId],lip];
+   units[j]={c,r,axis,socket,guide};
+    return {start:b.n,a:lampFinishes.length,g:lampGlass.length,v:lampPanes.length}
+ }
+ function closeUnit(q){
+    if(!q)return;
+    spans.push([q.start,b.n]);markUnit(q.start);
+    for(let k=q.g;k<lampGlass.length;k++)lampGlass[k].movable=true;
+    for(let k=q.v;k<lampPanes.length;k++)lampPanes[k][3]=45.375;
+    for(let k=q.a;k<lampFinishes.length;k++){
+       const finish=lampFinishes[k];
+       lampFinishes[k]=()=>{
+          const first=b.n;finish();
+          if(b.n>first)markUnit(first)
+       }
+    }
+ }
+ // The two end points of the loom share a vertex record. The shader
+ // takes the first through the body transform and the second through
+ // the swinging housing's transform. Sweep a tube between them.
+ function conductors(fixed,free,guide){
+    const lamp=!!guide;
+    const sides=5,segments=10;
+    for(let k=0;k<2;k++){
+       const paint=k?0xcb5631:0x191e23;
+       if(lamp){
+          for(let i=0;i<6;i++){
+             const ring=(s,j)=>{
+                const t=s/6;
+                const p=blend(fixed,guide,1-(1-t)**1.61);
+                p[1]=mix(fixed[1],guide[1],t*t);
+                p[0]+=(k?1:-1)*.0076*sin(PI*t);
+                p[1]+=sin(PI*t)*.017;
+                b.pt(p,free,paint,6.0625,t-1,4+k*2+j/sides)
+             };
+             for(let j=0;j<sides;j++){
+                ring(i,j);ring(i,j+1);ring(i+1,j+1);
+                ring(i+1,j+1);ring(i+1,j);ring(i,j)
+             }
+          }
+       }
+       const pt=(i,j)=>b.pt(lamp?guide:fixed,free,paint,6.0625,i/segments,(lamp?4:0)+k*2+j/sides);
+       for(let i=0;i<segments;i++)for(let j=0;j<sides;j++){
+          pt(i,j);pt(i,j+1);pt(i+1,j+1);
+          pt(i+1,j+1);pt(i+1,j);pt(i,j)
+       }
+    }
+ }
+ function hardware(){
+    for(const w of wings)conductors(w.pin,w.root,false);
+    for(const {c,r,axis,socket,guide} of units){
+       // A cast rear can, a fluted heat sink, ceramic base and strain
+       // relief. These reverse faces are visible once the unit pulls out.
+       const side=norm(cross(up,axis)),v=cross(axis,side);
+       const pin=(d,x=0,y=0)=>mad(mad(mad(c,axis,d),side,x),v,y);
+       const collar=(d1,d2,r1,r2,color,n=19)=>b.tube(pin(d1),pin(d2),r1,r2,color,6.4375,n,true);
+       const scale=r*(classic?.97:1.083);
+       collar(-.019,-.064,scale,scale*.807,0x252831);
+       collar(-.062,-.066,scale*.84,scale*.811,0x76787d);
+       collar(-.065,-.079,scale*.798,.018,0x383e46);
+       collar(-.078,-.087,.019,.017,0x787267,10);
+       collar(-.087,-.094,.017,.012,0x1a1b1f,10);
+       for(let i=0;i<12;i++){
+           const t=TAU*i/12;
+           const edge=(d,k)=>pin(d,k*scale*cos(t),k*scale*sin(t));
+           b.tube(edge(-.023,.987),edge(-.063,.81),.003,.0022,0x5d6065,6.4375,4)
+       }
+       // The mounting cup remains in the bumper. The small terminals
+       // behind it are still visible when the last strand tears through.
+       b.tube(pin(-.087),pin(-.074),1.031*scale,.842*scale,0x101318,6.1875,22,true);
+       b.tube(pin(-.074),pin(-.069),.0185,.018,0x41434a,6.1875,10,true);
+       const fixed=pin(-.068);
+       for(let j of [-1,1]){
+          const wire=pin(-.071,j*.006);
+          b.tube(wire,pin(-.05,j*.007),.0028,.0026,j<0?0x171a21:0x8e301f,6.1875,5);
+          b.tube(pin(-.05,j*.007),pin(-.046,j*.009),.0016,.0008,0xc38a54,6.1875,4)
+       }
+       // Exposed retainers and the torn supply plug at the back of
+       // the empty bucket, visible between the remaining pieces of lens.
+       for(let k=0;k<3;k++){
+          const t=TAU*k/3+.48;
+          const point=(t,d,h)=>pin(d,r*cos(t)*h,r*sin(t)*h);
+          b.quad(point(t-.14,-.065,.887),point(t+.14,-.065,.887),
+             point(t+.125,-.034,.821),point(t-.136,-.029,.797),0x73727a,6.1875);
+          b.tube(point(t,-.033,.817),point(t,-.028,.827),.0043,.0049,0x9c9e9d,6.1875,7,true)
+       }
+       conductors(fixed,socket,guide)
+    }
+ }
  function opticSkin(point,u,v,code){
    // The projector uses the open interval (8,9). Exactly 9 is the axle tag.
    const p=point(u,v),dx=sub(point(u+.001,v),point(u-.001,v)),dy=sub(point(u,v+.001),point(u,v-.001));
@@ -22847,6 +23042,11 @@ function coupe(carId=0,low=false,mid){
    }
  }
  function sealedBeam(P,x,y,z,r,aux=false){
+   const pod=!aux&&x>.7&&y>.5?openUnit(P(x,y,z),r,norm(sub(P(x,y,z+.01),P(x,y,z)))):null;
+   beamWork(P,x,y,z,r,aux);
+   closeUnit(pod)
+ }
+ function beamWork(P,x,y,z,r,aux=false){
    const N=rs||v8?36:aux?32:28;
    const high=x<.7,prism=aux?0xe7ca91:chrome;
    const at=(u,v,h)=>P(x+r*u,y+r*v,z+r*h);
@@ -24176,6 +24376,7 @@ function coupe(carId=0,low=false,mid){
    // aperture stop and plano-convex glass share a single circular axis.
    function projectorUnit(x,y,z,r,primary){
       const N=lm?36:48,center=mad(mad(P(x*.001,0,0),axis,.001*z),vertical,.001*y);
+      const targetPod=primary?openUnit(center,.001*r,axis):null;
       const point=(a,d,h)=>{
         let u=d*cos(a),v=d*sin(a);
         return mad(mad(mad(center,X,sign*.001*r*u),vertical,.001*r*v),axis,.001*h)
@@ -24262,6 +24463,7 @@ function coupe(carId=0,low=false,mid){
            mesh(bars,(i,j)=>i===1?(j===2?polish:[0x778599,6]):i===0?[0xb2bac9,6]:charcoal,[1,2],[1,2])
         }
       })
+      closeUnit(targetPod)
    }
    // Strada uses a second, three-cell high beam cartridge with coherent
    // optics behind a common faceted reflector, canted into the fender.
@@ -24686,12 +24888,14 @@ function coupe(carId=0,low=false,mid){
        d[i+11]=d[i+1]
      }
    }
+   if(!low)hardware();
    if(mid&&!low)mid[carId]=rivalBody(b,carId,patches);
    for(const finish of lampFinishes)finish();
+   for(const [a,d] of spans)markUnit(a,d);
    const beforeGuard=b.n;
    for(const build of guards)build();
    b.guardCount=(b.n-beforeGuard)/12;
-   if(!low&&driverRigs[carId])driverRigs[carId].wings=wings;
+   if(!low&&driverRigs[carId]){driverRigs[carId].wings=wings;driverRigs[carId].units=units}
    const model=b.upload(carId,low);
    if(!low&&model&&glassRows&&typeof installWipers==="function")model.wiper=installWipers(glassRows,carId);
    if(model&&b.guardCount){
@@ -29601,7 +29805,8 @@ function coupe(carId=0,low=false,mid){
       previous=row
    }
    housing(capStart);
-   if(!low)wings[sign>0?1:0]={c:center,axis:out,radius,extent:Math.hypot(width,height),field}
+   if(!low)wings[sign>0?1:0]={c:center,axis:out,radius,extent:Math.hypot(width,height),field,
+      pin:P(attachX,attachY,attachZ),root:at(-width*.53,-height*.27,.052)}
  }
 
  // Tempest T5. The folded wings and three-box shell use their own
@@ -30317,6 +30522,7 @@ function coupe(carId=0,low=false,mid){
             const u=cos(t*TAU),v=sin(t*TAU);
             return [...map(cx+rx*r*u,y+ry*r*v,d),2+.835*r*u,.835*r*v]
          };
+         const pod=k?openUnit(map(cx,y,-.021),rx):null;
          const profile=[[1,-.086],[1,-.043],[.966,-.027],[.931,-.023],[.89,-.021],[.853,-.021],
             [.811,-.027],[.788,-.033],[.736,-.034],[.685,-.031],[.649,-.032],[.612,-.05],
             [.524,-.067],[.351,-.078],[.183,-.082],[.139,-.071],[.001,-.062]];
@@ -30330,7 +30536,7 @@ function coupe(carId=0,low=false,mid){
                const [a,b,c]=pt(t,u,-.009-.064*u*u);
                return [a,b,c,8.5+.783*u*cos(TAU*t),.5+.783*u*sin(TAU*t)]
             }));
-            optic.finish=[.32,.479,.61];lampGlass.push(optic);
+            optic.finish=[.32,.479,.61];lampGlass.push(optic);closeUnit(pod);
          }else fine(()=>{
             for(let i=0;i<5;i++){
                const level=-.028+.014*i;
@@ -30795,6 +31001,7 @@ function coupe(carId=0,low=false,mid){
          const center=mix(left,right,(j+.5)/lenses),span=w/lenses-.003,height=h-.002;
          const axis=(u,v,d)=>map(center+u*span,y+v*height,d);
          const glass=indicator?[0xe67814,6]:fog?[0xb6974c,6]:silvered;
+         const pod=lamp&&j?openUnit(axis(0,0,-.018),Math.min(span,height)):null;
          const frame=band(map,center,y,span,height,.022,
             [[0,-.066],[0,-.008],[.003,-.006],[.005,-.004],[.008,-.004],[.01,-.007],[.012,-.023],[.018,-.027]],
             [well,cap,gun,silvered,alloy,satin,glass],3);
@@ -30860,7 +31067,7 @@ function coupe(carId=0,low=false,mid){
                [.002,-.005],[.002,-.009]].map(([r,h])=>surface(u,v,r,h)));
             mesh(seal,(i,j)=>j===1?alloy:j===2?satin:rubber,[1,2,3])
          });
-         lampGlass.push(outer)
+         lampGlass.push(outer);closeUnit(pod)
       }
    }
    function lids(P,rows,first,last){
@@ -31701,8 +31908,8 @@ function rivalBody(b,v,patches){
  function plain(i,end){
     for(;i<end;i+=36){
       const m=d[i+9];
-      if(abs(d[i+10])===9||m===45&&d[i+10]>=3)continue;
-      if(m!==11&&m!==7&&m!==10){
+      if(abs(d[i+10])===9||(m===45||m===45.375)&&d[i+10]>=3)continue;
+      if(m!==11&&m!==7&&m!==10&&m!==6.0625&&m%1!==.375&&m!==6.4375&&m!==6.1875){
        let x=d[i]-d[i+12],y=d[i+1]-d[i+13],z=d[i+2]-d[i+14],a=d[i]-d[i+24],c=d[i+1]-d[i+25],e=d[i+2]-d[i+26];
        if((y*e-z*c)**2+(z*a-x*e)**2+(x*c-y*a)**2<.00116**2)continue;
       }
@@ -31758,7 +31965,7 @@ function rivalBody(b,v,patches){
    const point=(i,j,k)=>indices[i*w+j]-1+12*k;
    for(let i=1;i<r.length;i++)for(let j=1;j<c.length;j++){
      let a=indices[r[i-1]*w+c[j-1]]-1;
-     if(a<0||abs(d[a+10])===9||d[a+9]===45&&d[a+10]>=3)continue;
+     if(a<0||abs(d[a+10])===9||(d[a+9]===45||d[a+9]===45.375)&&d[a+10]>=3)continue;
      // Read the four outer corners from the original six-vertex cells.
      let b=point(r[i]-1,c[j-1],1);
      let e=point(r[i]-1,c[j]-1,2);
@@ -38873,7 +39080,9 @@ function updateFailures(p){
  const f=p.parts?.state,t=p.parts?.rear;
  const side=j=>{
     const value=j<4?f?.[j]:t?.[j-4];
-    return !value?0:value>=1?2:1
+    if(!value)return 0;
+    if((j<2?p.parts.lights?.[j]:j<4?p.parts.caps?.[j-2]:null)?.link)return 3;
+    return value>=1?2:1
  };
  const code=side(0)+4*side(1)+16*side(2)+64*side(3)+256*side(4)+1024*side(5);
  if(code===lastFailures)return;
@@ -38885,8 +39094,9 @@ function updateFailures(p){
  ['leftLight','rightLight','leftGlass','rightGlass','leftTail','rightTail'].forEach((id,j)=>{
     const el=$(id),status=side(j);el.classList.toggle('fault',status>0);
     el.classList.toggle('cracked',status===1);
+    el.classList.toggle('hanging',status===3);
     if(status){
-       const what=(j%2?'Right ':'Left ')+(j>3?'taillight '+(status===1?'cracked':'out'):j>1?'mirror lost':status===1?'headlight cracked':'headlight out');
+       const what=(j%2?'Right ':'Left ')+(status===3?(j<2?'headlight':'mirror')+' hanging by wires':j>3?'taillight '+(status===1?'cracked':'out'):j>1?'mirror lost':status===1?'headlight cracked':'headlight out');
        labels.push(what)
     }
  });
@@ -40273,9 +40483,188 @@ function capFrame(piece){
  }
  m.set(t,12);m[15]=1
 }
+// Draw from the contact itself so rerunning the same approach leaves the
+// same connectors intact. This never consumes the driver's or the AI's RNG.
+function loomSeed(p,j,impact,lamp){
+ const seed=Math.imul(Math.round(p.s*100),20298841)^Math.imul(Math.round(p.x*315),792829)^
+     Math.imul(Math.round(impact*103),1103515245)^Math.imul(1+p.type*4+j+(lamp?2:0),-1584843441);
+ const roll=rng(seed);roll();return roll
+}
+function fitCable(piece,p,j,impact,lamp,wall,random){
+ const model=typeof driverRigs!=='undefined'&&driverRigs[p.type];
+ const wing=model?.wings?.[j],unit=model?.units?.[j],side=j?1:-1;
+ const chance=lamp?clamp(.78-(impact-15)*.026,0,.79):clamp(.84-(impact-9)*.034,0,.84);
+ if(random()>=chance||!model||!wing||lamp&&!unit)return;
+ const fixed=lamp?unit.guide:wing.pin;
+ const root=lamp?unit.socket:wing.root;
+ const speed=clamp(impact/25);
+ const axis=norm([lamp?.841:.39+random()*.35,side*(random()-.5)*.82,side*(lamp?.45:-1)]);
+ const distance=lamp?Math.max(.151,fixed[1]-.314+random()*.075):.295+random()*.094;
+ const play=lamp?[side*(.64+random()*1.36),.17+random()*.74,2.54+speed*1.45]:
+    [side*(wall?.66:1.49),random()*.94,-1.26-random()*speed*1.78];
+ const tip=[2.31,2.326,2.365,2.34,2.458,2.375,2.36,2.31,2.349,2.326][p.type];
+ piece.link={j,side,lamp,fixed,axis,distance,play,tip,local:piece.mount,delta:sub(root,fixed),
+    offset:sub(root,piece.mount),rate:(1.65+random()*4.5)*(lamp?.83:1),time:.0001,
+    remaining:(.8+random()*.55)*(1.096-speed*.25),phase:random()*TAU,open:0,priorV:p.v,
+    lastTouch:-1,lastY:p.ride?.heave||0,lastVy:0};
+ piece.spin=0;
+}
+function unitCue(p,link,key,intensity){
+ if(typeof sound==='undefined'||!sound.cue||typeof player==='undefined')return;
+ const dx=p.x-player.x+link.side*(link.lamp?.72:1.13);
+ const ds=typeof gap==='function'?gap(p.s,player.s):p.s-player.s;
+ const volume=intensity/(1+.013*(dx*dx+ds*ds));
+ if(volume>.045)sound.cue(key,volume,{pan:clamp(dx/Math.hypot(1,dx,ds*.23),-.93,.93)})
+}
+function orientLink(item,origin,r,u,f){
+ const map=v=>mad(mad(mul(r,v[0]),u,v[1]),f,v[2]);
+ const h=item.link;
+ item.frame=[r,u,f];item.axis=map(h.axis);
+ item.p=add(origin,map(h.local));capFrame(item)
+}
+function syncLoom(p,origin,r,u,f){
+ // Use the exact sprung pose of the current frame. The fixed step can
+ // be almost half a metre behind the body at highway speed.
+ const parts=p.parts;
+ for(const pair of [parts.caps,parts.lights])if(pair)for(const unit of pair){
+    if(unit?.link)orientLink(unit,origin,r,u,f)
+ }
+}
+function sever(p,item,extra=0){
+ const h=item.link;if(!h)return;
+ const lane=road(p.s),rel=sub(item.p,lane.o);
+ const project=v=>rel[0]*v[0]+rel[1]*v[1]+rel[2]*v[2];
+ const a=p.angle||0,ca=cos(a),sa=sin(a);
+ item.s=p.s+project(lane.f);item.x=p.x+project(lane.r);
+ item.h=item.p[1]-point(item.s)[1];
+ // Free bodies inherit the velocity of the moving connector, including
+ // the last swing. Keep its current rigid transform through the break.
+ const [vx,vy,vz]=h.play;
+ item.vx=clamp((p.vx||0)+vx*ca+vz*sa+h.side*(.31+extra*.085),-18,18);
+ item.vs=Math.max(-4,p.v+vz*ca-vx*sa-extra*.142);
+ item.vy=(p.flight?.vy??p.v*lane.f[1])+vy-.26+extra*.061;
+ item.spin=h.rate+(h.lamp?1:-h.side)*(4.2+abs(vz)*2.4+extra*.37);
+ item.age=0;item.link=null;
+ unitCue(p,h,'rip',.61+.39*clamp(extra/13))
+}
+function headUnit(p,j,force,wall){
+ const u=typeof driverRigs!=='undefined'&&driverRigs[p.type]?.units?.[j];
+ if(!u)return;
+ const random=loomSeed(p,j,force,true);
+ // Some broken lamps stay in the bucket with only the cover missing.
+ if(random()<clamp(.315-.016*(force-14.6),.056,.33))return;
+ const bits=p.parts,side=j?1:-1,needle=p.angle||0;
+ const fwd=cos(needle),across=sin(needle),lane=road(p.s);
+ const r=mad(mul(lane.r,fwd),lane.f,-across),f=mad(mul(lane.f,fwd),lane.r,across);
+ const mount=u.c,s=p.s+mount[2]*fwd-mount[0]*across,x=p.x+mount[0]*fwd+mount[2]*across;
+ const pos=lane.at(x,.018+mount[1]+(p.ride?.heave||0),s-p.s);
+ pos[1]+=p.flight?.height||0;
+ const k=clamp(force/26),item={lamp:true,mount,s,x,p:pos,h:pos[1]-point(s)[1],age:0,hops:0,
+    m:new Float32Array(16),frame:[r,lane.u,f],turn:0,spin:9+11*k,
+    axis:norm(mad(mad(r,f,.5*side),lane.u,-side*.441)),
+    vx:.4*(p.vx||0)+side*(1.41+2.93*k),vs:p.v+2.8+1.72*k,
+    vy:.6+1.55*k+(p.flight?.vy??lane.f[1]*p.v)};
+ (bits.pods??=[0,0])[j]=1;(bits.lights??=[null,null])[j]=item;
+ fitCable(item,p,j,force,true,wall,random);
+ capFrame(item)
+}
+function swingPart(p,item,dt){
+ const h=item.link,{side,play:v,delta:d,axis:k,lamp}=h;
+ h.time+=dt;
+ const lane=road(p.s);
+ const speed=Math.max(0,p.v),wave=h.phase+=speed*dt*.064;
+ const load=clamp((p.v-h.priorV)/dt,-20,14);
+ const accel=clamp(load*.45+(p.longG??load/15)*8.25,-16,13);
+ const roll=p.ride?.roll||p.roll||0;
+ const turn=p.flight?0:clamp((p.yawRate??speed*bend(p.s))*speed,-21,21);
+ const ride=p.ride||(typeof crewMotion!=='undefined'&&crewMotion.get(p)?.ride);
+ const deck=ride?.heave||0,dy=(deck-h.lastY)/dt,shock=clamp((dy-h.lastVy)/dt,-17,21);
+ h.priorV=p.v;h.lastY=deck;h.lastVy=dy;
+ const slap=p.landing?clamp(p.landing.power)*Math.exp(-p.landing.age*15):0;
+ const gravity=p.flight?0:9.81;
+ const drag=.00633*speed*speed;
+ const gust=sin(wave*3+h.time*7.31)+.44*sin(h.time*24.7+wave);
+ const flutter=sin(wave*4.69+h.time*9.13);
+ const forward=clamp(-accel-lane.f[1]*gravity,-16,16);
+ // Rotate the object around its own bent connector. A mirror tends
+ // to roll onto its inner edge. A lamp tips face down at low speed.
+ const target=(lamp?.89:1.48)+(lamp?-.023*forward:.015*turn*side)+.131*gust*clamp(speed*.04);
+ const twist=(target-item.turn)*(lamp?54:42)-4.63*h.rate+1.79*gust+flutter*drag*.18;
+ h.rate=clamp(h.rate+twist*dt,-10,10);item.turn+=h.rate*dt;
+ const co=cos(item.turn),si=sin(item.turn),a=h.offset;
+ const rotated=mad(mad(mul(a,co),cross(k,a),si),k,(k[0]*a[0]+k[1]*a[1]+k[2]*a[2])*(1-co));
+ const anchor=sub(h.fixed,rotated);
+ // A free particle at the plug, pulled by air and by the car's
+ // acceleration. A slack cable cannot push on the bracket.
+ const loss=Math.exp(-dt*(1.08+.012*speed));
+ v[0]+=dt*(-turn-gravity*roll+drag*(lamp?.12*gust:.083*gust+.16*side));
+ v[1]+=dt*(-gravity-shock-26*slap+flutter*drag*.143);
+ v[2]+=dt*(forward-drag*(lamp?.32:.935)+drag*.103*gust);
+ for(let i=0;i<3;i++){v[i]*=loss;d[i]+=v[i]*dt}
+ const out=lamp?2:0,other=2-out,sgn=lamp?1:side;
+ const outside=lamp?h.tip+.083:1.128+.022*abs(si);
+ const progress=clamp(h.time/(lamp?.152:.106));
+ const wall=mix(sgn*item.mount[out],outside,progress*progress*(3-2*progress));
+ const limit=clamp(wall-sgn*anchor[out],-.057,h.distance-.001);
+ let knock=0;
+ if(sgn*d[out]<limit){
+    knock=Math.max(0,-sgn*v[out]);
+    d[out]=sgn*limit;v[out]=sgn*knock*(lamp?.32:.26)
+ }
+ if(d[1]+anchor[1]<(lamp?.145:.178)){
+    knock=Math.max(knock,-v[1]);
+    d[1]=(lamp?.145:.178)-anchor[1];v[1]=abs(v[1])*.32
+ }
+ // Constrain first to the sphere, then to the circle it cuts on the
+ // door or bumper plane. Remove only velocity into the stop.
+ const distance=len(d);
+ let stress=0;
+ if(distance>h.distance&&(!lamp||h.time>.114)){
+    const scale=h.distance/distance;
+    const along=(v[0]*d[0]+v[1]*d[1]+v[2]*d[2])/distance;
+    stress=Math.max(0,along);
+    for(let i=0;i<3;i++){
+       v[i]-=1.12*stress*d[i]/distance;d[i]*=scale
+    }
+    if(d[out]*sgn<limit){
+       d[out]=sgn*limit;
+       const rim=Math.hypot(d[1],d[other])||1;
+       const ratio=Math.min(1,sqrt(Math.max(0,h.distance*h.distance-limit*limit))/rim);
+       const stop=Math.max(0,(v[1]*d[1]+v[other]*d[other])/(rim*rim));
+       for(const i of [1,other]){
+          v[i]-=1.05*d[i]*stop;d[i]*=ratio
+       }
+    }
+ }
+ h.local=add(anchor,d);
+ const r=mad(mul(lane.r,cos(p.angle||0)),lane.f,-sin(p.angle||0));
+ const f=mad(mul(lane.f,cos(p.angle||0)),lane.r,sin(p.angle||0));
+ const origin=lane.at(p.x,.018+deck);origin[1]+=p.flight?.height||0;
+ orientLink(item,origin,r,lane.u,f);
+ if(knock>.61&&h.time>.2&&h.time-h.lastTouch>.196){
+    unitCue(p,h,'tap',clamp(.38*knock));h.lastTouch=h.time;
+    h.rate-=Math.min(2.45,knock)*(lamp?.86:.59)
+ }
+ // Fatigue grows at the pins under load. Hard landings, a taut pull
+ // or a second hit can finish an already frayed harness.
+ h.remaining-=dt*(.092+.000102*speed*speed+.0028*abs(turn)+.003*abs(accel)+.041*len(v)+.473*slap)
+                 +.0062*stress+.0048*knock;
+ if(h.remaining<=0)sever(p,item);
+ else if(h.open>0)h.open+=dt;
+ else if(h.remaining<.213){
+    // First terminal pulls out. The remaining line takes the weight.
+    h.open=dt;h.distance+=.025;h.rate+=1.1*side;
+    v[0]+=side*.49;v[1]-=.36;
+    unitCue(p,h,'rip',.237)
+ }
+}
 function dropMirror(p,j,speed,wall){
  const bits=brokenParts(p);
- if(bits.state[j+2])return false;
+ if(bits.state[j+2]){
+    const old=bits.caps[j];
+    if(old?.link?.time>.134)sever(p,old,speed);
+    return false
+ }
  const lane=road(p.s),theta=p.angle||0,side=j?1:-1;
  const mount=wingMount(p,j),ride=p.ride;
  const r=mad(mul(lane.r,cos(theta)),lane.f,-sin(theta));
@@ -40294,18 +40683,23 @@ function dropMirror(p,j,speed,wall){
     vy:1.32+2.25*k+(p.flight?.vy??lane.f[1]*p.v),p:pos};
  item.x=p.x+cos(theta)*mount[0]+sin(theta)*mount[2];
  item.h=pos[1]-point(item.s)[1];
+ fitCable(item,p,j,speed,false,wall,loomSeed(p,j,speed,false));
  capFrame(item);bits.state[2+j]=1;
  return true
 }
 function looseParts(p,dt){
  const parts=p.parts;
  if(!parts)return;
- for(let j=0;j<2;j++){
-    const piece=parts.caps[j];
+ for(let i=0;i<(parts.lights?4:2);i++){
+    const j=i&1,lamp=i>1;
+    const piece=lamp?parts.lights[j]:parts.caps[j];
     if(!piece)continue;
+    if(piece.link){swingPart(p,piece,dt);continue;}
     piece.age+=dt;
     if(piece.age>3.6||abs(piece.s-p.s)>68){
-       parts.state[2+j]=2;parts.caps[j]=null;continue
+       if(lamp){parts.pods[j]=2;parts.lights[j]=null}
+       else {parts.state[2+j]=2;parts.caps[j]=null}
+       continue
     }
     if(piece.hops>3)continue;
     const prev=piece.s;
@@ -40327,7 +40721,7 @@ function looseParts(p,dt){
     const next=road(piece.s);
     // Approximate the support height of the rotating shell rather
     // than letting half the glass disappear through the pavement.
-    const edge=.092+.038*abs(sin(piece.turn));
+    const edge=piece.lamp?.079+.021*abs(sin(piece.turn)):.092+.038*abs(sin(piece.turn));
     piece.h=y-next.o[1];
     if(piece.h<edge){
        const normal=piece.vs*next.f[1]-piece.vy;
@@ -40370,13 +40764,18 @@ function breakAt(p,side,front,force,slide,other,offset,direct){
     const parts=brokenParts(p);
     const cluster=rear?(parts.rear??=new Float32Array(2)):parts.state;
     const was=cluster[k];
-    if(was===1)return;
+    if(was===1){
+       const unit=!rear&&parts.lights?.[k];
+       if(unit?.link?.time>.134)sever(p,unit,f);
+       return
+    }
     // A cracked lens refracts the surviving beam. Repeated blows can
     // break its mount even if no one hit would have done so on its own.
     const stress=clamp((f-6.7)/8.55);
     cluster[k]=f>=14.6||was>.19&&f>9.3&&stress+was*.61>.879?1:Math.min(.82,Math.max(was,.19+.66*stress));
     if(cluster[k]===1){
        hit('shatter',clamp(.63+f*.014));
+       if(!rear)headUnit(p,k,f,wall);
        if(typeof tyreWake!=='undefined')tyreWake.fracture?.(p,k,rear?'tail':'lamp',f)
     }
  };
@@ -41638,7 +42037,14 @@ function photoSubject(){
 function subjectFaults(){
  const q=photoSubject().parts;
  if(!q)return [];
+ const live=i=>i<2?q.lights?.[i]?.link:i<4?q.caps?.[i-2]?.link:null;
  return [0,1,2,3,4,5].filter(i=>i<4?q.state[i]>0:q.rear?.[i-4]>0)
+   .sort((i,j)=>Number(!!live(j))-Number(!!live(i)))
+}
+function heldPart(p){
+ const j=still.side>0?1:0;
+ const part=still.preset===5?p.parts?.lights?.[j]:still.preset===6?p.parts?.caps?.[j]:null;
+ return part?.link?part:null
 }
 function setFrame(k,side){
  const p=photoSubject(),f=still.frames[still.preset=mod(k,still.frames.length)];
@@ -41649,6 +42055,11 @@ function setFrame(k,side){
  still.findAngle=true;
  still.side=side||(p.x>0?-1:1);
  still.angle=still.side*f[1];still.tilt=f[2];still.zoom=f[3];
+ if(heldPart(p)){
+    const lamp=still.preset===5;
+    still.zoom=lamp?3.94:4.59;
+    still.angle=still.side*(lamp?2.241:1.245);still.tilt=lamp?.066:.036
+ }
  still.x=still.y=still.roll=0;
  $('frameChoice').textContent=f[0]+(still.preset>=5||still.preset===3?still.side>0?' R':' L':'');
  dirty=true
@@ -41710,7 +42121,9 @@ function photoCamera(){
  let focus;
  if(detail){
     const [x,y,z]=lamp?beamProfiles[p.type]:tail?stopSites[p.type]:wingMount(p,side>0?1:0);
-    focus=local(side*abs(x)*(lamp||tail?1:.941),y-(lamp||tail?0:.014),z)
+    focus=local(side*abs(x)*(lamp||tail?1:.941),y-(lamp||tail?0:.014),z);
+    const hanging=heldPart(p);
+    if(hanging)focus=blend(focus,hanging.p,.53)
  }else if(wheel)focus=local(side*.91,.454,1.39);
  else focus=local(0,.717,0);
  // Project each nearby car into the ray to the subject. Preserve enough
@@ -42284,6 +42697,7 @@ function pose(p){
  const joints=ride&&p===player?rigPose(p.type,ride.rack,p.yawRate,p.shift):null;
  const chassis=a.at(p.x,.018+(ride?ride.heave:0));
  chassis[1]+=clearance;
+ if(p.parts)syncLoom(p,chassis,r,u,f);
  return {joints,clearance,station:p.s,travel:p.travel,lateral:p.vx||0,crewShift:crew?.shift,tandem:p.tandem,lift:ride?ride.lift:rivalLift(p,a),aero:p.aero,speed:p.v,p:chassis,m:basis(r,u,f),axles,ride,contacts,color:p.color,spin:mod(p.s/.376,TAU),steer:ride?ride.rack:p.rack??clamp(2.83*bend(p.s)+p.angle*.65,-.158,.158),dents:p.dents,wear:p.wear,parts:p.parts,brake:p.braking,type:p.type,d:abs(gap(player.s,p.s)),r,u,f}
 }
 function inCar(){return cockpitTest||settings.view===3&&(mode==='race'||mode==='pause'||mode==='count'||mode==='setup'&&setupFromPause)}
@@ -42369,6 +42783,7 @@ function lampOverlay(cam,car){
  const spec=CAR_FX[player.type],brake=car.brake;
  const axle=mad(mad(car.p,car.u,spec.ly),car.f,spec.lz??-2.327);
  for(let side of [-1,1])for(let dx of spec.lights){
+   if(car.parts?.rear?.[side>0?1:0]===1)continue;
    const [x,y,scale]=projection(cam,mad(axle,car.r,side*dx));
    if(scale>0)glow(x,y,scale*(brake?.212:.141),'255,21,2',brake?.38:.182*lighting.beams)
  }
@@ -42411,10 +42826,14 @@ function paintScene(dt){
  const visible=[car];
  // A head turn or a sideways slide exposes cars that are behind us by
  // track distance. Keep them in the windows until they leave the view.
- const cockpitPlanes=cam.inside?viewPlanes(cam):null;
+ // A rearward exterior view can follow a car after it passes the
+ // player's rear axle. Keep the usual chase camera clear of a bonnet
+ // right behind the driver, but cull a side or rear view by its frustum.
+ const backView=cam.inside||dot(cam.f,road(player.s).f)<.63;
+ const cockpitPlanes=backView?viewPlanes(cam):null;
  for(let ai of rivals){
    let diff=gap(ai.s,player.s);
-   if((mode!=='setup'||setupFromPause)&&!ai.done&&diff<425&&diff>(mode==='photo'?-280:cam.inside?-110:-43)){
+   if((mode!=='setup'||setupFromPause)&&!ai.done&&diff<425&&diff>(mode==='photo'?-280:backView?-110:-43)){
      let obj=pose(ai);if(mode==='photo')obj.isSubject=ai===photoSubject();obj.behind=mode!=='photo'&&diff<=-4.8&&(!cockpitPlanes||!seesVehicle(cockpitPlanes,obj));visible.push(obj)
    }
  }
