@@ -483,6 +483,9 @@ body:not([data-mode=photo]) #photoPage,body:not([data-mode=pause]) #takePhoto,bo
 #photoPage label{display:flex;flex-direction:column;position:relative;padding:.69em 1.14em .82em;gap:.21em;min-width:11.6em;pointer-events:auto;cursor:pointer;font:inherit}
 #photoPage label:after{content:'›';font-size:2em;position:absolute;right:.39em;top:.41em;font-weight:400;color:#fff9}
 #photoPage label:hover{background:#203859}
+#photoPage label #frameChoice{font-size:1.221em;white-space:nowrap;line-height:1.24}
+@media(max-width:620px){#photoPage label #frameChoice{font-size:1.167em}}
+#photoPage label:has(#frameChoice){padding-right:1.96em}
 #photoPage label span{color:#b5c9e7;font-size:.82em}
 #photoPage label button{display:block;background:none;border:none;height:auto;text-align:left;padding:0;font-size:1.32em;font-style:italic;letter-spacing:-.022em}
 #shotTools{display:flex;margin-left:.24em}
@@ -5357,7 +5360,7 @@ class RaceAudio {
     this.last[name]=t;
     if(name==='hit')return this.strike(strength,contact);
     if(name==='scrape')return this.scrape();
-    const physical=['shift','blip','boost','vent','overrun','land','snap','shatter','clack','rip','tap'].includes(name);
+    const physical=['shift','blip','boost','vent','overrun','land','snap','shatter','clack','rip','tap','crack','window'].includes(name);
     const dest=physical?this.exterior:name==='thunder'?this.car:this.mix;
     const sound=(type,from,to,level,length,delay=0,pan=0)=>{
       if(silent)return;
@@ -5390,6 +5393,25 @@ class RaceAudio {
       sound('sine',hz*2,hz*2,.049,length*.7,delay)
     };
     switch(name){
+      case 'window':
+      case 'crack':{
+        const pan=contact?.pan||0,burst=name==='window';
+        sound('noise',1234,471,.314*strength,.071,.009,pan);
+        sound('noise',5482,2132,.241*strength,.055,.015,pan);
+        sound('triangle',1261,761,.032*strength,.067,.024,pan);
+        if(burst){
+           sound('noise',6451,2282,.304*strength,.368,.041,pan);
+           sound('noise',2465,1327,.213*strength,.221,.067,pan)
+        }
+        for(let i=0;i<(burst?12:3);i++){
+           const hz=2685+3891*Math.abs(sin(37.94*i+pan*.86));
+           const delay=.024+(burst?.0062:.011)*i**1.81;
+           const dir=clamp(pan+.174*sin(i*4.06),-1,1);
+           sound('sine',hz,hz*.986,.013*strength/(1+.12*i),burst?.13:.059,delay,dir);
+           sound('noise',hz,1743,.073*strength/(1+.09*i),.046,delay,dir)
+        }
+        break
+      }
       case 'shatter':{
         const pan=contact?.pan||0;
         sound('noise',4551,1564,strength*.204,.172,0,pan);
@@ -8342,7 +8364,7 @@ async function finishPrograms(batch){
 // clean, including resets and garage previews, without extra game state.
 const soilColor=[[.386,.316,.23],[.545,.244,.114],[.315,.302,.264],[.242,.232,.217],[.328,.248,.168],[.352,.314,.248],[.288,.238,.172]];
 const bodyWear=new WeakMap(),maxStrikes=6;
-const intactParts=new Float32Array(4),flatPanels=new Float32Array(24);
+const clearGlass=new Float32Array(16),intactParts=new Float32Array(4),flatPanels=new Float32Array(24);
 // Hood hinge, deck hinge, and the lower limit of their raised crowns.
 const rearMounts=[.42,.549,.45,.69,.259,.313,.816,.42,.813,.549];
 const panelStops=[
@@ -9399,7 +9421,9 @@ in vec3 panelShift;
 ${wearUniforms}
 uniform vec4 strikePaint[${maxStrikes}];
 uniform vec4 lampSite;
-uniform sampler2D registrations;
+uniform sampler2D registrations,cracksMap;
+uniform vec4 glassBreak[4],glassTime,glassSize;
+uniform float heaterCount;
 uniform float body;
 ${gaugeShader}
 #else
@@ -10405,6 +10429,107 @@ vec4 runningGlass(vec3 p,vec3 n,bool front,vec4 wet,vec3 sweep,float moisture){
    wet.w=mix(wet.w,1.,weight);
    return wet;
 }
+// Rays and edges are in the undamaged pane's local space. Head motion,
+// orbit, reflection, rain and the laminate see the same fracture lines.
+vec4 splinteredPane(vec4 base,vec3 ray,vec3 n,bool cockpit){
+   vec3 local=(world-loc)*model-panelShift;
+   bool side=uv.x>1.5,front=uv.x>.5&&!side;
+   int pane=side?(local.x>0.?1:0):front?2:3;
+   vec4 q=glassBreak[pane];
+   if(pane==3&&heaterCount>.0){
+      // Copper demister tracks are fired into the backlight. Resolve
+      // the fine bars into a tint when they shrink below a pixel.
+      vec2 st=vec2(abs(uv.x)/.39,uv.y*heaterCount);
+      vec2 width=max(vec2(.00001),fwidth(st));
+      float crossbar=abs(fract(st.y)-.5);
+      float wire=clamp((.0091+.5*width.y-crossbar)/width.y,.0,1.)*min(1.,.0182/width.y+.26);
+      float rail=max(.0,1.-abs(st.x-.932)/(.006+.5*width.x))*min(1.,.011/width.x);
+      float mask=smoothstep(.061,.108,uv.y)*(1.-smoothstep(.891,.931,uv.y));
+      mask*=1.-smoothstep(.935,.941,st.x);
+      float ink=mask*max(wire,.672*rail);
+      vec3 copper=vec3(.071,.041,.027)*(.16+.87*skyFill+.476*beam);
+      float coverage=ink*.734*(1.-.51*base.a);
+      base.a+=coverage*(1.-base.a);
+      base.rgb=mix(base.rgb,copper,coverage/max(.05,base.a));
+   }
+   if(q.z<.001)return base;
+   float t=glassTime[pane],h=glassSize[pane];
+   vec2 d=vec2((side?local.z:local.x)-q.x,(uv.y-q.y)*h);
+   float dist=length(d);
+   float a=cos(q.w),b=sin(q.w);
+   vec2 radial=mat2(a,-b,b,a)*d;
+   radial.y*=1.+.153*b;
+   radial.x+=.107*d.y*sin(q.w*3.686);
+   float lengthScale=.49+.77*q.z;
+   vec2 st=.5+radial/(2.41*lengthScale);
+   float px=max(.00007,length(fwidth(d)));
+   vec2 dx=dFdx(st),dy=dFdy(st);
+   float range=.043+q.z*q.z*1.335;
+   float advance=min(range,.046+23.4*t);
+   float hit=1.-smoothstep(.75*advance,advance+.002,dist);
+   float edge=0.,frost=0.,shade=0.,facet=0.,rim=0.;
+   vec3 light=skyFill*vec3(.649,.933,1.04)+vec3(.099,.146,.178);
+   float gleam=max(0.,dot(reflect(ray,n),sun));
+   light+=beam*(.094+.752*specLobe(gleam,9.));
+   light+=min(vec3(1.76),base.rgb)*.217;
+   float border=max(abs(st.x-.5),abs(st.y-.5));
+   if(hit>.0&&border<.498){
+      float spine=textureGrad(cracksMap,st,dx,dy).r;
+      float stepPx=max(.721/1792.,min(.0023,.484*length(fwidth(st))));
+      float left=textureGrad(cracksMap,st+vec2(-.81,.81)*stepPx,dx,dy).r;
+      float right=textureGrad(cracksMap,st+vec2(.81,-.81)*stepPx,dx,dy).r;
+      float incident=clamp(dot(-ray,n),.0,1.);
+      float sparkle=.5+.5*sin(11.08*radial.x+39.1*radial.y+dot(ray,model[0])*5.);
+      edge=hit*(spine+.285*left)*(.653+.226*sparkle+.193*(1.-incident));
+      shade=hit*right*1.072;
+      frost=hit*(1.-smoothstep(.0,.023*lengthScale,dist))*(.28+.72*spine);
+   }
+   if(!front){
+      vec2 grid=radial*.851+.5;
+      vec2 pieces=textureGrad(cracksMap,grid,dFdx(grid),dFdy(grid)).gb;
+      float dapple=pieces.x-.536;
+      float reach=(.077+1.214*q.z*q.z)*(1.+.231*dapple);
+      float wave=min(.063+t*24.,reach);
+      float affected=1.-smoothstep(.22*wave,wave,dist);
+      // A sheet briefly holds as a mosaic and then lets go in clusters.
+      // Broken teeth stay caught along the seals and the belt moulding.
+      if(q.z>=.78){
+         float shell=side?min((1.-uv.y)*h,.022+uv.y*h):
+              min((.39-abs(uv.x))*1.71,min(uv.y,1.-uv.y)*h);
+         float tooth=(side?.016:.027)+.046*dapple+.009*sin((side?local.z:local.x)*59.);
+         float catchPoint=side?local.z:local.x;
+         tooth+=.022*smoothstep(.50,.85,abs(catchPoint));
+         tooth+=.029*pow(.5+.5*cos(14.*catchPoint+q.w),9.);
+         float grow=clamp((t-.041)*7.41,0.,1.);
+         float width=mix(.0,.318+1.67*clamp((q.z-.78)*4.54,.0,1.),grow);
+         float jagged=.051*sin(atan(d.x,d.y)*7.+q.w)+.045*sin(13.*d.x+22.*d.y);
+         float irregular=textureGrad(cracksMap,grid*.224,dFdx(grid)*.224,dFdy(grid)*.224).g-.56;
+         float tear=dist-width-(.139*dapple+.268*irregular+jagged)*grow;
+         float stay=max(tooth-shell,tear);
+         if(stay<.0&&grow>.0)discard;
+         rim=(1.-smoothstep(.0002,.0053+px,stay))*grow;
+         affected=max(affected,min(1.,t*14.));
+      }
+      float amount=smoothstep(.198,.874,q.z)*affected;
+      float chip=pieces.y*amount;
+      edge+=.583*chip+.786*rim;
+      shade+=.31*chip+.089*amount;
+      frost+=amount*(.042+.116*pieces.x);
+      facet=amount*max(.0,dapple);
+      light*=1.+.572*facet;
+   }
+   // The thin bright lip neighbours a darker recessed line. Tempered
+   // fragments can catch the light more strongly than the outer film.
+   float center=cockpit&&front?1.-smoothstep(.0,.203,abs(local.x+.287)):0.;
+   float clarity=cockpit?(front?.621-.187*center:.81):1.;
+   float bright=clamp((edge*1.211+frost)*clarity,.0,.991);
+   float dark=clamp(shade*.727*clarity,.0,.81)*(1.-.53*bright);
+   vec3 lip=light*(.81+.423*edge+facet)+rim*vec3(.23,.44,.46);
+   vec4 color=vec4(base.rgb*base.a,base.a);
+   color=mix(color,vec4(.007,.019,.022,1.),dark);
+   color=mix(color,vec4(lip,1.),bright);
+   return vec4(color.rgb/max(.0001,color.a),color.a);
+}
 vec4 fromInside(vec3 ray,vec3 n){
    vec4 damp=vec4(0.);
    vec3 r=reflect(ray,n),poolGloss=vec3(0.),litStrip=vec3(0.),lightWash;
@@ -10911,7 +11036,7 @@ void main(){
  #ifdef CAR
 #ifndef UPHOLSTERY
  if(eyeView&&body>.5&&code==45&&uv.x<2.5){
-    outc=fromInside(ray,n);
+    outc=splinteredPane(fromInside(ray,n),ray,n,true);
     return;
  }
  #endif
@@ -12674,6 +12799,10 @@ void main(){
         c=skyGloss*(.127+.345*edge)+glint*.66+vec3(.005,.007,.01);
      }
      c/=alpha;
+     if(abs(uv.x)<2.5){
+        vec4 coated=splinteredPane(vec4(c,alpha),ray,n,false);
+        c=coated.rgb;alpha=coated.a;
+     }
    }else if(code==49||code==50){
      // A sealed filament and the smaller LED projector have different
      // apertures, spectra and light distributions. The cut-off is fixed to
@@ -13115,6 +13244,99 @@ function texture(unit,img,clampY=false,nearest=false){
  gl.generateMipmap(gl.TEXTURE_2D);return t
 }
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')}
+// One filtered texture serves both kinds of glass. Red records the
+// branching cracks. Green is constant within a tempered fragment. Blue
+// measures the chipped edges. Construct once without advancing the race RNG.
+function makeFractures(){
+ const n=1792,ctx=surface(n,n),draw=rng(40611054),cells=56,pitch=n/cells;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,n,n);
+ const sites=Array.from({length:cells*cells},()=>[.049+.902*draw(),.049+.902*draw(),43+Math.floor(193*draw())]);
+ const site=(i,j)=>sites[(i+cells)%cells+cells*((j+cells)%cells)];
+ // Trim each cell to the perpendicular bisectors of its neighbours.
+ // The outer two rows wrap to the same points at the opposite edge.
+ let edges=new Path2D();
+ for(let i=-1;i<=cells;i++)for(let j=-1;j<=cells;j++){
+    const [x,y,q]=site(i,j);
+    let a=[[-2,-2],[2,-2],[2,2],[-2,2]];
+    for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){
+       if(!di&&!dj)continue;
+       const s=site(i+di,j+dj),nx=di+s[0]-x,ny=dj+s[1]-y;
+       const dot=(nx*nx+ny*ny)*.5;
+       if(dot>2.18)continue;
+       let prev=a[a.length-1],r=nx*prev[0]+ny*prev[1]-dot,next=[];
+       for(let pt of a){
+          const d=nx*pt[0]+ny*pt[1]-dot;
+          if((r>0)!==(d>0)){
+             const t=r/(r-d);
+             next.push([prev[0]+t*(pt[0]-prev[0]),prev[1]+t*(pt[1]-prev[1])])
+          }
+          if(d<=0)next.push(pt);
+          r=d;prev=pt
+       }
+       a=next
+    }
+    let cell=new Path2D();
+    for(let k=0;k<a.length;k++){
+       const u=pitch*(i+x+a[k][0]),v=pitch*(j+y+a[k][1]);
+       if(k===0)cell.moveTo(u,v);else cell.lineTo(u,v)
+    }
+    cell.closePath();edges.addPath(cell);
+    ctx.fillStyle='rgb(0,'+q+',0)';ctx.fill(cell)
+ }
+ ctx.globalCompositeOperation='lighter';ctx.lineJoin='round';
+ ctx.strokeStyle='rgb(0,0,255)';ctx.lineWidth=1.79;ctx.stroke(edges);
+ ctx.translate(n/2,n/2);ctx.lineCap='round';
+ const stroke=(line,t,shade)=>{
+   ctx.beginPath();ctx.moveTo(line[0][0],line[0][1]);
+   for(let i=1;i<line.length;i++)ctx.lineTo(line[i][0],line[i][1]);
+   ctx.lineWidth=t;ctx.strokeStyle='rgb('+Math.round(shade*255)+',0,0)';ctx.stroke()
+ };
+ const arms=[];
+ function fissure(x,y,angle,length,level){
+    const line=[[x,y]],a0=angle;
+    const thick=(.71+.46*draw())*(level===0?1.14:level===1?.869:.678);
+    for(let r=0;r<length;){
+       const h=Math.min(length-r,2.23+draw()*(r<26?3.94:r<127?11.6:23.4));
+       angle+=.17*(a0-angle)+(draw()-.5)*(r<44?.714:.291);
+       if(level<2&&r>8&&draw()<(level?.046:.127))
+          fissure(x,y,angle+(draw()>.5?1:-1)*(.249+.608*draw()),Math.min((length-r)*1.26,13+draw()**2*(level?75:261)),level+1);
+       r+=h;
+       x+=h*cos(angle);y+=h*sin(angle);
+       line.push([x,y])
+    }
+    if(level===0)stroke(line,thick*2.62,.089);
+    stroke(line,thick,.562+draw()*.412);
+    return line
+ }
+ const stems=16;
+ for(let i=0;i<stems;i++){
+    const angle=(i+draw()*.792)*TAU/stems;
+    arms.push(fissure(0,0,angle,81+draw()**1.84*752+(i%5===0?271:0),0))
+ }
+ // Broken transverse bridges join two actual cracks, leaving whole
+ // sectors between the fans intact.
+ for(let i=0;i<arms.length;i++){
+    const a=arms[i],b=arms[(i+1)%arms.length];
+    for(let k=0;k<6;k++){
+       const d=(5.16+k*3.04+draw()*6.72)*1.57**k;
+       const pt=(a,r)=>a.find(p=>p[0]*p[0]+p[1]*p[1]>=r*r);
+       const u=pt(a,d),v=pt(b,d*(.766+draw()*.61));
+       if(!u||!v||draw()<k*.073+.18)continue;
+       let line=[u],joints=2+Math.floor(draw()*3);
+       for(let j=1;j<=joints;j++){
+          const t=j/(joints+1),bend=d*(draw()-.337)*.043;
+          line.push([u[0]+t*(v[0]-u[0])+bend,u[1]+t*(v[1]-u[1])-.83*bend])
+       }
+       stroke([...line,v],.51+draw()*.49,.643+draw()*.21)
+    }
+ }
+ for(let i=0;i<107;i++){
+    const a=draw()*TAU,r=draw()**2*23;
+    fissure(r*sin(a),r*cos(a),a+draw(),1.1+draw()**3*22,2)
+ }
+ texture(21,ctx.canvas)
+}
+makeFractures();
 let noiseCtx=surface(256,256), noisePix=noiseCtx.createImageData(256,256),randNoise=rng(564);
 for(let i=0;i<noisePix.data.length;i+=4){
  noisePix.data[i]=randNoise()*256;noisePix.data[i+1]=randNoise()*256;noisePix.data[i+3]=255
@@ -13851,7 +14073,7 @@ function setup(p,cam,anchor){
    if(p===solid){pavementProfile();gl.uniform2f(p.routeSpan,trackLen,1/trackLen)}
    gl.uniform1i(p.pavement,10);gl.uniform1i(p.graniteMap,11);gl.uniform1i(p.sandMap,12);gl.uniform1i(p.meadow,13);
    if(p===coach){
-      gl.uniform1i(p.registrations,17);gl.uniform1i(p.waterField,streamingWater.unit());
+      gl.uniform1i(p.cracksMap,21);gl.uniform1i(p.registrations,17);gl.uniform1i(p.waterField,streamingWater.unit());
       gl.uniform1i(p.passingMap,passID===0&&passingImage?18:3)
    }
    gl.uniform1i(p.casterDepth,16);gl.uniform1i(p.shadow,2);gl.uniform1i(p.decals,3);gl.uniform1i(p.terrain,7);gl.uniform1i(p.envMap,4);gl.uniform1i(p.mirrorMap,5);
@@ -13875,6 +14097,20 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  if(pose.color)gl.uniform1f(p.unweighted,clamp(((pose.clearance||0)-.088)*17));
  if(pose.color&&mesh.panes)setWheelUniforms(p,pose);
  if(p===coach){
+    if(panes){
+       const id=pose.type;
+       gl.uniform1f(p.heaterCount,id===2||id===8?13:id===3?9:id===4||id===6?11:0)
+    }
+    if(panes&&(pose.parts?.windows||p.hasCracks)){
+       const damage=pose.parts?.windows;
+       gl.uniform4fv(p['glassBreak[0]'],damage||clearGlass);
+       if(damage){
+          gl.uniform4fv(p.glassTime,pose.parts.windowAge);
+          const a=driverRigs[pose.type]?.glass;
+          gl.uniform4f(p.glassSize,a?.[0]?.height||.48,a?.[1]?.height||.48,a?.[2]?.height||.784,a?.[3]?.height||.961)
+       }
+       p.hasCracks=!!damage
+    }
     const detail=passID===0&&pose.localDetail||0;
     gl.uniform1f(p.nearby,detail);
     if(detail){
@@ -15085,14 +15321,22 @@ const tyreWake=(()=>{
     queue.push({s:p.s+front,x:p.x+dx*cos(a)+z*sin(a),side,speed:p.v,
       height:y+(p.flight?.height||0),time:elapsed,mirror,tail,load})
  }
+ // Side and rear glass break into smaller, cooler chips than a lens.
+ function glass(p,j,pt,load){
+    if(queue.length>=48||p!==player&&abs(gap(p.s,player.s))>64)return;
+    const [x,y,z]=pt,side=x>0?1:-1,a=p.angle||0;
+    const speed=p.rotation?p.v*cos(p.travel||0):p.v;
+    queue.push({s:p.s+z*cos(a)-x*sin(a),x:p.x+x*cos(a)+z*sin(a),side,speed,
+      height:y+(p.flight?.height||0),time:elapsed+.039,pane:j===3?2:1,load})
+ }
  function splinter(q){
     const basis=road(q.s),{f,r,u}=basis,origin=basis.at(q.x,q.height);
-    const force=clamp(q.load/23),count=q.mirror?11:21+Math.round(9*force);
+    const force=clamp(q.load/23),count=q.pane?38+Math.round(19*force):q.mirror?11:21+Math.round(9*force);
     for(let j=0;j<count&&effects.length<capacity;j++){
        const slot=effects.length,i=slot*stride,seed=debris();
-       const width=(q.mirror?.061:.129)*(debris()-.5);
-       const y=.076*(debris()-.5);
-       const ahead=q.speed*(.54+.52*debris())+(q.mirror?-1.4:q.tail?-2.7:1.22)*debris()*force;
+       const width=(q.pane===2?.432:q.pane?.118:q.mirror?.061:.129)*(debris()-.5);
+       const y=(q.pane?.186:.076)*(debris()-.5);
+       const ahead=q.speed*(.54+.52*debris())+(q.pane?-3.32:q.mirror?-1.4:q.tail?-2.7:1.22)*debris()*force;
        let extra=(debris()-.27)*(.28+force)*8.36*q.side;
        if(abs(q.x)>7.63&&q.x*extra>0)extra*=-.61;
        const vy=(debris()-.136)*(2.4+2.56*force);
@@ -15104,7 +15348,7 @@ const tyreWake=(()=>{
        data[i+3]=q.time;data[i+7]=.389+.265*seed;data[i+9]=vy;
        data[i+11]=1.1+1.42*debris();
        data[i+12]=chip+.25*clamp(q.height+y,.13,3.72);
-       data[i+13]=.009+.029*debris()**2;data[i+14]=q.tail&&seed>.196?1.03:.96;data[i+15]=seed;
+       data[i+13]=q.pane?.006+.02*debris()**2:.009+.029*debris()**2;data[i+14]=q.pane?.848:q.tail&&seed>.196?1.03:.96;data[i+15]=seed;
        life[slot].wash=false;life[slot].l=stamp-q.time;effects.push(life[slot])
     }
  }
@@ -15360,7 +15604,7 @@ void main(){
        if(shard){
           // Dyed fragments from a broken rear lens inherit the
           // specular glint so their polished edges still catch the sun.
-          vec3 tint=props.z>1.?vec3(.967,.032,.015):vec3(.728,.864,.967);
+          vec3 tint=props.z>1.?vec3(.967,.032,.015):props.z<.88?vec3(.551,.937,.901):vec3(.728,.864,.967);
           color=tint*(.18+.52*face)*(.97*fill+illumination+carsLight+.087);
           color+=(beam+.17+carsLight)*pow(face,31.)*(1.89+1.07*seed);
           alpha*=.57+.39*face;
@@ -15378,6 +15622,7 @@ void main(){
  }
  // Cull nearly transparent, fully dispersed clouds before their large
  // billboards reach the rasterizer.
+ if(shard&&timeLens.x<atBirth.w)alpha=0.;
  if(alpha<(wet?.011:.0021)){gl_Position=vec4(0.,0.,2.,1.);return;}
  vec2 span=corner*size;
  vec2 movement=span.x*tangent+span.y*vec2(-tangent.y,tangent.x);
@@ -15819,7 +16064,7 @@ void main(){
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,countFX);
     gl.bindVertexArray(null)
  }
- return {advance,reset,draw,wash,wall,between,hot,reflected,fracture}
+ return {advance,reset,draw,wash,wall,between,hot,reflected,fracture,glass}
 })();
 
 // Render to a high precision color buffer if supported. Resolve the multi-sampled
@@ -25192,6 +25437,27 @@ function coupe(carId=0,low=false,mid){
        d[i+10]=(front?1:0)+.39*clamp(d[i]/w,-1,1);
        d[i+11]=clamp(front?(z-screen)/(bonnet-screen):(lip-z)/(lip-engine))
      }
+     // Keep a small map of the glass surface for the collision and
+     // inspection cameras. Sample the actual triangles at each aperture.
+     const grids=Array.from({length:4},()=>({samples:[],top:null,base:null}));
+     for(let i=0;i+35<b.n;i+=36){
+       if(d[i+9]!==45||abs(d[i+10])>=2.5)continue;
+       const mean=k=>(d[i+k]+d[i+12+k]+d[i+24+k])/3;
+       const x=mean(0),y=mean(1),z=mean(2),u=mean(10),v=mean(11);
+       const side=u>1.5,index=side?+(x>0):u>.5?2:3;
+       const g=grids[index],across=side?z:x;
+       g.samples.push(across,v,x,y,z);
+       const center=side?z-.09:x;
+       for(const k of ['top','base']){
+          const score=center*center+2*(v-(k==='top'?0:1))**2;
+          if(!g[k]||g[k].score>score)g[k]={pt:[x,y,z],score,v}
+       }
+     }
+     if(driverRigs[carId])driverRigs[carId].glass=grids.map(g=>{
+       if(!g.samples.length)return null;
+       const height=len(sub(g.top.pt,g.base.pt))/Math.max(.35,g.base.v-g.top.v);
+       return {height:clamp(height,.31,1.44),samples:new Float32Array(g.samples)}
+     })
    }
    if(typeof wheelDetails==='function')wheelDetails({b,variant:carId,low,box,q,bar});
    clearLids();
@@ -31632,13 +31898,7 @@ function coupe(carId=0,low=false,mid){
        last=p
      }
    }
-   // The heating filaments stay behind the new backlight moulding.
-   if(classic)for(let i=0;i<grids.length;i+=2){
-      if(zCuts[i]<=engine||zCuts[i]>=lip)continue;
-      const v=grids[i],delta=[0,.004,-.003];
-      bar(add(v[0],delta),add(v[5],delta),.0013,0x343036,6,3);
-      bar(add(v[5],delta),add(v[6],delta),.0013,0x343036,6,3)
-   }
+   // Screen-printed heater tracks follow the optical surface in render.js.
    if(!openTop)windowFrame(grids,P,sign,true);
    windowFrame(grids,P,sign,false);
   }
@@ -39422,6 +39682,10 @@ let lastFailures=-1;
 function updateFailures(p){
  const f=p.parts?.state,t=p.parts?.rear,panels=p.parts?.folds;
  const side=j=>{
+    if(j>=12){
+       const strength=p.parts?.windows?.[(j-12)*4+2]||0;
+       return strength>=.78&&j!==14?2:strength?1:0
+    }
     if(j>=6){
        const depth=panels?.[(j-6)*4+2]||0;
        return depth>.586?2:depth>.1?1:0
@@ -39432,7 +39696,7 @@ function updateFailures(p){
     return value>=1?2:1
  };
  let code=0;
- if(f)for(let j=11;j>=0;j--)code=code*4+side(j);
+ if(f)for(let j=15;j>=0;j--)code=code*4+side(j);
  if(code===lastFailures)return;
  lastFailures=code;
  const row=$('failures');
@@ -39440,12 +39704,17 @@ function updateFailures(p){
  if(!code)return;
  const labels=[];
  ['leftLight','rightLight','leftGlass','rightGlass','leftTail','rightTail',
-  'doorL','doorR','hoodL','hoodR','deckL','deckR'].forEach((id,j)=>{
+  'doorL','doorR','hoodL','hoodR','deckL','deckR','glassL','glassR','glassF','glassB'].forEach((id,j)=>{
     const el=$(id),status=side(j);el.classList.toggle('fault',status>0);
     el.classList.toggle('cracked',status===1);
     el.classList.toggle('hanging',status===3);
     if(status){
        const half=j%2?'Right ':'Left ';
+       if(j>=12){
+          const pane=['Left window','Right window','Windshield','Rear window'][j-12];
+          labels.push(pane+(status===1?' cracked':' broken through'));
+          return
+       }
        if(j>5){
           labels.push(half+['door','hood','rear panel'][(j-6)>>1]+(status===1?' dented':' buckled'));
           return
@@ -41071,6 +41340,9 @@ function dropMirror(p,j,speed,wall){
 function looseParts(p,dt){
  const parts=p.parts;
  if(!parts)return;
+ if(parts.windowAge)for(let j=0;j<4;j++){
+    if(parts.windows[j*4+2]>0&&parts.windowAge[j]<1)parts.windowAge[j]=Math.min(1,parts.windowAge[j]+dt)
+ }
  for(let i=0;i<(parts.lights?6:2);i++){
     const j=i&1,lamp=i>1;
     const piece=lamp?parts.lights[i-2]:parts.caps[j];
@@ -41207,6 +41479,77 @@ function bodyCollision(a,b,d,x,end){
 // Permanent crush belongs to the physical car, independently of the
 // six most recent paint transfers. Axes are measured in metres in the
 // car's local frame, so a spin can load the opposite quarter.
+// Side apertures are parameterised along the car. The two windscreens
+// run across it. Retain the exact triangle that received the first crack.
+function glassPoint(p,j,across,v){
+ const g=typeof driverRigs!=='undefined'&&driverRigs[p.type]?.glass?.[j];
+ if(g){
+    const a=g.samples;
+    let hit=0,best=1e9;
+    for(let i=0;i<a.length;i+=5){
+       const dist=(a[i]-across)**2+((a[i+1]-v)*g.height)**2;
+       if(dist<best){best=dist;hit=i}
+    }
+    return [a[hit+2],a[hit+3],a[hit+4],a[hit+1],g.height]
+ }
+ return [j<2?(j?.795:-.795):across,1.107,j<2?across:j===2?.728:-1.19,v,j<2?.46:.794]
+}
+function paneImpact(p,side,front,force,slide,other,offset,direct){
+ const wall=!other,spin=wall&&p.rotation;
+ const yaw=p.angle||0,sign=side>0?1:-1;
+ const sideIndex=spin&&cos(yaw)<0?+(sign<0):+(sign>0);
+ const facing=sideIndex?1:-1,at=offset||0;
+ const axial=direct?(front?1:-1):wall?
+    (spin?sign*sin(yaw):.54*force/Math.max(1,Math.hypot(force,slide||0))+.46*sign*sin(yaw)):
+    clamp((abs(at)-.64)*.611)*Math.sign(at);
+ function strike(j,load,level){
+    if(p.type===7&&j!==2)return;
+    const front=j===2,threshold=front?12.42:j===3?11.71:10.48;
+    if(load<threshold)return;
+    const parts=brokenParts(p);
+    const damage=parts.windows??=new Float32Array(16);
+    const age=parts.windowAge??=new Float32Array(4);
+    const k=j*4,old=damage[k+2];
+    if(old>=1)return;
+    const across=front||j===3?facing:level;
+    const rnd=loomSeed(p,21+j,load,false);
+    if(!old){
+       const scatter=rnd();
+       const center=j<2?clamp(across+(scatter-.5)*.22,-.43,.372):
+          across*(.292+.159*scatter+.108*clamp(abs(at)))*(p.type===5?.626:1);
+       const pt=glassPoint(p,j,center,front?.238+.522*rnd():.271+.431*rnd());
+       (parts.paneSites??=[])[j]=pt;
+       damage[k]=pt[j<2?2:0];damage[k+1]=pt[3];
+       damage[k+3]=rnd()*6.2831853;
+    }
+    // During a sustained rail rub elastic contacts can fire every tick.
+    // Accept the peak impulse, then wait for a separate blow to grow it.
+    const stress=.177+.823*clamp((load-threshold)/(front?11.09:9.11))**.864;
+    const separate=old>0&&age[j]>.32;
+    const next=clamp(Math.max(stress,old)+(separate?stress*(1.-old*.71)*.51:0));
+    if(next<=old+.001)return;
+    const hole=!front&&next>=.78&&old<.78;
+    damage[k+2]=next;
+    if(!old||hole)age[j]=0;
+    if(!old||hole||separate&&next-old>.105){
+       const self=typeof player==='undefined'||p===player;
+       const distance=self?0:Math.hypot(typeof gap==='function'?gap(p.s,player.s):p.s-player.s,p.x-player.x);
+       if(distance<30&&typeof sound!=='undefined'&&sound.cue){
+          const pan=self?(j<2?.81*facing:damage[k]*1.22):clamp((p.x-player.x)/5,-.96,.96);
+          sound.cue(hole?'window':'crack',(.58+.42*next)*(self?1:.58/(1+.015*distance**2)),{pan})
+       }
+    }
+    if(hole&&typeof tyreWake!=='undefined')tyreWake.glass?.(p,j,parts.paneSites[j],load)
+ }
+ if(!direct&&abs(axial)<.78){
+    const where=wall?axial*.523:at*.37;
+    strike(sideIndex,force*clamp(1.08-(abs(axial)-.21)*1.41),where)
+ }
+ if(abs(axial)>.29){
+    const transfer=direct?clamp(1.056-.144*abs(at),.82,1):clamp(.321+abs(axial)*.913);
+    strike(axial>0?2:3,force*transfer,0)
+ }
+}
 function foldImpact(p,side,front,force,slide,other,offset,direct){
  if(force<5.32)return;
  const wall=!other,angle=p.angle||0,spin=wall&&p.rotation;
@@ -41267,6 +41610,7 @@ function addDamage(p,side,front,amount,force,slide,other,offset,direct){
  p.damage=clamp(corners.reduce((a,b)=>a+b,0)*.25);
  breakAt(p,side,front,force,slide,other,offset,direct);
  if(force>=5.32)foldImpact(p,side,front,force,slide,other,offset,direct);
+ if(force>=10.48)paneImpact(p,side,front,force,slide,other,offset,direct);
  if(typeof recordWear==='function')recordWear(p,side,front,force,slide,other,offset,direct);
 }
 function startSpin(p,dir,energy){
@@ -42464,7 +42808,8 @@ const still={
  frames:[['Front',2.51,.094,1],['Rear',.71,.136,1],['Profile',1.54,.038,.96],
          ['Wheel',2.03,-.012,1.84],['Overhead',-.52,1.16,.925],
          ['Lamp',2.643,.179,5.4],['Mirror',1.05,.126,6.62],['Tail',.518,.146,5.15],
-         ['Door',1.29,.126,2.012],['Hood',2.593,.458,1.932],['Rear panel',.487,.392,1.86]]
+         ['Door',1.29,.126,2.012],['Hood',2.593,.458,1.932],['Rear panel',.487,.392,1.86],
+         ['Window',1.396,.158,3.46],['Windshield',2.877,.529,3.382],['Rear glass',.347,.521,3.161]]
 };
 function photoSubject(){
  return still.field?.[still.which]||player
@@ -42473,7 +42818,7 @@ function subjectFaults(){
  const q=photoSubject().parts;
  if(!q)return [];
  const live=i=>i>5?null:i<2?q.lights?.[i]?.link:i<4?q.caps?.[i-2]?.link:q.lights?.[i-2]?.link;
- return [0,1,2,3,4,5,6,7,8,9,10,11].filter(i=>i<4?q.state[i]>0:i<6?q.rear?.[i-4]>0:q.folds?.[4*(i-6)+2]>.1)
+ return [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].filter(i=>i>11?q.windows?.[4*(i-12)+2]>.001:i<4?q.state[i]>0:i<6?q.rear?.[i-4]>0:q.folds?.[4*(i-6)+2]>.1)
    .sort((i,j)=>Number(!!live(j))-Number(!!live(i)))
 }
 function heldPart(p){
@@ -42485,7 +42830,12 @@ function setFrame(k,side){
  const p=photoSubject(),f=still.frames[still.preset=mod(k,still.frames.length)];
  const faults=still.preset===7?p.parts?.rear:p.parts?.state;
  const pair=still.preset===6?2:0;
- if(!side&&still.preset>=8&&p.parts?.folds){
+ if(!side&&still.preset>=11&&p.parts?.windows){
+    const glass=p.parts.windows;
+    if(still.preset===11)side=glass[6]>glass[2]?1:-1;
+    else side=glass[8+(still.preset-12)*4]<0?-1:1
+ }
+ if(!side&&still.preset>=8&&still.preset<11&&p.parts?.folds){
     const i=(still.preset-8)*8+2;
     if(p.parts.folds[i]||p.parts.folds[i+4])side=p.parts.folds[i+4]>p.parts.folds[i]?1:-1
  }
@@ -42500,7 +42850,7 @@ function setFrame(k,side){
     still.angle=still.side*(tail?.773:lamp?2.311:1.245);still.tilt=lamp?.088:tail?.124:.036
  }
  still.x=still.y=still.roll=0;
- $('frameChoice').textContent=f[0]+(still.preset>=5||still.preset===3?still.side>0?' R':' L':'');
+ $('frameChoice').textContent=f[0]+(still.preset>=5&&still.preset<12||still.preset===3?still.side>0?' R':' L':'');
  dirty=true
 }
 function nextSubject(dir){
@@ -42511,14 +42861,14 @@ function nextSubject(dir){
 function inspectFault(){
  const faults=subjectFaults();
  if(!faults.length)return;
- const current=still.preset>=5?(still.preset-5)*2+(still.side===1?1:0):-1;
+ const current=still.preset>=12?still.preset+2:still.preset>=5?(still.preset-5)*2+(still.side===1?1:0):-1;
  const i=faults[(faults.indexOf(current)+1)%faults.length];
- setFrame(5+(i>>1),i%2?1:-1)
+ if(i>=14)setFrame(i-2);else setFrame(5+(i>>1),i%2?1:-1)
 }
 function flipFrame(){
  still.angle=-still.angle;still.side*=-1;still.findAngle=false;
  still.x*=-1;still.roll*=-1;
- if(still.preset===3||still.preset>=5)$('frameChoice').textContent=still.frames[still.preset][0]+(still.side>0?' R':' L');
+ if(still.preset===3||still.preset>=5&&still.preset<12)$('frameChoice').textContent=still.frames[still.preset][0]+(still.side>0?' R':' L');
  dirty=true
 }
 function stillTools(){
@@ -42558,7 +42908,11 @@ function photoCamera(){
  const local=(x,y,z)=>mad(mad(mad(car.p,car.r,x),car.u,y),car.f,z);
  // Keep a chosen socket in frame through body roll, steering and jumps.
  let focus;
- if(still.preset>=8){
+ if(still.preset>=11){
+    const j=still.preset===11?+(side>0):still.preset-10;
+    const pt=p.parts?.paneSites?.[j]||glassPoint(p,j,0,.51);
+    focus=j<2?local(pt[0],pt[1],pt[2]*.69):local(pt[0]*.439,pt[1],pt[2])
+ }else if(still.preset>=8){
     const door=still.preset===8,hood=still.preset===9;
     const z=p.parts?.folds?.[(still.preset-8)*8+(side>0?4:0)]||0;
     focus=door?local(.915*side,.642,z*.54):local(.364*side,hood?.683:.746,hood?1.76:-1.854)
@@ -42606,7 +42960,7 @@ function photoCamera(){
  // if the lead car obscures the lamp. Hand orbit stays under user control.
  if(still.findAngle&&(lamp||tail||still.preset>=8)&&view.score>.293&&boxes.length){
     for(const delta of [.324,.58,.84,1.096,1.28,-.274,-.507]){
-       const option=vantage(still.angle+(tail||still.preset===10?-side:side)*delta);
+       const option=vantage(still.angle+(tail||still.preset===10||still.preset===13?-side:side)*delta);
        if(option.score<view.score)view=option
     }
     still.angle=view.angle
