@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 64.3</title>
+<title>Coast Rush · 65.0</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -367,7 +367,26 @@ h2{font:1000 min(10.8vh,11vw)/.95 "Arial Black",Arial,sans-serif;letter-spacing:
  #fmSleeve{width:67px}
 }
 @media(pointer:coarse){.fm-list-head span{display:none}}
-#swatchTitle{display:flex;align-items:center;justify-content:space-between;margin:0 3%}
+#paint{container-type:inline-size}
+#swatchTitle{display:flex;align-items:center;justify-content:space-between;margin:0 3%;gap:1.7%;white-space:nowrap}
+#paintLab{--h:clamp(24px,2.79 * var(--a),40px);display:flex;align-items:center;height:var(--h);border:1px solid #b7d0ef63;border-radius:6px;background:#030b197a}
+#paintLab:hover{border-color:#b7d0efbf}
+#paintLab:focus-within{border-color:var(--yellow);box-shadow:0 0 0 1px var(--yellow)}
+#paintLab.badHex{border-color:#ff945e;box-shadow:0 0 0 1px #ff945e}
+#paintPicker{position:relative;width:var(--h);height:var(--h);border-radius:6px 0 0 6px;background:conic-gradient(from 15deg,#ff5d44,#ffde33,#16e68d,#16bfff,#4a5aff,#df4afa,#ff5d44);display:grid;place-items:center;cursor:pointer}
+#paintPicker:before{content:"";position:absolute;inset:3px;border-radius:4px 1px 1px 4px;background:var(--sample);box-shadow:0 0 0 1px #0008}
+#paintPicker svg{position:relative;width:60%;fill:#10182a99;stroke:white;stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 1px 1.5px #000);pointer-events:none}
+#paintColor{position:absolute;inset:0;margin:0;padding:0;width:100%;height:100%;opacity:0;cursor:pointer;touch-action:manipulation}
+#paintHex{width:8.6ch;padding:0;border:0;outline:0;background:none;height:100%;text-align:center;color:white;text-transform:uppercase;letter-spacing:.021em;font:700 clamp(12px,1.17 * var(--a),17px)/1 Menlo,Consolas,monospace;user-select:text;-webkit-user-select:text;cursor:text;touch-action:manipulation}
+#paintHex::selection{background:#ffdf17;color:#121d30}
+#paintHex[aria-invalid=true]{color:#ffbe9b}
+#paintName:before{content:' / ';color:#8597b4;margin:0 .35em}
+#swatches .personal{position:relative}
+#swatches .personal:after{content:"";position:absolute;inset:34%;background:#fff;transform:rotate(45deg);box-shadow:0 0 4px #111}
+@container(max-width:337px){#paintName{display:none}}
+@container(max-width:290px){#paintLab{--h:22px}#paintHex{font-size:11px}#swatchTitle{margin:0 1%}#garage #finish{font-size:clamp(8px,3.8cqw,10px);min-width:10em;letter-spacing:.02em}}
+@container(max-width:240px){#garage #swatchTitle small{display:none}#swatches button[aria-pressed=true]{outline-offset:1.5px}#swatches button{max-width:9cqw}}
+@container(max-width:190px){#paintLab{--h:20px}#paintHex{font-size:10px}#garage #finish{min-width:9.1em;font-size:7.5px}}
 #finish{display:flex;justify-content:space-between;align-items:center;min-width:10.8em;background:#ffffff0f;border-radius:4px;color:var(--yellow);padding:.35em .55em;line-height:1.3;text-transform:uppercase;font-size:calc(.97 * var(--a));font-weight:900;letter-spacing:.085em;position:relative}
 #finish:after{content:"";position:absolute;inset:-5px}
 #finish svg,#inspectBar svg,#lensTools svg{fill:none;stroke:currentColor;stroke-width:2.3;width:1.12em}
@@ -1551,7 +1570,15 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <section id="garage">
   <div id="garageHead"><button aria-label="Back" id="back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div id="setupTitle">RACE SETUP</div><button id="transmission" aria-keyshortcuts="G"><span>Paddles</span><strong>Auto</strong></button></div>
   <div id="choices"></div><button id="tourGoal" hidden></button><div id="eventInfo"></div>
-  <div id="paint"><div id="swatchTitle"><small>Paint &nbsp; / &nbsp; <span id="paintName"></span></small><button id="finish" title="Change paint finish"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg><span>Metallic</span><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button></div><div id="swatches"></div></div>
+  <div id="paint"><div id="swatchTitle"><small>Paint<span id="paintName"></span></small>
+   <div id="paintLab" role="group" aria-label="Custom paint">
+    <label id="paintPicker" title="Choose a paint colour">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 20-3 1 1-3v-2l9-9 4 4-9 9zM10 6l8 8m-5-6 4.8-5a2.4 2.4 0 0 1 3.4 3.4L16 11z"/></svg>
+      <input id="paintColor" type="color" aria-label="Choose paint colour">
+    </label>
+    <input id="paintHex" type="text" size="7" maxlength="24" enterkeyhint="done" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Hex paint colour" placeholder="#RRGGBB" title="Hex colour, for example #27B493">
+   </div>
+   <button id="finish" title="Change paint finish"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg><span>Metallic</span><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button></div><div id="swatches"></div></div>
   <div id="rivalOptions" hidden><small>Rivals</small><div id="tandemRole" role="group" aria-label="Your tandem role" hidden><button title="Stay 5–25 metres behind the lead car">Chase</button><button title="Set the pace for your partner">Lead</button></div><div id="rivalLevel" role="group" aria-label="Rival difficulty"><button title="Earlier braking and more room to pass">Club</button><button title="Close racing and tactical passes">Sport</button><button title="Late braking and decisive attacks">Pro</button></div></div>
   <div id="blurOptions"><small>Motion blur</small><div id="shutter" role="group" aria-label="Motion blur"><button>Off</button><button>Light</button><button>Strong</button></div></div>
   <button class="action" id="enterRace"><span>START RACE</span> <svg viewBox="0 0 25 20"><use href="#next"/></svg></button>
@@ -2858,8 +2885,28 @@ const ratioSpeeds=[
 const shellType=id=>id===8?6:id===9?1:id;
 const TIMES=['Day','Sunset','Night','Dawn'],WEATHER=['Clear','Overcast','Fog','Rain','Thunderstorm'];
 const PAINTS=[['Rosso',0xff150c],['Citrus',0xffb408],['Cobalt',0x0860f7],['Glacier',0xe8eeff],['Turquoise',0x09ccbf],['Violet',0x8041ef],['Graphite',0x303542]];
-// Secondary colours in the same order as the seven paint swatches.
+// Preset indices stay stable in existing career and free-play saves.
+const CUSTOM_PAINT=PAINTS.length;
 const PRISM_EDGE=[0xff8308,0x139654,0xca21b7,0xff8f6f,0x4711d9,0xd80839,0x167799].map(rgb);
+const paintCode=c=>'#'+c.toString(16).toUpperCase().padStart(6,'0');
+function decodePaint(text,short=false){
+ if(typeof text!=='string')return null;
+ let hex=text.trim().replace(/^#/,'');
+ if(short&&/^[0-9a-f]{3}$/i.test(hex))hex=hex.replace(/./g,s=>s+s);
+ return /^[0-9a-f]{6}$/i.test(hex)?parseInt(hex,16):null
+}
+// The second pigment in Prism shifts the chosen hue by a sixth turn.
+// Give neutral paints an opal edge without changing their face colour.
+function prismTint(c){
+ const [r,g,b]=rgb(c),lo=Math.min(r,g,b),hi=Math.max(r,g,b);
+ const axis=[r+b,g+r,b+g],offset=Math.min(...axis);
+ const k=clamp((hi-lo)*5),pearl=[.48,.764,1];
+ return axis.map((v,i)=>mix(pearl[i]*(.49+.48*hi),v-offset+lo,k))
+}
+function rememberPaint(c){
+ PAINTS[CUSTOM_PAINT]=['Custom',c];
+ PRISM_EDGE[CUSTOM_PAINT]=prismTint(c)
+}
 // Permanent circuit settings and lap times stay on the original courses.
 // A Drag Duel uses a separate straight within each venue, with timed
 // points measured on the road at the front axle. Dimensions in metres.
@@ -2915,6 +2962,8 @@ const settings={role:0,skill:1,event:0,blur:1,track:0,car:0,time:1,weather:0,pai
 const opts={role:['Chase','Lead'],skill:['Club','Sport','Pro'],event:formats,blur:['Off','Light','Strong'],track:TRACKS,car:GARAGE,time:TIMES,weather:WEATHER,paint:PAINTS,finish:['Metallic','Satin','Pearl','Chrome','Prism'],view:['Chase','Close','Wide','Cockpit']};
 try{
  let saved=JSON.parse(localStorage.getItem('coastRush.setup'));
+ const custom=decodePaint(saved?.customPaint);
+ if(custom!==null)rememberPaint(custom);
  if(saved)for(let k of Object.keys(settings))if(Number.isInteger(saved[k])&&opts[k][saved[k]])settings[k]=saved[k];
 }catch{}
 // Drift events keep their looser chassis setup.
@@ -11210,6 +11259,23 @@ ${rollingFS()}
 float sq(float v){return v*v;}
 #ifdef CAR
 
+// A thin sprayed film slices a 3D field of small flake clusters.
+// Surface position and normal are in the unrolled car frame. Sampling a
+// volume avoids a flattened glitter pattern along the crown of a panel.
+// The aggregate lobe in the base coat takes over as a cell gets subpixel.
+float alloyFlake(vec3 coord,float px,vec3 halfDir,vec3 nn,float spread){
+ vec3 tile=floor(coord);
+ vec2 id=tile.xy+tile.z*vec2(83.,157.);
+ vec2 jitter=textureLod(noiseTex,(id+.5)/256.,0.).rg-.5;
+ vec2 slant=textureLod(noiseTex,(id.yx+vec2(53.5,107.5))/256.,0.).rg-.5;
+ vec2 third=textureLod(noiseTex,(id+vec2(33.5,91.5))/256.,0.).rg-.5;
+ vec3 delta=fract(coord)-.5-.473*vec3(jitter,third.x);
+ float w2=.019+.092*px*px;
+ float coverage=max(0.,exp(-dot(delta,delta)/w2)-.027)*(.019/w2);
+ vec3 axis=normalize(nn+vec3(slant,third.y)*spread);
+ return coverage*specLobe(dot(axis,halfDir),871.);
+}
+
 // The cockpit has a clear optical path to the road. Skip all of the
 // exterior paint, shadows and body reflection calculations on this
 // pane. The ceramic border, beaded water and local lights are shared.
@@ -13823,7 +13889,8 @@ void main(){
      }
      n=normalize(model*pane)*side;
    }
-   vec3 localPos=(world-loc)*model;
+   // Use the original panel coordinates, including on a swinging door.
+   vec3 localPos=(world-loc)*model-(code==4?panelShift:vec3(0.));
    vec3 localNormal=n*model;
    float V=clamp(dot(-ray,n),0.,1.);
    float fr=pow(1.-V,4.);
@@ -13833,6 +13900,7 @@ void main(){
    // Spray finish has slight long waves and finer orange peel. Evaluate
    // in object space, with the highlight following the changing eye.
    vec2 fineSlope=vec2(0.);
+   float powder=0.;
    // Estimate the ray footprint on the unperturbed sheet. Fine varnish
    // and water should not blur the entire reflected scene as they pass.
    vec3 dx=dFdx(r),dy=dFdy(r);
@@ -13842,8 +13910,14 @@ void main(){
       vec2 st=vec2(.78*localPos.x+localPos.z,localPos.y-.46*localPos.z+.37*localPos.x);
       vec2 peel=texture(noiseTex,st*.563).rg-.5;
       vec2 roll=texture(noiseTex,st*.074-.306).gr-.5;
-      fineSlope=(texture(noiseTex,st*1.74).rg-.5)*own;
-      vec2 slope=(.0034*peel+.0024*roll)*own+.0012*fineSlope;
+      // Blend orthogonal cuts through the grain at a panel turn.
+      vec3 w=localNormal*localNormal;
+      vec2 g=(texture(noiseTex,localPos.xz*2.28).rg-.5)*w.y
+            +(texture(noiseTex,localPos.zy*2.28).rg-.5)*w.x
+            +(texture(noiseTex,localPos.xy*2.28).rg-.5)*w.z;
+      fineSlope=g*own;
+      powder=(g.r+.54*g.g+.264*peel.y)*own;
+      vec2 slope=(.0039*peel+.0029*roll)*own+.0022*fineSlope;
       vec3 perturb=vec3(.78*slope.x+.37*slope.y,slope.y,slope.x-.46*slope.y);
       r=reflect(ray,normalize(n+model*perturb*(1.-wet*.77)));
       // Sample the shoulder of a reflection between the major and minor
@@ -13903,11 +13977,16 @@ void main(){
    float satin=body>.5&&detailMode.x==1.?1.:0.;
    float pearl=body>.5&&detailMode.x==2.?1.:0.;
    float metal=body>.5&&detailMode.x==3.?1.:0.;
-   float rough=code==4?mix(mix(.822,.752,moisture),4.49,satin*(1.-moisture*.72)):(code==46?4.:code==6?1.68:code==47?1.58:code==48?1.15:.76);
+   // Width of the clear film lobe, expressed as a cone on the 384px
+   // reflection probe. Combine the finish and pixel footprints in variance.
+   float prism=body>.5&&detailMode.x==4.?1.:0.;
+   float filmWidth=mix(.0105+.0049*pearl+.0035*prism-.0036*metal,.218,satin);
+   filmWidth=mix(filmWidth,.0085+.021*satin,moisture*.86);
+   float rough=code==46?4.:code==6?1.68:code==47?1.58:code==48?1.15:.76;
    // A machined face reflects broad patches of the surroundings.
    if(code==6&&uv.x>86.&&uv.x<96.)rough=mix(4.36,2.67,smoothstep(.27,.634,albedo.b));
    if(code==47)rough=mix(3.31,2.15,smoothstep(.71,.989,albedo.g));
-   rough=max(rough,surfaceLod);
+   rough=code==4?.5*log2(exp2(surfaceLod*2.)+sq(192.*filmWidth)):max(rough,surfaceLod);
    vec3 reflectionPoint=passID==2?r:paintRay(r);
    vec3 env=paintSample(reflectionPoint,r,rough);
    vec4 traffic=vec4(0.);
@@ -13933,7 +14012,7 @@ void main(){
    lighting+=lightWash*.254*ao;
    vec3 indirect=skyFill+beam*.47;
    vec3 shoulder=indirect*exp(-abs(r.y-.115)*14.5)*(.105+.101*smoothstep(-.11,.6,r.x));
-   vec3 broad=code==4?paintSample(reflectionPoint,r,4.83):env;
+   vec3 broad=code==4?paintSample(reflectionPoint,r,5.43-.57*metal):env;
    // Low light picks up broad light sources at the road edge. Preserve
    // the local paint colour between lamps and let grazing panels catch them.
    if(night>.0&&automobile>.5){
@@ -13951,8 +14030,6 @@ void main(){
    // The thin edge of the curved side catches the bright sky above the road.
    float wall=smoothstep(.034,.35,localNormal.y)*smoothstep(.1,.78,abs(localNormal.x));
    if(code==4){
-     vec2 flakeCoord=vec2(.84*localPos.x+localPos.z,localPos.y-.53*localPos.z);
-     vec2 speck=texture(noiseTex,flakeCoord*.83).rg-.5;
      vec3 pigment=paint;
      if(pearl>.5){
         // Interference pigment under the clear coat. Rotate chroma
@@ -13960,15 +14037,15 @@ void main(){
         // even at a grazing angle, including in the shadow of a ridge.
         vec3 whiteAxis=vec3(.57735027);
         float flip=smoothstep(.02,.92,1.-V);
-        float phase=.72*flip*(.89-1.72*smoothstep(-.44,.82,dot(n,sun)));
+        float phase=.325*flip*(.87-1.66*smoothstep(-.44,.82,dot(n,sun)));
         float neutral=dot(whiteAxis,paint);
         vec3 baseGrey=neutral*whiteAxis;
         vec3 hue=baseGrey+(paint-baseGrey)*cos(phase)+cross(whiteAxis,paint)*sin(phase);
         pigment=clamp(hue,vec3(.015),vec3(1.18));
         float nacre=.5+.5*cos(9.64*V+2.53*dot(n,sun));
-        pigment+=vec3(.086,.089,.131)*flip*(.38+.62*nacre);
+        pigment+=vec3(.038,.046,.078)*flip*(.34+.66*nacre);
      }
-     if(body>.5&&detailMode.x==4.){
+     if(prism>.5){
         // Two interference pigments. Vary their relative contribution
         // across each curved panel, underneath the stripe and clear coat.
         float angle=1.-V+.073*dot(n,sun);
@@ -14025,44 +14102,38 @@ void main(){
         }
      }
      vec3 base=pigment*c;
-     // The lacquer reflects the sky. Light reaching the base travels
-     // through dyed binder, scatters off aluminium, then crosses it again.
-     // Use separate broad and fine lobes so a black panel can read as
-     // black even while it carries a bright reflection of the tree line.
+     // Two layers. Light reaches the colour through clear urethane. The
+     // metallic base sees a very soft, coloured image of its surroundings.
      const vec3 Y=vec3(.23,.667,.103);
      float daylight=(1.-.87*night)*(1.-tunnel);
      float glossiness=1.-satin*(1.-.71*moisture);
      float facing=smoothstep(-.38,.59,r.y);
      float roll=smoothstep(-.66,.48,n.y);
      float travel=smoothstep(-.06,.82,dot(n,sun));
-     float mid=specLobe(solar,24.);
-     float scatter=specLobe(solar,3.3);
+     float mid=specLobe(solar,17.);
+     float scatter=specLobe(solar,3.4);
      float chroma=max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b));
-     vec3 glossBand=paintSample(reflectionPoint,r,3.36);
-     glossBand=mix(glossBand,traffic.rgb,traffic.a*.81);
-     broad=mix(broad,traffic.rgb,traffic.a*.32);
+     broad=mix(broad,traffic.rgb,traffic.a*.27);
      float tone=dot(broad,Y);
-     // Low-frequency light travelling in the direction of the reflector
-     // gives the steel beneath the tint its characteristic angular shift.
-     float form=.566+.164*roll+.166*facing+.067*wall;
-     form*=.927+.196*travel+.072*V;
-     form*=mix(1.,.82+.318*smoothstep(.085,.766,tone),daylight*glossiness);
-     float varnish=1.-smoothstep(.0,.29,V);
-     form*=1.-.21*varnish*(1.-.74*metal);
-     vec3 tint=mix(base,base*sqrt(max(base,vec3(0.))),(.136+.164*(1.-facing))*(1.-metal));
+     float form=.566+.138*roll+.152*facing+.047*wall;
+     form*=.946+.138*travel+.095*V;
+     form*=mix(1.,.862+.23*smoothstep(.055,.832,tone),daylight*glossiness);
+     vec3 tint=mix(base,base*sqrt(max(base,vec3(0.))),(.151+.18*(1.-facing))*(1.-metal));
      vec3 under=tint*(lighting+accent*1.13)*form;
-     // A low, warm road return keeps downward facets out of black.
-     under+=base*vec3(.131,.107,.082)*max(.0,-n.y)*ao*(.61+.39*daylight);
-     under+=base*ao*broad*(.06+.085*wall);
-     vec3 flakeTint=mix(base,sqrt(max(base,vec3(.0))),.275);
-     under+=flakeTint*(direct*(.009+.218*mid+.074*scatter)+indirect*(.016+.025*facing))*ao;
-     vec3 halfway=normalize(sun-ray);
-     vec3 facet=normalize(n+model*vec3(fineSlope,.74*speck.x-.35*speck.y)*.326);
-     float blaze=specLobe(dot(facet,halfway),297.);
-     vec3 spark=mix(flakeTint,vec3(1.),.233);
-     float glitter=(.016+.069*mid+.028*scatter)*(speck.x*.85+speck.y*.31);
-     under+=spark*direct*ao*(.164*blaze+.009*travel)*(.33+.67*facing);
-     under+=flakeTint*glitter*indirect*ao;
+     under+=base*vec3(.142,.113,.091)*max(.0,-n.y)*ao*(.61+.39*daylight);
+     vec3 flakeTint=mix(base,sqrt(max(base,vec3(.0))),.34+.21*pearl);
+     vec3 binder=flakeTint*(1.-.58*satin)*(1.-.77*metal);
+     // Pearl has a wider nacre return under a slightly hazier top layer.
+     float sparkle=(.191-.097*pearl)*mid+(.072+.083*pearl)*scatter;
+     under+=binder*(direct*travel*(.008+sparkle)+indirect*(.016+.025*facing))*ao;
+     under+=binder*ao*broad*(.074+.139*wall+.05*roll);
+     under+=base*(.018+.07*satin+.073*metal)*broad*ao;
+     // Aluminium and mica are distributed unevenly through the binder.
+     // Their small-scale variation follows the panel under a moving light.
+     float grainResponse=powder*(1.-.73*metal-.52*satin)*(1.-.69*moisture);
+     under*=1.+(.112+.14*scatter+.063*pearl)*grainResponse;
+     under+=vec3(.937,.938,1.)*(.023+.029*pearl)*grainResponse*travel*direct;
+     under=max(vec3(0.),under);
      // Indirect light across the flanks. Integrate two broad patches
      // of the local probe above and below the horizon. The upper half
      // follows the normal, while the lower patch is centred on the
@@ -14092,59 +14163,70 @@ void main(){
      // Preserve hue through the shoulder of the display curve.
      float peak=max(under.r,max(under.g,under.b));
      under/=1.+.414*max(0.,peak-.688);
-     // The clearcoat carries an untinted, narrow image over the softer
-     // coloured return. Blend in squared display values to preserve
-     // energy as glassy panels turn toward grazing.
-     float fresnel=mix(.042+.008*pearl+.008*moisture,.965,fr*(1.-.37*V));
-     float reflectivity=clamp(fresnel+.34*metal+.073*sheen,.0,.941);
-     vec3 reflected=mix(broad,mix(glossBand,env,.922+.033*metal+.029*moisture),.21+.79*glossiness);
-     float front=dot(reflected,Y);
-     float source=smoothstep(.19,.917,front);
-     // Reflected sky at steep angles has a broad diffuse component.
-     // Keep its colour distinct from the clear image of lamps and buildings.
-     float canopy=smoothstep(.085,.59,r.y)*daylight;
-     float clarity=smoothstep(.12,.57,front-dot(glossBand,Y));
-     reflected*=1.+daylight*mix(-.155,.597,source);
-     reflected*=1.-canopy*chroma*.36*(1.-clarity);
-     reflected*=1.+.174*daylight*(1.-canopy)*smoothstep(.161,.48,front);
-     reflected*=1.+.324*night*smoothstep(.06,.51,front);
-     // A band of clear sky beyond the road forms a long, low softbox
-     // on the shoulder, clipped by darker objects in the captured scene.
-     float gap=smoothstep(.071,.415,front);
-     vec3 line=indirect*exp(-sq((r.y-.079)*6.4))*(.135+.195*wall);
-     vec3 clear=reflected+(.747*line+shoulder*(.74+.46*sheen))*mix(.21,1.,gap);
-     clear=mix(clear,vec3(dot(clear,Y)),.113*(1.-metal));
-     clear*=mix(block,sqrt(block),sheen)*mix(.71,1.,ao);
-     clear*=1.12+.272*metal+.29*night;
-     clear=mix(clear,clear*(.525+pigment*.71),metal*.911);
-     // Restore detail after filtering. Use the local difference from
-     // the coarser lobe, avoiding a bright contour along a dark gutter.
-     float contrast=clamp(1.+(front-dot(glossBand,Y))*(1.06+.39*moisture),.718,1.236);
-     clear*=mix(1.,contrast,glossiness);
-     clear*=1.+(.233+.099*night+.087*moisture)*source*glossiness;
-     // A curved vertical panel sees a broad strip of sky along
-     // the horizon. Retain the scene's luminance variation in this
-     // return to keep the stripe from crossing a tower or a tunnel.
-     float band=smoothstep(-.104,.199,r.y)*(1.-smoothstep(.216,.686,r.y));
-     float bent=band*(1.-smoothstep(.44,.92,n.y));
-     clear+=glossBand*sqrt(block)*glossiness*daylight*(.121+.886*bent+.318*wall)*(.55+.45*gap);
-     // Light from a tree line, arch or flag fills part of the hemisphere
-     // above a panel. The reflected horizon moves with the viewing ray.
-     float cut=smoothstep(-.25,.82,r.y);
-     float relief=clamp((front-tone)*1.6,-.351,.151);
-     under*=sqrt(1.-fresnel)*(1.-.415*metal);
-     under*=1.+glossiness*daylight*(.22*relief-.057*chroma*(1.-cut));
-     under*=1.-.144*night*glossiness;
-     c=sqrt(under*under+clear*clear*reflectivity*(.554+.446*glossiness));
-     c+=(broad*.351+indirect*.16)*ao*(.036+.066*facing+.038*metal+.062*night+.011*moisture);
-     vec3 core=direct*block*specLobe(solar,4950./(1.+334.*footprint));
-     vec3 penumbra=direct*block*specLobe(solar,972./(1.+106.*footprint));
-     vec3 sunspot=penumbra*1.65/(1.+103.*footprint)+core*5.4/(1.+347.*footprint);
-     vec3 corona=direct*block*(specLobe(solar,117.)*.347+specLobe(solar,22.)*.138);
-     vec3 sharp=(sunspot+corona+litStrip*block*.887)*glossiness;
-     c=sqrt(c*c+sharp*sharp)+.122*corona*glossiness;
-     c+=glint*(.11*(1.-glossiness))+direct*(1.-glossiness)*specLobe(solar,8.)*.207;
-     c+=vec3(.97,.91,.79)*lamps*wall*.056;
+     // Approximate linear radiance with squared display values. The
+     // clear film takes a Fresnel share once. Metallic flakes and pigment
+     // share what passes through. Broad sky and its sharp image are one
+     // source, so filtering only redistributes their energy.
+     float fresnel=mix(.038,.026,moisture);
+     float grazing=fr*(1.-V);
+     fresnel+=(.962-.49*filmWidth)*grazing;
+     float mask=clamp(block,0.,1.)*mix(.61,1.,ao);
+     vec3 hazy=paintSample(reflectionPoint,r,max(rough,3.86));
+     hazy=mix(hazy,traffic.rgb,traffic.a*.549);
+     float crisp=(.921-.167*pearl-.084*prism+.042*metal+.065*moisture)*glossiness;
+     vec3 reflected=mix(hazy,env,min(.966,crisp));
+     reflected=mix(broad,reflected,.49+.51*glossiness);
+     float source=dot(reflected,Y);
+     float bright=smoothstep(.167,.911,source);
+     float steep=1.-smoothstep(.19,.721,V);
+     // The probe is display-referred. Expand its compressed highlights
+     // before applying the small dielectric share. Weight bright openings
+     // at the skyline using actual probe coverage, including passing cars.
+     float edge=smoothstep(.025,.278,source-tone);
+     float ribbon=exp(-sq((r.y-.161)*6.75))*smoothstep(.213,.603,source);
+     float lift=(.479+.23*edge+.452*ribbon+.242*wall)*bright*daylight;
+     lift+=.655*night*smoothstep(.051,.462,source);
+     vec3 clear=reflected*(.996+lift*(.13+.87*glossiness));
+     clear*=mix(mask,sqrt(mask),.51+.49*steep);
+     clear*=1.-.121*chroma*daylight*smoothstep(.114,.7,r.y);
+     // Mild microfacet masking for a long, nearly tangent optical path.
+     clear*=1.-.132*steep*glossiness*(1.-.54*metal);
+     clear*=1.+(.081*pearl+.049)*grainResponse*bright;
+     // Chrome has a coloured metal layer behind the same dielectric
+     // skin. Its reflection is broader than the clear coat above it.
+     vec3 plating=mix(hazy,env,.691)*sqrt(mask)*(.783+.619*bright)*mix(vec3(.823),sqrt(max(base,vec3(0.))),.471);
+     vec3 sublayer=mix(under*under,under*under*.525+plating*plating*.712,metal);
+     c=sqrt(mix(sublayer,clear*clear,clamp(fresnel,0.,.998)));
+     // A small direct reflection. Broaden by the footprint of the
+     // reflected vector and conserve the area as the peak narrows.
+     float sigma=sq(filmWidth)*.48+.141*footprint;
+     float spread=.000208+sigma;
+     float peakSpec=specLobe(solar,1./spread)*sqrt(.000208/spread);
+     float skirt=specLobe(solar,1./(.00174+sigma))*sqrt(.00174/(.00174+sigma));
+     float viewSun=sqrt(max(0.,.5-.5*dot(sun,ray)));
+     float grazingSun=pow(1.-min(1.,viewSun),5.);
+     vec3 key=direct*block*smoothstep(.0,.109,diffuse)*(.927+.41*grazingSun);
+     vec3 points=key*(5.6*peakSpec+1.25*skirt+.247*specLobe(solar,89.));
+     points+=litStrip*mask*(.144+.585*glossiness+.135*metal)/(1.+58.*footprint);
+     points*=.208+.792*glossiness;
+     c=sqrt(c*c+points*points);
+     c+=key*(1.-glossiness)*specLobe(solar,9.)*.145;
+     // Half-vector flashes on individually oriented flakes. Cover the
+     // transition from a camera beside the wing to a chase view without
+     // the twinkling of unresolved point samples at a distance.
+     float pitch=max(length(dFdx(localPos)),length(dFdy(localPos)));
+     float activeFlakes=own*(1.-satin)*glossiness*(1.-metal)*(1.-.586*moisture);
+     activeFlakes*=smoothstep(.662,.913,solar)*(1.-smoothstep(.0031,.0076,pitch));
+     if(passID==0&&activeFlakes>.001){
+        vec3 halfDir=((sun-ray)*model)*inversesqrt(max(.0001,dot(sun-ray,sun-ray)));
+        float pin=alloyFlake(168.*localPos,168.*pitch,halfDir,localNormal,.265+.09*pearl);
+        if(pitch<.00274){
+           float fine=alloyFlake(497.*localPos+.31,497.*pitch,halfDir,localNormal,.23+.12*pearl);
+           pin+=fine*(1.-smoothstep(.00075,.00274,pitch))*1.21;
+        }
+        vec3 chip=mix(flakeTint,vec3(1.),.48+.25*pearl);
+        c+=chip*key*pin*3.68*activeFlakes;
+     }
    }else if(code==58){
      // Vacuum-deposited visor coating. The windscreen reflects in a
      // horizontal strip, bounded by the roof above and the dash below.
@@ -15830,7 +15912,7 @@ function setup(p,cam,anchor){
    gl.uniform1i(p.shellField,6);
    const ports=CAR_FX[player.type].pipes;
    gl.uniform1f(p.outlet,(ports[0]+ports[ports.length-1])*.5);
-   if(p===coach&&settings.finish===4)gl.uniform3fv(p.prismEdge,PRISM_EDGE[settings.paint]);
+   if(p===coach&&settings.finish===4)gl.uniform3fv(p.prismEdge,player.previewPrism||PRISM_EDGE[settings.paint]);
    gl.uniform4f(p.detailMode,settings.finish||0,mode==='race'||mode==='pause'?clamp(player.v/72):0,boostFx,clamp(1-(sceneClock-afterfire)*7.8));
    if(p===solid){pavementProfile();gl.uniform2f(p.routeSpan,trackLen,1/trackLen)}
    if(p.shadeOrigin)gl.uniform2fv(p.shadeOrigin,groundShade.origin);
@@ -46260,7 +46342,10 @@ function createTandem(driver){
  // Match a fast straight to the player's acceleration. No private
  // engine, tyres or extra boost for the partner.
  const type=tail?(driver.type===9?5:9):driver.type===5?9:5;
- return {tandem:true,tail,index:0,type,color:rgb(settings.paint===1?0x04d1c5:0xffa614),
+ // Keep a warm custom car distinguishable from the amber partner.
+ const [r,g,b]=driver.color||rgb(PAINTS[settings.paint][1]);
+ const warm=settings.paint===1||settings.paint===CUSTOM_PAINT&&r>.66&&g>.32&&b<.46;
+ return {tandem:true,tail,index:0,type,color:rgb(warm?0x04d1c5:0xffa614),
    ride:restRide(),s:driver.s+(tail?-10:13),x:0,v:0,vx:0,travel:0,angle:0,roll:0,
    beta:0,betaRate:0,drift:0,steer:0,yawRate:0,slip:0,driveSpin:0,rearBrake:0,
    braking:0,gas:0,load:0,nitro:false,avoid:0,plan:0,launch:tail?.089:.057,late:.15,skill:.84,
@@ -47620,6 +47705,94 @@ function changeCamera(){
 }
 function resetOrbit(){closeService();if(focusPart)positionDetail(0);garageAngle=.76;tilt=.164;zoom=1;dirty=true}
 function zoomBy(k){zoom=clamp(zoom*k,.72,2.6);dirty=true}
+// The picker and text field share one optional paint slot. While the
+// driver is typing, preview on the car without writing partial colours.
+function refreshPaint(){
+ const [name,c]=PAINTS[settings.paint],code=paintCode(c);
+ const hex=$('paintHex'),picker=$('paintColor');
+ if(document.activeElement!==hex)hex.value=code;
+ if(picker.value.toUpperCase()!==code)picker.value=code;
+ $('paintPicker').style.setProperty('--sample',code);
+ for(const [i,b] of [...$('swatches').children].entries()){
+    b.setAttribute('aria-pressed',String(i===settings.paint));
+    if(i===CUSTOM_PAINT){
+       b.hidden=!PAINTS[i];
+       if(b.hidden)continue;
+       const prior=paintCode(PAINTS[i][1]);
+       b.title='Custom '+prior;b.setAttribute('aria-label',b.title);
+       b.style.setProperty('--paint',prior)
+    }
+ }
+ $('paintName').textContent=name;
+ const coat=opts.finish[settings.finish];
+ $('finish').querySelector('span').textContent=coat;
+ $('finish').setAttribute('aria-label','Change paint finish, '+coat);
+ $('inspectName').querySelector('b').textContent=GARAGE[settings.car].name;
+ $('inspectName').querySelector('span').textContent=(settings.paint===CUSTOM_PAINT?code:name)+' · '+coat
+}
+function installPaint(){
+ const hex=$('paintHex'),picker=$('paintColor'),field=$('paintLab');
+ for(let i=0;i<=CUSTOM_PAINT;i++){
+    const b=document.createElement('button');
+    if(i===CUSTOM_PAINT)b.className='personal';
+    else{
+       const [name,c]=PAINTS[i];
+       b.setAttribute('aria-label',name);b.title=name;b.style.setProperty('--paint',paintCode(c))
+    }
+    b.onclick=()=>changeChoice('paint',i-settings.paint);
+    $('swatches').append(b)
+ }
+ const warn=bad=>{
+    field.classList.toggle('badHex',bad);
+    hex.setAttribute('aria-invalid',String(bad));
+    hex.setCustomValidity(bad?'Use 3 or 6 hex digits, for example #27B493.':'')
+ };
+ const choose=c=>{
+    if(c===null)return;
+    rememberPaint(c);settings.paint=CUSTOM_PAINT;
+    player.color=rgb(c);player.previewPrism=null;
+    refreshPaint();dirty=true;paddock.saveSetup()
+ };
+ const fromPicker=()=>{
+    const c=decodePaint(picker.value);
+    if(c!==null&&(settings.paint!==CUSTOM_PAINT||c!==PAINTS[CUSTOM_PAINT][1]))choose(c)
+ };
+ picker.oninput=fromPicker;
+ picker.onchange=()=>{fromPicker();picker.blur()};
+ let touched=false;
+ hex.onfocus=()=>{touched=false;hex.select()};
+ hex.oninput=()=>{
+    touched=true;
+    const c=decodePaint(hex.value);
+    warn(!/^#?[\da-f]{0,6}$/i.test(hex.value.trim()));
+    const v=c??PAINTS[settings.paint][1];
+    player.color=rgb(v);player.previewPrism=c===null?null:prismTint(c);
+    $('paintPicker').style.setProperty('--sample',paintCode(v));dirty=true
+ };
+ hex.onblur=()=>{
+    const c=touched?decodePaint(hex.value,true):null;
+    if(c!==null)choose(c);
+    else{
+       player.color=rgb(PAINTS[settings.paint][1]);player.previewPrism=null;
+       dirty=true
+    }
+    touched=false;warn(false);hex.value=paintCode(PAINTS[settings.paint][1]);refreshPaint()
+ };
+ // Keep hex keys, editing shortcuts and Enter out of the game controls.
+ for(const input of [hex,picker]){
+    input.onkeyup=e=>e.stopPropagation();
+    input.onkeydown=e=>{
+       e.stopPropagation();
+       if(input!==hex||e.isComposing)return;
+       if(e.key==='Escape'){e.preventDefault();touched=false;hex.blur()}
+       if(e.key==='Enter'){
+          e.preventDefault();
+          if(decodePaint(hex.value,true)===null){warn(true);hex.reportValidity();hex.select()}
+          else hex.blur()
+       }
+    }
+ }
+}
 function installSetup(){
  installService();
  $('customize').onclick=()=>paddock.select('career');
@@ -47637,12 +47810,7 @@ function installSetup(){
     if(k==='event')$('choices').append($('eventInfo'));
     if(k==='car')$('choices').append($('paint'))
  }
- for(let i=0;i<PAINTS.length;i++){
-    let [name,c]=PAINTS[i],b=document.createElement('button');
-    b.setAttribute('aria-label',name);b.title=name;b.style.setProperty('--paint','#'+c.toString(16).padStart(6,'0'));
-    b.onclick=()=>changeChoice('paint',i-settings.paint);
-    $('swatches').append(b)
- }
+ installPaint();
  for(let [i,b] of [...$('shutter').children].entries())b.onclick=()=>changeChoice('blur',i-settings.blur);
  for(let [i,b] of [...$('tandemRole').children].entries())b.onclick=()=>changeChoice('role',i-settings.role);
  for(let [i,b] of [...$('rivalLevel').children].entries())b.onclick=()=>changeChoice('skill',i-settings.skill);
@@ -47718,13 +47886,7 @@ function refreshChoices(){
  for(let k of ['car','track','weather','time','event']){
     let o=opts[k][settings[k]];$('value-'+k).textContent=duelEvent()&&k==='track'?stripSites[settings.track][0]:o.name||o
  }
- for(let [i,b] of [...$('swatches').children].entries())b.setAttribute('aria-pressed',String(i===settings.paint));
- $('paintName').textContent=PAINTS[settings.paint][0];
- let coat=opts.finish[settings.finish];
- $('finish').querySelector('span').textContent=coat;
- $('finish').setAttribute('aria-label','Change paint finish, '+coat);
- $('inspectName').querySelector('b').textContent=GARAGE[settings.car].name;
- $('inspectName').querySelector('span').textContent=PAINTS[settings.paint][0]+' · '+coat;
+ refreshPaint();
  $('specTitle').textContent=GARAGE[settings.car].name;
  paddock.refresh();
  dirty=true
@@ -48313,7 +48475,9 @@ const paddock=(()=>{
  };
  const conditions=r=>[formats[r.event].name,formats[r.event].summary,TIMES[r.time],WEATHER[r.weather]].join('  ·  ');
  function saveSetup(){
-    save('setup',JSON.stringify(free?{...settings,...free}:settings))
+    const data={...settings,...free};
+    if(PAINTS[CUSTOM_PAINT])data.customPaint=paintCode(PAINTS[CUSTOM_PAINT][1]);
+    save('setup',JSON.stringify(data))
  }
  function apply(r){
     const prior=settings.track,onStrip=duelEvent();
