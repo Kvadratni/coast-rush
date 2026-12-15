@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 66</title>
+<title>Coast Rush · 66.1</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -10533,6 +10533,22 @@ vec3 wheel(vec3 v,bool normalOnly){
  float camber=body>.125?wheelCamber[i]:0.;
  vec3 pivot=normalOnly?vec3(0.):vec3(side*(front?.930:.910),.372,front?1.395:-1.435);
  v-=pivot;
+ // A sustained grind crushes a short arc on the outer flange. Bend the
+ // bead with it. Work in the unrotated forming coordinates, then spin
+ // and steer the wheel as usual. Fade the runout into the shutter.
+ if(!normalOnly&&body>.125&&rimLoss[i]>.22&&(mat.x==47.||mat.x==46.)){
+    float offset=abs(pos.x)-(front?1.054:1.082);
+    float R=length(v.yz);
+    float rim=R-beadRadius;
+    float band=smoothstep(-.062,-.004,offset)*(1.-smoothstep(.01,.072,abs(rim)));
+    float wear=clamp((rimLoss[i]-.22)/.74,0.,1.);
+    vec2 radial=v.yz/max(R,.0001);
+    float flange=dot(radial,i==0?vec2(.6,-.8):i==1?vec2(-.96,-.28):i==2?vec2(.8,.6):vec2(-.28,.96));
+    float fold=smoothstep(.885-.11*wear,.989,flange);
+    float dent=band*wear*fold*(1.-smoothstep(.069,1.21,wheelSweep[i]));
+    v.x-=side*.019*dent;
+    v.yz-=radial*.010*dent;
+ }
  // Preserve the radial groove relief when the tread blocks flatten.
  float recess=0.;
  if(!normalOnly&&mat.x==46.&&body>.5){
@@ -12709,6 +12725,43 @@ vec3 dirtyRim(vec3 clean,vec3 p,vec2 radial,vec3 lighting,float rain){
    int i=(front?0:2)+(p.x<0.?0:1);
    float dirt=silt[i],wear=rubberDust[i];
    float r=length(radial);
+   // Freshly exposed alloy and rubber torn by a steel rail. The edge
+   // of the bead is a real radius on each model. Shallow scoring makes
+   // broken arcs before the flange wears all the way around.
+   float loss=rimLoss[i];
+   float bevel=r-beadRadius;
+   if(loss>.004&&bevel>-.051&&bevel<.105&&wheelData.w>-.035){
+      float angle=atan(radial.y,radial.x)*.15915494;
+      float pitch=fwidth(r);
+      float blur=smoothstep(.003,.07,wheelData.x*r);
+      // Filter the scratches across their width. Using an unwrapped
+      // radial direction here makes sub-pixel rings shimmer in motion.
+      float lod=max(0.,log2(max(.0001,687.*pitch)));
+      vec2 point=radial*vec2(1.22,1.71)+vec2(.307,.831)*float(i);
+      vec3 grain=textureLod(pavement,vec3(point,0.),lod).rgb;
+      float slant=bevel+.006*radial.x-.008*radial.y+.00087*(grain.r-.26);
+      vec3 streak=textureLod(pavement,vec3(angle+.258*float(i),slant*1.99,0.),lod+.47).rgb;
+      float cut=clamp((streak.r-.28)*3.97,-.64,.68);
+      float grit=clamp((grain.r-.28)*2.37+1.03*(grain.g-.5),-.63,.7);
+      float block=.39*sin(dot(radial,vec2(-24.3,12.45))+float(i))+.22*sin(49.*radial.x-33.*radial.y);
+      float severity=smoothstep(.0,.78,loss);
+      float wave=(.012*block+.012*grit+.017*cut)*(1.-blur);
+      float depth=tyre?1.-smoothstep(.022+.021*severity,.047+.046*severity,abs(bevel-.016+wave)):
+           1.-smoothstep(.004+.005*severity,.01+.024*severity,abs(bevel+.003+.55*wave));
+      depth*=smoothstep(-.031,-.002,wheelData.w);
+      float cuts=smoothstep(.22,.58,loss*.95+.206+block+.587*grit+.54*cut);
+      float scar=mix(cuts,clamp(.061+loss*1.07,0.,.77),blur)*depth*smoothstep(.003,.142,loss);
+      vec3 scraped;
+      if(tyre){
+          float dusty=clamp(.258+(.17*grit+.27*cut)*(1.-blur),.068,.51);
+          scraped=(.16+lighting)*vec3(.97,.95,.936)*dusty*(1.-.51*rain);
+          scar*=.89;
+      }else{
+          float bright=clamp(.65+(.36*grit+.61*cut+.276*(streak.b-.5))*(1.-blur),.126,1.1);
+          scraped=(.234+lighting)*vec3(.94,.934,.901)*bright+clean*.22;
+      }
+      clean=mix(clean,scraped,scar);
+   }
    float amount=tyre?1.-smoothstep(.356,.374,r):smoothstep(.063,.187,r);
    amount*=smoothstep(-.081,-.004,wheelData.w);
    if(amount*max(dirt,wear)<.006)return clean;
@@ -19117,6 +19170,8 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
        const film=pose.deposits;
        if(film){
           gl.uniform4fv(p.silt,film.dirt);gl.uniform4fv(p.rubberDust,film.grit)
+       }else if(pose.chassis?.flank){
+          gl.uniform4f(p.silt,0,0,0,0);gl.uniform4f(p.rubberDust,0,0,0,0)
        }else gl.uniform4f(p.silt,-1,0,0,0)
     }
     if(panes){
@@ -27190,11 +27245,17 @@ function updateBrakeHeat(p,h,j,dt,accel){
 }
 const rimTints=[0xc8cacf,0x999da7,0xd2d5db,0xf5b245,0x929599,0x747b84,0xd2aa63,0xf1f3f1,0xb28858,0x65676e];
 const noHeat=new Float32Array(4);
+const wheelRadii=[.274,.278,.269,.248,.25,.277,.259,.274,.259,.278];
 const wheelCounts=[5,7,5,10,5,8,8,5,6,6];
 const rimInputs=rimTints.map((t,i)=>[...rgb(t),wheelCounts[i]]);
 const sidewallInputs=[0x969698,0x88898a,0xb3b3ae,0xe4dcc5,0xdbd2bf,0xf1d06d,0xead8b7,0x83817d,0xc2c0b9,0xacaeac].map((c,i)=>[...rgb(c),i]);
 function setWheelUniforms(program,pose){
- const h=pose.ride;
+ const h=pose.ride,wheels=pose.chassis?.wheels;
+ if(program.rimLoss){
+    if(wheels)gl.uniform4f(program.rimLoss,wheels[0].rimWear||0,wheels[1].rimWear||0,wheels[2].rimWear||0,wheels[3].rimWear||0);
+    else gl.uniform4f(program.rimLoss,0,0,0,0);
+    gl.uniform1f(program.beadRadius,wheelRadii[pose.type]||.27)
+ }
  const duration=mode==='photo'?[0,.008,.017][still.shutter]:settings.blur===0?0:settings.blur===2?.012:.008;
  if(h){
    const r=h.rpm;
@@ -27213,7 +27274,8 @@ function setWheelUniforms(program,pose){
 // unsprung geometry. Both meshes follow the same axle, camber and phase.
 function rollingVS(){
  return `
-uniform vec4 wheelSweep;
+uniform vec4 wheelSweep,rimLoss;
+uniform float beadRadius;
 int axleIndex(){
  return (pos.z>0.?0:2)+(mat.y>0.?1:0);
 }
@@ -27243,7 +27305,8 @@ function rollingSurfaceVS(){
 function rollingFS(){
  return `
 in vec4 wheelData;
-uniform vec4 rimInput,tyreInput,wheelPhase;
+uniform vec4 rimInput,tyreInput,wheelPhase,rimLoss;
+uniform float beadRadius;
 // Integral of a repeated angular interval, with no samples or seams.
 // Differencing the two shutter edges handles exposures longer than
 // one spoke spacing and naturally preserves the gaps between spokes.
@@ -27820,7 +27883,7 @@ vec3 rotorFace(vec3 c,vec2 radial,float disc,float heat,float sweep,vec3 lightin
 function wheelDetails({b,variant,low,q}){
  const spyder=variant===7,gt=variant===0||spyder,xcar=variant===1,rs=variant===2,hatch=variant===3,v8=variant===4,lm=variant===5,t5=variant===6;
  const xr=variant===8,clubsport=variant===9;
- const rim=[.274,.278,.269,.248,.25,.277,.259,.274,.259,.278][variant];
+ const rim=wheelRadii[variant];
  const finish=rimTints[variant];
  const brakeColor=[0xf22a13,0xffb611,0xe42d14,0x246bd6,0xd24a16,0xffc81e,0xd53526,0x24507d,0x1668df,0xff5719][variant];
  const bright=0xf5f5f2,iron=0x55565c;
@@ -54282,7 +54345,11 @@ function requestRight(p,held,dt){
  p.canRight=available;
  p.requested=held&&available?(p.requested||0)+dt:0;
  p.blocked=false;
- if(p.requested<.794)return false;
+ // Check the footprint through the final 0.14 s of the hold. If the
+ // lane is occupied, the hold stays valid but the view stays clear.
+ // Cancelling returns the picture without touching the chassis.
+ if(p.rightFade)p.rightFade=Math.max(0,p.rightFade-dt*4.9);
+ if(p.requested<.646){p.lastBlock=0;return false}
  const x=rightingLane(p);
  const width=car=>1.19*abs(cos(car.angle||0))+2.43*abs(sin(car.angle||0));
  for(let i=-1;i<rivals.length;i++){
@@ -54292,20 +54359,40 @@ function requestRight(p,held,dt){
     const behind=ds<0?Math.max(0,q.along||0):Math.max(0,-(q.along||0));
     if(abs(ds)<5.65+.38*behind&&abs(x-q.x)<Math.max(4.47,width(p)+width(q))){
        if(parkedClearance(p,x,q))continue;
-       p.blocked=true;return false
+       p.blocked=true;p.lastBlock=p.requested;return false
     }
  }
+ const clearFor=p.requested-(p.lastBlock||.646);
+ p.rightFade=Math.max(p.rightFade||0,clamp(clearFor/.132));
+ if(p.requested<.794||clearFor<.14)return false;
  const count=(p.recoveries||0)+1,angle=p.angle;
- const ride=p.ride,view=p.body.view;
+ const ride=p.ride,old=p.body;
+ p.lastBlock=0;p.rightFade=1;
  Object.assign(ride,restRide(),{heat:ride.heat,spin:ride.spin});
  p.body=null;p.v=p.vx=p.ax=p.along=p.longG=p.bodyRate=p.yawRate=0;
  p.angle=p.travel=angle;p.rotation=p.flight=p.landing=null;p.roll=p.rack=p.steer=p.columnRate=0;
  p.x=x;p.beta=p.drift=p.slip=p.driveSpin=p.loss=p.betaRate=0;
  p.reverse=p.reversing=p.backFinish=p.turnOut=p.canRight=false;p.requested=p.reverseTime=p.extraLock=p.pulse=0;
  p.gas=0;p.braking=.8;p.nitro=false;p.recoveries=count;p.plan=0;
- const b=bodyOf(p);b.view=view;drivingState(p,b);
+ // The jig clears momentum, not the work already absorbed by a
+ // scraping wheel. Reuse its local corner even if the car rolled.
+ const b=bodyOf(p);b.view=old.view;
+ if(old.flank){
+    b.flank=old.flank;b.grinding=old.grinding;b.dragHeat=old.dragHeat;
+    for(let j=0;j<4;j++)b.wheels[j].rimWear=old.wheels[j].rimWear||0
+ }
+ // Lower the car on extended springs. The same solver that lands a
+ // jump takes the weight again. A high kerb may touch one wheel first.
+ const height=.034;
+ b.c[1]+=height;b.v[1]=-.37;
+ for(let j=0;j<4;j++){
+    const t=wheelGeometry(b,j);
+    t.hub=clamp(t.compression,-b.spec.extension,0);
+    ride.travel[j]=-t.hub
+ }
+ drivingState(p,b);
  if(p===player){
-    shake=.044;
+    shake=.031;
     setMessage('UPRIGHT','',true,.7);sound.cue('land',.39,{tilt:0,wet:roadWet(p)})
  }
  return true
@@ -54412,8 +54499,11 @@ function nextTornSkin(dir=1){
 }
 
 function subjectFaults(){
- const q=photoSubject().parts;
- if(!q)return [];
+ const subject=photoSubject(),q=subject.parts;
+ const worn=[];
+ const rims=subject.body?.wheels;
+ if(rims)for(let j=0;j<4;j++)if(rims[j].rimWear>=.01&&!(q?.shell?.open&(1<<(j+7))))worn.push(22+j);
+ if(!q)return worn;
  const live=i=>i>5?null:i<2?q.lights?.[i]?.link:i<4?q.caps?.[i-2]?.link:q.lights?.[i-2]?.link;
  const faults=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].filter(i=>i>11?q.windows?.[4*(i-12)+2]>.001:i<4?q.state[i]>0:i<6?q.rear?.[i-4]>0:q.folds?.[4*(i-6)+2]>.1)
    .sort((i,j)=>Number(!!live(j))-Number(!!live(i)));
@@ -54421,7 +54511,7 @@ function subjectFaults(){
     const k=doorPart(j)?faults.indexOf(j+1):-1;
     if(k<0)faults.push(j+15);else faults[k]=j+15
  }
- return faults
+ return faults.concat(worn)
 }
 function partAtFrame(p){
  if(still.pressId)return p.parts?.shell?.nodes[still.pressId];
@@ -54573,8 +54663,11 @@ function photoCamera(){
     const id=still.pressId,item=partAtFrame(p);
     focus=local(...crashHulls[p.type][id-1].mount);
     if(isRim(id)){
-       const j=id-7,point=car.contacts?.[j];
-       if(point)focus=mad(point.p,track.u,.367-(p.retired?.drop||0)*.141)
+       const j=id-7,point=car.contacts?.[j],intact=!(p.parts?.shell?.open&(1<<id));
+       // Attached wheels move relative to the chassis, including in
+       // the air or on the roof. Aim at the actual centre of the hub.
+       if(intact)focus=local(axleX[j],.372+(car.ride?.lift[j]||0),axleZ[j]);
+       else if(point)focus=mad(point.p,track.u,.367-(p.retired?.drop||0)*.141)
     }
     if(item&&!item.free)focus=blend(focus,item.p,.627)
  }
@@ -54787,7 +54880,8 @@ function conditionSheet(open){
     const loss=1-fraction;
     const item=label(name,Math.round(fraction*100)+'%',loss>.012?loss:0);
     const bar=addRow(item,'i','');
-    bar.style.setProperty('--value',100*clamp(fraction)+'%')
+    bar.style.setProperty('--value',100*clamp(fraction)+'%');
+    return item
  };
  const row=addRow(sheet,'div','');
  addRow(row,'strong','Car condition');
@@ -54805,6 +54899,17 @@ function conditionSheet(open){
  for(let j=0;j<4;j++){
     if(sh?.open&(1<<(7+j)))label(axleNames[j],'Wheel lost',1);
     else scale(axleNames[j],1-(m?.spring[j]||0))
+ }
+ if(p.body?.flank&&p.body.wheels.some((t,j)=>t.rimWear>=.01&&!(sh?.open&(1<<(7+j))))){
+    addRow(sheet,'h3','Wheel condition');
+    for(const [j,t] of p.body.wheels.entries()){
+       if(sh?.open&(1<<(7+j))||!(t.rimWear>=.01))continue;
+       const row=scale(axleNames[j],1-t.rimWear);
+       const inspect=addRow(row,'button','›');
+       inspect.className='inspectSheet';
+       inspect.ariaLabel=inspect.title='Inspect '+axleNames[j].toLowerCase()+' wheel';
+       inspect.onclick=()=>{conditionSheet(false);pressFrame(7+j)}
+    }
  }
  const stress=p.parts?.frame,torn=p.parts?.tears;
  if(stress&&Math.max(...stress)>.048){
@@ -54858,7 +54963,13 @@ function pressFrame(id){
  still.tilt=wheel?.092:door?angle>.15?.257:.173:hood?.563:id===12?p.type===3?.237:.781:id===4?.389:.103;
  still.zoom=wheel?2.7:door?swinging?1.5:1.69:hood?1.46:1.59;
  still.angle=side*(wheel?id<=8?2.044:1.11:door?swinging?Math.max(.25,fromHinge):1.216:rear?.458:hood?2.52:2.692);
- $('frameChoice').previousElementSibling.textContent=fittingStatus(sh,id);
+ const worn=wheel&&!(sh?.open&(1<<id));
+ if(worn){
+    still.zoom=3.57;
+    still.angle=side*(p.body?.tilt<0?-1:1)*(id<=8?1.891:1.25);
+    still.tilt=.066
+ }
+ $('frameChoice').previousElementSibling.textContent=worn?'Wheel wear '+Math.round(100*(p.body?.wheels[id-7]?.rimWear||0))+'%':fittingStatus(sh,id);
  $('frameChoice').textContent=partShort[id]
 }
 
@@ -55881,6 +55992,16 @@ function paintView(dt,frame){
  updateLeaves(cam);leaveRubber(car,visible,when);tyreWake.advance(visible,when);
  render(cam,visible,chunks,course.distant,models);lampOverlay(cam,car);
  drawWeather(cam,car,visible);
+ // A short dip hides only the change from the old body to the righted
+ // one. Keep the race clock, the hold indicator and the controls live.
+ if(mode==='race'&&player.rightFade>0){
+    const t=player.rightFade,q=t*t*(3-2*t);
+    fx.save();fx.resetTransform();
+    fx.globalCompositeOperation='source-over';
+    fx.globalAlpha=q;fx.fillStyle='#070e18';
+    fx.fillRect(0,0,fx.canvas.width,fx.canvas.height);
+    fx.restore()
+ }
  if(mode==='race'||mode==='count')hud();
  dirty=false
 }
