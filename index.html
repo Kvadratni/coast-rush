@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 67</title>
+<title>Coast Rush · 67.1</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -10727,9 +10727,10 @@ vec3 foldedPanel(vec3 p){
 // crossmember, and a side impact folds the struck aperture inwards.
 // Use the same map for the paint, the glass and the underside.
 uniform vec4 railLoad,bodyLoad;
+uniform vec4 bayDepth;
 vec3 crushFrame(vec3 p){
  if(!any(greaterThan(railLoad,vec4(0.)))&&!any(greaterThan(bodyLoad,vec4(0.))))return vec3(0.);
- if(mat.y<=-80.&&mat.y>=-102.&&mat.y!=-88.||mat.x>=147.&&mat.x<=154.)return vec3(0.);
+ if(mat.x>=147.&&mat.x<=154.)return vec3(0.);
  float x=abs(p.x),z=abs(p.z),side=p.x<0.?-1.:1.,end=p.z>0.?1.:-1.;
  float across=smoothstep(-.69,.69,p.x);
  vec2 pair=end>0.?railLoad.xy:railLoad.zw;
@@ -10749,11 +10750,13 @@ vec3 crushFrame(vec3 p){
  float wrinkle=z-1.692-.18*p.x*skew+.096*p.y;
  float pleat=1.-smoothstep(.003,.123,abs(wrinkle));
  float trough=1.-smoothstep(.01,.161,abs(wrinkle-.167));
- float bow=sin(18.3*z+2.43*x+3.81*p.y);
+ // Plastic hinges are concentrated in the stamped rail. The outer
+ // skin spans the two ridges and folds with a broader radius.
+ float bow=sin(14.6*z+2.43*x+3.81*p.y);
  vec3 crush;
  crush.z=-end*load*((.17*reach+.126*outer+.049*hood+.031*pleat)*(.77+.23*direct)+.022*bow*hood);
  crush.x=load*hood*(side*(.062*pleat-.031*trough-.077*outer)+.074*skew*outer);
- crush.y=load*hood*(.036*bow+.069*pleat-.037*trough+.053*outer*(.37+.63*inner));
+ crush.y=load*hood*(.019*bow+.053*pleat-.028*trough+.042*outer*(.37+.63*inner));
  // Fold a diamond into the side structure behind a bent door.
  float railBand=1.-smoothstep(.54,1.33,z);
  float lower=smoothstep(.065,.191,p.y)*(1.-smoothstep(.24,.475,p.y));
@@ -10775,7 +10778,9 @@ vec3 crushFrame(vec3 p){
 }
 
 vec3 deform(vec3 p){
- if(straightPanels()||abs(mat.y)==9.||mat.x==13.)return p;
+ // All movable subassemblies already have a pose. This must precede
+ // the inspection fallback as well as the full impact history.
+ if(mat.y<=-79.5||straightPanels()||abs(mat.y)==9.||mat.x==13.)return p;
  // Give way at the top of the pivot. The hood and outer broken
  // casing retain the permanent panel folds from the same impact.
  float finish=floor(mat.x);
@@ -10799,7 +10804,6 @@ vec3 deform(vec3 p){
  }
  // Deform the liner, lamp, frame, trim and painted metal with one field.
  // The sprung cabin is a rigid cell. Hub and tyre positions stay on the rig.
- if(mat.y<=-79.5&&mat.y> -123.5&&(mat.y!=-88.||p.z> -1.056))return p;
  if(p.y>1.12)return p+crushFrame(p);
  vec3 dent=vec3(0.);
  float total=0.,peak=0.;
@@ -10880,56 +10884,92 @@ vec3 deform(vec3 p){
     float s=max(0.,push-.525*depth);
     move.x=sign(move.x)*(push-s+s/(1.+s/(.428*depth)));
  }
- return p+move+frameShift;
+ // Back the thin skin with the cooler, firewall and transmission case.
+ // A rubber saddle can move a few centimetres, then the remaining
+ // stroke goes into the rails and outer corners. Ease into this stop so
+ // two neighbouring rows of an aperture cannot collapse onto a line.
+ vec3 travel=move+frameShift;
+ float end=sign(p.z),z=abs(p.z);
+ if(z>1.19&&abs(p.x)<.863){
+    vec2 deck=end>0.?bayDepth.xy:bayDepth.zw;
+    float span=1.-smoothstep(.422,.863,abs(p.x));
+    span*=smoothstep(1.19,1.604,z)*smoothstep(.099,.267,p.y)*(1.-smoothstep(.951,1.21,p.y));
+    float j=z-deck.x;
+    float allowance=max(.036,deck.y+.193*min(j,0.)+.552*max(j,0.));
+    float extra=max(0.,-end*travel.z-allowance*.541);
+    travel.z+=end*span*(extra-extra/(1.+extra/(.459*allowance)));
+ }
+ return p+travel;
 }
 // Keep tires on the road while the chassis rolls on the suspension.
 mat3 partBasis(){
  return abs(mat.y)==9.?unsprung:model;
 }
-vec3 wheel(vec3 v,bool normalOnly){
- if(body>.5&&mat.x>=177.&&mat.x<=189.&&mat.y<=-124.&&mat.y>=-128.){
-    // The Solstice impeller spins horizontally. The other accessory
-    // shafts run parallel to the crank, on either side of the belt.
-    if(mat.y==-124.){
+// Tags are assigned to a whole component during construction. A moving
+// pulley inherits the block's pose even at a stopped engine or on a rival.
+// No vertex in a casting ever samples a local sheet-metal dent.
+uniform mat3x4 motorSeat,coolerSeat;
+uniform vec2 rackSeats;
+vec3 mountedPart(vec3 v,bool normalOnly){
+ bool driven=body>.5;
+ float t=mat.y;
+ bool deck=t==-88.;
+ float weight=deck?clamp(mat.z-2.,0.,1.):1.;
+ if(driven){
+    if(t==-124.){
        vec2 a=supercharger.xy;
        vec2 hub=normalOnly?vec2(0.):vec2(0.,mat.z);
        v.xz=hub+mat2(a.x,a.y,-a.y,a.x)*(v.xz-hub);
-    }else if(mat.y>=-127.){
-       vec2 a=mat.y==-125.?supercharger.zw:
-          mat.y==-126.?accessories.xy:accessories.zw;
-       float x=mat.y==-125.?0.:mat.y==-126.?.232:-.209;
+    }else if(t<=-125.&&t>=-127.){
+       vec2 a=t==-125.?supercharger.zw:t==-126.?accessories.xy:accessories.zw;
+       float x=t==-125.?0.:t==-126.?.232:-.209;
        vec2 hub=normalOnly?vec2(0.):vec2(x,mat.z);
        v.xy=hub+mat2(a.x,a.y,-a.y,a.x)*(v.xy-hub);
+    }else if(t==-110.){
+       vec2 hub=normalOnly?vec2(0.):vec2(1.145,1.538);
+       vec2 a=supercharger.xy;
+       v.yz=hub+mat2(a.x,a.y,-a.y,a.x)*(v.yz-hub);
+    }else if(t==-113.&&!normalOnly){
+       v.yz+=mat.z*.049*vec2(1.-supercharger.x,-supercharger.y);
+    }else if(t==-111.){
+       if(!normalOnly)v.z-=driveSoft*.0065;
+       vec2 hub=normalOnly?vec2(0.):vec2(0.,1.012);
+       vec2 a=supercharger.zw;
+       v.xy=hub+mat2(a.x,a.y,-a.y,a.x)*(v.xy-hub);
     }
-    vec2 offset=normalOnly?v.xy:v.xy-vec2(0.,powertrain.w);
-    v.xy+=powertrain.x*vec2(-offset.y,offset.x);
-    if(!normalOnly)v.yz+=powertrain.yz;
-    return v;
  }
- if(body>.5&&mat.y==-88.&&mat.z>1.5){
-    float flex=clamp(mat.z-2.,0.,1.);
-    vec3 d=normalOnly?v:v-vec3(0.,powertrain.w,0.);
-    v.xy+=flex*powertrain.x*vec2(-d.y,d.x);
-    if(!normalOnly)v.yz+=powertrain.yz*flex;
-    return v;
+ // The tank and filter are each bolted to one apron. The core has
+ // its own pair of mounts. Blend travel only along a flexible hose.
+ bool loaded=any(greaterThan(railLoad,vec4(0.)));
+ float point=normalOnly?0.:1.;
+ vec3 anchor=v;
+ if(t<=-129.){
+    if(t==-129.||t==-132.){
+       if(loaded)anchor=vec4(v,point)*coolerSeat;
+    }else{
+       bool left=t==-130.||t==-133.;
+       float load=left?rackSeats.x:rackSeats.y;
+       if(loaded)anchor+=point*load*vec3(left?.019:-.019,-.023,-.062);
+    }
+    if(t>=-131.)return anchor;
+    if(t==-134.)return loaded?mix(anchor,vec4(v,point)*coolerSeat,mat.z):v;
+    weight=mat.z;
  }
- if(body>.5&&mat.y==-110.){
-    vec2 pivot=normalOnly?vec2(0.):vec2(1.145,1.538);
-    vec2 r=supercharger.xy;
-    v.yz=pivot+mat2(r.x,r.y,-r.y,r.x)*(v.yz-pivot);
-    return v;
+ if(driven){
+    // Rotation about the crank is shared by the manifold, casing,
+    // fasteners, air scoop, rotating shafts and belt.
+    float s=powertrain.x;
+    float c=sqrt(max(0.,1.-s*s));
+    vec2 pivot=vec2(0.,powertrain.w*point);
+    v.xy=pivot+mat2(c,s,-s,c)*(v.xy-pivot);
+    v.yz+=point*powertrain.yz;
  }
- if(body>.5&&mat.y==-113.&&!normalOnly){
-    v.yz+=mat.z*.049*vec2(1.-supercharger.x,-supercharger.y);
-    return v;
- }
- if(body>.5&&mat.y==-111.){
-    if(!normalOnly)v.z-=driveSoft*.0065;
-    vec2 pivot=normalOnly?vec2(0.):vec2(0.,1.012);
-    vec2 r=supercharger.zw;
-    v.xy=pivot+mat2(r.x,r.y,-r.y,r.x)*(v.xy-pivot);
-    return v;
- }
+ if(loaded)v=vec4(v,point)*motorSeat;
+ return mix(anchor,v,weight);
+}
+vec3 wheel(vec3 v,bool normalOnly){
+ if(mat.y<=-79.5&&((mat.y<=-124.&&mat.y>=-134.&&mat.x>=177.&&mat.x<=189.)||
+      (mat.y==-88.&&mat.z>1.5)||(mat.y<=-110.&&mat.y>=-117.)))return mountedPart(v,normalOnly);
  if(wingPose.x>0.&&mat.y<=-103.&&mat.y>=-105.){
     float lift=wingPose.x;
     vec2 R=wingPose.yz;
@@ -11145,6 +11185,7 @@ function pressedMetal(source,o,p){
  gl.uniform4fv(tool['buckle[0]'],b.folds||flatPanels);
  gl.uniform4fv(tool.hinges,panelStops[o.type]);
  gl.uniform1f(tool.plateY,rearMounts[o.type]);
+ bindCradle(tool,o.type);
  gl.bindVertexArray(source.vao);
  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,q.buf);
  gl.enable(gl.RASTERIZER_DISCARD);
@@ -17625,11 +17666,22 @@ function compartment(type,tag){
     const t=i/count,s=1-t;
     return add(add(mul(p,s*s*s),mul(a,3*t*s*s)),add(mul(d,3*t*t*s),mul(v,t*t*t)))
  });
- const line=(path,w,c=black,m=rubber,n=7,clips=[],clampColor=silver)=>{
+ const line=(path,w,c=black,m=rubber,n=7,clips=[],clampColor=silver,channel=0)=>{
+    const start=b.n,last=path.length-1;
     hose(path,w,c,m,n);
+    if(channel){
+       // Interpolate along the centreline. Every point on a ring and
+       // its metal clamp gets the same weight, including at an elbow.
+       for(let j=start;j<b.n;j+=12){
+          const t=clamp(b.data[j+11]*path.length/last);
+          b.data[j+10]=channel;b.data[j+11]=t*t*(3-2*t)
+       }
+    }
     for(const j of clips){
        const p=path[j],d=norm(sub(path[j+1],path[j-1])),z=Math.min(.012,w*.53);
-       rod(mad(p,d,-z),mad(p,d,z),w+.0023,clampColor,metal,9)
+       const clip=b.n,t=j/last;
+       rod(mad(p,d,-z),mad(p,d,z),w+.0023,clampColor,metal,9);
+       if(channel)moving(clip,channel,t*t*(3-2*t))
     }
  };
  const loop=(f,rx,rz,rad,N=4)=>{
@@ -18066,7 +18118,7 @@ function compartment(type,tag){
        }
 
 
-       moving(motorStart,-128);
+       const filter=b.n;
        // Intake filter, connecting sleeve, turbo piping and hose clamps.
        const air=C(-.466,-.097,.497);
        rolled(air,.194,.162,.282,.031,coal,polymer,.013);
@@ -18081,14 +18133,17 @@ function compartment(type,tag){
           const v=blend(bend[i],bend[i+1],.323);
           rod(bend[i],v,.049,vinyl,polymer,11)
        }
+       moving(filter,-130);
        if(inline){
           const axis=here(.34,-.157,.271);
           pillar(axis,Z,[[-.113,.082,0x8d6746,metal],[-.062,.102,0x966945,metal],[-.033,.071,gun,metal],[.01,.058,silver,plated],[.026,.096,zinc,metal],[.064,.107,zinc,metal],[.097,.077,zinc,metal],[.129,.048]],17);
           line(arc(mad(axis,Z,.118),mad(axis,Z,.306),C(.36,.041,.77),C(.22,-.076,.834)),.039,zinc,metal,12,[3,8],gun);
-          line(arc(here(-.279,-.011,.493),C(-.293,.014,.763),C(-.289,.029,.716),bend.at(-1)),.043,steel,metal,11,[3,9]);
+          line(arc(bend.at(-1),C(-.289,.029,.716),C(-.293,.014,.763),here(-.279,-.011,.493)),.043,steel,metal,11,[3,9],silver,-133);
           line(arc(here(.347,-.063,.327),here(.349,.066,.361),here(.285,.108,.409),here(.167,-.047,.32)),.036,type===6?0x42628a:red,painted,11,[2,9])
-       }else if(!v8)line(arc(bend.at(-1),C(-.041,-.063,.772),C(.039,-.013,.673),here(0,.006,.446)),.045,coal,rubber,11,[1,11]);
-       else line(arc(bend.at(-1),C(-.272,-.077,.681),C(-.278,-.261,.719),C(-.211,-.25,.584)),.041,vinyl,polymer,10,[2,11]);
+       }else if(!v8)line(arc(bend.at(-1),C(-.041,-.063,.772),C(.039,-.013,.673),here(0,.006,.446)),.045,coal,rubber,11,[1,11],silver,-133);
+       else line(arc(bend.at(-1),C(-.272,-.077,.681),C(-.278,-.261,.719),C(-.211,-.25,.584)),.041,vinyl,polymer,10,[2,11],silver,-133);
+       moving(motorStart,-128);
+       const tank=b.n;
        // Power distribution and a translucent, two-piece expansion tank.
        const pack=C(.489,-.107,.449);
        rolled(pack,.198,.174,.246,.016,vinyl,polymer);
@@ -18110,19 +18165,24 @@ function compartment(type,tag){
        rolled(add(o,[0,.043,0]),.175,.014,.173,.034,0xd2c5a1,polymer,.004,5);
        rolled(add(o,[0,.064,0]),.158,.056,.154,.043,0xe2dcc4,polymer,.017,5);
        fillCap(add(o,[.012,.126,-.022]),.038,amber);
-       line(arc(add(o,[-.059,.059,.011]),C(.278,-.08,.707),C(.336,-.068,.819),C(.178,-.032,.863)),.013,black,rubber,8,[1,11]);
+       line(arc(add(o,[-.059,.059,.011]),C(.278,-.08,.707),C(.336,-.068,.819),C(.178,-.032,.863)),.013,black,rubber,8,[1,11],silver,-134);
+       moving(tank,-131);
+       const neck=b.n;
        const cap=C(-.533,-.014,.744);
        line(arc(cap,C(-.517,-.164,.722),C(-.537,-.189,.712),C(-.496,-.208,.85)),.024,0xada992,polymer,10,[4]);
        fillCap(cap,.036,blue);
+       moving(neck,-130);
+       const cooler=b.n;
        const P=(x,y)=>C(x,y,.857);
        rolled(P(0,-.162),V*1.487,.237,.066,.016,gun,fins);
        rolled(P(0,-.057),V*1.617,.054,.093,.017,vinyl,polymer);
        for(let j=-15;j<=15;j++)box(P(j*V*.045,-.032),.009,.018,.062,gun,polymer);
        for(let s of [-1,1]){
           const lineA=C(s*.294,-.054,.852);
-          line(arc(lineA,C(s*.253,.046,.798),C(s*.093,-.046,.841),here(s*.174,-.111,.512)),.024,coal,rubber,10,[1,10])
+          line(arc(lineA,C(s*.253,.046,.798),C(s*.093,-.046,.841),here(s*.174,-.111,.512)),.024,coal,rubber,10,[1,10],silver,-132)
        }
        placard(P(-.113,-.018),.124,.061,red);
+       moving(cooler,-129);
        if(!v8){
           // Triangulated rear brace, with clevises on the body towers.
           for(let s of [-1,1]){
@@ -18581,6 +18641,7 @@ function compartment(type,tag){
  if(id===2&&!liner){
     const low=lip+.008,cap=grille-.009,height=cap-low;
     const P=(x,t,d=0)=>[G*x,mix(low,cap,t),front+d];
+    const coreStart=b.n;
     const mid=P(0,.5,-.083),direction=Z;
     // Core sits behind a thin air-conditioning condenser, with
     // independent end tanks, alternating glints along the brazed rows,
@@ -18620,6 +18681,7 @@ function compartment(type,tag){
        rod(mount,hold,.013,gun,metal,9);
        bolt(hold,Z,.0086,steel)
     }
+    moving(coreStart,-129);
     const beam=P(0,.184,.026);
     rolled(beam,G*1.798,.041,Math.min(.054,.156*height),.012,smoke,metal,.006,3,true);
     for(let h of [-.009,.007])box(add(beam,[0,h,.022]),1.752*G,.004,.006,steel,metal);
@@ -19141,6 +19203,7 @@ function compartment(type,tag){
        }else{
           // The original upper engine remains above these mounts. Close
           // the open bellhousing and the four suspension pick-up points.
+          const boxStart=b.n;
           const U=(t,w,y)=>loop((a,d)=>F(a,d,t),w,y,.041,5);
           const ribs=[[.266,.214,.124],[.171,.188,.131],[.124,.183,.13],[.095,.139,.105],[.021,.118,.096],[-.113,.09,.082],[-.187,.078,.061]];
           const rings=ribs.map(p=>U(...p));
@@ -19186,6 +19249,7 @@ function compartment(type,tag){
              }
              bolt(mad(clevis,up,.011),up,.01);
           }
+          moving(boxStart,-128);
           // Retain the glazing frame independently of the lower cover.
           const sills=(x,h)=>[x,h,near+.036];
           const low=sills(0,level-.062);
@@ -19261,7 +19325,7 @@ function flexCompartment(b,tag,type){
  }
  for(let i=0;i<b.n;i+=36){
     let wide=false;
-    for(let j=i;j<i+3;j++){
+    if(a[i+10]>-123.5)for(let j=i;j<i+3;j++){
        if(Math.max(a[j],a[j+12],a[j+24])-Math.min(a[j],a[j+12],a[j+24])>step[j-i]*.82){wide=true;break}
     }
     if(wide)slice([a.subarray(i,i+12),a.subarray(i+12,i+24),a.subarray(i+24,i+36)],0);
@@ -19624,6 +19688,61 @@ function carInLight(program,body){
  }
 }
 
+// Rail loads change on a strike. Solve each mount just once and share
+// the orthogonal frame across the colour, reflection and shadow passes.
+// xyz are rows of the rotation, w is the translation about the cradle.
+const engineSeats=new WeakMap();
+function fitMount(frame,type){
+ const fore=frontMotors[type],index=fore?0:2,end=fore?1:-1;
+ let m=engineSeats.get(frame);
+ const a=frame[index],b=frame[index+1],direct=frame[fore?6:7];
+ if(m&&m.type===type&&m.a===a&&m.b===b&&m.direct===direct)return m;
+ if(!m){
+    m={motor:new Float32Array(12),cooler:new Float32Array(12)};
+    engineSeats.set(frame,m)
+ }
+ m.type=type;m.a=a;m.b=b;m.direct=direct;
+ const seat=(out,y,z,dx,dy,dz,rx,ry,rz)=>{
+    const ca=cos(rx),sa=sin(rx),cb=cos(ry),sb=sin(ry),cc=cos(rz),sc=sin(rz);
+    const row=(i,x0,y0,z0,t)=>{
+       out[i]=x0;out[i+1]=y0;out[i+2]=z0;out[i+3]=t-y*y0-z*z0
+    };
+    row(0,cc*cb,cc*sb*sa-sc*ca,cc*sb*ca+sc*sa,dx);
+    row(4,sc*cb,sc*sb*sa+cc*ca,sc*sb*ca-cc*sa,y+dy);
+    row(8,-sb,cb*sa,cb*ca,z+dz)
+ };
+ // The rails take up the stroke first. One collapsed rail yaws the
+ // cradle. Symmetric compression pushes it down and towards the cabin.
+ const k=clamp((.39*(a+b)+.22*direct-.21)/.79);
+ const h=k*k*(3-2*k),skew=(b-a)*clamp(k*2.7);
+ const short=type===4||type===7,sealed=type===0||type===1||type===9;
+ const run=sealed?.028:short?.048:type===5?.056:.078;
+ const dims=shutLines[type],span=dims[1]-dims[0],deck=rearDeck[type];
+ const z=fore?dims[0]+.391*span:sealed?(type===0?-1.101:-.998):(deck[0]+deck[1])*.5;
+ const y=fore?.556:.681;
+ seat(m.motor,y,z,-.024*skew,-(sealed?.022:.035)*h,-end*run*h,
+      end*h*(short?.026:.049),end*skew*.092,-skew*.041);
+ // Independent lower rubber saddles and frangible upper brackets.
+ // Leave enough space behind the radiator for the drive pulleys.
+ const q=.37*(a+b)+.26*direct;
+ const tilt=b-a;
+ seat(m.cooler,.486,dims[12]-.034,-.024*tilt,-.033*q,-(type===8?.112:fore?.151:.197)*q,
+      -.102*q,.107*tilt,-.047*tilt);
+ return m
+}
+function bindCradle(program,type){
+ const aft=frontMotors[type]?1.813:type===5?1.87:2.053;
+ const depth=frontMotors[type]?.278:type===5?.184:type===7?.071:.056;
+ const front=frontMotors[type]?type===8?.116:.166:.223;
+ gl.uniform4f(program.bayDepth,shutLines[type][12],front,aft,depth)
+}
+function installSeats(program,frame,type){
+ if(!frame||!program.motorSeat)return;
+ const m=fitMount(frame,type);
+ gl.uniformMatrix3x4fv(program.motorSeat,false,m.motor);
+ gl.uniformMatrix3x4fv(program.coolerSeat,false,m.cooler);
+ gl.uniform2f(program.rackSeats,frame[0],frame[1])
+}
 function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  const inserts=pose.parts?.shell?.open&&!panes&&p!==solid&&p!==trimShader&&p!==cabinDepth?openingDraws(mesh,pose,driverRange):null;
  const cuts=pose.parts?.tears&&!panes&&p!==solid&&p!==trimShader&&p!==cabinDepth?cutSkins(mesh,pose,driverRange):null;
@@ -19696,6 +19815,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  if(frame||p.lastFrameLoad){
     gl.uniform4fv(p.railLoad,frame||intactParts,0,4);
     gl.uniform4fv(p.bodyLoad,frame||intactParts,frame?4:0,4);
+    installSeats(p,frame,pose.type);
     p.lastFrameLoad=!!frame
  }
  if(loose||p.hasSheets){
@@ -19710,6 +19830,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  if(bits||p.hasFaults){
     gl.uniform4fv(p.faults,bits?.state||intactParts);
     gl.uniform4fv(p['buckle[0]'],bits?.folds||flatPanels);
+    if(bits)bindCradle(p,pose.type);
     if(bits?.folds){
        gl.uniform4fv(p.hinges,panelStops[pose.type]);
        gl.uniform1f(p.plateY,rearMounts[pose.type]);
@@ -34146,7 +34267,10 @@ function coupe(carId=0,low=false,mid){
       const spindle=b.n;
       for(let [r,z,c] of [[.064,1.512,T],[.051,1.553,chrome],[.042,1.562,T],[.022,1.57,0xa4abb8]])
          b.tube([0,1.012,z-.053],[0,1.012,z],r,r,c,6,36,true);
-      moving(spindle,-112)
+      moving(spindle,-112);
+      // The intake hat, trumpets, brackets and spindle collars also
+      // belong to the blower. Preserve each animated part's own tag.
+      for(let j=flange;j<b.n;j+=12)if(b.data[j+10]>-79.5)b.data[j+10]=-117
    }
 
    // A flanged lamp cassette follows the bow of the grille instead of
