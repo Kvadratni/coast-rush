@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 65.1</title>
+<title>Coast Rush · 65.2</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -9730,6 +9730,7 @@ uniform vec3 loc,anchor;
 uniform float spin,rack;
 ${rollingVS()}
 uniform vec4 wheelPhase,wheelLift,wheelCamber,wheelSteer;
+uniform vec4 contactPatch[4];
 uniform float unweighted;
 uniform mat3 unsprung;
 uniform vec3 wingPose;
@@ -10198,9 +10199,25 @@ vec3 wheel(vec3 v,bool normalOnly){
    v.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*v.yz;
  v.xy=mat2(cos(camber),-sin(camber),sin(camber),cos(camber))*v.xy;
  if(!normalOnly){
-    float footprint=(1.-unweighted)*(1.-smoothstep(-.375,-.322,v.y));
-    if(mat.x==46.)v.x+=sign(v.x)*footprint*.0034*smoothstep(front?.076:.122,front?.114:.16,abs(v.x));
-    v.y=mix(max(v.y,-.374+recess),v.y,unweighted)+wheelLift[i];
+    vec4 floorPlane=contactPatch[i];
+    if(body>.125&&floorPlane.w>.1){
+       // Only the rubber deflects. The rim, hub and the brake retain
+       // their shape. Carry the water channels over the contact patch.
+       if(mat.x==46.&&floorPlane.w<.42){
+          float shoulder=smoothstep(front?.076:.122,front?.114:.16,abs(v.x));
+          float face=dot(v,floorPlane.xyz)+floorPlane.w;
+          float squash=clamp(.3785-floorPlane.w,0.,.035);
+          float wall=(1.-smoothstep(.004,.062,face))*shoulder;
+          v.x+=sign(v.x)*wall*(.002+.35*squash)*smoothstep(.0,.004,squash);
+          float overlap=recess-dot(v,floorPlane.xyz)-floorPlane.w;
+          v+=floorPlane.xyz*clamp(overlap,0.,.040);
+       }
+    }else{
+       float footprint=(1.-unweighted)*(1.-smoothstep(-.375,-.322,v.y));
+       if(mat.x==46.)v.x+=sign(v.x)*footprint*.0034*smoothstep(front?.076:.122,front?.114:.16,abs(v.x));
+       v.y=mix(max(v.y,-.374+recess),v.y,unweighted);
+    }
+    v.y+=wheelLift[i];
  }
  v.xz=mat2(cos(steer),-sin(steer),sin(steer),cos(steer))*v.xz;
  v+=pivot;
@@ -18799,6 +18816,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
    let h=pose.ride;
    if(pose.dents&&pose.joints)gl.uniformMatrix3x4fv(p['joints[0]'],false,pose.joints);
    gl.uniform4fv(p.wheelPhase,h.spin);gl.uniform4fv(p.wheelLift,h.lift);
+   if(p['contactPatch[0]'])gl.uniform4fv(p['contactPatch[0]'],h.planes);
    gl.uniform4fv(p.wheelCamber,h.camber);gl.uniform4fv(p.wheelSteer,h.steer)
  }
  else if(pose.lift)gl.uniform4fv(p.wheelLift,pose.lift);
@@ -48590,147 +48608,147 @@ function rebuildTrack(){
 const testSheet=[
  [
    [259.0403,3.4468,1.561,28.3268],
-   [278.9745,3.2067,1.5137,29.0162],
-   [255.1869,3.3808,1.6197,28.5753],
-   [249.1803,4.1916,1.7299,27.9941],
-   [260.161,3.2883,1.5982,28.7614],
-   [262.1834,3.0041,1.5403,26.0508],
-   [258.0997,4.0746,1.669,27.9079],
+   [278.9745,3.2067,1.5137,29.0163],
+   [255.1869,3.3808,1.6201,28.5753],
+   [249.1803,4.1916,1.7286,27.9942],
+   [260.161,3.2883,1.5991,28.7614],
+   [262.1834,3.0041,1.5403,26.0509],
+   [258.0997,4.0746,1.669,27.9078],
    [250.7495,4.7143,1.708,27.7987],
    [254.209,3.9117,1.6724,28.4062],
-   [262.7777,3.0718,1.5354,26.9233]
+   [262.7777,3.0717,1.5354,26.9233]
  ],
  [
    [259.0122,3.3971,1.4825,28.334],
    [278.9603,3.1529,1.4158,29.0314],
-   [255.1364,3.2997,1.541,28.6115],
-   [249.1284,4.112,1.6593,28.0068],
-   [260.0131,3.314,1.3394,28.8906],
-   [262.2252,2.9549,1.5693,26.0304],
+   [255.1364,3.2997,1.5413,28.6115],
+   [249.1284,4.112,1.658,28.0069],
+   [260.0131,3.3143,1.3399,28.8906],
+   [262.2252,2.9549,1.5693,26.0305],
    [258.0269,3.9956,1.4836,27.9319],
    [250.7231,4.6369,1.5795,27.7986],
    [254.163,3.8295,1.4747,28.4472],
-   [262.7607,3.0184,1.5988,26.8606]
+   [262.7607,3.0184,1.5988,26.8607]
  ],
  [
    [259.0307,3.4387,1.5791,28.3249],
    [278.9786,3.1954,1.5524,29.0123],
-   [255.1571,3.2733,1.5859,28.6081],
-   [249.1814,4.0528,1.6462,27.9962],
-   [260.1383,3.1734,1.5235,28.8075],
-   [262.2142,3.0191,1.6086,26.0462],
+   [255.1571,3.2733,1.5862,28.6081],
+   [249.1814,4.0528,1.6459,27.9963],
+   [260.1383,3.1734,1.5242,28.8075],
+   [262.2142,3.0191,1.6086,26.0463],
    [258.0978,3.9446,1.574,27.9109],
-   [250.7364,4.6179,1.6151,27.802],
+   [250.7364,4.6179,1.6151,27.8021],
    [254.1825,3.7779,1.5985,28.4241],
-   [262.7657,3.0635,1.586,26.9195]
+   [262.7657,3.0635,1.586,26.9196]
  ],
  [
    [259.0122,3.3971,1.4825,28.334],
    [278.9603,3.1529,1.4158,29.0314],
-   [255.1364,3.2997,1.541,28.6115],
-   [249.1284,4.112,1.6593,28.0068],
-   [260.0131,3.314,1.3394,28.8906],
-   [262.2252,2.9549,1.5693,26.0304],
+   [255.1364,3.2997,1.5413,28.6115],
+   [249.1284,4.112,1.658,28.0069],
+   [260.0131,3.3143,1.3399,28.8906],
+   [262.2252,2.9549,1.5693,26.0305],
    [258.0269,3.9956,1.4836,27.9319],
    [250.7231,4.6369,1.5795,27.7986],
    [254.163,3.8295,1.4747,28.4472],
-   [262.7607,3.0184,1.5988,26.8606]
+   [262.7607,3.0184,1.5988,26.8607]
  ],
  [
    [258.9108,3.5391,1.3248,34.4386],
-   [278.8049,3.4907,1.283,35.2839],
-   [255.0593,3.87,1.3781,34.7409],
-   [249.1528,4.1933,1.4542,34.04],
-   [260.0398,3.9438,1.3636,34.9673],
-   [261.9968,3.7276,1.2977,31.8214],
-   [258.0713,4.0764,1.4107,33.9397],
+   [278.8049,3.4908,1.283,35.284],
+   [255.0593,3.8704,1.3782,34.741],
+   [249.1528,4.1933,1.4539,34.0399],
+   [260.0398,3.944,1.3641,34.9673],
+   [261.9968,3.7276,1.2977,31.8198],
+   [258.0714,4.0764,1.4107,33.9397],
    [250.6591,4.7154,1.4492,33.8062],
    [254.0915,3.9859,1.4092,34.5409],
-   [262.7323,3.0702,1.2989,32.733]
+   [262.7323,3.0702,1.2989,32.7331]
  ],
  [
-   [258.8782,3.5184,1.2477,34.4482],
-   [278.778,3.5396,1.1888,35.3026],
-   [255.0288,3.8353,1.3006,34.785],
-   [249.0545,4.1138,1.3897,34.0561],
-   [259.8285,4.5294,1.125,35.1259],
-   [262.0676,3.4438,1.3165,31.6466],
+   [258.8782,3.5184,1.2477,34.4474],
+   [278.778,3.5399,1.1888,35.3027],
+   [255.0288,3.8356,1.3006,34.785],
+   [249.0545,4.1138,1.3895,34.0561],
+   [259.8285,4.5296,1.1253,35.1258],
+   [262.0676,3.4441,1.3165,31.6467],
    [257.9347,3.9979,1.2507,33.9704],
-   [250.6237,4.638,1.3274,33.8075],
+   [250.6237,4.638,1.3274,33.8067],
    [254.0131,4.1626,1.2382,34.5928],
-   [262.6879,3.0232,1.3501,32.6546]
+   [262.6879,3.0232,1.3501,32.6547]
  ],
  [
    [258.9098,3.4796,1.3415,34.4358],
-   [278.8268,3.3385,1.3189,35.2793],
-   [255.0234,3.8153,1.3476,34.7809],
-   [249.1519,4.0547,1.3958,34.0438],
-   [260.0014,3.759,1.2968,35.0268],
-   [262.0554,3.4865,1.3601,31.6656],
+   [278.8268,3.3385,1.3189,35.2794],
+   [255.0234,3.8157,1.3476,34.7809],
+   [249.1519,4.0547,1.3956,34.0438],
+   [260.0014,3.7595,1.2973,35.0267],
+   [262.0554,3.4868,1.3601,31.6657],
    [258.0664,3.9466,1.3396,33.944],
    [250.6352,4.6192,1.3649,33.8118],
    [254.0543,3.9296,1.3532,34.563],
    [262.7253,3.0655,1.3462,32.7274]
  ],
  [
-   [258.8782,3.5184,1.2477,34.4482],
-   [278.778,3.5396,1.1888,35.3026],
-   [255.0288,3.8353,1.3006,34.785],
-   [249.0545,4.1138,1.3897,34.0561],
-   [259.8285,4.5294,1.125,35.1259],
-   [262.0676,3.4438,1.3165,31.6466],
+   [258.8782,3.5184,1.2477,34.4474],
+   [278.778,3.5399,1.1888,35.3027],
+   [255.0288,3.8356,1.3006,34.785],
+   [249.0545,4.1138,1.3895,34.0561],
+   [259.8285,4.5296,1.1253,35.1258],
+   [262.0676,3.4441,1.3165,31.6467],
    [257.9347,3.9979,1.2507,33.9704],
-   [250.6237,4.638,1.3274,33.8075],
+   [250.6237,4.638,1.3274,33.8067],
    [254.0131,4.1626,1.2382,34.5928],
-   [262.6879,3.0232,1.3501,32.6546]
+   [262.6879,3.0232,1.3501,32.6547]
  ],
  [
-   [258.857,3.7856,1.2644,36.2819],
-   [278.7351,3.8119,1.2242,37.1747],
-   [255.0076,4.1573,1.3168,36.6],
-   [249.1421,4.1939,1.3898,35.8645],
-   [259.9908,4.2761,1.304,36.8381],
-   [261.9222,4.0554,1.2367,34.0508],
+   [258.857,3.7859,1.2644,36.282],
+   [278.735,3.8123,1.2242,37.1747],
+   [255.0076,4.1574,1.3168,36.6],
+   [249.1421,4.1939,1.3896,35.8645],
+   [259.9908,4.2762,1.3045,36.8381],
+   [261.9222,4.0554,1.2367,34.0515],
    [258.0602,4.077,1.3494,35.7595],
    [250.6235,4.7156,1.3834,35.6188],
-   [254.0425,4.202,1.346,36.3908],
+   [254.0425,4.2019,1.346,36.3908],
    [262.7143,3.071,1.2388,34.4844]
  ],
  [
-   [258.849,3.7878,1.1887,36.2913],
-   [278.7035,3.8761,1.1322,37.1945],
-   [254.9748,4.1307,1.2399,36.6469],
-   [249.0254,4.1111,1.3253,35.8807],
-   [259.7536,5.0191,1.0717,37.3421],
+   [258.849,3.7881,1.1887,36.2913],
+   [278.7035,3.8764,1.1322,37.1946],
+   [254.9748,4.1308,1.2399,36.6469],
+   [249.0254,4.1111,1.3252,35.8807],
+   [259.7536,5.019,1.0718,37.3432],
    [262.0038,3.7482,1.2534,33.3406],
    [257.897,4.0972,1.192,35.792],
    [250.5844,4.6383,1.2644,35.6204],
-   [253.9508,4.5164,1.179,36.4457],
-   [262.6575,3.1424,1.287,34.4027]
+   [253.9508,4.5168,1.179,36.4457],
+   [262.6575,3.1424,1.287,34.4028]
  ],
  [
-   [258.8596,3.6639,1.2807,36.2788],
-   [278.7913,3.606,1.2591,37.1695],
-   [254.9695,4.1145,1.2868,36.6425],
-   [249.1403,4.0553,1.3323,35.8679],
-   [259.9403,4.1743,1.2386,36.9024],
-   [261.9911,3.7824,1.2972,33.3605],
-   [258.054,3.9473,1.2796,35.7644],
-   [250.5954,4.6196,1.3015,35.6249],
-   [254.0281,4.2166,1.291,36.4149],
+   [258.8596,3.6639,1.2807,36.2789],
+   [278.7912,3.6063,1.2591,37.1696],
+   [254.9694,4.1147,1.2868,36.6426],
+   [249.1403,4.0553,1.3321,35.8679],
+   [259.9403,4.1745,1.239,36.9024],
+   [261.9911,3.7827,1.2972,33.3606],
+   [258.054,3.9473,1.2796,35.7645],
+   [250.5954,4.6196,1.3015,35.625],
+   [254.0281,4.2168,1.291,36.4149],
    [262.7094,3.0662,1.2847,34.4782]
  ],
  [
-   [258.849,3.7878,1.1887,36.2913],
-   [278.7035,3.8761,1.1322,37.1945],
-   [254.9748,4.1307,1.2399,36.6469],
-   [249.0254,4.1111,1.3253,35.8807],
-   [259.7536,5.0191,1.0717,37.3421],
+   [258.849,3.7881,1.1887,36.2913],
+   [278.7035,3.8764,1.1322,37.1946],
+   [254.9748,4.1308,1.2399,36.6469],
+   [249.0254,4.1111,1.3252,35.8807],
+   [259.7536,5.019,1.0718,37.3432],
    [262.0038,3.7482,1.2534,33.3406],
    [257.897,4.0972,1.192,35.792],
    [250.5844,4.6383,1.2644,35.6204],
-   [253.9508,4.5164,1.179,36.4457],
-   [262.6575,3.1424,1.287,34.4027]
+   [253.9508,4.5168,1.179,36.4457],
+   [262.6575,3.1424,1.287,34.4028]
  ]
 ];
 function carSpecs(carId){
@@ -51323,7 +51341,7 @@ const blank4=()=>new Float32Array(4);
 function restRide(){
  return {lastSpeed:0,lastAngle:0,torque:0,travel:blank4(),vel:blank4(),ground:blank4(),
    load:new Float32Array([1,1,1,1]),spin:blank4(),rpm:blank4(),steer:blank4(),skid:blank4(),
-   heat:blank4(),patches:[],camber:blank4(),lift:blank4(),roll:0,pitch:0,heave:0,hand:0,rack:0,columnRate:0}
+   heat:blank4(),patches:[],camber:blank4(),lift:blank4(),planes:new Float32Array(16),roll:0,pitch:0,heave:0,hand:0,rack:0,columnRate:0}
 }
 function steeringPair(rack,out,type=0){
  const k=Math.tan(rack)/2.83,scale=rackFor(type).ack;
@@ -51512,8 +51530,7 @@ function chassisRide(p,dt,rain){
  for(let j=0;j<4;j++){
     const t=wheelGeometry(b,j),g=t.road;
     const droop=-b.spec.extension;
-    const suspension=clamp(t.compression,droop,.037);
-    const compression=t.missing?droop:suspension;
+    const compression=t.missing?droop:t.hub??0;
     const previous=h.travel[j];
     h.travel[j]=-compression;
     h.vel[j]=(h.travel[j]-previous)/Math.max(.0002,dt);
@@ -51525,8 +51542,20 @@ function chassisRide(p,dt,rain){
     contact.center[0]=b.c[0]+t.arm[0];
     contact.center[1]=g.y+.002;
     contact.center[2]=b.c[2]+t.arm[2];
-    h.lift[j]=compression-.0165-clamp(h.load[j]*.0013,0,.0026);
-    if(t.missing||suspension<=droop||!b.touch)h.load[j]=h.skid[j]=0
+    // The hub follows the spring. Send the local contact plane to
+    // the tyre shader so a loaded sidewall can move independently of
+    // the rim. Convert the road normal into the steered wheel frame.
+    const deflection=.0045-(t.restSquash||.006);
+    h.lift[j]=compression+deflection-.016;
+    const nx=vdot(t.n,b.r),ny=vdot(t.n,b.u),nz=vdot(t.n,b.f);
+    const c=cos(h.steer[j]),s=sin(h.steer[j]),k=4*j;
+    const distance=wheelRadius+(compression+deflection-t.compression)*ny;
+    const flat=ny>.62&&distance<.421&&!t.missing;
+    h.planes[k]=flat?nx*c-nz*s:0;
+    h.planes[k+1]=flat?ny:1;
+    h.planes[k+2]=flat?nx*s+nz*c:0;
+    h.planes[k+3]=flat?clamp(distance,.338,.421):.43;
+    if(t.missing||!b.touch||t.load<.00001)h.load[j]=h.skid[j]=0
  }
  if(!p.flight&&b.touch)collectFilm(p,h,dt,rain)
 }
@@ -52319,34 +52348,93 @@ function wheelGeometry(b,j){
  t.normalSpeed=vdot(worldVelocity(b,arm),n);
  return t
 }
-function springLoads(p,b){
+// One unsprung mass for each corner. Travel toward the wing is positive.
+// Solve the tyre and damper in series, in three 360 Hz steps per driving
+// tick. Photos, mirrors and shadows read these states without advancing them.
+// Loads are accelerations before multiplication by each corner's mass share.
+function springLoads(p,b,dt){
  let total=0,contacts=0,closest=100;
  const spec=b.spec,damage=p.parts?.mechanical;
- for(let j=0;j<4;j++)wheelGeometry(b,j);
+ for(let j=0;j<4;j++){
+    const t=wheelGeometry(b,j);
+    t.lastHub=t.hub??0
+ }
  const missing=(p.parts?.shell?.open||0)>>7;
  for(let j=0;j<4;j++){
-    const t=b.wheels[j],g=t.road;
-    const sag=t.compression;
+    const t=b.wheels[j],sag=t.compression;
     t.missing=(missing>>j)&1;
-    if(t.missing||sag<=-spec.extension){
-       t.load=0;continue
+    t.support=t.load=0;
+    if(t.missing){
+       t.hub=-spec.extension;t.rate=0;continue
     }
     const fault=damage?.spring[j]||0;
-    const compression=clamp(sag,-spec.extension,.068);
-    const opposite=clamp(b.wheels[j^1].compression,-spec.extension,.068);
-    const bias=t.front?spec.bias:2-spec.bias;
-    const bar=spec.spring*(.22*spec.anti)*(compression-opposite);
-    const bump=Math.max(0,compression-.016);
-    const stop=13.8*bump*bump*1000;
-    const droop=clamp((sag+spec.extension)*37);
-    const rate=spec.damping*(t.normalSpeed<0?.84:1.03);
-    const damping=rate*Math.max(-3.88,t.normalSpeed);
-    const spring=(compression-.009*fault)*spec.spring*bias;
-    const load=gravity+spring+bar+stop-(1-.45*fault)*damping;
-    t.load=t.share*Math.max(0,load)*droop;
+    const k=spec.spring*(t.front?spec.bias:2-spec.bias);
+    const oppose=b.wheels[j^1].lastHub;
+    const kt=1604+1.77*(spec.spring-334),staticFlex=gravity/kt;
+    t.restSquash=staticFlex;
+    const mass=.107,tyreDamping=6.25;
+    // Match the sprung wheel rate for heave (k) and roll (k+2*bar)
+    // after adding the compliance of the tyre. Read both sides before
+    // stepping either. A turn to the left must mirror one to the right.
+    const g1=1/(1-k/kt);
+    const spring=k*g1;
+    const bar=spec.spring*(.22*spec.anti);
+    const anti=bar*g1/(1-(k+2*bar)/kt);
+    const damper=spec.damping*g1*g1*(1-.45*fault);
+    const closing=clamp(-t.normalSpeed,-12,12);
+    let x=t.lastHub,v=t.rate||0,normal=0,support=0;
+    const steps=3,h=dt/steps;
+    for(let n=1;n<=steps;n++){
+       const q=sag+closing*h*n;
+       const soft=clamp((x+spec.extension)*73);
+       const stop=Math.max(0,x-.011);
+       const steel=gravity+spring*(x-.009*fault)+anti*(x-oppose);
+       const preload=Math.max(.057*gravity*soft,steel);
+       // Progressive bump rubber and asymmetric bleed.
+       const base=preload+37600*stop*stop;
+       const velScale=v>0?.84:1.03;
+       const hanging=clamp((x-sag-staticFlex)*67)*clamp((-x+.015)*41);
+       const push=clamp((closing-.94)/1.25);
+       // A sharp step can press far into the tread before the damper
+       // moves. An extra relief path opens under that pressure. Keep
+       // the high speed hydraulic stop on a descending car.
+       const relief=clamp((q-x-.0078)*135)*clamp(1.1-abs(closing)*.97);
+       const c=damper*velScale*(.40+.60/(1+3.6*abs(v)))*(1-.72*hanging*+(v<0))*(1-.87*relief)+
+          push*(clamp(42-.66*damper,11,32)+8.4*Math.max(0,closing-2.47));
+       const resist=c+spring*h+75200*stop*h;
+       const flex=staticFlex+q-x;
+       const squash=Math.max(0,flex-staticFlex-.007);
+       const rubber=flex*kt+348000*squash*squash;
+       const tread=tyreDamping+h*(kt+696000*squash);
+       // Backward Euler with linearised stop and sidewall forces.
+       const inertia=mass/h,prior=v;
+       v=(v*inertia-base+rubber+tyreDamping*closing)/(inertia+resist+tread);
+       let contact=rubber+tyreDamping*closing-tread*v;
+       if(contact<=0||flex-v*h<=0||sag<-.218){
+          // Air gap or negative pressure. Release the carcass and
+          // let the tender spring extend the wheel toward the stop.
+          const reach=clamp((-flex+.005)*76)*soft;
+          v=(prior*inertia-Math.max(base,4.97*reach))/(inertia+resist);
+          contact=0
+       }
+       v=clamp(v,-5.4,10);
+       if(x+v*h< -spec.extension)v=(-spec.extension-x)/h;
+       if(x+v*h>.041)v=(.041-x)/h;
+       const damperLoad=base+resist*v;
+       if(x+v*h>=.041-.000001&&contact>0)contact=rubber+tyreDamping*closing-tread*v;
+       const N=clamp(contact,0,268);
+       // Use patch load for traction. Only some of the high frequency
+       // shock reaches the shell until the compression stop goes solid.
+       normal+=N;
+       support+=N>.01?(x+v*h>=.041-1e-7?N:clamp(damperLoad+.34*(N-damperLoad),0,272)):0;
+       x+=v*h;
+    }
+    t.hub=x;t.rate=v;
+    t.support=support*t.share/steps;
+    t.load=normal*t.share/steps;
     total+=t.load;
     if(t.load>.025)contacts++;
-    closest=Math.min(closest,t.clearance)
+    if(t.load>.001)closest=Math.min(closest,t.clearance)
  }
  b.totalLoad=total;b.touch=contacts;b.airGap=closest;
  p.roadGrip=clamp(total/gravity)
@@ -52449,10 +52537,20 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const point=worldVelocity(b,t.arm);
        const uf=vdot(point,along),us=vdot(point,side);
        const speedRef=Math.max(6,abs(uf));
-       const slipAngle=Math.atan2(us,speedRef);
+       // The tread shears over a finite length. The side force follows
+       // rubber at the patch, including through a steering reversal.
+       const incoming=Math.atan2(us,speedRef);
+       const memory=(front?.219:.254)*clamp(1.106-.37*abs(incoming),.67,1);
+       const hold=Math.exp(-speedRef*dt/memory);
+       const slipAngle=t.shearAngle=mix(incoming,t.shearAngle||0,hold);
        const patch=clamp((abs(t.road.x)-7.062)*1.95);
        const grass=trialRails&&t.road.x< -8.55;
-       const feel=(1-.41*scar*scar)*(grass?.416-.109*wet:1-.146*patch-.08*wet*patch)*(1-.158*clamp(load-1,-.71,2.36));
+       // Vertical impact loads can briefly exceed ten times the static
+       // load. Extra pressure then adds little usable contact area.
+       // Roll the available shear off smoothly above normal cornering.
+       const excess=Math.max(0,normal-2.32);
+       const shear=excess>0?(2.32+excess/(1+.49*excess))/normal:1;
+       const feel=shear*(1-.41*scar*scar)*(grass?.416-.109*wet:1-.146*patch-.08*wet*patch)*(1-.158*clamp(load-1,-.71,2.36));
        const lean=abs(vdot(n,b.r));
        const mu=roadMu*feel*(1-.74*clamp((lean-.032)*4.41));
        const peak=weight*mu*slidingMu;
@@ -52531,9 +52629,9 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const trail=(front?.067:.039)/(1+abs(slipAngle)*2.7);
        const twist=clamp(vdot(b.w,n)*1.22,-1,1);
        const torsion=.125*twist+.042*vdot(b.w,n);
-       const couple=-trail*fy-.077*twist*weight-loose*weight*torsion;
+       const couple=-trail*fy-shear*weight*(.077*twist+loose*torsion);
        linearAdd(moment,n,couple);
-       const f=mad(mad(mul(n,weight),along,fx),side,fy);
+       const f=mad(mad(mul(n,t.support),along,fx),side,fy);
        linearAdd(force,f,1);angularAdd(moment,t.arm,f,1);
        t.longForce=fx;t.sideForce=fy;
        t.slip=free-uf;t.lateral=us;
@@ -52546,6 +52644,7 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
 
        }
     }else{
+       t.shearAngle=0;
        free*=Math.exp(-dt*.091)
     }
     // The rev limiter acts on the driven hubs only. A wheel being
@@ -52952,7 +53051,7 @@ function floorContact(p,b,dt){
  const low=height-b.spec.height-abs(tx)*1.072-abs(tz)*1.8;
  const skin=tilt<.988||p.retired||low<-.073||b.air>0&&low<.088;
  const edge=abs(g.x)>5.49;
- if(!skin&&low>(edge?.004:-.039))return;
+ if(!skin&&low>(edge?.004:-.053))return;
  const impact=[null,null,null,null],depths=[0,0,0,0],surface=b.hull;
  let deepest=0;
  function insert(arm,slot,tyre){
@@ -52973,7 +53072,9 @@ function floorContact(p,b,dt){
     const h=clamp(tx,-.999999,.999999);
     const width=(j<2?.089:.129)*clamp(abs(h)*5);
     const shoulder=axleX[j]-Math.sign(h)*width;
-    const a=massArm(b,shoulder,.355+.041,axleZ[j]);
+    // 41 mm of compression travel plus 14 mm of tyre deflection
+    // before a hard impact at the shoulder.
+    const a=massArm(b,shoulder,.355+.055,axleZ[j]);
     const rolling=mad([g.nx,g.ny,g.nz],b.r,-h);
     linearAdd(a,rolling,-wheelRadius/Math.max(.12,sqrt(1-h*h)));
     insert(a,j,true)
@@ -53404,7 +53505,7 @@ function stepChassis(p,vehicle,wet,nitro,dt){
  footwork(p,b,dt);
  handLever(p,dt);
  steeringRequest(p,dt);
- springLoads(p,b);
+ springLoads(p,b,dt);
  engineForce(p,b,vehicle,wet,nitro,dt);
  tireLoads(p,b,vehicle,wet,nitro,dt);
  airLoads(p,b,dt);
@@ -54579,7 +54680,7 @@ const lastPose=new WeakMap();
 const roadChannels=['s','x','rx','rz','nx','ny','nz','y'];
 const viewChannels=['rise','bank','height','wide','offset'];
 const headChannels=['x','y','z','glance','nod','bank'];
-const wheelChannels=['camber','steer','lift','spin'];
+const wheelChannels=['camber','steer','lift','spin','planes'];
 function storePose(p){
  const b=p.body;
  if(!b?.clock)return;
@@ -54587,7 +54688,7 @@ function storePose(p){
  if(!q){
     q={c:new Float64Array(3),r:new Float64Array(3),f:new Float64Array(3),
        view:{},head:{},road:{},patches:Array.from({length:4},()=>({center:new Float64Array(3)}))};
-    for(const k of wheelChannels)q[k]=new Float32Array(4);
+    for(const k of wheelChannels)q[k]=new Float32Array(p.ride[k].length);
     lastPose.set(b,q)
  }
  storeParts(p.parts);
@@ -54653,8 +54754,8 @@ function samplePose(p,frame){
  const ride=a.ride=Object.create(h);
  ride.rack=mix(q.rack,h.rack,t);
  for(const k of wheelChannels){
-    const v=ride[k]=new Float32Array(4);
-    for(let j=0;j<4;j++){
+    const v=ride[k]=new Float32Array(h[k].length);
+    for(let j=0;j<v.length;j++){
        const x=q[k][j],d=h[k][j]-x;
        v[j]=x+(k==='spin'?wrap(d):d)*t
     }
