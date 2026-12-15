@@ -2187,6 +2187,31 @@ function indexedCar(data,n){
 }
 // Extra index ranges share the full-resolution vertex buffer. They
 // preserve triangle order and reserve a separate run for translucent panes.
+// Keep the bolts, bare sockets, wiring and reverse faces together at
+// the beginning of each opaque range. An intact car can skip that span
+// without a separate draw call or a second set of vertices.
+function parkHardware(car){
+ const {vertices:v,index:a}=car;
+ let offset=a.length,hidden=0;
+ const special=i=>{
+   const m=v[a[i]*12+9];
+   return m===6.0625||m===6.1875||m===6.4375
+ };
+ for(let i=0;i<a.length;i+=3)if(special(i))hidden+=3;
+ car.parked=hidden;
+ if(!hidden)return car;
+ const spare=new a.constructor(hidden);
+ for(let i=a.length-3;i>=0;i-=3){
+   if(special(i)){
+      hidden-=3;spare[hidden]=a[i];spare[hidden+1]=a[i+1];spare[hidden+2]=a[i+2]
+   }else{
+      offset-=3;
+      if(offset>i){a[offset]=a[i];a[offset+1]=a[i+1];a[offset+2]=a[i+2]}
+   }
+ }
+ a.set(spare);
+ return car
+}
 // A centred eye has its own range. A wider glance shows the full cabin.
 function driverElements(car,panes,eye,guards,variant){
  const {vertices:v,index:ix}=car,split=ix.length-panes;
@@ -2214,17 +2239,18 @@ function driverElements(car,panes,eye,guards,variant){
  let write=ix.length;
  function append(){
    const start=write;
-   let count=0;
+   let count=0,parked=0;
    for(let i=0;i<ix.length;i+=3){
       if(i===split)count=write-start;
       if(i>=split-guards&&i<split)continue;
       const a=ix[i],b=ix[i+1],c=ix[i+2];
       if(active[a]|active[b]|active[c]){
+         if(i<car.parked)parked+=3;
          out[write++]=a;out[write++]=b;out[write++]=c
       }
    }
    if(!panes)count=write-start;
-   return {start,count,panes:write-start-count}
+   return {start,count,parked,panes:write-start-count}
  }
  const view=append();
  // A reflected chase camera looks up at the undertray from behind.
@@ -2287,6 +2313,7 @@ function driverElements(car,panes,eye,guards,variant){
  // either side reuse the main index stream before and after the
  // interior assembly, copying just the interleaved section.
  view.facing=partition(view.start,view.start+view.count,view.start);
+ view.facing.other.parked=view.parked;view.parked=0;
  let first=0,last=split;
  while(first<last&&!upholstered(out[first]))first+=3;
  while(last>first&&!upholstered(out[last-3]))last-=3;
@@ -2395,13 +2422,13 @@ class Batch {
     }
     let field=Number.isInteger(variant)&&!low?bodyField(this.data,this.n-panes*12):null;
     if(typeof document==='undefined'&&Number.isInteger(variant)){
-       const car=indexedCar(this.data,this.n);
+       const car=parkHardware(indexedCar(this.data,this.n));
        const driverRange=!low&&panes?driverElements(car,panes,driverRigs[variant].eye,this.guardCount||0,variant):null;
-       return {count:this.n/12-panes,panes,projectors,driverRange,field,vertices:car.vertices,indices:car.index}
+       return {count:this.n/12-panes,parked:car.parked,panes,projectors,driverRange,field,vertices:car.vertices,indices:car.index}
     }
     let vao=gl.createVertexArray(),buf=gl.createBuffer();
     gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-    const car=Number.isInteger(variant)?indexedCar(this.data,this.n):null;
+    const car=Number.isInteger(variant)?parkHardware(indexedCar(this.data,this.n)):null;
     gl.bufferData(gl.ARRAY_BUFFER,car?car.vertices:this.data.subarray(0,this.n),gl.STATIC_DRAW);
     let stride=0,driverRange=null;
     if(car){
@@ -2411,7 +2438,7 @@ class Batch {
        stride=car.index.BYTES_PER_ELEMENT
     }
     for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,48,12*i)}
-    const bends=attachBends(this);this.data=null;this.flexible=null;return {vao,count:this.n/12-panes,buf,panes,projectors,field,bends,stride,driverRange};
+    const bends=attachBends(this);this.data=null;this.flexible=null;return {vao,count:this.n/12-panes,parked:car?.parked,buf,panes,projectors,field,bends,stride,driverRange};
  }
 }
 // The course is sampled at equal intervals of arc length. Distances are in metres.
@@ -7351,7 +7378,21 @@ const classicReflector=`
 // projector are separate surfaces with their own normals and focal power.
 // Both look back through a snapshot of the actual recess, not a lamp decal.
 const opticGlass=`
-  if(uv.x>11.5){
+  if(distress>1.5){
+     // The cut loom takes out the LEDs and filaments. Keep the fractured
+     // cover and its ruby filter. Light catches in the fine moulded ribs.
+     bool red=uv.x>11.5;
+     float inset=red?uv.x-12.:min(1.,abs(uv.y));
+     float rim=1.-smoothstep(.018,.158,inset);
+     float lines=cos(uv.y*6.2831853)*(1.-smoothstep(.16,.5,fwidth(uv.y)));
+     float flutes=red?albedo.g*lines:0.;
+     float tint=red?albedo.r:0.;
+     float gloss=.061+.612*edge+.179*rim+.031*flutes;
+     vec3 filterColor=mix(vec3(.96,.984,1.),vec3(.817,.079,.06),tint);
+     c=skyGloss*gloss*mix(vec3(1.),filterColor,.32)+glint*.72;
+     c+=filterColor*skyFill*(.013+.067*tint+.014*flutes);
+     alpha=clamp(gloss+.081+.281*tint+.092*rim,.077,.96);
+  }else if(uv.x>11.5){
      // Clear acrylic moulding over the reflector and LED board. Broad
      // light pipes have shallow grooves, legacy lamps a deeper prism.
      float inset=uv.x-12.;
@@ -7724,11 +7765,11 @@ const opticGlass=`
      // Stress fractures stay on the outer moulding. A long shallow scrape
      // or an impact at door height alone cannot damage the cover, driver
      // glass or the projector lenses behind it.
-     if(strikeCount>0&&(uv.x<7.5||uv.x>=9.5)){
+     if((strikeCount>0||distress>1.5)&&(uv.x<7.5||uv.x>=9.5)){
         vec3 point=localPos-panelShift;
         bool rear=point.z<0.;
         vec3 anchor=rear?(rearLamp.z>.05?vec3(rearLamp.z,lampSite.w,rearLamp.w):vec3(.748,lampSite.w,2.302)):lampSite.xyz;
-        float failure=rear?stopFault(point):point.x<0.?faults.x:faults.y;
+        float failure=distress>1.5?1.:rear?stopFault(point):point.x<0.?faults.x:faults.y;
         float severity=failure,origin=fract(anchor.z*5.219+.294*sign(point.x));
         for(int i=0;i<strikeCount;i++){
            vec4 hub=strikeSpot[i];
@@ -8425,10 +8466,10 @@ uniform vec4 crush;
 ${wearUniforms}
 uniform float body;
 uniform mat4 wingLeft,wingRight;
-uniform mat4 podLeft,podRight;
-uniform vec4 wires,unwind;
-uniform vec2 unitState;
+uniform mat4 podLeft,podRight,tailLeft,tailRight;
+uniform vec4 wires,unwind,trailWire,unitState;
 float wireTime(){
+ if(mat.z>3.5&&pos.z<0.)return pos.x>0.?trailWire.y:trailWire.x;
  return mat.z>3.5?(pos.x>0.?wires.w:wires.z):(pos.x>0.?wires.y:wires.x);
 }
 // Fractional material tags keep the same shape and finish at rest.
@@ -8438,7 +8479,7 @@ float mirrorFault(){
  if(tag==0.)return 0.;
  if(tag==.0625)return wireTime()>0.?1.:2.;
  if(tag>=.375||tag==.1875){
-    float lamp=pos.x>0.?unitState.y:unitState.x;
+    float lamp=pos.z<0.?(pos.x>0.?unitState.w:unitState.z):(pos.x>0.?unitState.y:unitState.x);
     if(tag==.1875)return lamp<.5?2.:0.;
     if(tag==.4375)return lamp==1.?1.:2.;
     return tag==.375?lamp:0.;
@@ -8450,7 +8491,8 @@ float mirrorFault(){
 vec3 flung(vec3 v,float w){
  bool cable=mat.x==6.0625;
  bool bulb=cable?mat.z>3.5:fract(mat.x)>=.375;
- mat4 transform=bulb?(pos.x>0.?podRight:podLeft):(pos.x>0.?wingRight:wingLeft);
+ mat4 transform=bulb?(pos.z<0.?(pos.x>0.?tailRight:tailLeft):(pos.x>0.?podRight:podLeft)):
+    (pos.x>0.?wingRight:wingLeft);
  if(!cable)return (transform*vec4(v,w)).xyz;
  vec3 a=loc+model*pos,b=(transform*vec4(nor,1.)).xyz;
  // Bend both conductors under their own weight and spread them at
@@ -8458,13 +8500,14 @@ vec3 flung(vec3 v,float w){
  float strand=mod(mat.z,4.)>1.5?1.:-1.;
  float angle=6.2831853*mod(mat.z,2.);
  float t=max(0.,mat.y),arc=t*(4.-4.*t),age=wireTime();
- float parted=bulb?(pos.x>0.?unwind.w:unwind.z):(pos.x>0.?unwind.y:unwind.x);
+ float parted=bulb?(pos.z<0.?(pos.x>0.?trailWire.w:trailWire.z):(pos.x>0.?unwind.w:unwind.z)):(pos.x>0.?unwind.y:unwind.x);
  if(strand>0.&&parted>0.&&mat.y>0.){
     float weight=1.-exp(-parted*26.);
     float kick=exp(-parted*4.8);
     vec3 recoil=vec3(sign(pos.x)*(.041+.06*kick*sin(34.*parted)),
        -.119+.106*kick*cos(32.*parted),bulb?.031:-.061);
     recoil.z+=.031*sin(14.*parted+pos.x)+.054*kick*cos(19.*parted);
+    if(bulb&&pos.z<0.)recoil.z=-recoil.z;
     b=mix(b,a+model*recoil,weight);
  }
  vec3 axis=b-a;
@@ -8477,7 +8520,7 @@ vec3 flung(vec3 v,float w){
  float gap=clamp(1.-length(axis)*(bulb?2.84:2.72),0.,1.);
  float ripple=sin(t*7.61+age*11.3+strand)*(.005+.024*gap);
  vec3 slack=width*(.013*strand+ripple)+height*(.014*strand-.009*gap);
- slack+=model[1]*(-.009-.086*gap)+model[2]*(bulb?.018+.027*gap:-.008-.019*gap);
+ slack+=model[1]*(-.009-.086*gap)+model[2]*(bulb?sign(pos.z)*(.018+.027*gap):-.008-.019*gap);
  // Withdraw the loop as the connector comes out of the bucket.
  if(bulb)a=mix(mix(model*pos+loc,b,.87),a,smoothstep(.026,.148,age));
  return mix(a,b,t)+arc*slack+strand*.003*height+n*(strand>0.?.00235:.0039);
@@ -9121,10 +9164,12 @@ void main(){
     world=flung(pos,1.);normal=flung(nor,0.);panelShift=vec3(0.);distress=0.;
     if(code==57||code==7){code=6;uv=vec2(0.);albedo=vec3(.47,.526,.599);}
     if(fract(mat.x)>=.375){
-       // Cut power and keep a clear, unlit convex lens. The projector
-       // and its chrome reflector continue to catch the sky as they turn.
-       if(code==45)uv=vec2(3.,.5);
-       else {if(code==49||code==50){code=6;albedo*=vec3(.62,.76,.91);}
+       // Supply the original pane coordinates to the existing fracture
+       // shader. The same cracks travel with the unit after it lets go.
+       if(code==45){panelShift=(world-loc)*model-pos;distress=2.;}
+       else {
+          if(code==49||code==50){code=6;albedo*=vec3(.62,.76,.91);}
+          if(code==11){code=6;albedo=min(vec3(1.),albedo)*vec3(.673,.393,.418);}
           uv=vec2(0.);
        }
     }
@@ -13680,8 +13725,9 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
     const pair=bits?.rear,site=pair?stopSites[pose.type]:null;
     if(pair)gl.uniform4f(p.rearLamp,pair[0],pair[1],site[0],-site[2]);
     else gl.uniform4fv(p.rearLamp,intactParts);
-    gl.uniform2f(p.unitState,bits?.pods?.[0]||0,bits?.pods?.[1]||0);
+    gl.uniform4fv(p.unitState,bits?.pods||intactParts);
     const a=bits?.caps,b=bits?.lights;
+    gl.uniform4f(p.trailWire,b?.[2]?.link?.time||0,b?.[3]?.link?.time||0,b?.[2]?.link?.open||0,b?.[3]?.link?.open||0);
     gl.uniform4f(p.wires,a?.[0]?.link?.time||0,a?.[1]?.link?.time||0,b?.[0]?.link?.time||0,b?.[1]?.link?.time||0);
     gl.uniform4f(p.unwind,a?.[0]?.link?.open||0,a?.[1]?.link?.open||0,b?.[0]?.link?.open||0,b?.[1]?.link?.open||0);
     p.hasFaults=!!bits
@@ -13689,6 +13735,8 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  if(bits){
     if(bits.lights?.[0])gl.uniformMatrix4fv(p.podLeft,false,bits.lights[0].m);
     if(bits.lights?.[1])gl.uniformMatrix4fv(p.podRight,false,bits.lights[1].m);
+    if(bits.lights?.[2])gl.uniformMatrix4fv(p.tailLeft,false,bits.lights[2].m);
+    if(bits.lights?.[3])gl.uniformMatrix4fv(p.tailRight,false,bits.lights[3].m);
     if(bits.caps[0])gl.uniformMatrix4fv(p.wingLeft,false,bits.caps[0].m);
     if(bits.caps[1])gl.uniformMatrix4fv(p.wingRight,false,bits.caps[1].m)
  }
@@ -13717,6 +13765,11 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
       count=panes?driverRange.panes:driverRange.count;
       offset=driverRange.start+(panes?driverRange.count:0)
    }
+   const parked=!panes&&!pose.parts?mesh.parked||0:0;
+   if(parked){
+      const skip=driverRange?driverRange.parked||0:parked;
+      offset+=skip;count-=skip
+   }
    if(optics&&mesh.projectors){
       gl.drawElements(gl.TRIANGLES,mesh.projectors,width,offset*mesh.stride);
       copyOptics(optics,true);
@@ -13724,7 +13777,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
    }
    const edges=driverRange?.outer;
    if(edges){
-      gl.drawElements(gl.TRIANGLES,edges[0],width,0);
+      gl.drawElements(gl.TRIANGLES,edges[0]-parked,width,parked*mesh.stride);
       gl.drawElements(gl.TRIANGLES,count,width,offset*mesh.stride);
       gl.drawElements(gl.TRIANGLES,edges[2],width,edges[1]*mesh.stride)
    }else gl.drawElements(gl.TRIANGLES,count,width,offset*mesh.stride);
@@ -22849,6 +22902,7 @@ function coupe(carId=0,low=false,mid){
  function formLens(grid,finish){
    const start=b.n;
    mesh(grid,()=>[finish,45]);
+   if(grid.movable)markUnit(start,b.n,grid.movable);
    for(let i=start;i<b.n;i+=12){
      const d=b.data;
      if(d[i+5]>0)for(let j=3;j<=5;j++)d[i+j]*=-1
@@ -22862,7 +22916,7 @@ function coupe(carId=0,low=false,mid){
    for(const grid of lampGlass){
      const first=b.n;
      mesh(grid,()=>[grid.finish||0x15242d,45]);
-     if(grid.movable)markUnit(first);
+     if(grid.movable)markUnit(first,b.n,grid.movable);
      if(grid.sphere){
        // The two end columns at the seam and the vertex near the pole
        // share the same spherical normal as every interior sample.
@@ -22914,35 +22968,37 @@ function coupe(carId=0,low=false,mid){
  // The cover shares the pane pass with the cabin glass. Measure the normal
  // on the curved face itself, including the local rake of the front panel.
  const lampPanes=[],lampFinishes=[];
- // Select one removable optical unit per side, inside its fixed bezel.
- // Close-up detailing can overwrite the coarser lamp after the rival
- // mesh is taken. Mark the same material ranges again after that pass.
- const units=[],spans=[];
- function markUnit(first,last=b.n){
+ // Tag each complete side as a single rigid part. The glass is emitted
+ // later for sorting, as are the near-only bevels and fasteners. Capture
+ // those ranges as well as the actual lamp bodies and reflector trays.
+ const units=[],tails=[],spans=[];
+ function markUnit(first,last=b.n,sign=0){
     const d=b.data;
-    for(let i=first+9;i<last;i+=12)d[i]=Math.floor(d[i])+.375
+    for(let i=first+9;i<last;i+=12){
+       d[i]=Math.floor(d[i])+.375;
+       // A continuous rear strip has two meet faces at the centre seam.
+       if(sign&&abs(d[i-9])<.000001)d[i-9]=sign*.000001
+    }
  }
- function openUnit(c,r,axis=Z){
-    if(low||units[+(c[0]>0)])return null;
-    const j=+(c[0]>0);
-    const socket=mad(c,axis,-.094);
-    // The wire has to pass through the fractured aperture and over
-   // the bumper. Stations are measured on the actual front mouldings.
-   const lip=[2.309,2.314,2.328,2.252,2.479,2.342,2.354,2.309,2.308,2.314][carId];
-   const guide=[c[0],[.483,.448,.486,.544,.512,.441,.594,.483,.542,.448][carId],lip];
-   units[j]={c,r,axis,socket,guide};
-    return {start:b.n,a:lampFinishes.length,g:lampGlass.length,v:lampPanes.length}
+ function openUnit(sign,rear=false){
+    if(low)return;
+    return {sign,rear,start:b.n,a:lampFinishes.length,g:lampGlass.length,v:lampPanes.length,r:rearLenses.length}
  }
  function closeUnit(q){
     if(!q)return;
-    spans.push([q.start,b.n]);markUnit(q.start);
-    for(let k=q.g;k<lampGlass.length;k++)lampGlass[k].movable=true;
+    const list=q.rear?tails:units,j=+(q.sign>0);
+    if(list[j])throw Error('duplicate lamp assembly');
+    list[j]=q;
+    q.end=b.n;
+    spans.push([q.start,b.n,q.sign]);markUnit(q.start,b.n,q.sign);
+    for(let k=q.g;k<lampGlass.length;k++)lampGlass[k].movable=q.sign;
+    for(let k=q.r;k<rearLenses.length;k++)rearLenses[k][0].movable=q.sign;
     for(let k=q.v;k<lampPanes.length;k++)lampPanes[k][3]=45.375;
     for(let k=q.a;k<lampFinishes.length;k++){
        const finish=lampFinishes[k];
        lampFinishes[k]=()=>{
           const first=b.n;finish();
-          if(b.n>first)markUnit(first)
+          if(b.n>first)markUnit(first,b.n,q.sign)
        }
     }
  }
@@ -22978,45 +23034,119 @@ function coupe(carId=0,low=false,mid){
     }
  }
  function hardware(){
-    for(const w of wings)conductors(w.pin,w.root,false);
-    for(const {c,r,axis,socket,guide} of units){
-       // A cast rear can, a fluted heat sink, ceramic base and strain
-       // relief. These reverse faces are visible once the unit pulls out.
-       const side=norm(cross(up,axis)),v=cross(axis,side);
-       const pin=(d,x=0,y=0)=>mad(mad(mad(c,axis,d),side,x),v,y);
-       const collar=(d1,d2,r1,r2,color,n=19)=>b.tube(pin(d1),pin(d2),r1,r2,color,6.4375,n,true);
-       const scale=r*(classic?.97:1.083);
-       collar(-.019,-.064,scale,scale*.807,0x252831);
-       collar(-.062,-.066,scale*.84,scale*.811,0x76787d);
-       collar(-.065,-.079,scale*.798,.018,0x383e46);
-       collar(-.078,-.087,.019,.017,0x787267,10);
-       collar(-.087,-.094,.017,.012,0x1a1b1f,10);
-       for(let i=0;i<12;i++){
-           const t=TAU*i/12;
-           const edge=(d,k)=>pin(d,k*scale*cos(t),k*scale*sin(t));
-           b.tube(edge(-.023,.987),edge(-.063,.81),.003,.0022,0x5d6065,6.4375,4)
-       }
-       // The mounting cup remains in the bumper. The small terminals
-       // behind it are still visible when the last strand tears through.
-       b.tube(pin(-.087),pin(-.074),1.031*scale,.842*scale,0x101318,6.1875,22,true);
-       b.tube(pin(-.074),pin(-.069),.0185,.018,0x41434a,6.1875,10,true);
-       const fixed=pin(-.068);
-       for(let j of [-1,1]){
-          const wire=pin(-.071,j*.006);
-          b.tube(wire,pin(-.05,j*.007),.0028,.0026,j<0?0x171a21:0x8e301f,6.1875,5);
-          b.tube(pin(-.05,j*.007),pin(-.046,j*.009),.0016,.0008,0xc38a54,6.1875,4)
-       }
-       // Exposed retainers and the torn supply plug at the back of
-       // the empty bucket, visible between the remaining pieces of lens.
-       for(let k=0;k<3;k++){
-          const t=TAU*k/3+.48;
-          const point=(t,d,h)=>pin(d,r*cos(t)*h,r*sin(t)*h);
-          b.quad(point(t-.14,-.065,.887),point(t+.14,-.065,.887),
-             point(t+.125,-.034,.821),point(t-.136,-.029,.797),0x73727a,6.1875);
-          b.tube(point(t,-.033,.817),point(t,-.028,.827),.0043,.0049,0x9c9e9d,6.1875,7,true)
-       }
-       conductors(fixed,socket,guide)
-    }
+  for(const w of wings)conductors(w.pin,w.root,false);
+  for(const bank of [units,tails]){
+    if(bank.length!==2||!bank[0])throw Error('missing lamp '+carId);
+    for(const q of bank)makeTray(q)
+  }
+ }
+ function makeTray(unit){
+  // Cut sections through the factory mesh in the plane of the aperture.
+  // This preserves a tapered glass edge, an L-shaped return, and the
+  // bank of round lights when the entire outer cassette comes loose.
+  const {sign,rear,start,end}=unit;
+  const dir=rear?-1:1,angle=rear?0:facelift?.584:0;
+  const cs=cos(angle),sn=sin(angle);
+  const X=[sign,0,0],Y=[0,cs,-sn*dir],A=[0,sn,cs*dir];
+  const shape=(x,y,z)=>[sign*Math.max(.00001,x),y*cs+z*sn,dir*(z*cs-y*sn)];
+  const mesh=b.data;
+  let lo=2,hi=0,depth=-5,floor=5;
+  for(let i=start;i<end;i+=12){
+     const x=abs(mesh[i]),d=dir*mesh[i+2]*cs+mesh[i+1]*sn;
+     lo=Math.min(lo,x);hi=Math.max(hi,x);depth=Math.max(depth,d);floor=Math.min(floor,d)
+  }
+  const length=hi-lo,stations=length>.72?32:24,rate=stations/length;
+  const section=Array.from({length:stations+1},(_,i)=>({x:lo+i/rate,high:-5,low:5,z:-5}));
+  for(let i=start;i<end;i+=12){
+     const x=abs(mesh[i]),y=mesh[i+1]*cs-dir*mesh[i+2]*sn,z=dir*mesh[i+2]*cs+mesh[i+1]*sn;
+     const row=section[clamp(Math.round((x-lo)*rate),0,stations)];
+     row.low=Math.min(row.low,y);row.high=Math.max(row.high,y);row.z=Math.max(row.z,z)
+  }
+  const skin=section.map((row,i)=>{
+     let weight=0,upper=0,lower=0,z=0;
+     for(let k=Math.max(0,i-4);k<=Math.min(stations,i+4);k++){
+        const pt=section[k];if(pt.z<0)continue;
+        const w=1/(.73+(i-k)**4);
+        weight+=w;upper+=w*pt.high;lower+=w*pt.low;z+=w*pt.z
+     }
+     if(!weight)throw Error('empty lamp section');
+     const center=(upper+lower)/(2*weight);
+     const h=Math.max(.017,(upper-lower)*.5/weight);
+     return {x:row.x,y:center,h,z:z/weight}
+  });
+  const middle=skin[stations/2];
+  const thick=clamp(.044+.72*(depth-floor),.086,.169);
+  const point=(row,t,d,pinch=0)=>shape(mix(row.x,middle.x,pinch),row.y+row.h*t,row.z+d);
+  const c=point(middle,0,-thick*.43);
+  const band=skin.concat(skin.slice().reverse());
+  const edge=(i,t,d,pinch)=>point(band[i],i<skin.length?t:-t,d,pinch);
+  const wall=(tag,finishes)=>{
+     for(let j=1;j<finishes.length;j++){
+        const one=finishes[j-1],two=finishes[j];
+        for(let i=0;i<band.length;i++){
+           const k=(i+1)%band.length;
+           b.quad(edge(i,one[0],one[1],one[2]),edge(k,one[0],one[1],one[2]),
+              edge(k,two[0],two[1],two[2]),edge(i,two[0],two[1],two[2]),two[3],tag)
+        }
+     }
+  };
+  function slab(tag,t,d,pinch,color){
+     for(let i=1;i<skin.length;i++){
+        const a=skin[i-1],v=skin[i];
+        b.quad(point(a,t,d,pinch),point(v,t,d,pinch),point(v,-t,d,pinch),point(a,-t,d,pinch),color,tag)
+     }
+  }
+  const carrier=6.4375,seat=6.1875;
+  // Double wall with a rolled perimeter, a gasket and reinforcing ribs
+  // across the back. Keep these faces hidden when the lamp is seated.
+  wall(carrier,[[.974,-.025,.005],[1.004,-.032,0,0x2b3037],[1.013,-.041,.002,0x464e54],
+     [.992,-.045,.008,0x11151a],[.908,-thick+.012,.051,0x1c2025],[.847,-thick,.063,0x34393e]]);
+  slab(carrier,.851,-thick,.063,0x202429);
+  const groove=(row,x,y,d)=>mad(point(row,y,-thick-d,.063),X,x);
+  for(let i=3;i<stations;i+=4){
+     const row=skin[i];
+     for(const x of [-.004,.004])b.tube(groove(row,x,-.68,0),groove(row,x,.68,0),.004,.0038,0x3c4147,carrier,4)
+  }
+  // A black recessed opening with zinc captive nuts and the broken
+  // adjusting tabs remains on the body. Do not bridge the centre seam.
+  const face=rear?hatch?.01:.004:-.018;
+  if(!(hatch&&rear))wall(seat,[[1.032,face,0],[1.007,face+.002,.003,0x55585d],[.941,face,.009,0x0d1014],
+     [.889,face-.009,.02,0x363e46],[.812,face-.076,.076,0x191c20]]);
+  if(!(hatch&&rear))slab(seat,.814,face-.075,.076,0x0d1013);
+  for(const frac of [.114,.88]){
+     const row=skin[Math.round(stations*frac)];
+     for(let s of [-1,1]){
+        const pos=(y,d)=>point(row,s*y,face+d,.038);
+        b.tube(pos(.91,-.034),pos(.702,-.012),.013,.011,0x555c62,seat,6);
+        b.tube(pos(.702,-.014),pos(.698,-.005),.009,.008,0x9c9a91,seat,6,true);
+        b.tube(pos(.698,-.005),pos(.695,-.004),.004,.004,0x11151b,seat,6,true)
+     }
+  }
+  const at=(row,d,x=0,y=0)=>mad(mad(point(row,0,d,.034),X,x),Y,y);
+  const entry=skin[Math.round(stations*(rear?.588:.53))];
+  const fixed=at(entry,face-.014),socket=at(entry,-thick-.039);
+  for(const [tag,d,k] of [[seat,face-.049,1],[carrier,-thick,-1]]){
+     b.tube(at(entry,d),at(entry,d+.021*k),.034,.03,0x323942,tag,9,true);
+     b.tube(at(entry,d+.02*k),at(entry,d+.027*k),.028,.029,0x8f8769,tag,9,true);
+     b.tube(at(entry,d+.027*k),at(entry,d+.04*k),.024,.016,0x141b20,tag,9,true)
+  }
+  for(let s of [-1,1]){
+     const pin=mad(fixed,X,s*.011);
+     b.tube(pin,mad(pin,A,.023),.0037,.003,s<0?0x12171b:0xa55129,seat,6);
+     b.tube(mad(pin,A,.023),mad(pin,A,.029),.0022,.0013,0xe8a65b,seat,6)
+  }
+  const lip=rear?[2.399,2.365,2.367,2.317,2.456,2.395,2.422,2.399,2.371,2.397][carId]:
+    [2.327,2.341,2.351,2.287,2.479,2.355,2.354,2.327,2.332,2.341][carId];
+  const drop=rear?Math.max(.481,fixed[1]-.142):[.483,.448,.486,.544,.512,.441,.594,.483,.542,.448][carId];
+  const guide=[fixed[0],drop,dir*Math.max(lip,dir*fixed[2]+.018)];
+  conductors(fixed,socket,guide);
+  // Support samples in unrotated local space for ground and bumper stops.
+  const limits=[];
+  for(let i=0;i<=stations;i+=stations/8){
+     for(const h of [-1,1])for(const d of [.009,-thick])limits.push(sub(point(skin[i],h,d),c))
+  }
+  limits.push(sub(socket,c));
+  Object.assign(unit,{c,axis:A,socket,guide,limits,depth:thick,width:length})
  }
  function opticSkin(point,u,v,code){
    // The projector uses the open interval (8,9). Exactly 9 is the axle tag.
@@ -23042,11 +23172,6 @@ function coupe(carId=0,low=false,mid){
    }
  }
  function sealedBeam(P,x,y,z,r,aux=false){
-   const pod=!aux&&x>.7&&y>.5?openUnit(P(x,y,z),r,norm(sub(P(x,y,z+.01),P(x,y,z)))):null;
-   beamWork(P,x,y,z,r,aux);
-   closeUnit(pod)
- }
- function beamWork(P,x,y,z,r,aux=false){
    const N=rs||v8?36:aux?32:28;
    const high=x<.7,prism=aux?0xe7ca91:chrome;
    const at=(u,v,h)=>P(x+r*u,y+r*v,z+r*h);
@@ -24362,6 +24487,7 @@ function coupe(carId=0,low=false,mid){
    const perimeter=seq(divisions,u=>[u,0]).concat(brim.slice(1).map(t=>[1,t]),seq(divisions,u=>[1-u,1]).slice(1),
        brim.slice().reverse().slice(1).map(t=>[0,t]));
    const outerWall=perimeter.map(([u,t])=>border(u,t));
+   const assembly=openUnit(sign);
    mesh(outerWall,(i,j)=>frame[j],[1,2,3,4,5,6,7,8,10,11]);
    if(patches)rival(keeps(perimeter,(i,[u,t])=>{
       if(t===0)return fasciaCols.includes(B+Math.round(divisions*u));
@@ -24376,7 +24502,6 @@ function coupe(carId=0,low=false,mid){
    // aperture stop and plano-convex glass share a single circular axis.
    function projectorUnit(x,y,z,r,primary){
       const N=lm?36:48,center=mad(mad(P(x*.001,0,0),axis,.001*z),vertical,.001*y);
-      const targetPod=primary?openUnit(center,.001*r,axis):null;
       const point=(a,d,h)=>{
         let u=d*cos(a),v=d*sin(a);
         return mad(mad(mad(center,X,sign*.001*r*u),vertical,.001*r*v),axis,.001*h)
@@ -24463,7 +24588,6 @@ function coupe(carId=0,low=false,mid){
            mesh(bars,(i,j)=>i===1?(j===2?polish:[0x778599,6]):i===0?[0xb2bac9,6]:charcoal,[1,2],[1,2])
         }
       })
-      closeUnit(targetPod)
    }
    // Strada uses a second, three-cell high beam cartridge with coherent
    // optics behind a common faceted reflector, canted into the fender.
@@ -24560,6 +24684,7 @@ function coupe(carId=0,low=false,mid){
       for(let u of [.125,.892])guide(seq(11,t=>[u,.126+.644*t]),.0048,.004);
       vanes(3,[.275,.737],[.281,.83],.488,.033,false)
    }
+   closeUnit(assembly);
    return deferredNormals
  }
 
@@ -24732,8 +24857,12 @@ function coupe(carId=0,low=false,mid){
 
  // Raised script on the solid insert above the license plate.
  function roadsterScript(y,z,span,h){
-    box([0,y,z+.01],span*2,.067,.02,T,6);
-    if(low)return;
+    // Let the backing follow the same short spans as the individual
+    // letters when the grille bends after a rear-end shunt.
+    if(low){box([0,y,z+.01],span*2,.067,.02,T,6);return}
+    for(let k=0;k<16;k++){
+       box([span*((k+.5)/8-1),y,z+.012],span*.1253,.067,.02,T,6)
+    }
     const shapes={
        S:[[1,1],[.17,1],[0,.84],[0,.61],[.19,.51],[.82,.51],[1,.39],[1,.15],[.84,0],[0,0]],
        O:[[.17,1],[.82,1],[1,.82],[1,.17],[.82,0],[.17,0],[0,.17],[0,.82],[.17,1]],
@@ -24883,7 +25012,7 @@ function coupe(carId=0,low=false,mid){
        d[i+11]=d[i+1]-d[i+2]*.773
      }else if(m===38&&abs(d[i+2])<1.1&&abs(d[i])>(lm?.675:.83)){
        d[i+10]=d[i+2];d[i+11]=d[i+1]
-     }else if(m===38||m===11&&d[i+10]<53){
+     }else if(m===38||(m===11||m===11.375)&&d[i+10]<53){
        d[i+10]=d[i];
        d[i+11]=d[i+1]
      }
@@ -24891,11 +25020,11 @@ function coupe(carId=0,low=false,mid){
    if(!low)hardware();
    if(mid&&!low)mid[carId]=rivalBody(b,carId,patches);
    for(const finish of lampFinishes)finish();
-   for(const [a,d] of spans)markUnit(a,d);
+   for(const [a,d,s] of spans)markUnit(a,d,s);
    const beforeGuard=b.n;
    for(const build of guards)build();
    b.guardCount=(b.n-beforeGuard)/12;
-   if(!low&&driverRigs[carId]){driverRigs[carId].wings=wings;driverRigs[carId].units=units}
+   if(!low&&driverRigs[carId]){driverRigs[carId].wings=wings;driverRigs[carId].units=units;driverRigs[carId].tails=tails}
    const model=b.upload(carId,low);
    if(!low&&model&&glassRows&&typeof installWipers==="function")model.wiper=installWipers(glassRows,carId);
    if(model&&b.guardCount){
@@ -26796,9 +26925,11 @@ function coupe(carId=0,low=false,mid){
      }
    }
    const mount=(x,y,z)=>panel(x,y,z);
+   const assembly=openUnit(sign);
    if(v8){
       cassette(.722,.639,-.034,.471,.236,.067,0);
       for(let x of [.609,.833])sealedBeam(mount,x,.638,-.078,.087);
+      closeUnit(assembly);
       marker(.747,.283,-.018,.236,.063);
       // Formed bumper guards with a rubber strip and a bright rolled lip.
       const guard=[[.492,.031],[.498,.063],[.488,.095],[.453,.104],[.389,.096],[.355,.082],[.344,.057],[.361,.022]].map(([y,d])=>
@@ -26822,6 +26953,7 @@ function coupe(carId=0,low=false,mid){
       const brow=line(16,t=>[[0,-.018],[.004,-.002],[.007,.001],[.01,0],[.013,-.007]].map(([y,d])=>
          panel(.519+.376*t,.673+.005*sin(t*PI)+y,-.05+d)));
       mesh(brow,(i,j)=>j===2?[0xe0f7ff,7]:j===1?[0x7890a4,7]:steel,[1,2,3]);
+      closeUnit(assembly);
       // A second inset guide in the brake cooling duct.
       const shutter=line(11,t=>{
          let p=.611+.308*t,a=.517+.117*t;
@@ -26832,6 +26964,7 @@ function coupe(carId=0,low=false,mid){
       cassette(.704,.671,-.028,.468,.209,.034,0);
       for(let x of [.574,.751])sealedBeam(mount,x,.671,-.076,.066);
       marker(.882,.671,-.022,.063,.159);
+      closeUnit(assembly);
       sealedBeam(mount,.775,.358,-.072,.084);
       // Four auxiliary units sit on two U-brackets, with rolled steel
       // mounting feet and independent bronze-toned retaining rings.
@@ -27728,9 +27861,10 @@ function coupe(carId=0,low=false,mid){
       box([0,py,pz+.07],.447,.149,.116,dark);
       const sy=gt?.634:lm?.769:.677;
       signature(sy,-2.329,lm?.196:gt?.212:.177,lm?.027:.03);
-      box([0,sy,-2.267],lm?.407:gt?.438:.365,.066,.12,T,6)
+      box([0,sy,-2.261],lm?.407:gt?.438:.365,.066,.091,T,6)
    }
    for(let x of spec.pipes)tailpipe(sign*x,spec.py,-2.366,gt?.069:xcar?.106:.101);
+   const rearUnit=openUnit(sign,true);
    // The GT carries four self-contained circular units. A spun keeper
    // holds the convex cap clear of a red light pipe. Each of the facets
    // sits on a recessed reflector behind the inner edge of the pipe.
@@ -27813,6 +27947,7 @@ function coupe(carId=0,low=false,mid){
          [.705,.009],[.48,.013],[.237,.0151],[.001,.0158]];
        rearLens(seq(N,t=>dome.map(([v,d])=>lensPoint(pt(t*TAU,v,d),1-v/.949,72*t))),k?.94:.54,.41,.47)
      }
+     closeUnit(rearUnit);
      // A back-up light and reflector, let into the moulded bumper.
      const slot=[[.024,.011],[.029,.019],[.021,.024],[.012,.025],[.006,.026],[-.004,.026],[-.012,.025],[-.019,.024],[-.023,.012]];
      const parking=seq(10,(t,j)=>slot.map(([y,d])=>panel(.367+.236*t,.432+y*(j===0||j===10?.61:1),d)));
@@ -27919,6 +28054,7 @@ function coupe(carId=0,low=false,mid){
        const wall=[-.078,0,.184,.478,.84,1,1.088].map(v=>lens(i/num,v,-.043));
        for(let j=0;j<f.length-1;j++)q(f[j],f[j+1],wall[j+1],wall[j],0x2e111b,6)
      }
+     closeUnit(rearUnit);
      // Small metal air directors sit ahead of the hex screen.
      const count=lm?5:6;
      for(let i=0;i<count;i++){
@@ -28502,6 +28638,7 @@ function coupe(carId=0,low=false,mid){
      const pillar=line(9,t=>[[-.009,.004],[-.006,.011],[.004,.012],[.011,.003]].map(([x,d])=>face(stop+x,mix(lo+.009,hi-.009,t),d)));
      mesh(pillar,(i,j)=>v8?bright:j===1?pewter:rubber,[1,2])
    }
+   const rearUnit=openUnit(sign,true);
    const red=[0x860819,11],wine=[0x390916,6],clear=[0xdce6f4,6],ruby=[0x650414,11];
    if(rs){
      for(const x of spec.lights){
@@ -28526,6 +28663,7 @@ function coupe(carId=0,low=false,mid){
        }
        cover(x,y,.069,.12,.028,.018,.015);
      }
+     closeUnit(rearUnit);
      surroundAt(.346,.723,.184,.194,.023,[[0,.002],[.004,.014],[.01,.013],[.014,.010]],[rubber,pewter,rubber],[0xbfc4ca,38]);
      for(let j=-1;j<=1;j++){
        const y=.722+j*.046;
@@ -28575,6 +28713,12 @@ function coupe(carId=0,low=false,mid){
      ribbon(.571,.933,.845,.004,.021,0xfb3619,11,map,16);
      cells(.864,.944,.906,.034,.018,0xe28837,6,9,map);
      cover(.764,.894,.284,.113,.025,.015,.02,map);
+     closeUnit(rearUnit);
+     // The rear corner on this hatch is a continuous painted panel.
+     // Wrap the recess around it using the same cross sections as the lamp.
+     const seat=c=>[c,6.1875];
+     surroundAt(.764,.894,.589,.248,.035,[[0,.006],[.004,.013],[.009,.014],[.016,.009],[.021,.007]],
+       [seat(0x262c33),seat(0x686d73),seat(0x1e2126),seat(0x090d16)],seat(0x11141a),map);
      for(let x of [.666,.693]){
        const hi=x>.68?.778:.552;
        if(x>.68)path(line(14,t=>mount(x,mix(hi,.583,t),.003)),.0038,dark);
@@ -28625,6 +28769,7 @@ function coupe(carId=0,low=false,mid){
        cover(x,.697,.1455,.0845,.026,.024,.019);
      }
      for(let j of [-1,1])path(line(4,t=>mount(.609+j*.002,.618+t*.16,.024)),.0025,0xa4abb4,6,5);
+     closeUnit(rearUnit);
      const side=(z,y,d)=>flank(-2.071+z,y,d);
      surroundAt(0,.575,.129,.045,.016,[[0,.0003],[.003,.005],[.006,.006],[.009,.007]],[rubber,bright,wine],ruby,side);
      cells(-.054,.054,.575,.019,.009,0xef2b1c,11,9,side);
@@ -30512,6 +30657,7 @@ function coupe(carId=0,low=false,mid){
       dome.finish=[.82,.51,.12];lampGlass.push(dome);
       // A wide clear cover protects the elliptical high beam and the
       // round projector. Each glass element has its own crown.
+      const assembly=openUnit(sign);
       const {left,right,x,y,w,h,map}=main;
       const shield=band(map,x,y,w-.002,h-.002,.031,[[0,-.088],[0,-.008],[.002,-.002],[.005,-.003],
          [.007,-.005],[.009,-.023],[.014,-.032],[.017,-.061]], [well,satin,rubber,gun,cap,well,rubber],6);
@@ -30522,7 +30668,6 @@ function coupe(carId=0,low=false,mid){
             const u=cos(t*TAU),v=sin(t*TAU);
             return [...map(cx+rx*r*u,y+ry*r*v,d),2+.835*r*u,.835*r*v]
          };
-         const pod=k?openUnit(map(cx,y,-.021),rx):null;
          const profile=[[1,-.086],[1,-.043],[.966,-.027],[.931,-.023],[.89,-.021],[.853,-.021],
             [.811,-.027],[.788,-.033],[.736,-.034],[.685,-.031],[.649,-.032],[.612,-.05],
             [.524,-.067],[.351,-.078],[.183,-.082],[.139,-.071],[.001,-.062]];
@@ -30536,7 +30681,7 @@ function coupe(carId=0,low=false,mid){
                const [a,b,c]=pt(t,u,-.009-.064*u*u);
                return [a,b,c,8.5+.783*u*cos(TAU*t),.5+.783*u*sin(TAU*t)]
             }));
-            optic.finish=[.32,.479,.61];lampGlass.push(optic);closeUnit(pod);
+            optic.finish=[.32,.479,.61];lampGlass.push(optic);
          }else fine(()=>{
             for(let i=0;i<5;i++){
                const level=-.028+.014*i;
@@ -30564,7 +30709,7 @@ function coupe(carId=0,low=false,mid){
          const d=.012-.008*u*u-.004*v*v+.0024*u*u*v*v;
          return [...map(px,py,d),4.5+.498*u,.5+.498*v]
       }));
-      lampGlass.push(cover);
+      lampGlass.push(cover);closeUnit(assembly);
       beam(corner,1)
    }
 
@@ -30622,7 +30767,8 @@ function coupe(carId=0,low=false,mid){
             script(badge,'T5',-.21,.714,.106,.044,.003,true)
          }
       });
-      beam(main,0);beam(turn,1);beam(lamp,2)
+      const assembly=openUnit(sign);
+      beam(main,0);closeUnit(assembly);beam(turn,1);beam(lamp,2)
    }
    function exhaustShield(die){
       // A spun oval heat guard bridges the box-section bumper aperture
@@ -30653,6 +30799,7 @@ function coupe(carId=0,low=false,mid){
       const bank=recess(1,.099,.045,cap);
       recess(2,.105,.073,[0x303338,37]);exhaustShield(die);
       if(sign>0)plate(.813,-2.276);
+      const rearUnit=openUnit(sign,true);
       const lamp=bank.map;
       const panel=line(20,u=>line(8,v=>lamp(mix(bank.left,bank.right,u),mix(bank.floor,bank.top,v),-.077)));
       mesh(panel,fixed([0x181920,6]));
@@ -30707,6 +30854,7 @@ function coupe(carId=0,low=false,mid){
          rearLens(dome.map(row=>row.slice(0,8)),.887,.747,.531);
          rearLens(dome.map(row=>row.slice(7)),k?.739:.041,.92,k?.371:.052)
       }
+      closeUnit(rearUnit);
       tailpipe(sign*.681,.266,-2.389,.072);
       // A folded carbon exit ramp over the upper half of the diffuser.
       // The honeycomb sits behind the turned lips, clear of all four vanes.
@@ -30780,6 +30928,7 @@ function coupe(carId=0,low=false,mid){
       recess(2,.095,.039,cap);exhaustShield(die);
       const {map,left,right,floor,top,x}=lens;
       if(sign>0)plate(.816,-2.261);
+      const rearUnit=openUnit(sign,true);
       // Partition the moulded light into two horizontal service bays. Two
       // filament bowls sit behind the deep red strip. The clear reversing
       // lamp and the amber corner lens have an independent foreground dye.
@@ -30855,6 +31004,7 @@ function coupe(carId=0,low=false,mid){
          }));
          rearLens(outer,lit?.9:shade===wine?.82:.039,.92,lit?.417:.06)
       }
+      closeUnit(rearUnit);
       tailpipe(sign*.681,.266,-2.362,.062);
       fine(()=>{
          if(sign>0){
@@ -31001,7 +31151,6 @@ function coupe(carId=0,low=false,mid){
          const center=mix(left,right,(j+.5)/lenses),span=w/lenses-.003,height=h-.002;
          const axis=(u,v,d)=>map(center+u*span,y+v*height,d);
          const glass=indicator?[0xe67814,6]:fog?[0xb6974c,6]:silvered;
-         const pod=lamp&&j?openUnit(axis(0,0,-.018),Math.min(span,height)):null;
          const frame=band(map,center,y,span,height,.022,
             [[0,-.066],[0,-.008],[.003,-.006],[.005,-.004],[.008,-.004],[.01,-.007],[.012,-.023],[.018,-.027]],
             [well,cap,gun,silvered,alloy,satin,glass],3);
@@ -31067,7 +31216,7 @@ function coupe(carId=0,low=false,mid){
                [.002,-.005],[.002,-.009]].map(([r,h])=>surface(u,v,r,h)));
             mesh(seal,(i,j)=>j===1?alloy:j===2?satin:rubber,[1,2,3])
          });
-         lampGlass.push(outer);closeUnit(pod)
+         lampGlass.push(outer)
       }
    }
    function lids(P,rows,first,last){
@@ -31909,7 +32058,7 @@ function rivalBody(b,v,patches){
     for(;i<end;i+=36){
       const m=d[i+9];
       if(abs(d[i+10])===9||(m===45||m===45.375)&&d[i+10]>=3)continue;
-      if(m!==11&&m!==7&&m!==10&&m!==6.0625&&m%1!==.375&&m!==6.4375&&m!==6.1875){
+      if(m!==11&&m!==7&&m!==10&&m!==11.375&&m!==7.375&&m!==6.0625&&m!==6.4375&&m!==6.1875){
        let x=d[i]-d[i+12],y=d[i+1]-d[i+13],z=d[i+2]-d[i+14],a=d[i]-d[i+24],c=d[i+1]-d[i+25],e=d[i+2]-d[i+26];
        if((y*e-z*c)**2+(z*a-x*e)**2+(x*c-y*a)**2<.00116**2)continue;
       }
@@ -32025,7 +32174,7 @@ function mountCar(data,i){
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
  for(let k=0;k<4;k++){gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,3,gl.FLOAT,false,48,12*k)}
- const model={vao,buf,count,panes,projectors,driverRange,field,bends:null,stride:indices.BYTES_PER_ELEMENT};
+ const model={vao,buf,count,panes,projectors,driverRange,field,parked:data.parked,bends:null,stride:indices.BYTES_PER_ELEMENT};
  if(data.wiper)model.wiper=installWipers(data.wiper,i);
  if(data.centerView)model.centerView={...model,count:data.centerView.count};
  return model
@@ -39081,7 +39230,7 @@ function updateFailures(p){
  const side=j=>{
     const value=j<4?f?.[j]:t?.[j-4];
     if(!value)return 0;
-    if((j<2?p.parts.lights?.[j]:j<4?p.parts.caps?.[j-2]:null)?.link)return 3;
+    if((j<2?p.parts.lights?.[j]:j<4?p.parts.caps?.[j-2]:p.parts.lights?.[j-2])?.link)return 3;
     return value>=1?2:1
  };
  const code=side(0)+4*side(1)+16*side(2)+64*side(3)+256*side(4)+1024*side(5);
@@ -39096,7 +39245,7 @@ function updateFailures(p){
     el.classList.toggle('cracked',status===1);
     el.classList.toggle('hanging',status===3);
     if(status){
-       const what=(j%2?'Right ':'Left ')+(status===3?(j<2?'headlight':'mirror')+' hanging by wires':j>3?'taillight '+(status===1?'cracked':'out'):j>1?'mirror lost':status===1?'headlight cracked':'headlight out');
+       const what=(j%2?'Right ':'Left ')+(status===3?(j<2?'headlight':j<4?'mirror':'taillight')+' hanging by wires':j>3?'taillight '+(status===1?'cracked':'out'):j>1?'mirror lost':status===1?'headlight cracked':'headlight out');
        labels.push(what)
     }
  });
@@ -40492,19 +40641,20 @@ function loomSeed(p,j,impact,lamp){
 }
 function fitCable(piece,p,j,impact,lamp,wall,random){
  const model=typeof driverRigs!=='undefined'&&driverRigs[p.type];
- const wing=model?.wings?.[j],unit=model?.units?.[j],side=j?1:-1;
+ const wing=model?.wings?.[j],unit=piece.rear?model?.tails?.[j]:model?.units?.[j],side=j?1:-1;
  const chance=lamp?clamp(.78-(impact-15)*.026,0,.79):clamp(.84-(impact-9)*.034,0,.84);
  if(random()>=chance||!model||!wing||lamp&&!unit)return;
  const fixed=lamp?unit.guide:wing.pin;
  const root=lamp?unit.socket:wing.root;
  const speed=clamp(impact/25);
- const axis=norm([lamp?.841:.39+random()*.35,side*(random()-.5)*.82,side*(lamp?.45:-1)]);
- const distance=lamp?Math.max(.151,fixed[1]-.314+random()*.075):.295+random()*.094;
- const play=lamp?[side*(.64+random()*1.36),.17+random()*.74,2.54+speed*1.45]:
+ const dir=piece.rear?-1:1,wide=lamp?clamp((unit.width-.51)*2.72):0;
+ const axis=norm([lamp?.94*dir:.39+random()*.35,side*(random()-.5)*(lamp?.55-.29*wide:.82),side*(lamp?.35-.14*wide:-1)]);
+ const distance=lamp?clamp(fixed[1]-.221+random()*.079,.294,.519):.295+random()*.094;
+ const play=lamp?[side*(.54+random()*1.21),.17+random()*.69,dir*(2.63+speed*1.01)]:
     [side*(wall?.66:1.49),random()*.94,-1.26-random()*speed*1.78];
- const tip=[2.31,2.326,2.365,2.34,2.458,2.375,2.36,2.31,2.349,2.326][p.type];
- piece.link={j,side,lamp,fixed,axis,distance,play,tip,local:piece.mount,delta:sub(root,fixed),
-    offset:sub(root,piece.mount),rate:(1.65+random()*4.5)*(lamp?.83:1),time:.0001,
+ const tip=lamp?abs(fixed[2])-.009:0;
+ piece.link={j,side,lamp,dir,wide,fixed,axis,distance,play,tip,local:piece.mount,delta:sub(root,fixed),
+    offset:sub(root,piece.mount),rate:(1.65+random()*4.5)*(lamp?.75-.32*wide:1),time:.0001,
     remaining:(.8+random()*.55)*(1.096-speed*.25),phase:random()*TAU,open:0,priorV:p.v,
     lastTouch:-1,lastY:p.ride?.heave||0,lastVy:0};
  piece.spin=0;
@@ -40547,10 +40697,12 @@ function sever(p,item,extra=0){
  item.age=0;item.link=null;
  unitCue(p,h,'rip',.61+.39*clamp(extra/13))
 }
-function headUnit(p,j,force,wall){
- const u=typeof driverRigs!=='undefined'&&driverRigs[p.type]?.units?.[j];
+function lampUnit(p,j,force,wall,rear){
+ const rig=typeof driverRigs!=='undefined'&&driverRigs[p.type];
+ const u=rear?rig?.tails?.[j]:rig?.units?.[j];
  if(!u)return;
- const random=loomSeed(p,j,force,true);
+ const slot=j+(rear?2:0),dir=rear?-1:1;
+ const random=loomSeed(p,slot,force,true);
  // Some broken lamps stay in the bucket with only the cover missing.
  if(random()<clamp(.315-.016*(force-14.6),.056,.33))return;
  const bits=p.parts,side=j?1:-1,needle=p.angle||0;
@@ -40559,14 +40711,36 @@ function headUnit(p,j,force,wall){
  const mount=u.c,s=p.s+mount[2]*fwd-mount[0]*across,x=p.x+mount[0]*fwd+mount[2]*across;
  const pos=lane.at(x,.018+mount[1]+(p.ride?.heave||0),s-p.s);
  pos[1]+=p.flight?.height||0;
- const k=clamp(force/26),item={lamp:true,mount,s,x,p:pos,h:pos[1]-point(s)[1],age:0,hops:0,
-    m:new Float32Array(16),frame:[r,lane.u,f],turn:0,spin:9+11*k,
+ const k=clamp(force/26),item={lamp:true,rear,limits:u.limits,mount,s,x,p:pos,h:pos[1]-point(s)[1],age:0,hops:0,
+    m:new Float32Array(16),frame:[r,lane.u,f],turn:0,spin:dir*(6+7.43*k),
     axis:norm(mad(mad(r,f,.5*side),lane.u,-side*.441)),
-    vx:.4*(p.vx||0)+side*(1.41+2.93*k),vs:p.v+2.8+1.72*k,
+    vx:.4*(p.vx||0)+side*(1.41+2.93*k),vs:p.v+dir*(2.8+1.72*k+(rear?p.v*.13:0)),
     vy:.6+1.55*k+(p.flight?.vy??lane.f[1]*p.v)};
- (bits.pods??=[0,0])[j]=1;(bits.lights??=[null,null])[j]=item;
+ (bits.pods??=new Float32Array(4))[slot]=1;(bits.lights??=[null,null,null,null])[slot]=item;
  fitCable(item,p,j,force,true,wall,random);
  capFrame(item)
+}
+// Project the measured outer shell against a contact plane. Use the
+// rotated housing, right down to its plug, for a ground or bumper stop.
+function housingSupport(points,x,y,z){
+ let limit=0;
+ for(let i=0;i<points.length;i++){
+    const p=points[i];
+    limit=Math.max(limit,-(x*p[0]+y*p[1]+z*p[2]))
+ }
+ return limit
+}
+function sweptHousing(item,co,si){
+ const a=item.link,[x,y,z]=a.axis,h=1-co,d=a.dir;
+ a.lower=housingSupport(item.limits,x*y*h+z*si,co+y*y*h,z*y*h-x*si);
+ a.back=housingSupport(item.limits,(x*z*h-y*si)*d,(y*z*h+x*si)*d,(co+z*z*h)*d)
+}
+function groundStop(item,lane){
+ const m=item.m,n=lane.u;
+ // Height is integrated vertically, so move the corner out along Y.
+ capFrame(item);
+ const proj=i=>n[0]*m[i]+n[1]*m[i+1]+n[2]*m[i+2];
+ return (.014+housingSupport(item.limits,proj(0),proj(4),proj(8)))/Math.max(.77,n[1])
 }
 function swingPart(p,item,dt){
  const h=item.link,{side,play:v,delta:d,axis:k,lamp}=h;
@@ -40588,8 +40762,8 @@ function swingPart(p,item,dt){
  const forward=clamp(-accel-lane.f[1]*gravity,-16,16);
  // Rotate the object around its own bent connector. A mirror tends
  // to roll onto its inner edge. A lamp tips face down at low speed.
- const target=(lamp?.89:1.48)+(lamp?-.023*forward:.015*turn*side)+.131*gust*clamp(speed*.04);
- const twist=(target-item.turn)*(lamp?54:42)-4.63*h.rate+1.79*gust+flutter*drag*.18;
+ const target=(lamp?.814-.324*h.wide:1.48)+(lamp?-.019*h.dir*forward:.015*turn*side)+.131*gust*clamp(speed*.04);
+ const twist=(target-item.turn)*(lamp?52:42)-(lamp?6.4:4.63)*h.rate+1.79*gust+flutter*drag*.18;
  h.rate=clamp(h.rate+twist*dt,-10,10);item.turn+=h.rate*dt;
  const co=cos(item.turn),si=sin(item.turn),a=h.offset;
  const rotated=mad(mad(mul(a,co),cross(k,a),si),k,(k[0]*a[0]+k[1]*a[1]+k[2]*a[2])*(1-co));
@@ -40601,19 +40775,21 @@ function swingPart(p,item,dt){
  v[1]+=dt*(-gravity-shock-26*slap+flutter*drag*.143);
  v[2]+=dt*(forward-drag*(lamp?.32:.935)+drag*.103*gust);
  for(let i=0;i<3;i++){v[i]*=loss;d[i]+=v[i]*dt}
- const out=lamp?2:0,other=2-out,sgn=lamp?1:side;
- const outside=lamp?h.tip+.083:1.128+.022*abs(si);
+ const out=lamp?2:0,other=2-out,sgn=lamp?h.dir:side;
+ if(lamp)sweptHousing(item,co,si);
+ const outside=lamp?h.tip+h.back+.012:1.128+.022*abs(si);
+ const floor=lamp?Math.max(.146,h.lower+.046):.178;
  const progress=clamp(h.time/(lamp?.152:.106));
  const wall=mix(sgn*item.mount[out],outside,progress*progress*(3-2*progress));
- const limit=clamp(wall-sgn*anchor[out],-.057,h.distance-.001);
+ const limit=clamp(wall-sgn*anchor[out],lamp?-.69:-.057,h.distance-.001);
  let knock=0;
  if(sgn*d[out]<limit){
     knock=Math.max(0,-sgn*v[out]);
     d[out]=sgn*limit;v[out]=sgn*knock*(lamp?.32:.26)
  }
- if(d[1]+anchor[1]<(lamp?.145:.178)){
+ if(d[1]+anchor[1]<floor){
     knock=Math.max(knock,-v[1]);
-    d[1]=(lamp?.145:.178)-anchor[1];v[1]=abs(v[1])*.32
+    d[1]=floor-anchor[1];v[1]=abs(v[1])*.32
  }
  // Constrain first to the sphere, then to the circle it cuts on the
  // door or bumper plane. Remove only velocity into the stop.
@@ -40690,14 +40866,14 @@ function dropMirror(p,j,speed,wall){
 function looseParts(p,dt){
  const parts=p.parts;
  if(!parts)return;
- for(let i=0;i<(parts.lights?4:2);i++){
+ for(let i=0;i<(parts.lights?6:2);i++){
     const j=i&1,lamp=i>1;
-    const piece=lamp?parts.lights[j]:parts.caps[j];
+    const piece=lamp?parts.lights[i-2]:parts.caps[j];
     if(!piece)continue;
     if(piece.link){swingPart(p,piece,dt);continue;}
     piece.age+=dt;
     if(piece.age>3.6||abs(piece.s-p.s)>68){
-       if(lamp){parts.pods[j]=2;parts.lights[j]=null}
+       if(lamp){parts.pods[i-2]=2;parts.lights[i-2]=null}
        else {parts.state[2+j]=2;parts.caps[j]=null}
        continue
     }
@@ -40721,7 +40897,7 @@ function looseParts(p,dt){
     const next=road(piece.s);
     // Approximate the support height of the rotating shell rather
     // than letting half the glass disappear through the pavement.
-    const edge=piece.lamp?.079+.021*abs(sin(piece.turn)):.092+.038*abs(sin(piece.turn));
+    const edge=piece.lamp?groundStop(piece,next):.092+.038*abs(sin(piece.turn));
     piece.h=y-next.o[1];
     if(piece.h<edge){
        const normal=piece.vs*next.f[1]-piece.vy;
@@ -40765,7 +40941,7 @@ function breakAt(p,side,front,force,slide,other,offset,direct){
     const cluster=rear?(parts.rear??=new Float32Array(2)):parts.state;
     const was=cluster[k];
     if(was===1){
-       const unit=!rear&&parts.lights?.[k];
+       const unit=parts.lights?.[k+(rear?2:0)];
        if(unit?.link?.time>.134)sever(p,unit,f);
        return
     }
@@ -40775,7 +40951,7 @@ function breakAt(p,side,front,force,slide,other,offset,direct){
     cluster[k]=f>=14.6||was>.19&&f>9.3&&stress+was*.61>.879?1:Math.min(.82,Math.max(was,.19+.66*stress));
     if(cluster[k]===1){
        hit('shatter',clamp(.63+f*.014));
-       if(!rear)headUnit(p,k,f,wall);
+       lampUnit(p,k,f,wall,rear);
        if(typeof tyreWake!=='undefined')tyreWake.fracture?.(p,k,rear?'tail':'lamp',f)
     }
  };
@@ -42037,13 +42213,13 @@ function photoSubject(){
 function subjectFaults(){
  const q=photoSubject().parts;
  if(!q)return [];
- const live=i=>i<2?q.lights?.[i]?.link:i<4?q.caps?.[i-2]?.link:null;
+ const live=i=>i<2?q.lights?.[i]?.link:i<4?q.caps?.[i-2]?.link:q.lights?.[i-2]?.link;
  return [0,1,2,3,4,5].filter(i=>i<4?q.state[i]>0:q.rear?.[i-4]>0)
    .sort((i,j)=>Number(!!live(j))-Number(!!live(i)))
 }
 function heldPart(p){
  const j=still.side>0?1:0;
- const part=still.preset===5?p.parts?.lights?.[j]:still.preset===6?p.parts?.caps?.[j]:null;
+ const part=still.preset===5?p.parts?.lights?.[j]:still.preset===6?p.parts?.caps?.[j]:still.preset===7?p.parts?.lights?.[j+2]:null;
  return part?.link?part:null
 }
 function setFrame(k,side){
@@ -42056,9 +42232,9 @@ function setFrame(k,side){
  still.side=side||(p.x>0?-1:1);
  still.angle=still.side*f[1];still.tilt=f[2];still.zoom=f[3];
  if(heldPart(p)){
-    const lamp=still.preset===5;
-    still.zoom=lamp?3.94:4.59;
-    still.angle=still.side*(lamp?2.241:1.245);still.tilt=lamp?.066:.036
+    const lamp=still.preset===5,tail=still.preset===7;
+    still.zoom=tail?3.02:lamp?3.64:4.59;
+    still.angle=still.side*(tail?.773:lamp?2.311:1.245);still.tilt=lamp?.088:tail?.124:.036
  }
  still.x=still.y=still.roll=0;
  $('frameChoice').textContent=f[0]+(still.preset>=5||still.preset===3?still.side>0?' R':' L':'');
@@ -42123,7 +42299,7 @@ function photoCamera(){
     const [x,y,z]=lamp?beamProfiles[p.type]:tail?stopSites[p.type]:wingMount(p,side>0?1:0);
     focus=local(side*abs(x)*(lamp||tail?1:.941),y-(lamp||tail?0:.014),z);
     const hanging=heldPart(p);
-    if(hanging)focus=blend(focus,hanging.p,.53)
+    if(hanging)focus=blend(focus,hanging.p,tail?.61:.53)
  }else if(wheel)focus=local(side*.91,.454,1.39);
  else focus=local(0,.717,0);
  // Project each nearby car into the ray to the subject. Preserve enough
