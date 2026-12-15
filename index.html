@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 66.1</title>
+<title>Coast Rush · 66.2</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -1106,11 +1106,14 @@ body.seated #pitStatus{font-size:clamp(9px,1.38vmin,20px)}
 body.seated #nitro:has(#draftLabel:not([hidden])) #tankTitle{display:none}
 #tandemRole[hidden],#rivalLevel[hidden],#rivalOptions[hidden],#draftLabel[hidden],.alongside[hidden]{display:none}
 #draftLabel{text-transform:uppercase;letter-spacing:.085em;color:#061118;background:var(--yellow);padding:.16em .41em;font-size:.86em;line-height:1}
-.alongside{position:absolute;top:51%;width:clamp(11px,2.36vmin,34px);height:clamp(24px,5.13vmin,74px);color:var(--yellow);filter:drop-shadow(0 1px 3px #02070e) drop-shadow(0 0 1px #02070e)}
-.alongside i{position:absolute;inset:0;background:currentColor;clip-path:polygon(0 50%,100% 0,100% 26%,49% 50%,100% 74%,100% 100%)}
-.alongside.close{color:#ff542b}
-#watchLeft{left:max(3vw,env(safe-area-inset-left))}
-#watchRight{right:max(3vw,env(safe-area-inset-right));transform:scaleX(-1)}
+.alongside{position:absolute;top:50%;width:clamp(24px,4.85vmin,68px);aspect-ratio:36/42;transform:translateY(-50%);color:var(--yellow);filter:drop-shadow(0 1px 2px #040917d9);pointer-events:none}
+.alongside svg{display:block;width:100%;height:100%;overflow:visible}
+.alongside.close{color:#ff5732}
+#watchLeft{left:max(2.4vw,env(safe-area-inset-left))}
+#watchRight{right:max(2.4vw,env(safe-area-inset-right));transform:translateY(-50%) scaleX(-1)}
+@media(prefers-reduced-motion:no-preference){
+ .alongside svg{transform:translateY(var(--gap,0));transition:transform .085s linear}
+}
 </style>
 <style>
 #photoPage #damageSheet button.inspectSheet{color:var(--yellow);min-width:1.15em;position:static;text-align:right;font:800 1.57em/.95 Arial;height:1.27em}
@@ -1939,7 +1942,11 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 </div>
 <div class="layer" id="hud">
 <canvas id="trackMap" width="512" height="512" aria-label="Track map. Yellow is your car." hidden></canvas>
- <div class="alongside" id="watchLeft" aria-hidden="true" hidden><i></i></div><div class="alongside" id="watchRight" aria-hidden="true" hidden><i></i></div>
+ <div class="alongside" id="watchLeft" aria-hidden="true" hidden><svg viewBox="0 0 36 42"><g id="nearbyCar"><path fill="currentColor" stroke="#081328" stroke-width="1.5" stroke-linejoin="round" d="M3 8Q4 3 12 3T21 8L21 15L23 16V18H21L21.4 34Q21 38.7 17 39H7Q2.6 39 2.6 34L3 18H1V16L3 15Z"/>
+ <path fill="#091323" d="M5.3 13Q12 10 18.7 13L17 18.5Q12 17 7 18.5ZM7 28Q12 29 17 28L18.5 32Q12 34 5.5 32ZM4.5 16L6.1 20V27L4.5 30ZM19.5 16L17.9 20V27L19.5 30Z"/>
+ <path fill="#fff" d="M5.3 7L9 5.5V7.8L4.9 9ZM18.7 7L15 5.5V7.8L19.1 9Z"/>
+ <g fill="none" stroke-linecap="round"><path stroke="#06112b" stroke-width="4.7" d="M26.5 15.8Q30 21 26.5 26.2M30.7 11Q37 21 30.7 31"/><path stroke="currentColor" stroke-width="2.12" d="M26.5 15.8Q30 21 26.5 26.2M30.7 11Q37 21 30.7 31"/></g></g></svg></div>
+ <div class="alongside" id="watchRight" aria-hidden="true" hidden><svg viewBox="0 0 36 42"><use href="#nearbyCar"/></svg></div>
 <div id="places"><div><span id="rankLabel" class="caption">Position</span><strong><b id="position">8</b><small id="field"> / 8</small></strong></div><div><span id="lapLabel" class="caption">Lap</span><strong><span id="lap">1</span><small id="lapOf"> / 3</small></strong><i id="gapStrip" hidden aria-hidden="true"></i></div></div>
 <div class="raceTime"><span id="clockLabel" class="caption">Race time</span><b id="clock">0:00.000</b><span id="nextSplit" hidden></span></div>
 <div id="skid" hidden></div><div id="message" aria-live="polite"></div>
@@ -16519,6 +16526,27 @@ void main(){
   vec3 q=(pos-eye)*view;
   gl_Position=vec4(q.xy*lens+offset*q.z,1.00014*q.z-.24002,q.z);
 }`,`void main(){}`);
+// Compact the visible runs once per lens. Both the depth and colour
+// passes consume exactly the same intervals, in original triangle order.
+const multiLots=gl.getExtension('WEBGL_multi_draw');
+function visibleLots(mesh,clip){
+ const {starts,counts}=mesh.lots;
+ let n=0,end=-1;
+ for(let i=0;i<mesh.spans.length;i++){
+    const run=mesh.spans[i];
+    if(!inView(clip,run))continue;
+    if(!n||run.start-end>(multiLots?156:996))starts[n++]=run.start;
+    end=run.end;counts[n-1]=end-starts[n-1]
+ }
+ mesh.lots.n=n;mesh.lots.planes=clip
+}
+function drawLots(mesh,clip){
+ const q=mesh.lots;
+ if(q.planes!==clip)visibleLots(mesh,clip);
+ if(!q.n)return;
+ if(multiLots)multiLots.multiDrawArraysWEBGL(gl.TRIANGLES,q.starts,0,q.counts,0,q.n);
+ else for(let i=0;i<q.n;i++)gl.drawArrays(gl.TRIANGLES,q.starts[i],q.counts[i])
+}
 function drawSkyline(cam,mesh,clip){
  const g=cityDepth;
  gl.useProgram(g.id);
@@ -16527,7 +16555,8 @@ function drawSkyline(cam,mesh,clip){
  gl.bindVertexArray(mesh.vao);
  gl.colorMask(false,false,false,false);
  gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(.25,4.);
- gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+ if(mesh.lots)drawLots(mesh,clip);
+ else gl.drawArrays(gl.TRIANGLES,0,mesh.count);
  gl.disable(gl.POLYGON_OFFSET_FILL);
  gl.colorMask(true,true,true,true);
  gl.useProgram(solid.id);
@@ -19309,6 +19338,8 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
    if(cuts)displaySkins(cuts,mesh,pose,p);
    if(inserts)showOpenings(inserts,mesh,pose,p);
    if(mesh.wiper&&!panes&&p!==cabinDepth&&p!==trimShader)drawWipers(mesh.wiper)
+ }else if(clip&&mesh.lots){
+   drawLots(mesh,clip)
  }else if(clip&&mesh.spans){
    // Shadow cones cover narrow strips, so bridge only two rejected
    // 256-triangle spans in that pass. Keep colour draws coarser.
@@ -43826,6 +43857,9 @@ function newCircuit(id,far,n,ds,relief){
     })
  }
  if(city){
+    // Keep adjacent lots separate for the shifted eye, cube faces,
+    // wet surface and mirror frusta. The vertex order stays intact.
+    const limits=far.lots=[];
     observationWheel(-103,292,59);
     lookout(4,619);
     const lots=[],blocks=new Uint8Array(33*33*4);
@@ -43842,8 +43876,10 @@ function newCircuit(id,far,n,ds,relief){
       const bx=Math.round((w-21)*15/19),bz=Math.round((d-21)*15/18);
       blocks.set([Math.round(20*(x-gx*54-27)),Math.round(20*(z-gz*54)),bx+16*bz,Math.round(h)],
                  4*(gx+7+33*(gz+12)));
+      limits.push(far.n);
       tower(x,z,w,d,h)
     }
+    limits.push(far.n);
     // Continuous dry land beneath the city grid, cut into three inlets.
     const banks=[
        [-463,-708,536,-22],[-463,354,551,1180],[4,-22,536,354],
@@ -45973,8 +46009,11 @@ function uploadScenery(batch,roadside=false){
  const regatta=batch.regatta,limit=regatta?regatta.wakeStart*12:batch.n;
  if(batch.n>size*4){
    const d=batch.data;
-   for(let offset=0;offset<limit;offset+=size){
-     const end=Math.min(limit,offset+size);
+   let next=0;
+   for(let offset=0,end=0;offset<limit;offset=end){
+     const lots=batch.lots;
+     if(lots)while(next<lots.length&&lots[next]<=offset)next++;
+     end=Math.min(limit,offset+size,lots?.[next]??limit);
      let loX=Infinity,loY=Infinity,loZ=Infinity,hiX=-Infinity,hiY=-Infinity,hiZ=-Infinity;
      let last=-1;
      for(let i=offset;i<end;i+=12){
@@ -46026,6 +46065,7 @@ function uploadScenery(batch,roadside=false){
    o.count=regatta.wakeStart;o.regatta=regatta
  }
  if(spans.length>1)o.spans=spans;
+ if(batch.lots&&o.spans)o.lots={starts:new Int32Array(spans.length),counts:new Int32Array(spans.length)};
  return o
 }
 // A folded sign cassette mounted plumb, including on the steep grades.
@@ -47120,6 +47160,62 @@ function planLine(a){
 // car deflects further than the V8. Resolve normal speed independently of
 // friction along the panels. A brush at speed remains a brush.
 const duelMass=[1.38,1.42,1.33,1.23,1.77,.99,1.51,1.17,1.29,1.35];
+// A sideways racer has to check more than the space behind its bumper.
+// Look down both approaches before putting the nose or tail across a lane.
+// Predict the sideways sweep of a full-lock turn, then use the brake if
+// another driver will be there before we can accelerate away.
+function crossingTraffic(a,reverse){
+ const nose=sin(a.angle),forward=cos(a.angle),sweep=reverse?-nose:nose;
+ const width=1.09*abs(forward)+2.32*abs(nose);
+ const radius=wheelbase/Math.tan(rackFor(a.type).lock);
+ const arc=radius*abs(a.angle);
+ const cornerSpeed=reverse?5.64:6.61;
+ const run=clamp(radius*(1-forward)+.65*abs(nose),.58,7.48);
+ // Allow for selecting reverse, steering through the arc and
+ // finding a gap at the exit. Keep a little more space at high speed.
+ const wait=(reverse?.46:0)+arc/cornerSpeed+clamp((cornerSpeed-a.v)*.21)+2.18;
+ for(let i=-1;i<rivals.length;i++){
+    const q=i<0?player:rivals[i];
+    if(q===a||q.done||q.retired)continue;
+    const speed=q.along??q.v;
+    if(abs(speed)<7.1)continue;
+    const d=gap(a.s,q.s)*Math.sign(speed),closing=abs(speed)-Math.sign(speed)*(a.along||0);
+    if(d< -5.6||closing<4.6)continue;
+    const arriving=(d-5.45)/(closing+clamp((55-abs(speed))*.36,0,8)*clamp(q.gas||0));
+    if(arriving>wait+clamp((closing-24)/39)*.34)continue;
+    const dx=q.x-a.x+clamp(q.vx||0,-4.14,4.14)*clamp(arriving,0,.55);
+    const half=1.36+.51*abs(sin(q.angle));
+    if(dx*sweep<0&&abs(dx)>width+half-.18)continue;
+    const tip=Math.max(width,run+1.63);
+    if(abs(dx)>tip+half)continue;
+    // If the car is already in their lane, get out of the way.
+    if(arriving>.36&&abs(dx)<width+half-.09)continue;
+    return true
+ }
+ return false
+}
+
+// A gap for turning around may be too small to pull back onto the
+// usual line. While gathering speed, leave room on the passing side.
+function mergeRoom(a,goal){
+ let left=-Infinity,right=Infinity;
+ for(let i=-1;i<rivals.length;i++){
+    const q=i<0?player:rivals[i];
+    if(q===a||q.done||q.retired)continue;
+    const speed=q.along??q.v,closing=speed-(a.along||0);
+    if(speed<9||closing<4.15)continue;
+    const d=gap(a.s,q.s);
+    if(d< -6.48||d>6.68+closing*3.39)continue;
+    a.rejoinUntil=Math.max(a.rejoinUntil,elapsed+1.16);
+    const t=clamp((d-4.7)/closing,0,.64);
+    const lane=clamp(q.x+clamp(q.vx||0,-4,4)*t,-6.86,6.86);
+    const x=a.x+clamp(a.vx||0,-3.9,3.9)*Math.min(t,.46);
+    if(lane< -3.63||x>lane&&lane<3.63)left=Math.max(left,lane+3.62);
+    else right=Math.min(right,lane-3.62)
+ }
+ return left>right?a.x:clamp(goal,left,right)
+}
+
 // An AI driver asks for wheel angle, throttle and pedal pressure. It
 // never supplies a yaw change, a position, a velocity or a racing line
 // to the chassis. Its grip estimates need not agree with the tyres.
@@ -47138,8 +47234,12 @@ function raceDriver(a,dt){
  }
  const v=a.v,x=a.x;
  const offCourse=abs(a.angle)>1.16;
- a.wait=v<.83&&elapsed-a.launch>1.43?(a.wait||0)+dt:0;
- const target=a.targetX??x;
+ // A tandem driver who deliberately waits for a partner to launch
+ // has not stalled. Do not start a reverse turn on the next gas input.
+ const waiting=a.tandem&&!a.reversing&&!offCourse&&a.targetV<.8;
+ a.wait=!waiting&&v<.83&&elapsed-a.launch>1.43?(a.wait||0)+dt:0;
+ const merging=a.rejoinUntil>elapsed&&!a.avoid&&!a.reversing&&!a.turnOut;
+ const target=merging?mergeRoom(a,a.targetX??x):a.targetX??x;
  const cruise=a.targetV??0;
  const flip=mayRight(a);
  if(requestRight(a,flip,dt))return;
@@ -47171,9 +47271,18 @@ function raceDriver(a,dt){
     if(x*a.backLock< -2.16&&offCourse)a.turnOut=a.backLock;
     else a.reversing=true
  }
+ if(a.turnOut||a.reversing&&!a.yielding)a.rejoinUntil=elapsed+7.64;
+ const emerging=a.turnOut||a.reversing&&!a.yielding&&!a.backFinish||
+    v<6.4&&abs(a.angle)>.94&&a.rejoinUntil>elapsed;
+ if(emerging&&crossingTraffic(a,a.reversing))a.passUntil=elapsed+.095;
+ a.holdTraffic=!!(emerging&&a.passUntil>elapsed);
  let throttle=0,brake=0,rack=0;
  if(flip||a.body.tilt<.44||elapsed<a.launch){
     a.nitro=false;brake=1
+ }else if(a.holdTraffic){
+    a.nitro=false;a.wait=0;brake=1;
+    rack=(a.reversing?a.backLock:-a.turnOut||-Math.sign(a.angle))*rackFor(a.type).lock;
+    if(a.reversing&&a.backTime<.425)a.backTime+=dt
  }else if(a.turnOut){
     a.nitro=false;a.backTime+=dt;
     rack=-a.turnOut*rackFor(a.type).lock;
@@ -55904,28 +56013,42 @@ function lampOverlay(cam,car){
  fx.restore()
 }
 const rpmBar=$('rpm').firstElementChild,boostBar=$('boostbar').firstElementChild;
-// Two low peripheral markers only appear for cars in the blind spot.
-// Project into the driver's frame so that the warning stays on the
-// correct side during a corner or a powerslide.
+// Show the nearest car on each side of the driver. The symbols move
+// vertically as a car pulls alongside. Only relative vehicle positions
+// feed the display, including when the car is sideways across a bend.
 function proximity(){
- const a=player,active=mode==='race'&&!a.retired&&!a.rotation;
- let left=0,right=0;
+ const a=player,body=a.body,active=mode==='race'&&!a.retired&&!a.rotation&&(!body||body.tilt>.5);
+ let left=0,right=0,ly=0,ry=0,ld=Infinity,rd=Infinity;
  if(active&&rivals.length){
     const ca=cos(a.angle),sa=sin(a.angle);
     for(const b of rivals){
        if(b.done)continue;
        const d=gap(b.s,a.s);if(abs(d)>13)continue;
-       const delta=b.x-a.x,x=ca*delta-sa*d,y=sa*delta+ca*d;
+       const delta=b.x-a.x;
+       let x=ca*delta-sa*d,y=sa*delta+ca*d;
+       if(body&&b.body){
+          const v=sub(b.body.c,body.c);
+          if(abs(vdot(v,body.u))>3.8)continue;
+          x=vdot(v,body.r);y=vdot(v,body.f)
+       }
        if(abs(x)<.82||abs(x)>5.6||y>3.48||y< -6.7-clamp((b.v-a.v)*.18,0,4.9))continue;
-       const hazard=abs(x)<2.97&&y> -4.14?2:1;
-       if(x<0)left=Math.max(left,hazard);else right=Math.max(right,hazard)
+       const hazard=abs(x)<2.97&&y> -4.14?2:1,dist=x*x+y*y;
+       if(x<0){
+          if(hazard>left||hazard===left&&dist<ld){left=hazard;ly=y;ld=dist}
+       }else if(hazard>right||hazard===right&&dist<rd){right=hazard;ry=y;rd=dist}
     }
  }
- function marker(id,h){
-    const el=$(id);if(el.hidden===!!h)el.hidden=!h;
-    el.classList.toggle('close',h===2)
+ function marker(id,h,y){
+    const el=$(id);
+    if(el.hidden===!!h)el.hidden=!h;
+    if(!h)return;
+    el.classList.toggle('close',h===2);
+    const gap=Math.round(clamp(-y*1.41,-5,10)*4);
+    if(el.sideGap!==gap){
+       el.sideGap=gap;el.style.setProperty('--gap',gap*.25+'vh')
+    }
  }
- marker('watchLeft',left);marker('watchRight',right);
+ marker('watchLeft',left,ly);marker('watchRight',right,ry);
  const drafting=active&&a.draft>.24&&a.gas>.23&&!a.braking&&!a.rearBrake;
  if($('draftLabel').hidden===drafting)$('draftLabel').hidden=!drafting
 }
