@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 63.4</title>
+<title>Coast Rush · 63.5</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -2838,7 +2838,7 @@ const formats=[
  {name:'Circuit',laps:3,summary:'3 laps',help:'Race seven rivals over three laps.'},
  {name:'Sprint',laps:1,summary:'1 lap',help:'Beat the clock and finish on the podium.'},
  {name:'Time Trial',laps:1,solo:true,summary:'4 sectors',help:'Beat the clock. Compare each sector to your best run.'},
- {name:'Drift Attack',laps:1,solo:true,summary:'1 lap',help:'Link slides on throttle. Lift to bank your points.'},
+ {name:'Drift Attack',laps:1,solo:true,summary:'1 lap',help:'Slide on throttle, even on straights. Link sides or lift to bank.'},
  {name:'Elimination',laps:Infinity,summary:'30s cuts',help:'Every 30 seconds the last racer drops out.'},
  {name:'Tandem Drift',laps:1,summary:'Chase run',help:'Match the lead slide from 5–25 m back. Lift to bank.'},
  {name:'Drag Duel',laps:1,summary:'¼ mile',help:'Launch on green. Hold your lane. Tap Space to shift in the green band.'}
@@ -46719,6 +46719,17 @@ function bankSlide(){
    r.pending=r.idle=0;clearChain(r)
  }
 }
+// Judge a moving car by its slip relative to its velocity, including
+// on a straight. Front tyre scrub and engine wheelspin alone are not
+// evidence of a rear slide. Use the actual velocity at the rear hubs.
+function poweredSlide(p,angle){
+ if(p.v<35/3.6||p.along<p.v*.36||angle<PI/30||angle>1||p.body.tilt<.56)return 0;
+ const w=p.body.wheels,spin=p.ride.rpm;
+ if(Math.max(abs(spin[2]),abs(spin[3]))<6)return 0;
+ const side=Math.max(abs(w[2].lateral),abs(w[3].lateral));
+ if(side<p.v*.055)return 0;
+ return clamp(angle*3.15)
+}
 function scoreDrift(p,r,dt){
  const chase=settings.event===5?chaseState(p):null;
  if(chase)r.synced=0;
@@ -46746,12 +46757,14 @@ function scoreDrift(p,r,dt){
        else clearChain(r)
     }
  }
- // Two driven arcs on real bends form a link. A prolonged handbrake
- // lock, a slalom on a straight, or a slide on the roof never scores.
- if(p.slip<=.374||p.v<=12||angle<.106||angle>1||side*bend(p.s)<=.00193||!power)return;
+ // A direction change needs two powered slides. Merely sawing at
+ // the wheel or dragging the locked rear tyres will not produce a link.
+ if(!power)return;
+ const slip=chase?p.slip:poweredSlide(p,angle);
+ if(!slip)return;
  let factor=1;
  if(chase){
-    if(!chase.match)return;
+    if(!chase.match||p.slip<=.374||p.v<=12||angle<.106||angle>1||side*bend(p.s)<=.00193)return;
     r.duet+=dt;r.synced=1;factor=1+chase.quality
  }
  if(side!==r.slideSide){
@@ -46764,7 +46777,7 @@ function scoreDrift(p,r,dt){
     r.chain+=.235;r.pending+=Math.min(225,65+.81*p.v+24*r.links);
     r.linked=elapsed+.693
  }
- r.chain+=dt;r.pending+=dt*factor*(1+Math.min(4,r.chain*.84))*p.v*p.slip*10.72
+ r.chain+=dt;r.pending+=dt*factor*(1+Math.min(4,r.chain*.84))*p.v*slip*10.72
 }
 
 function progressEvent(dt){
@@ -46954,7 +46967,10 @@ function eventHud(){
  }
  const p=player,r=eventState,ev=settings.event;
  const percent=Math.floor(100*clamp((p.retired?.station??p.s)/finish));
- $('position').textContent=ev===2?percent:ev===3||ev===5?r.score.toLocaleString():rank;
+ // Show the running total. Only banked points can change the record.
+ if(ev===3)$('rankLabel').textContent=r.pending?'Live pts':'Banked';
+ const total=ev===3?r.score+Math.round(r.pending):r.score;
+ $('position').textContent=ev===2?percent:ev===3||ev===5?total.toLocaleString():rank;
  if(ev===4)$('field').textContent=' / '+r.alive;
  $('lap').textContent=[lap,percent+'%',Math.min(4,r.split+1),'×'+(1+Math.min(4,r.chain*.84)).toFixed(1),Math.max(0,Math.ceil(r.nextCut-elapsed))+'s',ev===5?Math.round(rivals[0].s-p.s)+' m':''][ev];
  $('clock').textContent=fmt(Math.max(0,elapsed-(p.retired?.age||0)));
@@ -46969,7 +46985,11 @@ function eventHud(){
     const status=r.linked>elapsed?'LINK '+(r.links+1)+'  ·  ×'+(1+Math.min(4,r.chain*.84)).toFixed(1):
        r.crossing&&r.lift<.31&&(p.steerInput*r.crossing>.10||p.beta*r.crossing>.03)?'TRANSITION':abs(p.beta)<.09||r.lift>.36?'BANKING':
        (r.links?'LINK '+(r.links+1)+'  ·  ':'')+Math.round(abs(p.beta)*180/PI)+'°';
-    tip='+'+Math.floor(r.pending).toLocaleString()+'  ·  '+status
+    tip='+'+Math.round(r.pending).toLocaleString()+'  ·  '+status
+ }else if(ev===3&&!tip&&!p.rotation&&!p.reverse&&!p.flight&&abs(p.beta)>.12){
+    if(p.rearBrake>.35&&p.leverTravel>.39)tip='RELEASE HANDBRAKE';
+    else if(p.v<35/3.6)tip='DRIFT ABOVE 35 KM/H';
+    else if(p.gas<=.066&&p.braking<.46)tip='THROTTLE TO SCORE'
  }
  const label=$('nextSplit');
  let tone='';
