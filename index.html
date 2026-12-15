@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 63.2</title>
+<title>Coast Rush · 63.3</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -1474,7 +1474,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
   <button id="nextModel" aria-label="Next car"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
  </div>
  <section id="rackPanel" aria-label="Steering geometry">
-  <header><span>Steering</span><strong id="ratioText"></strong></header>
+  <header><span id="rackName">Steering</span><strong id="ratioText"></strong></header>
   <div><span>Front L<b id="lfLock"></b></span><span>Wheel<b id="rimLock"></b></span><span>Front R<b id="rfLock"></b></span></div>
   <footer><input id="manualLock" type="range" min="-100" max="100" step="1" value="0" aria-label="Steering lock"><button id="zeroLock">Center</button></footer>
  </section>
@@ -2852,6 +2852,20 @@ try{
 // Drift events keep their looser chassis setup.
 // Grip events use the same race tune as the opposition.
 const driftPack=[[1.0, 1.0, 1.0, 1.0], [0.96, 1.077, 0.93, 0.948], [1.18, 0.968, 1.04, 1.04], [1.08, 0.902, 1.18, 1.105], [1.28, 1.01, 0.902, 0.898], [1.054, 1.095, 0.985, 1.03], [1.165, 0.989, 1.062, 0.992], [1.112, 0.961, 1.122, 1.064], [1.212, 0.981, 1.149, 0.971], [1.109, 1.037, 1.008, 1.078]].map(([power,speed,steer,grip])=>({power,speed,steer,grip}));
+// Competition upright, close to parallel at lock. The steering
+// quickener changes column travel, not just the displayed wheel angle.
+// Degrees at the axle centre, Ackermann fraction, centre and end gains.
+const driftRacks=[
+ [55,.095,1.74,1.78], [53,.09,1.71,1.80], [56,.078,1.73,1.88],
+ [51.5,.12,1.67,1.81], [56,.096,1.902,1.988], [50,.125,1.58,1.67],
+ [53,.107,1.73,1.79], [56,.086,1.76,1.83], [58,.072,1.78,1.85],
+ [54,.091,1.71,1.79]
+].map(([deg,ack,c,e],id)=>({
+ lock:deg*PI/180,ack,centre:racks[id].centre/c,end:racks[id].end/e
+}));
+function driftKit(){return settings.event===3}
+function rackFor(id){return (driftKit()?driftRacks:racks)[id]}
+
 const driftEvent=()=>settings.event===3||settings.event===5;
 const raceTrim=id=>driftEvent()?driftPack[id]:duelEvent()?stripPack[id]:GARAGE[id];
 // Keep the original keys for legacy and unrestricted times. A run
@@ -45924,7 +45938,7 @@ function raceDriver(a,dt){
     a.nitro=false;brake=1
  }else if(a.turnOut){
     a.nitro=false;a.backTime+=dt;
-    rack=-a.turnOut*racks[a.type].lock;
+    rack=-a.turnOut*rackFor(a.type).lock;
     throttle=clamp((6.72-v)*.45);
     if(abs(a.angle)<.54||a.backTime>2.47||x*a.turnOut>4.41){
        a.turnOut=0;a.wait=0;a.plan=0
@@ -45963,7 +45977,7 @@ function raceDriver(a,dt){
        if(q?.convoy)brake=clamp((v-speed)*.39)
     }
     const aim=q?q.dir*.121*clamp((6.27-abs(x))*.8):0;
-    rack=q?clamp((a.angle-aim)*1.86,-.441,.441):a.backLock*racks[a.type].lock;
+    rack=q?clamp((a.angle-aim)*1.86,-.441,.441):a.backLock*rackFor(a.type).lock;
     if(a.backTime<.425){throttle=0;brake=1}
  }else{
     const damage=a.parts?.mechanical;
@@ -46059,8 +46073,8 @@ function raceDriver(a,dt){
        a.attempt=elapsed+6.18;a.trims=(a.trims||0)+1
     }
  }
- a.direct=true;a.directRack=clamp(rack,-racks[a.type].lock,racks[a.type].lock);
- a.steer=a.directRack/racks[a.type].lock;
+ a.direct=true;a.directRack=clamp(rack,-rackFor(a.type).lock,rackFor(a.type).lock);
+ a.steer=a.directRack/rackFor(a.type).lock;
  a.reverse=!!a.reversing;
  a.gas=throttle;a.braking=brake;a.handInput=flick;
  a.delay=Math.max(0,a.delay-dt);
@@ -47057,11 +47071,13 @@ function showLock(){
  const type=player.type,h=player.ride;
  const active=!!(pinSteering||turnLeft||turnRight||h.rack);
  const tag=[type,h.rack,active,pinSteering,inspectLock].join('/');
- if(tag===lastLock)return;
- lastLock=tag;
+ const key=tag+'-'+Number(driftKit());
+ if(key===lastLock)return;
+ lastLock=key;
  $('rackPanel').classList.toggle('open',active);
  $('steerView').setAttribute('aria-expanded',String(active));
- const {lock,centre,end}=racks[type],x=abs(h.rack)/lock;
+ $('rackName').textContent=driftKit()?'Drift rack':'Steering';
+ const {lock,centre,end}=rackFor(type),x=abs(h.rack)/lock;
  const ratio=mix(centre,end,x*x*(3-2*x));
  const wheel=handWheel(type,h.rack)*180/PI;
  $('steerView').firstElementChild.style.transform='rotate('+wheel+'deg)';
@@ -47417,7 +47433,7 @@ function installSetup(){
  $('resetLens').onclick=()=>{resetOrbit();closeRack()};
  $('steerView').onclick=()=>{
     if(pinSteering)closeRack();
-    else{closeService();pinSteering=true;inspectLock=player.ride.rack/racks[player.type].lock;showLock()}
+    else{closeService();pinSteering=true;inspectLock=player.ride.rack/rackFor(player.type).lock;showLock()}
  };
  $('manualLock').oninput=e=>{pinSteering=true;inspectLock=Number(e.target.value)/100};
  $('zeroLock').onclick=()=>{inspectLock=0;lastLock=''};
@@ -47529,8 +47545,8 @@ function rebuildTrack(){
     course.flags.dispose();course=fresh;decals();reset()
  }
 
-// Level test pad, automatic transmission and no boost. Race, drift and
-// drag setups tested in that order on dry, rainy and storm surfaces.
+// Level test pad, automatic transmission and no boost. Race, drift, drag
+// and tandem setups tested in that order on dry, rainy and storm surfaces.
 // Top km/h, 0–100 seconds, sustained 100 km/h g, 100–0 metres.
 // Refresh these measurements with node lab63.cjs specs63.qa --write
 const testSheet=[
@@ -47547,16 +47563,16 @@ const testSheet=[
    [262.7777,3.0718,1.5354,26.9233]
  ],
  [
-   [259.0321,3.4469,1.5424,28.334],
-   [278.954,3.2069,1.4737,29.0314],
-   [255.1551,3.381,1.6029,28.6115],
-   [249.1688,4.1917,1.7282,28.0068],
-   [260.0046,3.388,1.3985,28.8906],
-   [262.2188,3.0038,1.6298,26.0304],
-   [258.078,4.0751,1.5416,27.9319],
-   [250.7417,4.7145,1.643,27.7986],
-   [254.1522,3.9123,1.539,28.4472],
-   [262.8196,3.0712,1.6584,26.8606]
+   [259.0122,3.3971,1.4825,28.334],
+   [278.9603,3.1529,1.4158,29.0314],
+   [255.1364,3.2997,1.541,28.6115],
+   [249.1284,4.112,1.6593,28.0068],
+   [260.0131,3.314,1.3394,28.8906],
+   [262.2252,2.9549,1.5693,26.0304],
+   [258.0269,3.9956,1.4836,27.9319],
+   [250.7231,4.6369,1.5795,27.7986],
+   [254.163,3.8295,1.4747,28.4472],
+   [262.7607,3.0184,1.5988,26.8606]
  ],
  [
    [259.0278,3.423,1.5791,28.3249],
@@ -47571,6 +47587,18 @@ const testSheet=[
    [262.7625,3.0502,1.586,26.9195]
  ],
  [
+   [259.0321,3.4469,1.5424,28.334],
+   [278.954,3.2069,1.4737,29.0314],
+   [255.1551,3.381,1.6029,28.6115],
+   [249.1688,4.1917,1.7282,28.0068],
+   [260.0046,3.388,1.3985,28.8906],
+   [262.2188,3.0038,1.6298,26.0304],
+   [258.078,4.0751,1.5416,27.9319],
+   [250.7417,4.7145,1.643,27.7986],
+   [254.1522,3.9123,1.539,28.4472],
+   [262.8196,3.0712,1.6584,26.8606]
+ ],
+ [
    [258.9108,3.5391,1.3248,34.4386],
    [278.8049,3.4907,1.283,35.2839],
    [255.0593,3.87,1.3781,34.7409],
@@ -47583,16 +47611,16 @@ const testSheet=[
    [262.7323,3.0702,1.2989,32.733]
  ],
  [
-   [258.8981,3.5657,1.3083,34.4482],
-   [278.7715,3.5895,1.2476,35.3026],
-   [255.0207,3.9065,1.3626,34.785],
-   [249.1408,4.1934,1.4493,34.0561],
-   [259.8192,4.5955,1.1836,35.1259],
-   [262.0611,3.4878,1.3792,31.6466],
-   [258.0434,4.0771,1.3103,33.9704],
-   [250.6421,4.7155,1.3905,33.8075],
-   [254.002,4.2372,1.2992,34.5928],
-   [262.7842,3.0694,1.4131,32.6546]
+   [258.8782,3.5184,1.2477,34.4482],
+   [278.778,3.5396,1.1888,35.3026],
+   [255.0288,3.8353,1.3006,34.785],
+   [249.0545,4.1138,1.3897,34.0561],
+   [259.8285,4.5294,1.125,35.1259],
+   [262.0676,3.4438,1.3165,31.6466],
+   [257.9347,3.9979,1.2507,33.9704],
+   [250.6237,4.638,1.3274,33.8075],
+   [254.0131,4.1626,1.2382,34.5928],
+   [262.6879,3.0232,1.3501,32.6546]
  ],
  [
    [258.9068,3.4648,1.3415,34.4358],
@@ -47607,6 +47635,18 @@ const testSheet=[
    [262.7221,3.0514,1.3462,32.7274]
  ],
  [
+   [258.8981,3.5657,1.3083,34.4482],
+   [278.7715,3.5895,1.2476,35.3026],
+   [255.0207,3.9065,1.3626,34.785],
+   [249.1408,4.1934,1.4493,34.0561],
+   [259.8192,4.5955,1.1836,35.1259],
+   [262.0611,3.4878,1.3792,31.6466],
+   [258.0434,4.0771,1.3103,33.9704],
+   [250.6421,4.7155,1.3905,33.8075],
+   [254.002,4.2372,1.2992,34.5928],
+   [262.7842,3.0694,1.4131,32.6546]
+ ],
+ [
    [258.857,3.7856,1.2644,36.2819],
    [278.7351,3.8119,1.2242,37.1747],
    [255.0076,4.1573,1.3168,36.6],
@@ -47619,16 +47659,16 @@ const testSheet=[
    [262.7143,3.071,1.2388,34.4844]
  ],
  [
-   [258.8424,3.8333,1.2486,36.2913],
-   [278.6969,3.9236,1.1902,37.1945],
-   [254.9665,4.1989,1.3016,36.6469],
-   [249.1298,4.194,1.3849,35.8807],
-   [259.7725,5.0879,1.1291,37.3421],
-   [261.997,3.7893,1.3156,33.3406],
-   [258.0297,4.0778,1.2507,35.792],
-   [250.6028,4.7126,1.3264,35.6204],
-   [253.967,4.5884,1.2387,36.4457],
-   [262.7702,3.07,1.3496,34.4027]
+   [258.849,3.7878,1.1887,36.2913],
+   [278.7035,3.8761,1.1322,37.1945],
+   [254.9748,4.1307,1.2399,36.6469],
+   [249.0254,4.1111,1.3253,35.8807],
+   [259.7536,5.0191,1.0717,37.3421],
+   [262.0038,3.7482,1.2534,33.3406],
+   [257.897,4.0972,1.192,35.792],
+   [250.5844,4.6383,1.2644,35.6204],
+   [253.9508,4.5164,1.179,36.4457],
+   [262.6575,3.1424,1.287,34.4027]
  ],
  [
    [258.8565,3.6566,1.2807,36.2788],
@@ -47641,12 +47681,24 @@ const testSheet=[
    [250.5765,4.7824,1.3015,35.6249],
    [254.0183,4.4104,1.291,36.4149],
    [262.7062,3.0518,1.2847,34.4782]
+ ],
+ [
+   [258.8424,3.8333,1.2486,36.2913],
+   [278.6969,3.9236,1.1902,37.1945],
+   [254.9665,4.1989,1.3016,36.6469],
+   [249.1298,4.194,1.3849,35.8807],
+   [259.7725,5.0879,1.1291,37.3421],
+   [261.997,3.7893,1.3156,33.3406],
+   [258.0297,4.0778,1.2507,35.792],
+   [250.6028,4.7126,1.3264,35.6204],
+   [253.967,4.5884,1.2387,36.4457],
+   [262.7702,3.07,1.3496,34.4027]
  ]
 ];
 function carSpecs(carId){
  const conditions=settings.weather===4?2:settings.weather===3?1:0;
- const setup=duelEvent()?2:+driftEvent();
- const [speed,accel,grip,brake]=testSheet[conditions*3+setup][carId];
+ const setup=duelEvent()?2:settings.event===5?3:+driftEvent();
+ const [speed,accel,grip,brake]=testSheet[conditions*4+setup][carId];
  return {speed,accel,grip,brake,gears:ratioSpeeds[carId].length-1,gearbox:stickShift(carId)?'Stick':'Paddles'}
 }
 
@@ -50067,17 +50119,17 @@ function restRide(){
    heat:blank4(),patches:[],camber:blank4(),lift:blank4(),roll:0,pitch:0,heave:0,hand:0,rack:0,columnRate:0}
 }
 function steeringPair(rack,out,type=0){
- const k=Math.tan(rack)/2.83,scale=racks[type].ack;
+ const k=Math.tan(rack)/2.83,scale=rackFor(type).ack;
  for(let j=0;j<2;j++)out[j]=Math.atan2(k*2.83,1-k*axleX[j]*scale)
 }
 // Integrate a smooth variable ratio over the rack's travel. Centre and
 // end ratios are local derivatives of the column angle, not multipliers.
 function handWheel(type,rack){
- const {lock,centre,end}=racks[type],x=clamp(abs(rack)/lock);
+ const {lock,centre,end}=rackFor(type),x=clamp(abs(rack)/lock);
  return rack*(centre+(end-centre)*x*x*(1-.5*x))
 }
 function steerPose(h,type,desired,dt,parked=false){
- const {lock,centre,end}=racks[type],x=clamp(abs(h.rack)/lock);
+ const {lock,centre,end}=rackFor(type),x=clamp(abs(h.rack)/lock);
  const ratio=mix(centre,end,x*x*(3-2*x));
  const target=clamp(desired,-lock,lock);
  // Limit both velocity and acceleration in hand-wheel space. A key
@@ -50320,17 +50372,21 @@ function steerInput(p,command,dt){
  // response. The driver still supplies both the direction and lock.
  const reversing=clamp(-command*p.steer*3.7);
  const rate=mix(returning?26:15.1-6.7*h,37,clamp((p.extraLock||0)/0.69)*reversing);
- p.steer=ease(p.steer,command,rate,dt);
+ p.steer=ease(p.steer,command,driftKit()?rate*1.32:rate,dt);
  if(!command&&abs(p.steer)<.0004)p.steer=0
 }
 function runningLock(type,speed,drift,open=0){
- const lock=racks[type].lock;
+ const lock=rackFor(type).lock;
  const v2=speed*speed;
  const gain=47.8*raceTrim(type).steer;
  // Geometric steering at parking speeds plus the angle at the tyre.
  const ideal=Math.atan(gain/Math.max(1,v2))+.048+.019/(1+v2/850);
  const span=ideal/(1+(ideal/lock)**4)**.25;
- const base=drift?Math.min(lock,span*1.144+.008):span;
+ const wide=driftKit();
+ // A key or stick reaches full lock around the paddock. Keep precision
+ // at road speed, with more travel available for a deliberate flick.
+ const base=wide?mix(lock,Math.min(lock,span*1.39+.015),clamp((speed-4.1)/10.8)):
+    drift?Math.min(lock,span*1.144+.008):span;
  const full=Math.max(base,0.247+.093/(1+v2/1100));
  return mix(base,full,clamp(open))
 }
@@ -50343,7 +50399,13 @@ function steeringRequest(p,dt){
  // a tap is less likely to become a second unwanted slide.
  const depth=clamp(((p.leverTravel||0)-0.278)/0.3);
  const throwRatio=mix(0.515,1,depth*depth*(3-2*depth));
- const scale=runningLock(p.type,p.v,drift,lock*throwRatio);
+ const travel=runningLock(p.type,p.v,drift,lock*throwRatio);
+ // At the outer end of a short controller, a deliberate reversal
+ // can go deeper than a small correction. Only the driver's own
+ // previous hand and lever positions affect this extra travel.
+ const push=clamp((abs(cmd)-.74)/.26);
+ const sweep=driftKit()?clamp(-(p.leverSign||0)*cmd*4):0;
+ const scale=Math.min(rackFor(p.type).lock,travel+.14*lock*sweep*push*push);
  const progressive=mix(drift?.69:.84,.31,lock);
  const request=scale*cmd*(progressive+(1-progressive)*abs(cmd));
  const h=p.ride;
@@ -50368,6 +50430,7 @@ function handLever(p,dt){
  p.extraLock=Math.max(0,(p.extraLock||0)-dt);
  if(pull&&!p.lever){
     p.pulse=driftEvent()?.223:.199;
+    p.leverSign=Math.sign(p.steerInput||p.steer||p.rack||0);
     if(p.v>8)p.extraLock=2.36
  }
  if(pull)p.leverTravel=Math.min(1,(p.lever?p.leverTravel||0:0)+dt);
@@ -50382,7 +50445,7 @@ function handLever(p,dt){
 // A physical wheel already has travel and a centre. Do not put its
 // input through the speed-sensitive keyboard and stick curves.
 function wheelToRack(type,angle){
- const {lock,centre,end}=racks[type];
+ const {lock,centre,end}=rackFor(type);
  let x=clamp(angle/centre,-lock,lock);
  for(let j=0;j<3;j++){
     const t=abs(x)/lock;
@@ -50393,7 +50456,7 @@ function wheelToRack(type,angle){
 // Speed and acceleration are bounded in handwheel space. The same
 // pinion position feeds the tyres, front hubs and the driver's hands.
 function rackStep(p,target,dt){
- const {lock,centre,end}=racks[p.type];
+ const {lock,centre,end}=rackFor(p.type);
  const rack=p.rack||0,x=clamp(abs(rack)/lock);
  const ratio=mix(centre,end,x*x*(3-2*x));
  if(p.direct){
@@ -50410,10 +50473,11 @@ function rackStep(p,target,dt){
  const open=clamp((p.extraLock||0)/0.69);
  const flick=clamp(-(p.steerInput||0)*rack*25);
  const winding=clamp((abs(rack)-0.096)*11.1);
- const pace=mix(16.8,8.3,winding);
- const across=mix(pace,24.8,flick);
- const fast=mix(atSpeed,p.steerInput?across:23.3,open);
- const limit=mix(fast,returning?22.2:15.2,manoeuvre);
+ const pace=driftKit()?mix(13.6,11.33,winding):mix(16.8,8.3,winding);
+ const across=mix(pace,driftKit()?17.3:24.8,flick);
+ const fast=mix(atSpeed,p.steerInput?across:driftKit()?16.5:23.3,open);
+ const parking=driftKit()?(returning?22.5:19.5):(returning?22.2:15.2);
+ const limit=mix(fast,parking,manoeuvre);
  const velocity=clamp(error*35,-limit,limit);
  p.columnRate=ease(p.columnRate||0,velocity,83,dt);
  p.rack=clamp(rack+p.columnRate*dt/ratio,-lock,lock);
@@ -50524,7 +50588,11 @@ function updateGearbox(p,dt){
  if(!sh.neutral&&sh.float<.0001)sh.float=0;
  const span=stick?(p.type===4?.59:.525):.204;
  if(sh.reject>0)sh.reject=Math.max(0,sh.reject-dt);
- if(!p.flight&&!p.reverse&&!sh.to&&!sh.manual){
+ // A loaded slide should not kick down just because the car is
+ // moving across its tyres. Let a lift, low speed or the limiter
+ // end the hold. A human gear selection always takes priority.
+ const carry=driftKit()&&p.gas>.15&&p.v>15&&p.v<bounds[sh.gear]*.981&&abs(p.gripSlip||0)>.13;
+ if(!carry&&!p.flight&&!p.reverse&&!sh.to&&!sh.manual){
    const g=sh.gear,speed=p.v;
    const accel=clamp((speed-(sh.last??speed))/dt,-19,17);
    const coast=p.gas<.12;
@@ -51094,7 +51162,10 @@ function engineForce(p,b,vehicle,wet,nitro,dt){
  // can spin, but neither the motor nor boost accelerates a car in flight.
  const gas=p.gas*(1-clutch);
  const target=drive*gas*(1-clamp(p.rearBrake)*(1-axleShare[p.type]));
- b.drive=ease(b.drive,target,abs(target)>abs(b.drive)?p.dragRun?18:m.response:36,dt);
+ // Soften the coast transition when feathering the accelerator.
+ // A brake input still cuts the driveline promptly.
+ const coast=driftKit()&&p.rearBrake<.01&&p.braking<.05?11.6:36;
+ b.drive=ease(b.drive,target,abs(target)>abs(b.drive)?p.dragRun?18:m.response:coast,dt);
  if(clutch===1||p.retired)b.drive=0;
  b.coast=engineBrake(p.type,g,abs(vx))*(1-clutch)*(1-p.gas)*(1-p.braking);
  b.limit=p.reverse?13.7:limit*1.025;
@@ -51107,14 +51178,26 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
  const id=p.type,spec=b.spec,h=p.ride;
  const share=axleShare[id],drifting=driftEvent();
  const grip=vehicle.grip*(damage?.grip??1)*(1-.237*wet);
- const roadMu=maxLateral(v,18.4*grip)/gravity;
+ const kit=driftKit();
+ const roadMu=maxLateral(v,18.4*grip)/gravity*(kit?.963:1);
  const frontSum=b.wheels[0].load+b.wheels[1].load;
  const rearSum=b.wheels[2].load+b.wheels[3].load;
  const total=b.totalLoad;
  const throttle=b.drive;
  const axleDemand=share?mix(share,frontSum/Math.max(.001,total),.48):0;
  
- const driveShare=axleDemand;
+ // Cross the centre differential toward the rear for the drift
+ // setup. A spinning tyre must recover forward thrust under power.
+ const driveShare=kit?axleDemand*.31:axleDemand;
+ // Estimate the transition from rolling to sliding friction at the
+ // rear axle. No steering, wheel speed or heading is imposed here.
+ const active=kit?clamp((v-7)/9)*clamp((bodySpeed-2)*.21):0;
+ const backSpeed=vdot(b.v,b.r)-vdot(b.w,b.u)*(rearArm+b.spec.dz);
+ const sideSpeed=abs(backSpeed)/Math.max(7,abs(bodySpeed));
+ const spread=clamp((sideSpeed-.071)/.106);
+ const kinetic=active*spread*spread*(3-2*spread);
+ const slidingMu=mix(1,.607,kinetic);
+ const driveMu=mix(1,.91,kinetic);
  const v0=b.v,L=b.L;
  
  let spin=0,skid=0,frontSlip=0,rpmSum=0;
@@ -51157,12 +51240,12 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const feel=(1-.41*scar*scar)*(grass?.416-.109*wet:1-.146*patch-.08*wet*patch)*(1-.158*clamp(load-1,-.71,2.36));
        const lean=abs(vdot(n,b.r));
        const mu=roadMu*feel*(1-.74*clamp((lean-.032)*4.41));
-       const peak=weight*mu;
+       const peak=weight*mu*slidingMu;
        // The Marauder runs wide, soft rear drag radials in the duel.
        // They increase longitudinal capacity on a prepared surface.
        const radial=p.dragRun&&id===4&&!front?1.166-.117*wet:1;
        const longitudinal=(p.dragRun?1.9:1.87)*(1-.14*wet);
-       const traction=weight*longitudinal*grip*feel*radial;
+       const traction=weight*longitudinal*grip*feel*radial*driveMu;
        const rearGrip=front?1:(drifting?1.157:1.189);
        const deflection=front?.056/vehicle.steer:.038/spec.bite;
        const slideK=clamp((abs(slipAngle)-(front?.139:.259))*(front?1.61:1.38));
@@ -51173,8 +51256,15 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        // An arcade approximation amplifies the camber effect at
        // high slip. There is no heading target or applied yaw torque.
        const caster=.089*s;
-       const folded=clamp(caster*Math.sign(us)*24.663,0,0.596)*edging*edging*(3-2*edging);
-       const fY=-peak*rearGrip*(1-folded)*Math.tanh(slipAngle/deflection)*(1-slideK*(front?0.055:0.088));
+       const shoulder=kit?.273+1.38*clamp((abs(alpha)-.084)/.123):1;
+       const folded=clamp(caster*Math.sign(us)*24.663*shoulder,0,kit?.72:.596)*edging*edging*(3-2*edging);
+       const angle=abs(slipAngle);
+       // At a large angle the front slides too. A sharp switch of
+       // direction must not deliver peak cornering force instantly.
+       const wash=front&&kit?clamp((angle-.373)/.368):0;
+       const contact=1-.31*wash*wash*(3-2*wash);
+       const falloff=front?(kit?.063:.055):.088;
+       const fY=-peak*contact*rearGrip*(1-folded)*Math.tanh(slipAngle/deflection)*(1-slideK*falloff);
        // Backward Euler in wheel speed. The tread compliance and
        // reflected inertia remain stable at walking pace and high RPM.
        const stiffness=traction/(speedRef*(front?.055:.062));
@@ -51193,7 +51283,18 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const coupling=mixed*mixed*(3-2*mixed);
        const fraction=clamp((requested*Math.sign(uf))/(traction*.24+.001));
        const pull=coupling*fraction;
-       const cap=traction*sqrt(Math.max(.065,1-easeOff*demand*demand-0.199*pull));
+       const roadCap=sqrt(Math.max(.065,1-easeOff*demand*demand-.199*pull));
+       // In a powered drift, allocate more of the contact patch to
+       // propulsion. Near the edge of the tread, bring lateral bite
+       // back progressively. A lift releases the tyre for cornering.
+       const onset=kit?clamp((angle-.077)/.065):0;
+       const loose=active*onset*onset*(3-2*onset);
+       const positive=clamp(requested*Math.sign(uf)/(.075*traction+.001));
+       const shareDrive=front?0:loose*clamp((throttle-.54)/3.981)*positive;
+       const rim=kit?clamp((angle-.17)/.453):0;
+       const bite=rim*rim*(3-2*rim);
+       const budget=mix(.51,.478,bite);
+       const cap=traction*mix(roadCap,budget,shareDrive);
        const emergency=!front&&p.rearBrake>.2;
        const absOn=p.braking>.07&&!emergency;
        const brakingSlip=absOn?clamp(p.braking*.676)*.87:.934;
@@ -51205,15 +51306,17 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const usage=clamp(abs(fx)/Math.max(.001,traction));
        const mechanical=1-usage*usage*brakingSlip;
        const overspeed=clamp((ratio-.089)*3.47);
-       const held=emergency?0.451+coupling*0.448:1;
+       const held=emergency?.451+coupling*(kit?.076:.448):1;
        const spinning=mix(front?.131:drifting?.167:.093,.054,pull);
        const scrub=held*(1-spinning*overspeed);
-       const fy=fY*sqrt(Math.max(.055,mechanical))*scrub;
+       const friction=mix(1,1-mix(.34,.039,bite),shareDrive);
+       const fy=fY*sqrt(Math.max(.055,mechanical))*scrub*friction;
        // The resultant lateral force acts slightly behind the wheel
        // centre. A loaded footprint also resists twisting at low speed.
        const trail=(front?.067:.039)/(1+abs(slipAngle)*2.7);
        const twist=clamp(vdot(b.w,n)*1.22,-1,1);
-       const couple=-trail*fy-.077*twist*weight;
+       const torsion=.125*twist+.042*vdot(b.w,n);
+       const couple=-trail*fy-.077*twist*weight-loose*weight*torsion;
        linearAdd(moment,n,couple);
        const f=mad(mad(mul(n,weight),along,fx),side,fy);
        linearAdd(force,f,1);angularAdd(moment,t.arm,f,1);
@@ -53666,7 +53769,7 @@ function frame(now){
    if(player.type===1&&focusPart===4)cycleWing(dt);
    let rack=player.ride.rack;
    const input=turnRight||turnLeft?turnRight-turnLeft:inspectLock;
-   steerPose(player.ride,player.type,input*racks[player.type].lock,dt,true);
+   steerPose(player.ride,player.type,input*rackFor(player.type).lock,dt,true);
    showLock();
    if(player.ride.rack!==rack)dirty=true
  }
