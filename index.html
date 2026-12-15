@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 63.1</title>
+<title>Coast Rush · 63.2</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -46254,13 +46254,13 @@ const beams=[18.288,100.584,201.168,304.8,382.2192,quarterMile];
 const stripTime=seconds=>Number.isFinite(seconds)?seconds.toFixed(3)+' s':'—';
 // Fitted to standing starts in each car, with identical shift points.
 // Rain and storm runs have separate records, as well as separate medals.
-const stripCarET=[11.739,11.295,11.75,12.563,11.52,11.055,12.356,13.057,12.213,11.207];
-const stripRainET=[11.742,11.331,12.05,12.564,11.851,11.327,12.357,13.059,12.243,11.209];
-const stripStormET=[11.802,11.462,12.286,12.565,12.174,11.558,12.358,13.06,12.376,11.211];
+const stripCarET=[11.419,11.016,11.446,12.247,11.242,10.869,12.018,12.675,11.886,10.953];
+const stripRainET=[11.448,11.115,11.872,12.248,11.701,11.222,12.02,12.677,11.991,10.956];
+const stripStormET=[11.578,11.317,12.113,12.25,12.028,11.456,12.022,12.679,12.204,10.958];
 function stripTarget(id,track){
  const weather=settings.weather;
  const list=weather===3?stripRainET:weather===4?stripStormET:stripCarET;
- const slope=weather===3?7.748:weather===4?8.007:7.523;
+ const slope=weather===3?7.196:weather===4?7.521:6.889;
  return list[id]+stripSites[track][2]*slope
 }
 
@@ -47535,112 +47535,112 @@ function rebuildTrack(){
 // Refresh these measurements with node lab63.cjs specs63.qa --write
 const testSheet=[
  [
-   [256.3761,3.7134,1.5618,28.3497],
-   [276.1314,3.4257,1.5143,29.0338],
-   [252.5789,3.6351,1.6204,28.5981],
-   [246.6192,4.4883,1.7297,28.0126],
-   [257.5069,3.5165,1.5987,28.7824],
-   [259.4774,3.1454,1.5406,26.0596],
-   [255.4726,4.3785,1.669,27.9274],
-   [248.1744,5.0773,1.7089,27.8185],
-   [251.6156,4.1991,1.6725,28.427],
-   [260.068,3.269,1.536,26.9405]
+   [259.0403,3.4468,1.561,28.3268],
+   [278.9745,3.2067,1.5137,29.0162],
+   [255.1869,3.3808,1.6197,28.5753],
+   [249.1803,4.1916,1.7299,27.9941],
+   [260.161,3.2883,1.5982,28.7614],
+   [262.1834,3.0041,1.5403,26.0508],
+   [258.0997,4.0746,1.669,27.9079],
+   [250.7495,4.7143,1.708,27.7987],
+   [254.209,3.9117,1.6724,28.4062],
+   [262.7777,3.0718,1.5354,26.9233]
  ],
  [
-   [256.3686,3.7135,1.5431,28.3569],
-   [276.1128,3.4259,1.4742,29.0489],
-   [252.5484,3.6352,1.6035,28.6344],
-   [246.6078,4.4883,1.728,28.0252],
-   [257.3624,3.5196,1.399,28.9118],
-   [259.5091,3.145,1.6301,26.0392],
-   [255.4521,4.379,1.5424,27.9517],
-   [248.1684,5.0775,1.6439,27.8184],
-   [251.5638,4.1998,1.5396,28.4681],
-   [260.1078,3.2684,1.6591,26.877]
+   [259.0321,3.4469,1.5424,28.334],
+   [278.954,3.2069,1.4737,29.0314],
+   [255.1551,3.381,1.6029,28.6115],
+   [249.1688,4.1917,1.7282,28.0068],
+   [260.0046,3.388,1.3985,28.8906],
+   [262.2188,3.0038,1.6298,26.0304],
+   [258.078,4.0751,1.5416,27.9319],
+   [250.7417,4.7145,1.643,27.7986],
+   [254.1522,3.9123,1.539,28.4472],
+   [262.8196,3.0712,1.6584,26.8606]
  ],
  [
-   [256.3914,3.6772,1.5799,28.347],
-   [276.1251,3.381,1.5529,29.0306],
-   [252.5337,3.6612,1.5865,28.631],
-   [246.5998,4.4899,1.6461,28.0147],
-   [257.4683,3.5569,1.524,28.8294],
-   [259.5062,3.1333,1.6089,26.055],
-   [255.4547,4.3945,1.5747,27.9305],
-   [248.1744,5.1188,1.616,27.8218],
-   [251.5843,4.2119,1.5991,28.4449],
-   [260.0538,3.2379,1.5866,26.9359]
+   [259.0278,3.423,1.5791,28.3249],
+   [278.9963,3.1725,1.5524,29.0123],
+   [255.1389,3.4071,1.5859,28.6081],
+   [249.186,4.2067,1.6462,27.9962],
+   [260.1492,3.3311,1.5235,28.8075],
+   [262.2129,3.001,1.6086,26.0462],
+   [258.1066,4.1069,1.574,27.9109],
+   [250.7451,4.7719,1.6151,27.802],
+   [254.2006,3.9307,1.5985,28.4241],
+   [262.7625,3.0502,1.586,26.9195]
  ],
  [
-   [256.2693,3.7222,1.3255,34.472],
-   [275.9893,3.5713,1.2834,35.3098],
-   [252.4725,3.9732,1.3787,34.7748],
-   [246.5962,4.4866,1.4549,34.0682],
-   [257.4047,4.0165,1.364,34.9982],
-   [259.3415,3.7652,1.298,31.8346],
-   [255.449,4.3803,1.4115,33.9687],
-   [248.1001,5.0784,1.4499,33.8362],
-   [251.5178,4.2063,1.4098,34.5715],
-   [260.0296,3.2674,1.2995,32.7572]
+   [258.9108,3.5391,1.3248,34.4386],
+   [278.8049,3.4907,1.283,35.2839],
+   [255.0593,3.87,1.3781,34.7409],
+   [249.1528,4.1933,1.4542,34.04],
+   [260.0398,3.9438,1.3636,34.9673],
+   [261.9968,3.7276,1.2977,31.8214],
+   [258.0713,4.0764,1.4107,33.9397],
+   [250.6591,4.7154,1.4492,33.8062],
+   [254.0915,3.9859,1.4092,34.5409],
+   [262.7323,3.0702,1.2989,32.733]
  ],
  [
-   [256.2582,3.7342,1.309,34.4808],
-   [275.9601,3.6369,1.248,35.3285],
-   [252.4362,4.0084,1.3631,34.8187],
-   [246.5844,4.4866,1.4501,34.0836],
-   [257.2042,4.6316,1.184,35.1571],
-   [259.3722,3.5284,1.3794,31.6595],
-   [255.4233,4.381,1.311,33.9992],
-   [248.0863,5.0786,1.3912,33.8368],
-   [251.4396,4.366,1.2998,34.6235],
-   [260.0778,3.2666,1.4137,32.6787]
+   [258.8981,3.5657,1.3083,34.4482],
+   [278.7715,3.5895,1.2476,35.3026],
+   [255.0207,3.9065,1.3626,34.785],
+   [249.1408,4.1934,1.4493,34.0561],
+   [259.8192,4.5955,1.1836,35.1259],
+   [262.0611,3.4878,1.3792,31.6466],
+   [258.0434,4.0771,1.3103,33.9704],
+   [250.6421,4.7155,1.3905,33.8075],
+   [254.002,4.2372,1.2992,34.5928],
+   [262.7842,3.0694,1.4131,32.6546]
  ],
  [
-   [256.2911,3.6787,1.3422,34.4683],
-   [275.9975,3.4353,1.3194,35.3052],
-   [252.4211,4.0826,1.3482,34.8146],
-   [246.5751,4.4916,1.3965,34.0713],
-   [257.3521,4.0107,1.2973,35.0578],
-   [259.3682,3.5193,1.3603,31.6785],
-   [255.4284,4.4049,1.3403,33.9731],
-   [248.0909,5.1201,1.3656,33.8411],
-   [251.4781,4.2549,1.3537,34.5936],
-   [260.0196,3.2401,1.3468,32.7515]
+   [258.9068,3.4648,1.3415,34.4358],
+   [278.8444,3.3219,1.3189,35.2793],
+   [255.0315,3.9958,1.3476,34.7809],
+   [249.1565,4.2084,1.3958,34.0438],
+   [260.0122,3.9616,1.2968,35.0268],
+   [262.0538,3.487,1.3601,31.6656],
+   [258.0751,4.1086,1.3396,33.944],
+   [250.6164,4.782,1.3649,33.8118],
+   [254.0722,4.1005,1.3532,34.563],
+   [262.7221,3.0514,1.3462,32.7274]
  ],
  [
-   [256.225,3.872,1.2651,36.3181],
-   [275.9302,3.8515,1.2246,37.2034],
-   [252.4285,4.2569,1.3173,36.638],
-   [246.5871,4.4872,1.3905,35.8946],
-   [257.3625,4.345,1.3044,36.8732],
-   [259.2765,4.0902,1.237,34.066],
-   [255.4397,4.3809,1.3502,35.7915],
-   [248.0707,5.0787,1.3841,35.652],
-   [251.4773,4.3433,1.3466,36.4247],
-   [260.0144,3.2682,1.2393,34.5124]
+   [258.857,3.7856,1.2644,36.2819],
+   [278.7351,3.8119,1.2242,37.1747],
+   [255.0076,4.1573,1.3168,36.6],
+   [249.1421,4.1939,1.3898,35.8645],
+   [259.9908,4.2761,1.304,36.8381],
+   [261.9222,4.0554,1.2367,34.0508],
+   [258.0602,4.077,1.3494,35.7595],
+   [250.6235,4.7156,1.3834,35.6188],
+   [254.0425,4.202,1.346,36.3908],
+   [262.7143,3.071,1.2388,34.4844]
  ],
  [
-   [256.2123,3.9034,1.2492,36.3274],
-   [275.8967,3.9609,1.1906,37.2232],
-   [252.39,4.298,1.3021,36.6842],
-   [246.5751,4.4872,1.3856,35.9109],
-   [257.1404,5.0952,1.1295,37.378],
-   [259.3427,3.8247,1.3158,33.3549],
-   [255.4119,4.3816,1.2514,35.824],
-   [248.054,5.0757,1.3271,35.6528],
-   [251.3872,4.6681,1.2392,36.4797],
-   [260.0659,3.2673,1.3502,34.4294]
+   [258.8424,3.8333,1.2486,36.2913],
+   [278.6969,3.9236,1.1902,37.1945],
+   [254.9665,4.1989,1.3016,36.6469],
+   [249.1298,4.194,1.3849,35.8807],
+   [259.7725,5.0879,1.1291,37.3421],
+   [261.997,3.7893,1.3156,33.3406],
+   [258.0297,4.0778,1.2507,35.792],
+   [250.6028,4.7126,1.3264,35.6204],
+   [253.967,4.5884,1.2387,36.4457],
+   [262.7702,3.07,1.3496,34.4027]
  ],
  [
-   [256.2503,3.7698,1.2813,36.3149],
-   [275.9446,3.6317,1.2596,37.1982],
-   [252.4025,4.3931,1.2873,36.6799],
-   [246.5653,4.4915,1.3329,35.898],
-   [257.3264,4.4551,1.239,36.9368],
-   [259.3114,3.8233,1.2974,33.3749],
-   [255.418,4.4054,1.2803,35.7964],
-   [248.058,5.1205,1.3022,35.6574],
-   [251.4607,4.4829,1.2915,36.4489],
-   [260.0062,3.2405,1.2853,34.505]
+   [258.8565,3.6566,1.2807,36.2788],
+   [278.7815,3.601,1.2591,37.1695],
+   [254.9775,4.314,1.2868,36.6425],
+   [249.1448,4.209,1.3323,35.8679],
+   [259.9511,4.4058,1.2386,36.9024],
+   [261.9892,3.7938,1.2972,33.3605],
+   [258.0628,4.1091,1.2796,35.7644],
+   [250.5765,4.7824,1.3015,35.6249],
+   [254.0183,4.4104,1.291,36.4149],
+   [262.7062,3.0518,1.2847,34.4782]
  ]
 ];
 function carSpecs(carId){
@@ -50316,7 +50316,11 @@ function steerInput(p,command,dt){
  if(p.direct){p.steer=command;return}
  const returning=command*p.steer<=0;
  const h=clamp(p.v/69);
- p.steer=ease(p.steer,command,returning?26:15.1-6.7*h,dt);
+ // A deliberate reversal after pulling the lever needs a quick
+ // response. The driver still supplies both the direction and lock.
+ const reversing=clamp(-command*p.steer*3.7);
+ const rate=mix(returning?26:15.1-6.7*h,37,clamp((p.extraLock||0)/0.69)*reversing);
+ p.steer=ease(p.steer,command,rate,dt);
  if(!command&&abs(p.steer)<.0004)p.steer=0
 }
 function runningLock(type,speed,drift,open=0){
@@ -50327,14 +50331,19 @@ function runningLock(type,speed,drift,open=0){
  const ideal=Math.atan(gain/Math.max(1,v2))+.048+.019/(1+v2/850);
  const span=ideal/(1+(ideal/lock)**4)**.25;
  const base=drift?Math.min(lock,span*1.144+.008):span;
- const full=Math.max(base,.304+.093/(1+v2/1100));
+ const full=Math.max(base,0.247+.093/(1+v2/1100));
  return mix(base,full,clamp(open))
 }
 function steeringRequest(p,dt){
  const drift=driftEvent();
  const cmd=p.steer||0;
- const lock=clamp((p.extraLock||0)/.69);
- const scale=runningLock(p.type,p.v,drift,lock);
+ const lock=clamp((p.extraLock||0)/0.69);
+ // A tap gives just over half the extra travel. A longer pull
+ // opens the rest progressively so a fast thumb correction after
+ // a tap is less likely to become a second unwanted slide.
+ const depth=clamp(((p.leverTravel||0)-0.278)/0.3);
+ const throwRatio=mix(0.515,1,depth*depth*(3-2*depth));
+ const scale=runningLock(p.type,p.v,drift,lock*throwRatio);
  const progressive=mix(drift?.69:.84,.31,lock);
  const request=scale*cmd*(progressive+(1-progressive)*abs(cmd));
  const h=p.ride;
@@ -50361,13 +50370,13 @@ function handLever(p,dt){
     p.pulse=driftEvent()?.223:.199;
     if(p.v>8)p.extraLock=2.36
  }
+ if(pull)p.leverTravel=Math.min(1,(p.lever?p.leverTravel||0:0)+dt);
  p.lever=pull;
- // A tap gives a clean, short rear-wheel lock. Releasing it immediately
- // restores drive. Holding the lever keeps the rear brakes engaged.
+ // Give a tap a repeatable bite. Once the pulse ends, releasing the
+ // lever frees the rear wheels. Holding it maintains the braking load.
  p.rearBrake=p.retired?0:p.pulse>0?1:clamp(+p.handInput||0);
  p.ride.hand=ease(p.ride.hand,p.rearBrake,p.rearBrake?42:27,dt)
 }
-
 
 // Invert each car’s progressive steering ratio in handwheel space.
 // A physical wheel already has travel and a centre. Do not put its
@@ -50396,7 +50405,15 @@ function rackStep(p,target,dt){
  const fade=clamp((abs(rack*ratio)-2.41)/1.73);
  const manoeuvre=clamp((20-p.v)/8);
  const atSpeed=mix(returning?14.3:12.6,returning?8.9:7.7,fade);
- const limit=mix(atSpeed,returning?22.2:15.2,manoeuvre);
+ // Faster through centre on a reversal, slower at large angles.
+ // Only short-throw steering uses this profile.
+ const open=clamp((p.extraLock||0)/0.69);
+ const flick=clamp(-(p.steerInput||0)*rack*25);
+ const winding=clamp((abs(rack)-0.096)*11.1);
+ const pace=mix(16.8,8.3,winding);
+ const across=mix(pace,24.8,flick);
+ const fast=mix(atSpeed,p.steerInput?across:23.3,open);
+ const limit=mix(fast,returning?22.2:15.2,manoeuvre);
  const velocity=clamp(error*35,-limit,limit);
  p.columnRate=ease(p.columnRate||0,velocity,83,dt);
  p.rack=clamp(rack+p.columnRate*dt/ratio,-lock,lock);
@@ -50957,19 +50974,19 @@ function integrateBody(b,dt){
 // Braking and traction are forces per kg. All drivers share this table.
 const rollingLoss=.238;
 const drivetrain=[
- [.67,.765,16.7,2.39,13.98,228], // Veloce
- [0.648,0.781,15.9,2.19,13.61,256], // Strada
- [.81,.680,18.8,2.60,13.85,211], // Falcon
- [0.57,0.749,13.4,2.12,14.18,188], // Kestrel
- [.87,.570,19.6,2.82,13.76,228], // Marauder
- [0.64,0.802,22.8,2.44,15.19,268], // Apex
- [0.592,0.727,13.6,2.16,14.23,203], // Tempest
- [0.53,0.83,17.4,2.21,14.29,185], // Solstice
- [0.62,0.739,14.0,2.28,13.96,204], // Sora
- [.72,.723,17.7,2.62,14.72,257]  // Strada R
+ [.67, .765, 18.2, 2.39, 13.98, 245], // Veloce
+ [0.648, 0.781, 17.3, 2.19, 13.61, 273], // Strada
+ [.81, .680, 20.5, 2.60, 13.85, 227], // Falcon
+ [0.57, 0.749, 14.6, 2.12, 14.18, 201], // Kestrel
+ [.87, .570, 21.4, 2.82, 13.76, 244], // Marauder
+ [0.64, 0.802, 24.9, 2.44, 15.19, 280], // Apex
+ [0.592, 0.727, 14.8, 2.16, 14.23, 218], // Tempest
+ [0.53, 0.83, 19.0, 2.21, 14.29, 199], // Solstice
+ [0.62, 0.739, 15.3, 2.28, 13.96, 219], // Sora
+ [.72, .723, 19.3, 2.62, 14.72, 273]  // Strada R
 ].map(([low,peak,response,overrun,brake,output],id)=>{
  const engine={low,peak,response,overrun,brake,output};
- const speed=70.4*GARAGE[id].speed;
+ const speed=71.14*GARAGE[id].speed;
  const ratios=ratioSpeeds[id];
  // Choose road-load coefficients at the design speed. The actual top
  // speed emerges from wheel torque, rolling drag, grade and slipstream.
@@ -51149,7 +51166,15 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const rearGrip=front?1:(drifting?1.157:1.189);
        const deflection=front?.056/vehicle.steer:.038/spec.bite;
        const slideK=clamp((abs(slipAngle)-(front?.139:.259))*(front?1.61:1.38));
-       const fY=-peak*rearGrip*Math.tanh(slipAngle/deflection)*(1-slideK*(front?.245:.129));
+       // Positive caster leans the outside front into a corner. At
+       // opposite lock it can ride on the shoulder of the tread. Only
+       // unload a contact already sliding across the adverse camber.
+       const edging=front?clamp((abs(slipAngle)-.058)/(0.169-.058)):0;
+       // An arcade approximation amplifies the camber effect at
+       // high slip. There is no heading target or applied yaw torque.
+       const caster=.089*s;
+       const folded=clamp(caster*Math.sign(us)*24.663,0,0.596)*edging*edging*(3-2*edging);
+       const fY=-peak*rearGrip*(1-folded)*Math.tanh(slipAngle/deflection)*(1-slideK*(front?0.055:0.088));
        // Backward Euler in wheel speed. The tread compliance and
        // reflected inertia remain stable at walking pace and high RPM.
        const stiffness=traction/(speedRef*(front?.055:.062));
@@ -51162,7 +51187,13 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const requested=(momentum-resist-uf*inertiaDt)*stiffness/(stiffness+inertiaDt);
        const demand=abs(fY)/Math.max(.001,peak*rearGrip);
        const easeOff=front?.793:.812;
-       const cap=traction*sqrt(Math.max(.065,1-easeOff*demand*demand));
+       // A powered rear tyre moving sideways spends part of its
+       // longitudinal grip sliding. Traction returns as the slip drops.
+       const mixed=front?0:clamp((abs(slipAngle)-0.18)/0.28);
+       const coupling=mixed*mixed*(3-2*mixed);
+       const fraction=clamp((requested*Math.sign(uf))/(traction*.24+.001));
+       const pull=coupling*fraction;
+       const cap=traction*sqrt(Math.max(.065,1-easeOff*demand*demand-0.199*pull));
        const emergency=!front&&p.rearBrake>.2;
        const absOn=p.braking>.07&&!emergency;
        const brakingSlip=absOn?clamp(p.braking*.676)*.87:.934;
@@ -51174,7 +51205,9 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const usage=clamp(abs(fx)/Math.max(.001,traction));
        const mechanical=1-usage*usage*brakingSlip;
        const overspeed=clamp((ratio-.089)*3.47);
-       const scrub=(emergency?.451:1)*(1-(front?.131:drifting?.167:.093)*overspeed);
+       const held=emergency?0.451+coupling*0.448:1;
+       const spinning=mix(front?.131:drifting?.167:.093,.054,pull);
+       const scrub=held*(1-spinning*overspeed);
        const fy=fY*sqrt(Math.max(.055,mechanical))*scrub;
        // The resultant lateral force acts slightly behind the wheel
        // centre. A loaded footprint also resists twisting at low speed.
