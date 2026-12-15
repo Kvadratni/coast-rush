@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 63.3</title>
+<title>Coast Rush · 63.4</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -45557,13 +45557,16 @@ function raceGrid(seed){
    const aggression=.095+.295*nerve+.54*(style/6)+.07*mind();
    const late=(style===5?.74:style===4?-.27:0)+.51*nerve;
    const exit=style===2||style===6;
-   const sweep=(level===0?0.66:1)*(style===4?1:style===2?-1:1.9*(mind()-.5));
+   const sweep=(level===0?0.66:1)*(style===4?.38:style===2?-.318:1.9*(mind()-.5));
+   // Fast-in drivers ask for more on entry. Let drivers who favour
+   // a clean exit use their extra corner speed further round the bend.
+   const reserve=.632*(.67-aggression)+(style===2?.186:style===4?-.197:0);
    const response=delay*(1.17-.26*skill+.15*(mind()-.5));
    s+=6.6+random()*2.1;
    return {s,x:side*(2.55+random()*1.65),v:0,vx:0,index,type,color:rgb(draw(paint)),
      braking:0,angle:0,roll:0,rack:0,launch:.119+.39*random()-.036*skill+.038*(1-level),nerve,
      cruise:(top+skill*spread+random()*1.18-4.71*sweep)*spec.speed,
-     grip:(corner+skill*range+random()*.4+.68*sweep)*spec.grip,
+     grip:(corner+skill*range+random()*.4+.68*sweep+reserve)*spec.grip,
      thrust:(power+skill*.69+random()*.56+(exit?.19:0))*spec.power,
      stop:brake+late*1.22+skill*.8-.3*sweep,apex:2.58+random()*1.59,bias:random()*1.84-.92,
      preferred:random()<.5?-1:1,plan:0,commit:0,pass:0,mark:null,ax:0,avoid:0,
@@ -45759,7 +45762,7 @@ function planLine(a){
     if(d< -44||d>horizon)continue;
     const time=clamp((d-4.7)/Math.max(3,closing),0,.61);
     const bx=clamp(b.x+clamp(b.vx,-4,4)*time,-7,7);
-    const wide=b.rotation?3.87:2.55-.245*a.aggression-.014*a.level-
+    const wide=b.rotation?3.87:2.55-.29*a.aggression-.014*a.level-
        (v>24&&b.v>24&&abs(closing)<8 ? .125*a.aggression : 0);
     const t={b,d,closing,x,bx,wide};
     field.push(t);
@@ -45852,8 +45855,8 @@ function planLine(a){
  const outside=-(a.x+.368*a.vx)*Math.sign(near);
  const edge=clamp((outside-2.83)*.34)*clamp((abs(near)*v*v/grip-.55)*2.1);
  const space=clamp((right-left-6.8)*.25);
- const commit=gamble*0.81*(1-edge*.617)*(.725+.275*space);
- const turn=cornerPlan(a,grip*(1-reserve+0.049*attack+.46*commit-.077*edge),
+ const commit=gamble*.981*(1-edge*.617)*(.725+.275*space);
+ const turn=cornerPlan(a,grip*(1-reserve+.049*attack+.664*commit-.077*edge),
    brake*(1+.51*commit-.068*edge),attack,a.targetX,.34*commit);
  const safe=Math.min(Math.max(12,turn),follow);
  // Keep the momentum earned in the wake as the driver pulls out to pass.
@@ -45898,6 +45901,17 @@ const duelMass=[1.38,1.42,1.33,1.23,1.77,.99,1.51,1.17,1.29,1.35];
 // to the chassis. Its grip estimates need not agree with the tyres.
 function raceDriver(a,dt){
  const b=bodyOf(a),wet=roadWet(a);
+ // Estimate slip and yaw through the driver’s reaction time. A driver
+ // busy rotating the car has less time to anticipate a snap of oversteer.
+ const turning=a.catchUntil>elapsed&&!a.avoid&&!a.reversing&&!a.rotation&&!a.contact;
+ if(turning){
+    const lag=.158*(1.31-.48*a.skill)*(1+.335*a.stakes);
+    const feel=dt/(dt+lag);
+    a.felt=mix(a.felt||0,a.gripSlip||0,feel);
+    a.feltYaw=mix(a.feltYaw||0,a.bodyRate||0,feel)
+ }else{
+    a.felt=a.gripSlip||0;a.feltYaw=a.bodyRate||0
+ }
  const v=a.v,x=a.x;
  const offCourse=abs(a.angle)>1.16;
  a.wait=v<.83&&elapsed-a.launch>1.43?(a.wait||0)+dt:0;
@@ -45998,9 +46012,9 @@ function raceDriver(a,dt){
     const yaw=effort*limit/Math.max(5,v);
     const turn=Math.atan(wheelbase*yaw/Math.max(5,v));
     const pneumatic=(.0355*Math.atanh(effort*.953)+.015*effort**3)/rated.steer;
-    const counter=clamp((abs(a.gripSlip||0)-.032)*9);
-    const skid=(a.gripSlip||0);
-    const line=turn+pneumatic+.052*(yaw-a.bodyRate);
+    const counter=clamp((abs(a.felt)-.032)*9);
+    const skid=a.felt;
+    const line=turn+pneumatic+.052*(yaw-a.feltYaw);
     rack=line-counter*skid*.965;
     const aim=Math.max(3.4,v*.51);
     const face=wrap(clamp(Math.atan2(target-x,aim),-.83,.83)-a.angle);
@@ -46028,7 +46042,7 @@ function raceDriver(a,dt){
     const ceiling=Math.max(0,peak)*clamp((a.thrust??13)/(14.05*rated.power));
     const brakeForce=brakeCapacity(a.type,v,wet)*(1-(damage?.brake||0));
     let force=Math.min(error*4.1,(a.nitro?peak:ceiling)*reserve);
-    if(v>12&&abs(skid)>.068||a.rotation)force=Math.min(force,-drag);
+    if(v>12&&abs(skid)>(turning?.1:.068)||a.rotation)force=Math.min(force,-drag);
     if(offCourse||a.rotation&&v>5)force=-brakeForce;
     if(a.wait>1.4&&!a.reversing&&abs(a.angle)>.78&&a.x*sin(a.angle)<0)force=3;
     throttle=clamp((force+drag)/Math.max(.21,peak+drag));
@@ -46053,9 +46067,7 @@ function raceDriver(a,dt){
     if(brake<.005)brake=0;
     if(throttle<.005)throttle=0
  }
- if(a.trimUntil>elapsed&&!a.avoid&&!a.contact&&!a.rotation){
-    throttle=Math.max(throttle,0.11*a.aggression);brake=0
- }
+
  if(a.nitro){throttle=1;brake=0}
  // An aggressive driver who is running out of road on turn-in
  // may try to rotate the tail with a tap at the rear. A lift and
@@ -46067,10 +46079,31 @@ function raceDriver(a,dt){
      abs(a.gripSlip||0)<.062&&elapsed>=(a.attempt||0)){
     const arc=bend(a.s+v*.218),dir=Math.sign(arc);
     const margin=gripLimit(v,18.4*raceTrim(a.type).grip*(1-.237*wet),a.type);
-    if(abs(arc)>0.0082&&abs(arc)*v*v>margin*0.906&&dir*rack>.047&&
+    if(abs(arc)>0.0082&&abs(arc)*v*v>margin*.903&&dir*rack>.047&&
        dir*(target-x-a.vx*.239)>.52&&dir*x<2.18&&dir*(x+.28*a.vx)>-5.35){
-       flick=true; a.trimUntil=elapsed+0.13;
+       // Use the projected miss and the load on the front axle to
+       // decide whether to brush the lever or commit to a rotation.
+       const need=clamp((dir*(target-x-.34*a.vx)-.76)*.36);
+       const demand=clamp((abs(arc)*v*v/margin-.88)*3.15);
+       const trust=a.dive>elapsed?clamp(a.brave):0;
+       const late=clamp(.39*need+.33*demand+.28*a.aggression+.53*trust-.27*a.skill-.13);
+       const hand=.158+.48*late+.72*late**3;
+       a.trimUntil=elapsed+hand;
+       a.intended=dir;a.stakes=late;
+       a.catchUntil=a.trimUntil+.45;
        a.attempt=elapsed+6.18;a.trims=(a.trims||0)+1
+    }
+ }
+ if(a.trimUntil>elapsed){
+    // Release for an obstacle, a contact, a successful turn or excessive yaw.
+    if(a.avoid||a.flight||a.reversing||a.contact||a.rotation||a.turnOut||flip||v<14||
+       abs(a.felt)>.684||a.intended*(target-x-.09*a.vx)<-1.68){
+       a.trimUntil=elapsed;a.catchUntil=elapsed+.36
+    }else{
+       flick=true;
+       a.nitro=false;brake=0;throttle=0;
+       const pull=a.intended*(.13+.033*a.aggression);
+       rack=mix(rack,pull,clamp(1-abs(a.felt)*1.12))
     }
  }
  a.direct=true;a.directRack=clamp(rack,-rackFor(a.type).lock,rackFor(a.type).lock);
