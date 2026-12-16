@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 68</title>
+<title>Coast Rush · 70</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -661,6 +661,9 @@ body:is([data-mode=race],[data-mode=count]) #options .icon{transition-property:b
 @keyframes gridroll{from{transform:scale(1.088) translateX(-1.1%)}to{transform:scale(1) translateX(0)}}
 #bootMark{position:absolute;top:max(8%,env(safe-area-inset-top));left:max(var(--gutter),env(safe-area-inset-left));width:min(44vw,79vh,760px);height:auto;overflow:visible;filter:drop-shadow(0 10px 24px #02071c66)}
 #bootFooter{position:absolute;left:max(var(--gutter),env(safe-area-inset-left));right:max(var(--gutter),env(safe-area-inset-right));bottom:max(7.1%,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto;align-items:end;gap:clamp(13px,2.5vh,29px);text-shadow:0 2px 9px #0507118c}
+#boot:not([data-run]) :is(#bootStatus,#bootMeter,#bootRail){display:none}
+#bootPreview{grid-column:1/-1;max-width:41em;line-height:1.4;font-weight:600;font-size:clamp(14px,2.3vmin,21px)}
+#bootPreview strong{display:block;color:var(--yellow);margin-bottom:.34em;font-size:1.12em}
 #bootStatus,#bootStation{font-size:clamp(10px,1.55vmin,16px);font-weight:800;letter-spacing:.16em;text-transform:uppercase}
 #bootStatus{color:var(--yellow);display:flex;gap:10px;align-items:center}
 #bootMeter{font:italic 1000 clamp(26px,4.65vmin,60px)/1 Arial,Helvetica,sans-serif;letter-spacing:-.035em;display:flex;align-items:baseline;gap:.46em;margin-top:.22em;text-transform:uppercase}
@@ -1407,6 +1410,15 @@ body[data-mode=setup] #setupPage:not(.inspecting):is([data-step=event],[data-ste
 :is(#shutter,#rivalLevel,#tandemRole) button{position:relative;flex:1 1 0;height:var(--height);border:1px solid var(--rule);border-radius:.18em;font-size:.96em;text-transform:uppercase;letter-spacing:.05em;font-weight:900}
 #garage :is(#shutter,#rivalLevel,#tandemRole) button{background-color:#1929429e}
 #garage :is(#shutter,#rivalLevel,#tandemRole) button[aria-pressed=true]{background-color:#ffdf1722;border-color:var(--yellow);color:var(--yellow)}
+#garage #mayhem[hidden]{display:none}
+#garage #rivalLevel.fullGrid button{min-width:0;padding-inline:0}
+#garage #rivalLevel.fullGrid #mayhem{flex:1.34;font-style:italic;letter-spacing:.036em;isolation:isolate;color:#ffc2a3;border-color:#ff835258;background:linear-gradient(110deg,#74230f80,#41202aa6)}
+#garage #rivalLevel.fullGrid #mayhem[aria-pressed=true]{color:#1a0a06;background:#ff9051;border-color:#ffb679;box-shadow:0 0 1.25em #f9511427}
+#garage #mayhem:hover{filter:brightness(1.21)}
+@media (max-height:420px),(max-width:680px){
+ #garage #rivalLevel.fullGrid button{font-size:clamp(8px,2.33vmin,10px);letter-spacing:.013em}
+ #garage #rivalLevel.fullGrid #mayhem{letter-spacing:.012em}
+}
 #garage .track .name{display:grid;position:relative;grid-template-columns:1fr auto;align-items:center;width:100%;padding:.66em .95em;text-align:left;border:1px solid var(--rule);border-radius:.23em;background:linear-gradient(0deg,#213752ad,#1325447a),repeating-linear-gradient(90deg,transparent 0 24px,#89b8f627 24px 25px),repeating-linear-gradient(0deg,transparent 0 24px,#89b8f627 24px 25px)}
 #garage .track small{color:var(--yellow)}
 #garage .track svg{grid-row:1;grid-column:2;color:var(--yellow);justify-self:end}
@@ -2148,6 +2160,7 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 <use href="#coast" fill="white"/><use href="#rush" fill="#ffdf17"/>
 </g></svg>
 <div id="bootFooter">
+  <div id="bootPreview"><strong>Open Coast Rush in a browser</strong>Racing needs JavaScript and WebGL 2. If this is a file preview on iPhone, open the game’s web link in Safari.</div>
   <div>
    <div id="bootStatus" role="status"><span id="bootSignal" aria-hidden="true"><i></i><i></i><i></i></span><span id="bootLabel">Starting up</span></div>
    <div id="bootMeter"><strong>Loading</strong><span id="bootValue">1%</span></div>
@@ -2163,6 +2176,8 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 <script>
 const crLoad=(()=>{
  const el=id=>document.getElementById(id),boot=el('boot'),song=el('bootSong'),label=el('bootLabel');
+ el('bootPreview').remove();
+ boot.dataset.run='1';
  let failed=false,done=false;
  function progress(n,stage){
     if(failed||done)return;
@@ -2190,7 +2205,7 @@ const crLoad=(()=>{
    failed=true;boot.dataset.error='true';
    document.dispatchEvent(new Event('cr-load-failed'));
    const graphics=el('error');
-   label.textContent=graphics&&!graphics.hidden?graphics.textContent:'The game could not start. Reload to try again.';
+   label.textContent=graphics&&!graphics.hidden?graphics.textContent:'Stopped at '+el('bootValue').textContent+' during '+label.textContent.toLowerCase()+'. Reload to try again.';
    el('bootAgain').hidden=false;el('bootAgain').onclick=()=>location.reload()
  }
  window.addEventListener('error',failure);
@@ -2339,7 +2354,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    </div>
    <button id="finish" title="Change paint finish"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg><span>Metallic</span><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button></div><div id="swatches"></div></div>
     <div class="choice event"><div id="eventInfo"></div></div>
-    <div id="rivalOptions" hidden><small>Rivals</small><div id="tandemRole" role="group" aria-label="Your tandem role" hidden><button title="Stay 5–25 metres behind the lead car">Chase</button><button title="Set the pace for your partner">Lead</button></div><div id="rivalLevel" role="group" aria-label="Rival difficulty"><button title="Earlier braking and more room to pass">Club</button><button title="Close racing and tactical passes">Sport</button><button title="Late braking and decisive attacks">Pro</button></div></div>
+    <div id="rivalOptions" hidden><small>Rivals</small><div id="tandemRole" role="group" aria-label="Your tandem role" hidden><button title="Stay 5–25 metres behind the lead car">Chase</button><button title="Set the pace for your partner">Lead</button></div><div id="rivalLevel" role="group" aria-label="Rival difficulty"><button title="Earlier braking and more room to pass">Club</button><button title="Close racing and tactical passes">Sport</button><button title="Late braking and decisive attacks">Pro</button><button id="mayhem" title="Risky passes and late dives. More spins and crashes. Separate records." hidden>Mayhem</button></div></div>
     <div class="choice track">
      <button class="name" title="Route, records and targets"><small></small><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
      <button id="railSwitch" type="button" role="switch" aria-label="Breakaway rails" aria-checked="true" title="Steel with amber bands can break. A fall ends your run." hidden><i aria-hidden="true"></i><b>Breakaway rails</b><span id="railCount"></span><em aria-hidden="true"></em></button>
@@ -2875,6 +2890,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
   </footer>
 </dialog>
 </main>
+<script>crLoad.progress(2,'Tuning the radio')</script>
 <script>const SONGS=[{"station":"Ignition","title":"Super Wreck Roadway","genre":"Hard rock","artist":"Umplix","source":"https://opengameart.org/content/super-wreck-roadway","license":"CC0-1.0"},{"station":"Ignition","title":"Silver Bullet","genre":"Groove metal","artist":"Vitalezzz","source":"https://opengameart.org/content/silver-bullet","license":"CC0-1.0"},{"station":"After Dark","title":"Tunnel Vision FM","genre":"Dark synthwave"},{"station":"After Dark","title":"Night Run","genre":"Synthwave"},{"station":"Redline","title":"Loose Gravel","genre":"Big beat rock"},{"station":"Redline","title":"Lift Corridor","genre":"Drum and bass"},{"station":"Summit","title":"Alpenglow","genre":"Progressive house"},{"station":"Summit","title":"Chase","genre":"Driving techno","artist":"Adiutorium","source":"https://opengameart.org/content/chase-2","license":"CC0-1.0"},{"station":"Breakaway","title":"Drum and Bass","genre":"Electronic rock","artist":"bertsz","source":"https://opengameart.org/content/drum-and-bass","license":"CC0-1.0"},{"station":"Breakaway","title":"Devoted Guard","genre":"Heavy rock","artist":"Vitalezzz","source":"https://opengameart.org/content/devoted-guard","license":"CC0-1.0"},{"station":"Voltage","title":"AI Fight","genre":"Industrial breaks","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"},{"station":"Voltage","title":"System Overload","genre":"Acid techno","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"},{"station":"Vector","title":"Singularity","genre":"Dark synth","artist":"Vitalezzz","source":"https://opengameart.org/content/singularity-0","license":"CC0-1.0"},{"station":"Vector","title":"Cyber Runner","genre":"Synthwave","artist":"Luis Zuno (Ansimuz)","source":"https://opengameart.org/content/cyber-runner-music","license":"CC0-1.0"},{"station":"Torque","title":"Megasong","genre":"Speed metal","artist":"Emma_MA","source":"https://opengameart.org/content/megasong","license":"CC0-1.0"},{"station":"Torque","title":"Electric Stream","genre":"Drumstep","artist":"Alexander Ehlers","source":"https://opengameart.org/content/t-t-free-cyberpunk-pack-2","license":"CC0-1.0"}];
 // Race radio. Only the active song and the outgoing fade occupy media players.
 const radio=(()=>{
@@ -3038,7 +3054,8 @@ const radio=(()=>{
    audio.onended=()=>{if(entry===source&&active&&enabled)skip(1,true)};
    audio.onloadedmetadata=audio.ontimeupdate=()=>{if(entry===source)updateTime()};
    audio.onerror=()=>{if(entry===source)failed(entry,'Track unavailable')};
-   audio.src=songs[i].src;
+   const src=songs[i].src;
+   audio.src=typeof src==='string'?src:src.textContent;
    return entry
  }
  function fade(entry,target,time=.18){
@@ -3220,7 +3237,7 @@ const radio=(()=>{
  function receive(i,src){
    songs[i].src=src;
    if(i===index)sync();
-   crLoad.progress(1+3*(i+1)/songs.length,'Loading radio')
+   crLoad.progress(2+2*(i+1)/songs.length,'Loading radio')
  }
  function attach(sound){
    document.removeEventListener('keydown',earlyKey);
@@ -3276,28 +3293,20 @@ const radio=(()=>{
 })();
 
 radio.boot();
-</script>
-<script>radio.receive(0,"./tracks/11.m4a");</script>
-<script>radio.receive(1,"./tracks/12.m4a");</script>
-<script>radio.receive(2,"./tracks/3.m4a");</script>
-<script>radio.receive(3,"./tracks/4.m4a");</script>
-<script>radio.receive(4,"./tracks/5.m4a");</script>
-<script>radio.receive(5,"./tracks/6.m4a");</script>
-<script>radio.receive(6,"./tracks/7.m4a");</script>
-<script>radio.receive(7,"./tracks/21.m4a");</script>
-<script>radio.receive(8,"./tracks/13.m4a");</script>
-<script>radio.receive(9,"./tracks/22.m4a");</script>
-<script>radio.receive(10,"./tracks/15.m4a");</script>
-<script>radio.receive(11,"./tracks/16.m4a");</script>
-<script>radio.receive(12,"./tracks/17.m4a");</script>
-<script>radio.receive(13,"./tracks/18.m4a");</script>
-<script>radio.receive(14,"./tracks/19.m4a");</script>
-<script>radio.receive(15,"./tracks/20.m4a");</script>
+radio.receive(0,"./tracks/11.m4a");radio.receive(1,"./tracks/12.m4a");radio.receive(2,"./tracks/3.m4a");radio.receive(3,"./tracks/4.m4a");radio.receive(4,"./tracks/5.m4a");radio.receive(5,"./tracks/6.m4a");radio.receive(6,"./tracks/7.m4a");radio.receive(7,"./tracks/21.m4a");radio.receive(8,"./tracks/13.m4a");radio.receive(9,"./tracks/22.m4a");radio.receive(10,"./tracks/15.m4a");radio.receive(11,"./tracks/16.m4a");radio.receive(12,"./tracks/17.m4a");radio.receive(13,"./tracks/18.m4a");radio.receive(14,"./tracks/19.m4a");radio.receive(15,"./tracks/20.m4a");</script>
 <script>crLoad.progress(4,'Preparing graphics')</script>
 <script id="raceCode">
 /*geometry:begin*/
 'use strict';
 const $=id=>document.getElementById(id), canvas=typeof document==='undefined'?null:$('game');
+// A touch laptop still gets desktop detail. iPad Safari can identify
+// as a Mac, so also check its touch points. A geometry worker inherits
+// this decision even if its navigator omits platform or touch support.
+const compactGraphics=!!globalThis.coastCompact||typeof navigator!=='undefined'&&(
+  /iPhone|iPod|iPad|Android/i.test(navigator.userAgent||'')||
+  navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1||
+  typeof location!=='undefined'&&location.hash==='#compact'
+);
 const PI=Math.PI, TAU=2*PI, sin=Math.sin,cos=Math.cos, abs=Math.abs,sqrt=Math.sqrt,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t, mod=(x,m)=>((x%m)+m)%m, wrap=a=>mod(a+PI,TAU)-PI;
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], mul=(a,f)=>[a[0]*f,a[1]*f,a[2]*f],mad=(a,b,f)=>[a[0]+b[0]*f,a[1]+b[1]*f,a[2]+b[2]*f],len=a=>Math.hypot(...a),norm=a=>mul(a,1/(len(a)||1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],blend=(a,b,t)=>mad(a,sub(b,a),t);
 const up=[0,1,0], X=[1,0,0], Z=[0,0,1], zero=[0,0,0];
@@ -3678,7 +3687,8 @@ class Batch {
         d.set(windows,write);marks.set(flags,write/36)
       }
     }
-    let field=Number.isInteger(variant)&&!low?bodyField(this.data,this.n-panes*12,marks):null;
+    const smallVolume=compactGraphics&&this.middle;
+    const field=Number.isInteger(variant)&&(!low||smallVolume)?bodyField(this.data,this.n-panes*12,marks,smallVolume?4:1):null;
     if(typeof document==='undefined'&&Number.isInteger(variant)){
        const car=parkHardware(indexedCar(this.data,this.n,marks));
        const driverRange=!low&&panes?driverElements(car,panes,driverRigs[variant].eye,this.guardCount||0,variant):null;
@@ -3840,8 +3850,8 @@ const formats=[
     get help(){return settings.role?'Set the pace. Drift ahead and earn a bonus when your partner matches.':'Drift 5–25 m behind. Match their slide for a sync bonus. Lift to bank.'}},
  {name:'Drag Duel',laps:1,summary:'¼ mile',help:'Hold the brake and match the launch RPM. Release on green. Shift manually.'}
 ];
-const settings={role:0,skill:1,event:0,blur:1,track:0,car:0,time:1,weather:0,paint:0,finish:0,view:0};
-const opts={role:['Chase','Lead'],skill:['Club','Sport','Pro'],event:formats,blur:['Off','Light','Strong'],track:TRACKS,car:GARAGE,time:TIMES,weather:WEATHER,paint:PAINTS,finish:['Metallic','Satin','Pearl','Chrome','Prism'],view:['Chase','Close','Wide','Cockpit']};
+const settings={role:0,skill:1,mayhem:0,event:0,blur:1,track:0,car:0,time:1,weather:0,paint:0,finish:0,view:0};
+const opts={role:['Chase','Lead'],skill:['Club','Sport','Pro'],mayhem:['Off','On'],event:formats,blur:['Off','Light','Strong'],track:TRACKS,car:GARAGE,time:TIMES,weather:WEATHER,paint:PAINTS,finish:['Metallic','Satin','Pearl','Chrome','Prism'],view:['Chase','Close','Wide','Cockpit']};
 try{
  let saved=JSON.parse(localStorage.getItem('coastRush.setup'));
  const custom=decodePaint(saved?.customPaint);
@@ -3870,12 +3880,18 @@ const raceTrim=id=>driftEvent()?driftPack[id]:duelEvent()?stripPack[id]:GARAGE[i
 // Keep the original keys for legacy and unrestricted times. A run
 // driven entirely in the wet also has its own like-for-like records.
 const roadClass=()=>settings.weather>=3?settings.weather:0;
+// A separate setting preserves the last ordinary level for Drag Duel.
+// Touring rounds always keep their authored grid and records.
+const packRace=ev=>ev===0||ev===1||ev===4;
+const openGrid=ev=>packRace(ev)&&(typeof paddock==='undefined'||paddock.round<0);
+const wildRivals=(ev=settings.event)=>settings.mayhem===1&&openGrid(ev);
+const rivalName=()=>wildRivals()?'Mayhem':opts.skill[settings.skill];
 function recordKey(ev,track,car,surface=roadClass()){
  const base=ev?'event.'+ev+'.'+track:'raceBestV2.'+track;
  // Legacy Tandem scores were chase runs. Keep their key untouched.
  const spec=ev===2||ev===6?'.'+car:ev===5&&settings.role?'.lead':'';
  const suffix=surface===4?'.storm':surface===3?'.wet':ev===6?'.dry':'';
- return base+spec+(ev<=2||ev===6?suffix:'')
+ return base+spec+(ev<=2||ev===6?suffix:'')+(wildRivals(ev)?'.mayhem':'')
 }
 const bestKey=()=>recordKey(settings.event,settings.track,settings.car);
 
@@ -3964,13 +3980,13 @@ const identity={p:zero,m:I};
 
 // Freeze the body shell into a local opacity field once per car. Its mip
 // levels approximate the amount of nearby geometry blocking a cone of light.
-function bodyField(d,end,marks){
- const w=128,h=96,l=256,grid=new Uint8Array(w*h*l),pitch=43;
+function bodyField(d,end,marks,step=1){
+ const w=128/step,h=96/step,l=256/step,grid=new Uint8Array(w*h*l),pitch=43/step;
  for(let i=0;i<end;i+=36){
    if(marks?.[i/36]>=16&&marks?.[i/36]<48||d[i+9]===6.0625||d[i+9]===6.1875||d[i+9]===6.4375)continue;
-   const x=d[i]*pitch+64,y=d[i+1]*pitch+9,z=d[i+2]*pitch+128;
-   let ax=d[i+12]*pitch+64-x,ay=d[i+13]*pitch+9-y,az=d[i+14]*pitch+128-z;
-   let bx=d[i+24]*pitch+64-x,by=d[i+25]*pitch+9-y,bz=d[i+26]*pitch+128-z;
+   const x=d[i]*pitch+64/step,y=d[i+1]*pitch+9/step,z=d[i+2]*pitch+128/step;
+   let ax=d[i+12]*pitch+64/step-x,ay=d[i+13]*pitch+9/step-y,az=d[i+14]*pitch+128/step-z;
+   let bx=d[i+24]*pitch+64/step-x,by=d[i+25]*pitch+9/step-y,bz=d[i+26]*pitch+128/step-z;
    // Sweep across a triangle in rows parallel to the shorter base.
    const a=Math.sqrt(ax*ax+ay*ay+az*az),b=Math.sqrt(bx*bx+by*by+bz*bz);
    if(a>b){let t=ax;ax=bx;bx=t;t=ay;ay=by;by=t;t=az;az=bz;bz=t}
@@ -3986,7 +4002,7 @@ function bodyField(d,end,marks){
  return typeof document==='undefined'?grid:uploadField(grid)
 }
 function uploadField(grid){
- const w=128,h=96,l=256;
+ const step=grid.length===32*24*64?4:1,w=128/step,h=96/step,l=256/step;
  const tex=gl.createTexture(),s=gl.TEXTURE_3D;
  gl.bindTexture(s,tex);gl.texStorage3D(s,7,gl.R8,w,h,l);
  gl.texSubImage3D(s,0,0,0,0,w,h,l,gl.RED,gl.UNSIGNED_BYTE,grid);
@@ -4221,7 +4237,7 @@ function makePressings(b,type,low){
           z=(a[k+2]+a[k+14]+a[k+26])/3;
     if(z>doorZ&&z<hinge&&y>sill&&abs(x)>.574)ids[k/36]=x>0?6:5
  }
- if(!low&&driverRigs[type]){
+ if((!low||compactGraphics&&b.middle)&&driverRigs[type]){
      const d=b.data;
      // Keep a small map of the glass surface for the collision and
      // inspection cameras. Sample the actual triangles at each aperture.
@@ -7928,7 +7944,7 @@ function flexPlant(B,start,p,h,kind){
  if(B.n<=start)return;
  (B.flexible||(B.flexible=[])).push([start,B.n,p,h,kind])
 }
-function attachBends(B){
+function attachBends(B,cpu=false){
  if(!B.flexible)return null;
  const d=B.data, out=new Uint8Array(B.n/4);
  for(const [start,end,base,h,kind] of B.flexible){
@@ -7983,6 +7999,9 @@ function attachBends(B){
       out[j+1]=Math.round(255*tip);out[j+2]=phase;
    }
  }
+ return cpu?out:mountBends(out)
+}
+function mountBends(out){
  let buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
  gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);gl.enableVertexAttribArray(4);
  gl.vertexAttribPointer(4,3,gl.UNSIGNED_BYTE,true,0,0);
@@ -9039,7 +9058,7 @@ function configureLighting(program,lamps){
 }
 function projectShadows(lamps,chunks,cars,models){
  function aim(eye,b,lens,x,y){
-   gl.viewport(2048+x*512,1024+y*512,512,512);
+   gl.viewport(mapSize+x*shadowTile,mapSize/2+y*shadowTile,shadowTile,shadowTile);
    let [sx,sy,f,n]=lens;
    gl.uniform4f(depth.projector,sx,sy,(f+n)/(f-n),2*n*f/(f-n));
    gl.uniformMatrix3fv(depth.light,false,[0,1,2].flatMap(i=>[b[i],b[3+i],b[6+i]]));
@@ -10477,6 +10496,12 @@ vec3 litTrim(Upholstery m,vec3 pt,vec3 n,vec3 ray,vec3 direct,vec3 bounce,float 
 // scene is sampled in its own buffer, before exposure and lens effects.
 const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'high-performance'});
 if(!gl){$('error').hidden=false; throw Error('WebGL 2 required')}
+// Every triangle has one material and one fitting. On Metal, taking
+// these flat attributes from its first corner avoids generating a new
+// index stream for every visible range of a mountain or a car.
+const tiledGPU=compactGraphics||/Apple/.test(navigator.vendor||'');
+const firstCorner=tiledGPU&&gl.getExtension('WEBGL_provoking_vertex');
+if(firstCorner)firstCorner.provokingVertexWEBGL(firstCorner.FIRST_VERTEX_CONVENTION_WEBGL);
 // Queue links before querying them. Immediate status queries serialize
 // the browser's shader compiler and block input on the loading screen.
 // After startup, an effect created on demand still finishes immediately.
@@ -10653,7 +10678,7 @@ const commonVS=`
 ${bendVS}
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 nor;
-layout(location=2) in vec3 col;
+${compactGraphics?'layout(location=2) in vec4 landColor;\n#define col (landColor.xyz*(landColor.w<0.?8.:2.-landColor.w))':'layout(location=2) in vec3 col;'}
 layout(location=3) in vec3 mat;
 uniform mat3 model,light;
 uniform vec3 loc,anchor;
@@ -11811,6 +11836,10 @@ void main(){
 // evaluate rig, wheel or crush transforms. Cabin optics and tyre shading
 // only occupy registers while a car is on the GPU.
 function surfaceProgram(vehicle,trim=false,leaves=false){
+ // The Metal fast path is optional. A WebKit release without it can
+ // interpolate identical values at all three corners and round once
+ // per pixel. No change to the part ids stored in the vertex buffers.
+ const smoothIDs=tiledGPU&&!firstCorner;
  const branch=(vehicle?'#define CAR\n':'')+(trim?'#define UPHOLSTERY\n':'')+(leaves?'#define CANOPY\n':'');
  return program(branch+commonVS+(vehicle?'':harborVS())+`
 uniform vec3 eye;
@@ -11828,9 +11857,9 @@ out float distress;
 out vec3 panelShift,trimRest,trimFace;
 #endif
 out vec2 uv;
-flat out int code;
+${smoothIDs?'out highp float materialID; int code;':'flat out int code;'}
 #ifdef CAR
-flat out int reveal;
+${smoothIDs?'out highp float partID; int reveal;':'flat out int reveal;'}
 // Transport the tangent plane through the same field, then interpolate.
 // Reflective panels keep their smooth normals even on a coarse door grid.
 vec3 bendNormal(vec3 local,vec3 rest,vec3 moved){
@@ -11965,7 +11994,9 @@ void main(){
  if(eyeView&&body>.5&&mat.y==-81.)gl_Position=vec4(2.,2.,2.,1.);
  ${rollingSurfaceVS()}
  if(mat.x==57.25&&detached>.5)wheelData=vec4(mat.z,col.z,0.,0.);
+ ${smoothIDs?'partID=float(reveal);':''}
 #endif
+ ${smoothIDs?'materialID=float(code);':''}
 }`,branch+helpers+`
 uniform highp sampler2DShadow shadow;
 ${skylineVisibility}
@@ -12015,10 +12046,10 @@ in vec2 uv;
 #ifdef CANOPY
 const int code=16;
 #else
-flat in int code;
+${smoothIDs?'in highp float materialID; int code;':'flat in int code;'}
 #endif
 #ifdef CAR
-flat in int reveal;
+${smoothIDs?'in highp float partID; int reveal;':'flat in int reveal;'}
 uniform vec4 releaseSky;
 #endif
 out vec4 outc;
@@ -13617,9 +13648,10 @@ vec3 roadRelief(vec3 n,vec2 slope){
 // line. Work in metres to avoid the fixed pair of grooves associated
 // with draping a single racing stripe over the full length of a lap.
 vec4 roadWear(vec2 p,float grain){
- float cycle=p.y*routeSpan.y+.5/512.;
- float centre=(textureLod(pavement,vec3(cycle,.5/512.,0.),0.).a*255.-128.)/23.;
- float load=textureLod(pavement,vec3(cycle,1.5/512.,0.),0.).a;
+ float row=1./float(textureSize(pavement,0).x);
+ float cycle=p.y*routeSpan.y+.5*row;
+ float centre=(textureLod(pavement,vec3(cycle,.5*row,0.),0.).a*255.-128.)/23.;
+ float load=textureLod(pavement,vec3(cycle,1.5*row,0.),0.).a;
  float turn=p.y*routeSpan.y*round(routeSpan.x/54.);
  float side=p.x-centre;
  vec4 scrub=texture(pavement,vec3(.5+.125*side,turn+region*.178+.015*centre,3.));
@@ -13794,6 +13826,8 @@ vec3 roadContact(float dist,float daylight,float wet){
 }
 #endif
 void main(){
+ ${smoothIDs&&!leaves?'code=int(round(materialID));':''}
+ ${smoothIDs&&vehicle?'reveal=int(round(partID));':''}
 #ifndef UPHOLSTERY
  if(passID==3&&world.y<.04)discard;
  #ifdef CAR
@@ -16435,10 +16469,20 @@ const solid=surfaceProgram(false),coach=surfaceProgram(true),trimShader=surfaceP
 const needles=surfaceProgram(false,false,true);
 const textures=[];
 function texture(unit,img,clampY=false,nearest=false){
+ // Work at the scale of a phone display. Restrict resampling to artwork
+ // with normalized UVs, never lookup tables or packed material channels.
+ let scaled;
+ if(compactGraphics&&[0,8,14,21].includes(unit)&&img.width>=1500){
+    scaled=surface(Math.round(img.width*.5),Math.round(img.height*.5));
+    scaled.imageSmoothingQuality='high';
+    scaled.drawImage(img,0,0,scaled.canvas.width,scaled.canvas.height);
+    img=scaled.canvas
+ }
  if(textures[unit])gl.deleteTexture(textures[unit]);
  const t=textures[unit]=gl.createTexture();
  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+ if(scaled)img.width=img.height=1;
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,nearest?gl.NEAREST:gl.LINEAR_MIPMAP_LINEAR);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,nearest?gl.NEAREST:gl.LINEAR);
  if(clampY)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -16548,11 +16592,11 @@ for(let i=0;i<noisePix.data.length;i+=4){
 }
 if(typeof tyreMould==="function")tyreMould(noisePix);
 noiseCtx.putImageData(noisePix,0,0);texture(1,noiseCtx.canvas);
-const depthFbo=gl.createFramebuffer(),mapSize=2048;
+const depthFbo=gl.createFramebuffer(),mapSize=compactGraphics?1024:2048,shadowTile=mapSize/4;
 const sunAtlas=gl.createTexture();
 gl.activeTexture(gl.TEXTURE2);
 gl.bindTexture(gl.TEXTURE_2D,sunAtlas);
-gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,mapSize+1024,mapSize);
+gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,mapSize*1.5,mapSize);
 for(let [k,v] of [['TEXTURE_MIN_FILTER','LINEAR'],['TEXTURE_MAG_FILTER','LINEAR'],['TEXTURE_COMPARE_MODE','COMPARE_REF_TO_TEXTURE'],['TEXTURE_COMPARE_FUNC','LEQUAL']])gl.texParameteri(gl.TEXTURE_2D,gl[k],gl[v]);
 gl.bindFramebuffer(gl.FRAMEBUFFER,depthFbo);
 gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),0);
@@ -16950,11 +16994,11 @@ void main(){
  outc=vec4(col,1.);
 }
 `);
-const cubeSize=384,cube=gl.createTexture(),probe=gl.createFramebuffer();
+const cubeSize=compactGraphics?192:384,cube=gl.createTexture(),probe=gl.createFramebuffer();
 gl.activeTexture(gl.TEXTURE4);
 gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);
 const floatCube=!!gl.getExtension('EXT_color_buffer_float');
-gl.texStorage2D(gl.TEXTURE_CUBE_MAP,9,floatCube?gl.RGBA16F:gl.RGBA8,cubeSize,cubeSize);
+gl.texStorage2D(gl.TEXTURE_CUBE_MAP,compactGraphics?8:9,floatCube?gl.RGBA16F:gl.RGBA8,cubeSize,cubeSize);
 gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_CUBE_MAP,p,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -16987,7 +17031,7 @@ function disposeTarget(t){
  if(t.fb){gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb)}gl.deleteTexture(t.texture)
 }
 gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-const mirror=target(1024,576,5,true),sea=target(640,360,4,true);
+const mirror=compactGraphics?target(640,360,5,true):target(1024,576,5,true),sea=compactGraphics?target(448,252,4,true):target(640,360,4,true);
 // See whether the main view left a gap below the horizon. The occlusion
 // test shares the far depth used by the actual water pass. Its upper edge
 // extends a little beyond the water so a small turn gets a head start.
@@ -17322,7 +17366,7 @@ function bankShade(cache,lx,ly){
    for(let item of course.chunks){
       const m=item.mesh;
       gl.bindVertexArray(m.vao);
-      gl.drawArrays(gl.TRIANGLES,0,m.count)
+      landDraw(m,0,m.count)
    }
 }
 
@@ -17332,7 +17376,7 @@ function skylineMap(cam,mesh,lx,ly){
  let m=cityCache||ridgeCache;
  if(m&&m.time===settings.time&&m.mesh===mesh)return;
  if(!m){
-   const w=Math.min(2560,gl.getParameter(gl.MAX_TEXTURE_SIZE)),h=Math.floor(w*.8);
+   const w=Math.min(compactGraphics?1024:2560,gl.getParameter(gl.MAX_TEXTURE_SIZE)),h=Math.floor(w*.8);
    const texture=gl.createTexture(),fb=gl.createFramebuffer();
    gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,texture);
    const split=gl.getParameter(gl.MAX_TEXTURE_SIZE)>=2*h;
@@ -20193,13 +20237,13 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
    for(let run of mesh.spans){
      if(!inView(clip,run))continue;
      if(start<0||run.start-end>gap){
-       if(start>=0)gl.drawArrays(gl.TRIANGLES,start,end-start);
+       if(start>=0)landDraw(mesh,start,end-start);
        start=run.start
      }
      end=run.end
    }
-   if(start>=0)gl.drawArrays(gl.TRIANGLES,start,end-start)
- }else gl.drawArrays(gl.TRIANGLES,panes?mesh.count:0,panes?mesh.panes:mesh.count)
+   if(start>=0)landDraw(mesh,start,end-start)
+ }else landDraw(mesh,panes?mesh.count:0,panes?mesh.panes:mesh.count)
  if(pose.type===1&&p!==solid)gl.uniform3f(p.wingPose,0,1,0)
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -20753,7 +20797,7 @@ function render(cam,cars,chunks,distant,models){
  for(let j=0;j<cast.length;j++){
     const o=cast[j],at=mad(o.p,up,.8),delta=sub(at,center);
     centers.push(.5+dot(delta,lx)/116,.5+dot(delta,ly)/116,.5-dot(delta,sun)/280);
-    gl.viewport(mapSize+512*j,1024,512,512);
+    gl.viewport(mapSize+shadowTile*j,mapSize/2,shadowTile,shadowTile);
     gl.polygonOffset(1.14,1.5);
     gl.uniform3fv(depth.anchor,at);
     gl.uniform1f(depth.nearby,1);
@@ -20764,7 +20808,7 @@ function render(cam,cars,chunks,distant,models){
     draw(depth,caster,o)
  }
  if(cast.length)gl.uniform1f(depth.nearby,0);
- gl.viewport(mapSize,0,1024,1024);
+ gl.viewport(mapSize,0,mapSize/2,mapSize/2);
  gl.uniform3fv(depth.anchor,mad(car.p,up,.8));
  gl.polygonOffset(1.02,1.1);draw(depth,models[car.type],car);
  if(fixtures.length)projectShadows(fixtures,chunks,cars,models);
@@ -20912,7 +20956,7 @@ function render(cam,cars,chunks,distant,models){
    const closeLeaves=pass===0&&scene.resolve&&settings.track===2?[]:null;
    for(let item of chunks)if((pass===0||item.d<(pass===3?450:pass===4?263:pass===1?238:108))&&inView(clip,item.bounds)){
       const o=item.mesh;
-      if(closeLeaves&&item.d<189&&o.idx){
+      if(closeLeaves&&item.d<189&&o.leafType){
          gl.bindVertexArray(o.vao);
          gl.drawElements(gl.TRIANGLES,o.wood,o.leafType,0);
          closeLeaves.push(o)
@@ -22418,6 +22462,15 @@ function makeFilm(w,h){
     if(complete)return result;
     disposeTarget(result);
  };
+ if(compactGraphics){
+   // One colour and depth sample per pixel. Keep the resolved texture
+   // separate: headlamp covers read it while the body is still drawing.
+   if(filmCap){
+     const single=film(gl.RGBA16F,0);
+     if(single){hdr=true;return single}
+   }
+   return film(gl.RGBA8,0)||target(w,h,6,false)
+ }
  if(halfMS&&w*h<=4340000){
    const main=film(gl.RGBA16F,4);
    if(main){hdr=true;return main}
@@ -22505,15 +22558,16 @@ function meterLight(cam){
 // A rolling, world-aligned 112 m patch keeps centimetre-scale contact
 // detail independent of the size of a mountain or the screen resolution.
 // Quantise the origin to complete texels. Movement never swims over it.
-const groundShade={texels:new Uint8Array(512*512*4),origin:[0,0],frame:null};
+const detailRes=compactGraphics?256:512;
+const groundShade={texels:new Uint8Array(detailRes*detailRes*4),origin:[0,0],frame:null};
 function plantContact(B,p,radius,dark){
  if(!(radius>.075)||!p||p[1]< -2)return;
  const list=B.seats??=[];
  list.push(p[0],p[1],p[2],radius,dark)
 }
 function paintSeats(course,cam,chunks){
- if(!pavementData||pavementData.N!==512)return;
- const tex=groundShade,p=cam.p,N=512,F=32/7;
+ if(!pavementData||pavementData.N!==detailRes)return;
+ const tex=groundShade,p=cam.p,N=detailRes,F=N/112;
  const ox=Math.floor(p[0]/7)*7-56,oz=Math.floor(p[2]/7)*7-56;
  if(tex.origin[0]===ox&&tex.origin[1]===oz&&tex.frame===pavementData&&tex.course===course)return;
  tex.origin[0]=ox;tex.origin[1]=oz;tex.frame=pavementData;tex.course=course;
@@ -22699,7 +22753,6 @@ function makeRoadWear(a,N){
 // texture unit budget unchanged. Tangent-space normals in RG, relief in
 // B and occlusion or scattering thickness in A. Each layer mips alone.
 let crownDetail=null;
-const detailRes=512;
 function buildDetail(rgba,variant){
  const N=detailRes,count=N*N,mask=N-1;
  const field=new Float32Array(count),density=new Float32Array(count);
@@ -22755,7 +22808,7 @@ function leafMaterials(src){
  // Backlit twigs need thickness on the FINAL atlas, after sprays, flowers,
  // grass, needle cutouts and coverage contraction have been composed.
  crownDetail=src;
- if(!pavementData||pavementData.N<512)return;
+ if(!pavementData||pavementData.N<detailRes)return;
  const N=detailRes,c=surface(N,N);
  const was=gl.getParameter(gl.ACTIVE_TEXTURE),target=gl.TEXTURE_2D_ARRAY;
  gl.activeTexture(gl.TEXTURE10);gl.bindTexture(target,textures[10]);
@@ -22765,6 +22818,7 @@ function leafMaterials(src){
     detailUpload(8+j,buildDetail(c.getImageData(0,0,N,N).data,8))
  }
  crownDetail=null;
+ if(compactGraphics){src.width=src.height=1;c.canvas.width=c.canvas.height=1}
  gl.generateMipmap(target);gl.activeTexture(was)
 }
 function barkDetail(){
@@ -22931,12 +22985,21 @@ function roadMaterials(image,size){
  const target=gl.TEXTURE_2D_ARRAY;
  if(textures[10])gl.deleteTexture(textures[10]);
  gl.activeTexture(gl.TEXTURE10);gl.bindTexture(target,textures[10]=gl.createTexture());
- gl.texImage3D(target,0,gl.RGBA8,N,N,16,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
- gl.texSubImage3D(target,0,0,0,0,N,N,4,gl.RGBA,gl.UNSIGNED_BYTE,raw);
+ // Keep the scale of cracks, tyre tracks and road markings. Filter
+ // each channel separately before uploading it to a smaller array.
+ const sizeOut=image?detailRes:2;
+ if(sizeOut<N){
+    for(let j=0,k=0;j<N*4;j+=2)for(let i=0;i<N;i+=2){
+       const a=4*(j*N+i),b=a+4*N;
+       for(let c=0;c<4;c++)raw[k++]=(raw[a+c]+raw[a+c+4]+raw[b+c]+raw[b+c+4]+2)>>2
+    }
+ }
+ gl.texImage3D(target,0,gl.RGBA8,sizeOut,sizeOut,16,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ gl.texSubImage3D(target,0,0,0,0,sizeOut,sizeOut,4,gl.RGBA,gl.UNSIGNED_BYTE,raw.subarray(0,16*sizeOut*sizeOut));
  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  if(anisotropy)gl.texParameterf(target,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
  gl.generateMipmap(target);
- pavementData={N,rows:raw.slice(0,8*N)}
+ pavementData={N:sizeOut,rows:raw.slice(0,8*sizeOut)}
 }
 // The unused alpha channel stores two closed 1D curves in the first
 // two rows. Sample only LOD 0 there, so changing tracks updates 4 KB.
@@ -23012,7 +23075,8 @@ groundImg.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU
 // Lettering shares the unused matte of the opaque tiles in the villa
 // atlas. The RGB of the surface behind it is independent of this mask.
 function harborLettering(bytes){
- const g=surface(2048,1024);
+ const n=compactGraphics?1024:2048,g=surface(n,n/2);
+ if(compactGraphics)g.scale(.5,.5);
  g.fillStyle=g.strokeStyle='#fff';g.textAlign='center';g.textBaseline='middle';
  function text(s,x,y,h,width,font='bold',family='Arial'){
     g.font=font+' '+h+'px '+family;
@@ -23193,7 +23257,8 @@ function harborLettering(bytes){
     }
     g.restore()
  }
- const lights=g.getImageData(0,0,2048,1024).data;
+ const lights=g.getImageData(0,0,n,n/2).data;
+ if(compactGraphics)g.canvas.width=g.canvas.height=1;
  for(let j=3;j<lights.length;j+=4)bytes[j]=255-lights[j]
 }
 function harborStreetShader(){return `
@@ -23906,7 +23971,8 @@ function harborFrontages(ds){
 // Riviera. Each opening spans one storey in a modular lime plaster facade.
 // Keep opaque walls, the luminous window inserts and the pierced ironwork separate.
 function makeVillaAtlas(){
- const ctx=surface(2048,2048),rand=rng(113829),pick=xs=>xs[Math.floor(xs.length*rand())];
+ const size=compactGraphics?1024:2048,ctx=surface(size,size),rand=rng(113829),pick=xs=>xs[Math.floor(xs.length*rand())];
+ if(compactGraphics)ctx.scale(.5,.5);
  const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
  const grad=(x,y,w,h,...colors)=>{
    const g=ctx.createLinearGradient(x,y,x+w,y+h);
@@ -24075,7 +24141,7 @@ function makeVillaAtlas(){
      }
    }
  });
- const image=ctx.getImageData(0,0,2048,2048),data=image.data;
+ const image=ctx.getImageData(0,0,size,size),data=image.data;
  for(let i=0;i<data.length;i+=4){
     let n=(rand()-.5)*21;data[i]+=n;data[i+1]+=n;data[i+2]+=n
  }
@@ -24083,7 +24149,8 @@ function makeVillaAtlas(){
  // Only the top eight tiles can share a matte. Preserve both the
  // original RGB and the coverage of the semi-transparent plants below.
  harborLettering(data);
- gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,2048,1024,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(data.buffer,0,2048*1024*4));
+ gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,size,size/2,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(data.buffer,0,size*size*2));
+ if(compactGraphics)ctx.canvas.width=ctx.canvas.height=1;
  gl.generateMipmap(gl.TEXTURE_2D)
 }
 function villa(B,p,scale,yaw,detail,isFar){
@@ -25014,6 +25081,7 @@ function canopyAtlas(){
     a.fillStyle='rgba(75,103,56,.043)';a.fillRect(0,0,2048,1536);
     texture(8,a.canvas);
     leafMaterials(a.canvas);
+    if(compactGraphics)c.canvas.width=c.canvas.height=1;
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
     if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
  };
@@ -29573,7 +29641,7 @@ function installWipers(rows,id){
  const rig=wiperRig(rows,id);
  rig.vao=gl.createVertexArray();rig.buf=gl.createBuffer();gl.bindVertexArray(rig.vao);
  gl.bindBuffer(gl.ARRAY_BUFFER,rig.buf);gl.bufferData(gl.ARRAY_BUFFER,rig.data,gl.DYNAMIC_DRAW);
- gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,rig.elements=gl.createBuffer());
  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,rig.indices,gl.STATIC_DRAW);
  for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,48,12*i)}
  return rig
@@ -30336,9 +30404,14 @@ const CAR_FX=[
  {lights:[.525,.777],ly:.814,lz:-2.31,pipes:[.681],py:.266},
  {lights:[.42,.63,.84],ly:.743,pipes:[.112],py:.329}
 ];
-function coupe(carId=0,low=false,mid){
+// The large construction mesh of a non-driver never leaves its worker.
+// Reuse the same backing store between jobs rather than depending on a
+// browser's collector noticing a succession of temporary vertex arrays.
+let spareBody=null;
+function coupe(carId=0,low=false,mid,omitFull=false){
  const openTop=carId===7,sora=carId===8,trackR=carId===9,variant=openTop?0:shellType(carId);
  const b=new Batch(),gt=variant===0,xcar=variant===1,rs=variant===2;
+ if(omitFull&&spareBody){b.data=spareBody;spareBody=null}
  const hatch=variant===3,v8=variant===4,lm=variant===5,t5=variant===6;
  const T=0x13171c,carbon=0x272a32,dark=0x080a0d,chrome=0xebeef8,w=0xffffff,glass=0x0a1320;
  const box=(...a)=>b.box(...a),q=(...a)=>b.quad(...a),bar=(a,d,r,c,m=0,n=6)=>b.tube(a,d,r,r,c,m,n);
@@ -32861,6 +32934,7 @@ function coupe(carId=0,low=false,mid){
    for(const build of guards)build();
    b.guardCount=(b.n-beforeGuard)/12;
    if(!low&&driverRigs[carId]){driverRigs[carId].wings=wings;driverRigs[carId].units=units;driverRigs[carId].tails=tails}
+   if(omitFull){spareBody=b.data;return null}
    const model=b.upload(carId,low);
    if(!low&&model&&glassRows&&typeof installWipers==="function")model.wiper=installWipers(glassRows,carId);
    if(model&&b.guardCount){
@@ -40022,10 +40096,19 @@ function rivalBody(b,v,patches){
 // one full, one medium and one distant car. The buffers move to WebGL
 // on the page without cloning their contents or sharing mutable state.
 function garageWorker(){
- self.onmessage=({data:i})=>{
-    const mid=[],full=coupe(i,false,mid),low=coupe(i,true);
+ self.onmessage=({data:{i,omitFull,driverOnly}})=>{
+    const mid=[],full=coupe(i,false,driverOnly?null:mid,omitFull),low=driverOnly?null:coupe(i,true);
     const buffers=[];
-    for(const mesh of [full,mid[i],low]){
+    for(const mesh of [full,mid[i],low])if(mesh){
+       if(mesh.centerView)mesh.centerView={count:mesh.centerView.count};
+       if(compactGraphics)for(const key of ['vertices','indices','panels','skin']){
+          const span=mesh[key];
+          if(span.buffer.byteLength>span.byteLength*1.16){
+             const raw=span.buffer;
+             mesh[key]=raw.transferToFixedLength?
+                new span.constructor(raw.transferToFixedLength(span.byteLength)):span.slice()
+          }
+       }
        buffers.push(mesh.vertices.buffer,mesh.indices.buffer,mesh.panels.buffer,mesh.skin.buffer);
        for(const zone of mesh.stock)if(zone)buffers.push(zone.v.buffer,zone.i.buffer);
        if(mesh.field)buffers.push(mesh.field.buffer)
@@ -40050,7 +40133,9 @@ function mountCar(data,i){
  if(data.centerView)model.centerView={...model,count:data.centerView.count};
  return model
 }
-function garageJobs(){
+let garageRecipe=null;
+function garageJobs(target=-1){
+ const driverOnly=target>=0;
  if(typeof Worker==='undefined')return null;
  const workers=[],jobs=new Map();
  let failed=false,url;
@@ -40066,15 +40151,18 @@ function garageJobs(){
  try{
     // Markers at build time select only the geometry source. Neither the
     // music nor the image data is copied into the worker.
+    if(!garageRecipe){
     const source=document.getElementById('raceCode').textContent;
     const parts=Array.from(source.matchAll(/\/\*geometry:begin\*\/([\s\S]*?)\/\*geometry:end\*\//g),m=>m[1]);
     if(!parts.length)return null;
     parts.push('const dot='+dot.toString()+';function installWipers(rows){return rows}\n('+garageWorker.toString()+')()');
-    url=URL.createObjectURL(new Blob([parts.join('\n;\n')],{type:'text/javascript'}));
-    const lanes=navigator.hardwareConcurrency>=6&&!touchUI.matches?2:1;
-    for(let n=0;n<lanes;n++){
-       const w=new Worker(url);
-       workers.push(w);
+    if(compactGraphics)parts.unshift("'use strict';self.coastCompact=true;");
+    garageRecipe=new Blob([parts.join('\n;\n')],{type:'text/javascript'})
+    }
+    url=URL.createObjectURL(garageRecipe);
+    const lanes=!driverOnly&&navigator.hardwareConcurrency>=6&&!touchUI.matches&&!compactGraphics?2:1;
+    function openLane(n){
+       const w=workers[n]=new Worker(url);
        w.onmessage=({data:car})=>{
           const job=jobs.get(car.i);
           if(!job||failed)return;
@@ -40083,21 +40171,29 @@ function garageJobs(){
        w.onerror=e=>{e.preventDefault();console.warn('Building garage on the page',e.message);stop()};
        w.onmessageerror=stop
     }
+    for(let n=0;n<lanes;n++)openLane(n);
     function request(i){
        if(failed||i>=CAR_FX.length)return;
+       // Recycle only between completed transfers. WebKit can retain
+       // temporary arrays until the worker exits, including construction
+       // data for cars which only contributed a distant silhouette.
+       if(!driverOnly&&compactGraphics&&i&&(i%2===0||i===settings.car+1)){
+          workers[0].terminate();
+          try{openLane(0)}catch{stop();return}
+       }
        const promise=new Promise(resolve=>{
           const timer=setTimeout(stop,15000);
           jobs.set(i,{timer,resolve});
-          workers[i%lanes].postMessage(i)
+          workers[i%lanes].postMessage({i,omitFull:!driverOnly&&compactGraphics&&i!==settings.car,driverOnly})
        });
        jobs.get(i).promise=promise
     }
-    for(let i=0;i<lanes;i++)request(i);
+    for(let i=0;i<lanes;i++)request(driverOnly?target:i);
     return {close,async next(i){
        if(failed)return null;
        const data=await jobs.get(i).promise;
        jobs.delete(i);
-       request(i+lanes);
+       if(!driverOnly)request(i+lanes);
        return data
     }}
  }catch{stop();return null}
@@ -40118,6 +40214,58 @@ function mountDash(rig){
  gl.bindTexture(gl.TEXTURE_2D,textures[17]);
  rig.imprint={atlas,span}
 }
+// Mobile browsers share one pool for WebGL and JavaScript. Only the
+// driver's car needs every dashboard, reflection and sightline index.
+// Keep the other cars at race detail with their own glass and body
+// volumes. Release the old high detail mesh before making another one.
+function replaceDriverCar(i,data){
+ const prior=models.driver;
+ if(prior!==undefined){
+    const mesh=models[prior];
+    models[prior]=models.mid[prior];
+    models.driver=undefined;
+    for(const part of [mesh,mesh.wiper])if(part){
+       gl.deleteVertexArray(part.vao);
+       gl.deleteBuffer(part.buf);
+       gl.deleteBuffer(part.elements);
+       if(part.marksBuffer)gl.deleteBuffer(part.marksBuffer)
+    }
+    if(mesh.field)gl.deleteTexture(mesh.field)
+ }
+ const imprint=driverRigs[i].imprint;
+ if(data){
+    driverRigs[i]=data.rig;
+    CAR_FX[i].mirror=data.mirror;
+    models[i]=mountCar(data.full,i)
+ }else models[i]=coupe(i,false);
+ driverRigs[i].imprint=imprint;
+ models.driver=i;
+ dirty=true
+}
+// Show the race mesh while the new car rolls into the garage. A new
+// selection owns the only outstanding job. Late transfers cannot replace
+// the selected car, even after a rapid A → B → A sequence.
+let carRequest=null;
+function ensureDriverCar(i){
+ if(!models)return;
+ const browse=mode==='menu'||mode==='setup'&&!inspecting&&!cockpitTest;
+ if(carRequest){
+    if(carRequest.i===i&&(browse||mode==='count'&&!inCar()))return;
+    carRequest.worker.close();
+    carRequest=null
+ }
+ if(i===models.driver)return;
+ const worker=browse&&garageJobs(i);
+ if(!worker){replaceDriverCar(i,null);return}
+ const token=carRequest={i,worker};
+ worker.next(i).then(data=>{
+    worker.close();
+    if(carRequest!==token)return;
+    carRequest=null;
+    if(player.type!==i||models.driver===i||gl.isContextLost())return;
+    replaceDriverCar(i,data)
+ })
+}
 async function makeModels(progress,jobs){
  decals();
  const models={low:[],mid:[]};
@@ -40126,16 +40274,18 @@ async function makeModels(progress,jobs){
     if(car){
        driverRigs[i]=car.rig;
        CAR_FX[i].mirror=car.mirror;
-       models[i]=mountCar(car.full,i);
        models.mid[i]=mountCar(car.mid,i);
+       models[i]=car.full?mountCar(car.full,i):models.mid[i];
        models.low[i]=mountCar(car.low,i)
     }else{
-       models[i]=coupe(i,false,models.mid);
+       models[i]=coupe(i,false,models.mid,compactGraphics&&i!==settings.car)||models.mid[i];
        models.low[i]=coupe(i,true)
     }
+    if(compactGraphics&&models[i]!==models.mid[i])models.driver=i;
     mountDash(driverRigs[i]);
     await progress((i+1)/CAR_FX.length,i)
  }
+ spareBody=null;
  return models
 }
 
@@ -40781,7 +40931,7 @@ class Relief extends Batch {
           item.spans.push({start,end,min:[x0-3,y0-3,z0-3],max:[x1+3,y1+3,z1+3]})
        }
     }
-    let mesh=super.upload(),idx=gl.createBuffer();gl.bindVertexArray(mesh.vao);
+    let mesh=compactGraphics?mountLand(this,false):super.upload(),idx=gl.createBuffer();gl.bindVertexArray(mesh.vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idx);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(this.indices),gl.STATIC_DRAW);
     mesh.idx=idx;mesh.ranges=this.ranges;mesh.indicesTotal=this.indices.length;
@@ -43546,7 +43696,7 @@ function towerShader(){return `
           lot+=next*axisDir;
           side+=next*span;
           if(any(greaterThan(abs(lot-vec2(9.,4.)),vec2(16.))))break;
-          vec4 building=floor(.5+255.*texelFetch(stucco,ivec2(1567,1500)+ivec2(lot),0));
+          vec4 building=floor(.5+255.*texelFetch(stucco,ivec2(${compactGraphics?'787,745':'1567,1500'})+ivec2(lot),0));
           if(building.w<1.)continue;
           vec2 center=lot*54.+vec2(27.,0.)+building.xy*.05;
           vec2 size=vec2(mod(building.z,16.),floor(building.z/16.));
@@ -44903,7 +45053,7 @@ function newCircuit(id,far,n,ds,relief){
        // Unit nine is already bound to the villa atlas in the city.
        // Only a reserved strip, read explicitly at level zero, changes.
        gl.activeTexture(gl.TEXTURE0+9);gl.bindTexture(gl.TEXTURE_2D,textures[9]);
-       gl.texSubImage2D(gl.TEXTURE_2D,0,1560,1488,33,33,gl.RGBA,gl.UNSIGNED_BYTE,blocks)
+       gl.texSubImage2D(gl.TEXTURE_2D,0,compactGraphics?780:1560,compactGraphics?733:1488,33,33,gl.RGBA,gl.UNSIGNED_BYTE,blocks)
     }
     for(let bounds of banks)quay(...bounds);
     promenade(-285,356,17,1,0);
@@ -46112,7 +46262,11 @@ function drawBreakaways(built){
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,strip.mesh.buf);
     const start=marking?strip.off:0;
-    gl.bufferSubData(gl.ARRAY_BUFFER,(strip.start+start)*4,dst,start,dst.length-start);
+    if(strip.mesh.packed){
+       const temp=strip.scratch??=new Float32Array(dst.length/12*8);
+       const src=packLand(dst,dst.length,temp),offset=start/12*8;
+       gl.bufferSubData(gl.ARRAY_BUFFER,strip.vertex*32+offset*4,src,offset,src.length-offset)
+    }else gl.bufferSubData(gl.ARRAY_BUFFER,(strip.start+start)*4,dst,start,dst.length-start);
     dirty=true
  }
  if(dirty)gl.bindBuffer(gl.ARRAY_BUFFER,null);
@@ -47055,6 +47209,85 @@ function splitCanopy(batch){
  }
  return {indices,wood}
 }
+// Compact stationary surfaces for unified memory devices. Keep positions,
+// UVs and the packed material code at their original precision. The signed
+// colour exponent also preserves negative flag weights and bright foliage.
+function packLand(src,n,dst){
+ const f=dst||new Float32Array(src.buffer,src.byteOffset,n/12*8);
+ const bits=new Uint32Array(f.buffer,f.byteOffset,f.length);
+ for(let k=0,j=0;k<n;k+=12,j+=8){
+    f[j]=src[k];f[j+1]=src[k+1];f[j+2]=src[k+2];
+    const nx=Math.round(511*src[k+3]),ny=Math.round(511*src[k+4]),nz=Math.round(511*src[k+5]);
+    bits[j+3]=(nx&1023)|((ny&1023)<<10)|((nz&1023)<<20);
+    const r=src[k+6],g=src[k+7],b=src[k+8],top=Math.max(r,g,b);
+    const gain=top<=1?511:top<=2?255.5:63.875,tag=top<=1?1:top<=2?0:3;
+    bits[j+4]=(Math.round(gain*r)&1023)|((Math.round(gain*g)&1023)<<10)|((Math.round(gain*b)&1023)<<20)|(tag<<30);
+    f[j+5]=src[k+9];f[j+6]=src[k+10];f[j+7]=src[k+11]
+ }
+ return bits
+}
+// Adjacent triangles of a quad can share corners. Wind weights, hard edges
+// and material boundaries still split a vertex. Each rail bay keeps a
+// contiguous set of private vertices, so deformation cannot move its neighbour.
+function simplifyLand(batch,d,flex){
+ const count=d.length/8,ix=count<65536?new Uint16Array(count):new Uint32Array(count);
+ const cache=new Uint32Array(4096),strips=batch.beams;
+ let size=0,current=0,end=0;
+ for(let i=0,k=0;i<count;i++,k+=8){
+    const s=strips?.[current];
+    if(s&&s.start===i*12){
+       end=i+s.raw.length/12;s.vertex=size;current++
+    }
+    let b=-1;
+    if(i>=end){
+       const h=Math.imul(d[k],17011)^Math.imul(d[k+1],28657)^Math.imul(d[k+2],56597)^d[k+3];
+       const slot=(h^(h>>>13))&4095;
+       b=cache[slot]-1;
+       if(b>=0){
+          for(let a=0;a<8;a++)if(d[8*b+a]!==d[k+a]){b=-1;break}
+          if(b>=0&&flex)for(let a=0;a<3;a++)if(flex[3*b+a]!==flex[3*i+a]){b=-1;break}
+       }
+       if(b<0)cache[slot]=size+1
+    }
+    if(b<0){
+       b=size++;
+       if(b!==i){
+          for(let a=0;a<8;a++)d[8*b+a]=d[k+a];
+          if(flex)for(let a=0;a<3;a++)flex[3*b+a]=flex[3*i+a]
+       }
+    }
+    ix[i]=b
+ }
+ return {size,ix:size<65536&&ix.BYTES_PER_ELEMENT===4?new Uint16Array(ix):ix}
+}
+function mountLand(batch,roadside){
+ const vao=gl.createVertexArray(),buf=gl.createBuffer();
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+ const flex=attachBends(batch,true),d=packLand(batch.data,batch.n);
+ const count=batch.n/12;
+ const {size,ix}=roadside?simplifyLand(batch,d,flex):{size:count};
+ gl.bufferData(gl.ARRAY_BUFFER,d.subarray(0,size*8),gl.STATIC_DRAW);
+ for(let i=0;i<4;i++)gl.enableVertexAttribArray(i);
+ gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);
+ gl.vertexAttribPointer(1,4,gl.INT_2_10_10_10_REV,true,32,12);
+ gl.vertexAttribPointer(2,4,gl.INT_2_10_10_10_REV,true,32,16);
+ gl.vertexAttribPointer(3,3,gl.FLOAT,false,32,20);
+ const mesh={vao,buf,packed:true,count,panes:0};
+ if(flex)mesh.bends=mountBends(flex.subarray(0,size*3));
+ if(ix){
+    mesh.landStride=ix.BYTES_PER_ELEMENT;
+    mesh.landType=mesh.landStride===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+    mesh.idx=gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.idx);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW)
+ }
+ batch.data=null;batch.flexible=null;
+ return mesh
+}
+function landDraw(mesh,start,length){
+ if(mesh.landStride)gl.drawElements(gl.TRIANGLES,length,mesh.landType,start*mesh.landStride);
+ else gl.drawArrays(gl.TRIANGLES,start,length)
+}
 function uploadScenery(batch,roadside=false){
  const spans=[],size=256*36;
  const regatta=batch.regatta,limit=regatta?regatta.wakeStart*12:batch.n;
@@ -47098,8 +47331,9 @@ function uploadScenery(batch,roadside=false){
      spans.push({start:offset/12,end:end/12,min:[loX-3,loY-3,loZ-3],max:[hiX+3,hiY+3,hiZ+3]})
    }
  }
- const split=roadside&&settings.track===2?splitCanopy(batch):null;
- const o=batch.relaxEdges().upload();
+ const split=!compactGraphics&&roadside&&settings.track===2?splitCanopy(batch):null;
+ batch.relaxEdges();
+ const o=compactGraphics?mountLand(batch,roadside):batch.upload();
  if(batch.seats)o.seats=new Float32Array(batch.seats);
  if(split){
     const {wood,indices}=split;
@@ -47264,6 +47498,9 @@ function* buildCourseSteps(){
  if(typeof downsAtlas==='function'&&settings.track!==5)downsAtlas(false);
  if(typeof mesaAtlas==="function")mesaAtlas(settings.track);
  if(settings.track===5)downsAtlas(true);
+ // Roadside batches are short-lived. Reuse their construction buffer
+ // between chunks once WebGL has taken its own copy.
+ let scratch=null;
  let chunks=[],beams=[],far=new Batch(),relief=new Relief(),rand=rng(961);
  const pick=a=>a[Math.floor(rand()*a.length)];
  const n=Math.ceil(trackLen/40)*16,ds=trackLen/n;
@@ -47394,7 +47631,8 @@ function* buildCourseSteps(){
   let s=i*ds,s1=(i+1)*ds,cur=road(s1),bridge=isBridge(s),tunnel=isTunnel(s);
   if(i%16===0){
     if(i%64===0)yield .29+.68*i/n;
-    B=new Batch()
+    B=new Batch();
+    if(compactGraphics&&scratch){B.data=scratch;scratch=null}
   }
   let strip=(x,y,x2,y2,c,m=0)=>{
     let a=old.at(x,y), b=old.at(x2,y2), d=cur.at(x2,y2), e=cur.at(x,y);
@@ -47561,6 +47799,7 @@ function* buildCourseSteps(){
   }
   if(i%16===15){
     terrain?.add(B);
+    if(compactGraphics)scratch=B.data;
     const bounds=B.bounds(),mesh=uploadScenery(B,true);
     chunks.push({s:s1-8*ds,p:point(s1-8*ds),bounds,mesh});
     if(B.beams)for(const strip of B.beams){strip.mesh=mesh;beams.push(strip)}
@@ -47944,7 +48183,8 @@ function readContest(a,near,later,water){
 
 function raceGrid(seed,field){
  const random=rng(seed),mind=rng(seed^0x183b71f7);
- const level=settings.skill===0?0:settings.skill===2?2:1;
+ const wild=!field&&wildRivals();
+ const level=wild?2:settings.skill===0?0:settings.skill===2?2:1;
  const [top,spread,corner,range,power,brake,delay]=racePace[level];
  function draw(pool){return pool.splice(Math.floor(random()*pool.length),1)[0]}
  const cars=GARAGE.map((_,i)=>i).filter(i=>i!==settings.car),paint=palette.slice(1);
@@ -47977,6 +48217,24 @@ function raceGrid(seed,field){
      draft:0,fuel:1,delay:0,nitro:false,intent:'launch',
      judgement:rng(seed^Math.imul(index+1,0x648ba7a5)),dive:0,brave:0,settle:0}
  });
+ if(wild)for(const a of grid){
+    // Style is dealt independently of the grid slot and model. Leave
+    // one composed driver in the fight when the others run too deep.
+    const risk=a.wild=[0,.535,.684,.754,.895,.983,1][a.style];
+    if(!risk)continue;
+    a.aggression=mix(a.aggression,1,.24+risk*.73);
+    // Keep different priorities when they find the same gap.
+    if(a.style===1)a.tactic='drafter';
+    if(a.style===2)a.tactic='apex';
+    if(a.style===3)a.tactic='defender';
+    if(a.style===5)a.tactic='brake';
+    a.late+=(a.style===5?.871:.47)*risk;
+    a.apex+=.38*risk;
+    if(a.style===4)a.apex+=.587;
+    a.cruise+=1.45*risk;
+    a.bias*=1+.46*risk;
+    a.settle=0
+ }
  return field?trainGrid(grid,field,seed):grid
 }
 // Measure a braking envelope from what the current car can see. Neither
@@ -48060,7 +48318,7 @@ function passHazard(a,obstacle,d,left,right,ideal,brake){
 function attackingLine(a,leader,field,ideal,left,right,corner,pressure){
  const {b,d,bx}=leader;
  const tight=a.aggression*.75+.093*a.level;
- const space=b.rotation?4.13:3.14-tight+(a.tactic==='rookie'?.34:0);
+ const space=b.rotation?4.13:3.14-tight+(a.tactic==='rookie'?.34:0)-.148*(a.wild||0);
  const locked=a.commit>0&&a.mark===b&&a.pass;
  // Wait until the defender has moved before trying the other side.
  // Never cut across a closing bonnet or oscillate between both gaps.
@@ -48078,6 +48336,7 @@ function attackingLine(a,leader,field,ideal,left,right,corner,pressure){
     // A driver saving speed for an exit invites the defender to take
     // a tight radius. The late braker looks for the shorter inside run.
     if(inside)cost-=a.exit&&bx*side>1.06 ? -.8 : 1.11+a.late+a.aggression;
+    if(inside&&a.wild&&abs(corner)>.0017)cost-=2.81*a.wild;
     if(inside&&a.tactic==='brake'&&abs(corner)>.0022)cost-=2.25;
     if(inside&&a.tactic==='apex'&&abs(corner)>.0022)cost+=1.84;
     if(locked&&side!==locked)cost+=crossing?1.31:6.8;
@@ -48128,6 +48387,36 @@ function judgeEntry(a,duel,near,later,grip,hazard){
     return 0
  }
  if(elapsed<a.dive)return a.brave*clamp((a.dive-elapsed)*2.3);
+ if(a.wild){
+    // A missed catch costs confidence. The next entry is more
+    // measured while the others close up, especially on a wet road.
+    if((a.spinCount||0)!==(a.misses||0)){
+       a.misses=a.spinCount;a.regroup=elapsed+9+4*a.nerve
+    }
+    // Guess how much braking room is left from the bend ahead, the
+    // gap and the car alongside. Commit once per entry, including a
+    // solo charge after losing the tow. An obstacle always cancels it.
+    if(a.v<26||elapsed<a.settle||a.intent==='queue')return 0;
+    const need=a.v*a.v*abs(later)/grip;
+    if(need<.751||abs(near)*a.v*a.v>grip*1.09)return 0;
+    const push=a.intent==='attack'||a.intent==='defend'||a.intent==='switchback';
+    const stakes=clamp(.78*duel+(push?.38:0)+.15*(a.draft||0));
+    const hot=a.wild*(.41+.927*stakes);
+    const roll=a.judgement(),over=clamp((roll+.53*hot+.16*stakes-.985)*5.72);
+    const caution=elapsed<a.regroup?.21:1;
+    const misread=caution*over;
+    a.brave=clamp(.049+.14*a.wild+.176*stakes+.119*roll-.133*a.skill+1.178*misread,-.07,1.57);
+    a.dive=elapsed+1.134+.41*a.nerve+.59*misread;
+    // A driver who has sold a big dummy to the inside can decide too
+    // late that the exit is already covered. The pedal release takes
+    // time. Keep the normal tyre and brake limits for the whole move.
+    a.outbrake=0;
+    if(roll>.793&&a.brave>1&&a.v>32&&a.wild>=.74&&need>1.03){
+       a.outbrake=elapsed+.219+.336*clamp((roll-.79)*4)*a.wild+.137*stakes
+    }
+    a.settle=a.dive+1.83+.52*a.judgement();
+    return a.brave
+ }
  if(!duel||a.v<27||elapsed<a.settle||a.intent==='queue'||!a.judgement)return 0;
  const speed2=a.v*a.v;
  if(abs(later)*speed2<.86*grip||abs(near)*speed2>grip*1.17)return 0;
@@ -48176,12 +48465,12 @@ function planLine(a){
     const bx=clamp(b.x+clamp(b.vx,-4,4)*time,-7,7);
     const wide=b.rotation?3.87:2.55-.29*a.aggression-.014*a.level-
        (v>24&&b.v>24&&abs(closing)<8 ? .125*a.aggression : 0);
-    const t={b,d,closing,x,bx,wide};
+    const t={b,d,closing,x,bx,wide:wide-(a.wild&&v>24&&!b.rotation&&!b.retired&&b.v>20?.073*a.wild:0)};
     field.push(t);
     const obstruction=b.retired||b.rotation||b.v<22&&closing>3;
     const stopped=elapsed>1.46&&b.v<1.5&&!b.done;
     const cross=d>0||d> -6.4&&committed&&v>3;
-    const brakeLight=b.braking&&(b===player?closing>1.1:closing>12);
+    const brakeLight=b.braking&&(b===player?closing>1.1+(a.wild&&b.v>23?9.71*a.wild:0):closing>12);
     if(cross&&(stopped||committed&&(b.v<22&&closing>-.24||closing>5)||obstruction&&v>17||closing>19||brakeLight)){
        const risk=d/Math.max(5,closing)+Math.max(0,abs(x)-1.44)*.091-(committed?.5:0)-
           (b.v<15||b.retired?3.16:b===player?1.1:0);
@@ -48236,12 +48525,12 @@ function planLine(a){
           !b.braking&&abs(bx-ideal)<4&&abs(x)<4.26&&abs(near)<.0036&&
           abs(later)<.0057&&(!towTarget||d<towTarget.d))towTarget=t;
     }
-    const look=Math.max(12+v*(.10+.13*a.aggression),closing*2.31+9.4);
+    const look=Math.max(12+v*(.10+.13*a.aggression+.063*(a.wild||0)),closing*2.31+9.4);
     if(d>=4.44&&d<look&&d<dist&&(abs(bx-a.x)<wide+.58||abs(ideal-bx)<wide&&d<25)){
        dist=d;leader=t;pressure=clamp((look-d)/(.65*look)+.23)
     }
     if(abs(x)<wide-.26){
-       const room=d-5.03-v*(.051-.038*a.aggression)-(rookie?1.37:0);
+       const room=d-5.03-v*(.051-.038*a.aggression)-(rookie?1.37:0)+(a.wild&&b.v>19?.52*a.wild:0);
        const passing=abs(x)>1.15&&x*(a.vx-b.vx)>.14;
        if(!passing||d<8)follow=Math.min(follow,b.v+(room<0?room*1.6:room*(closing>10?.98:.73)))
     }
@@ -48273,7 +48562,7 @@ function planLine(a){
  // Keep the chosen line continuous as the closest car changes.
  // Hard overlap limits and emergency avoidance always take priority.
  if(!hazard&&v>22&&a.targetX!=null){
-    const sweep=a.response*(a.pass?13:8);
+    const sweep=a.response*(a.pass?13:8)*(1+.27*(a.wild||0));
     goal=clamp(goal,a.targetX-sweep,a.targetX+sweep)
  }
  a.targetX=left<=right?clamp(goal,left,right):clamp(a.x,-6.22,6.22);
@@ -48294,7 +48583,7 @@ function planLine(a){
  const outside=-(a.x+.368*a.vx)*Math.sign(near);
  const edge=clamp((outside-2.83)*.34)*clamp((abs(near)*v*v/grip-.55)*2.1);
  const space=clamp((right-left-6.8)*.25);
- const commit=gamble*.981*(1-edge*.617)*(.725+.275*space);
+ const commit=gamble*.981*(1-edge*(.617-.352*(a.wild||0)))*(.725+.275*space);
  const turn=cornerPlan(a,grip*(1-reserve+.049*attack+.664*commit-.077*edge),
    brake*(1+.51*commit-.068*edge)*stopFactor,attack,a.targetX,.34*commit);
  const safe=Math.min(Math.max(12,turn),follow);
@@ -48402,9 +48691,10 @@ function raceDriver(a,dt){
  const b=bodyOf(a),wet=roadWet(a);
  // Estimate slip and yaw through the driver’s reaction time. A driver
  // busy rotating the car has less time to anticipate a snap of oversteer.
- const turning=a.catchUntil>elapsed&&!a.avoid&&!a.reversing&&!a.rotation&&!a.contact;
+ const bold=a.wild&&a.dive>elapsed&&!a.avoid&&!a.reversing&&!a.rotation&&!a.contact&&!a.flight?clamp(a.brave)*a.wild:0;
+ const turning=(a.catchUntil>elapsed||bold>.647)&&!a.avoid&&!a.reversing&&!a.rotation&&!a.contact;
  if(turning){
-    const lag=.158*(1.31-.48*a.skill)*(1+.335*a.stakes);
+    const lag=.158*(1.31-.48*a.skill)*(1+.335*(a.stakes||0))*(a.catchUntil>elapsed?1:.399*bold);
     const feel=dt/(dt+lag);
     a.felt=mix(a.felt||0,a.gripSlip||0,feel);
     a.feltYaw=mix(a.feltYaw||0,a.bodyRate||0,feel)
@@ -48516,8 +48806,9 @@ function raceDriver(a,dt){
     const current=bend(a.s);
     const near=Math.max(0,v+clamp(a.ax||0,-18,14)*response);
     const lateral=near*near*k/clamp(1-k*x,.78,1.22);
-    const maxSide=Math.min(v*.227,evade?6.18:attack?5.05:3.64);
-    const wish=clamp((target-x)*(evade?2.48:1.82),-maxSide,maxSide);
+    const reach=!evade&&v>20&&a.wild&&abs(x)<5.81?Math.max(bold,a.pass?.64*a.wild:0):0;
+    const maxSide=Math.min(v*.227,(evade?6.18:attack?5.05:3.64)+1.11*reach);
+    const wish=clamp((target-x)*(evade?2.48:1.82+.56*reach),-maxSide,maxSide);
     const prior=a.vx+.062*(v*a.bodyRate-current*v*v);
     const correction=clamp((wish-prior)*(evade?5.53:4.49),evade?-13:-10,evade?13:10);
     const effort=clamp((lateral+correction)/limit,-1,1);
@@ -48533,14 +48824,14 @@ function raceDriver(a,dt){
     const parking=Math.atan(wheelbase*(k+2*Math.sin(clamp(face,-1.56,1.56))/aim));
     rack=mix(rack,parking,clamp((17-v)/10));
     if(offCourse||abs(a.angle)>.73&&v<13)rack=clamp(face,-.7,.7);
-    const reserve=clamp(1-.71*abs(effort)**2);
+    const reserve=clamp(1-(.71-.449*bold)*abs(effort)**2);
     const pressure=abs(a.angle)>.71;
     const room=7.13-abs(x);
     // Leave room for a driver pointing back into the road to pull
     // away. Only moving towards the guard calls for emergency braking.
     const risk=clamp((Math.sign(x)*a.vx*.68-room+1.47)*.54)*clamp((abs(x)-3.03)*.51)*clamp((v-3)/6);
     let targetSpeed=Math.min(cruise,(damage?.power??1)*24+53);
-    targetSpeed=Math.min(targetSpeed,v-risk*5.5+Math.max(0,1-risk*3.3)*88);
+    targetSpeed=Math.min(targetSpeed,v-risk*5.5+Math.max(0,1-risk*(3.3-.887*bold))*88);
     if(pressure)targetSpeed=Math.min(targetSpeed,offCourse?0:7.65);
     const power=damage?.power??1;
     const selected=a.shift?.gear||1;
@@ -48561,6 +48852,12 @@ function raceDriver(a,dt){
     brake=clamp((-force-drag)/Math.max(1,brakeForce-drag));
     // At walking pace overrun fades. Hold the car on the brake
     // while the queue ahead clears or a reverse manoeuvre becomes safe.
+    if(a.outbrake>elapsed&&a.v>27&&a.dive>elapsed&&!a.avoid&&!a.contact&&!a.rotation&&!a.flight&&
+       abs(x)<5.79&&abs(a.gripSlip)<.113&&targetSpeed>22){
+       // Carry speed into the narrowing gap, then squeeze the brakes.
+       brake*=clamp(1.-(a.outbrake-elapsed)*5.66);
+       if(!brake)throttle=Math.max(throttle,.49*clamp((a.outbrake-elapsed)*3.73))
+    }
     if(targetSpeed<.63&&v<2.1&&a.threat&&!offCourse){
        throttle=0;brake=Math.max(.4,brake)
     }
@@ -48586,20 +48883,20 @@ function raceDriver(a,dt){
  // countersteer still have to catch it through the tyre forces.
  let flick=false;
  if((a.dive>elapsed&&a.brave>0.07||a.aggression>.61&&a.level>0&&
-     (a.intent==='attack'||a.intent==='switchback'||a.intent==='defend'))&&v>=21&&v<48&&!a.tandem&&!a.avoid&&!a.reversing&&
+     (a.intent==='attack'||a.intent==='switchback'||a.intent==='defend'))&&v>=21&&v<48+6.8*bold&&!a.tandem&&!a.avoid&&!a.reversing&&
      !a.flight&&!a.rotation&&!a.contact&&!a.turnOut&&!flip&&!a.nitro&&
      abs(a.gripSlip||0)<.062&&elapsed>=(a.attempt||0)){
     const arc=bend(a.s+v*.218),dir=Math.sign(arc);
     const margin=gripLimit(v,18.4*raceTrim(a.type).grip*(1-.237*wet),a.type);
-    if(abs(arc)>0.0082&&abs(arc)*v*v>margin*.903&&dir*rack>.047&&
-       dir*(target-x-a.vx*.239)>.52&&dir*x<2.18&&dir*(x+.28*a.vx)>-5.35){
+    if(abs(arc)>0.0082-.0028*bold&&abs(arc)*v*v>margin*(.903-.144*bold)&&dir*rack>.047-.018*bold&&
+       dir*(target-x-a.vx*.239)>.52-.43*bold&&dir*x<2.18+1.56*bold&&dir*(x+.28*a.vx)>-5.35){
        // Use the projected miss and the load on the front axle to
        // decide whether to brush the lever or commit to a rotation.
        const need=clamp((dir*(target-x-.34*a.vx)-.76)*.36);
        const demand=clamp((abs(arc)*v*v/margin-.88)*3.15);
        const trust=a.dive>elapsed?clamp(a.brave):0;
-       const late=clamp(.39*need+.33*demand+.28*a.aggression+.53*trust-.27*a.skill-.13);
-       const hand=.158+.48*late+.72*late**3;
+       const late=clamp(.39*need+.33*demand+.28*a.aggression+.53*trust-.27*a.skill-.13+.11*bold);
+       const hand=.158+.48*late+.72*late**3-(a.wild?(a.style===6?.142:.224)*late:0);
        a.trimUntil=elapsed+hand;
        a.intended=dir;a.stakes=late;
        a.catchUntil=a.trimUntil+.45;
@@ -49841,7 +50138,7 @@ function finishEvent(){
  let won=ev===2||drift?medal>0:rank===1;
  const earned=paddock.round>=0?career.medal(paddock.round,careerValue(paddock.round)):won;
  sound.cue(earned?'win':'lap');
- $('eyebrow').textContent=better&&prior>0?'NEW PERSONAL BEST':TRACKS[settings.track].name+'  /  '+formats[ev].name;
+ $('eyebrow').textContent=(wildRivals()?'MAYHEM  /  ':'')+(better&&prior>0?'NEW PERSONAL BEST':TRACKS[settings.track].name+'  /  '+formats[ev].name);
  $('headline').textContent=ev===2?'TIME SET':ev===3?'DRIFT SCORE':ev===5?r.partnerOut?'PARTNER OUT':r.lead?'LEAD RUN':'CHASE RUN':ev===4&&!won?'ELIMINATED':won?'VICTORY!':placeText(rank)+' PLACE';
  if(free){
     const notice=medal?awards[medal].toUpperCase()+' MEDAL':'BRONZE   '+r.goal.label(0).toUpperCase();
@@ -50447,8 +50744,9 @@ const studio=(()=>{
     const heading=setupFromPause?'Conditions':step===0?GARAGE[settings.car].name:step===1?f.name:route;
     if($('specTitle').textContent!==heading)$('specTitle').textContent=heading;
     $('sessionSummary').textContent=careerMode?round.name+'   ·   '+TIMES[settings.time]+'   ·   '+WEATHER[settings.weather]:
-        [f.summary,duelEvent()?'Manual shifts':f.solo?'Solo':settings.event===5?'Tandem':opts.skill[settings.skill],TIMES[settings.time],WEATHER[settings.weather]].join('  ·  ');
-    $('rivalOptions').firstElementChild.textContent=settings.event===5?'Your role':'Rival difficulty';
+        [f.summary,duelEvent()?'Manual shifts':f.solo?'Solo':settings.event===5?'Tandem':rivalName(),TIMES[settings.time],WEATHER[settings.weather]].join('  ·  ');
+    $('rivalOptions').firstElementChild.textContent=settings.event===5?'Your role':openGrid(settings.event)?'Rivals':'Rival difficulty';
+    if(step===1&&wildRivals())$('setupKicker').textContent=f.summary+'   /   Mayhem';
     for(const [i,b] of [...$('setupSteps').children].entries())b.setAttribute('aria-pressed',String(step===i));
     $('trackRail').toggleAttribute('data-strip',duelEvent());
     for(const [i,b] of [...$('trackRail').children].entries())b.querySelector('b').textContent=duelEvent()?stripSites[i][0]:TRACKS[i].name;
@@ -50523,6 +50821,7 @@ const studio=(()=>{
     try{
        await paintBeat();
        settings[kind]=n;buildSpline();
+       if(compactGraphics)releaseCourse();
        const batches=buildCourseSteps();
        let tick=performance.now();
        for(;;){
@@ -50659,7 +50958,14 @@ function installSetup(){
  installPaint();
  for(let [i,b] of [...$('shutter').children].entries())b.onclick=()=>changeChoice('blur',i-settings.blur);
  for(let [i,b] of [...$('tandemRole').children].entries())b.onclick=()=>changeChoice('role',i-settings.role);
- for(let [i,b] of [...$('rivalLevel').children].entries())b.onclick=()=>changeChoice('skill',i-settings.skill);
+ for(const [i,b] of [...$('rivalLevel').children].entries())b.onclick=()=>{
+    if(setupFromPause||paddock.fixed('skill'))return;
+    if(i===3){
+       if(openGrid(settings.event)&&!wildRivals())changeChoice('mayhem',1);
+    }else if(wildRivals()){
+       settings.skill=i;changeChoice('mayhem',-1)
+    }else changeChoice('skill',i-settings.skill)
+ };
  const test=$('audition');
  test.onpointerdown=e=>{if(e.button!==0)return;test.setPointerCapture(e.pointerId);revDown()};
  test.onpointerup=test.onlostpointercapture=test.onpointercancel=revUp;
@@ -50729,7 +51035,10 @@ function refreshChoices(){
  $('rivalOptions').firstElementChild.textContent=pair?'Your role':'Rivals';
  $('rivalLevel').hidden=pair;$('tandemRole').hidden=!pair;
  for(let [i,b] of [...$('tandemRole').children].entries())b.setAttribute('aria-pressed',String(i===settings.role));
- for(let [i,b] of [...$('rivalLevel').children].entries())b.setAttribute('aria-pressed',String(i===settings.skill));
+ $('mayhem').hidden=!openGrid(settings.event);
+ $('rivalLevel').classList.toggle('fullGrid',!$('mayhem').hidden);
+ const active=wildRivals()?3:settings.skill;
+ for(const [i,b] of [...$('rivalLevel').children].entries())b.setAttribute('aria-pressed',String(i===active));
  for(let k of ['car','track','weather','time','event']){
     let o=opts[k][settings[k]];$('value-'+k).textContent=duelEvent()&&k==='track'?stripSites[settings.track][0]:o.name||o
  }
@@ -50786,13 +51095,23 @@ function garageCamera(track,aspect){
 
 function rebuildTrack(){
     buildSpline();
+    if(compactGraphics)releaseCourse();
     installCourse(makeCourse())
  }
-function installCourse(fresh){
+// While the venue cover is visible, mobile can drop the previous map
+// before the next set of mountains, road chunks and guardrails arrives.
+function releaseCourse(){
+    if(!course)return;
     for(let part of [course.distant,course.distant.relief,...course.chunks.map(i=>i.mesh)]){
        if(part.bends)gl.deleteBuffer(part.bends);if(part.idx)gl.deleteBuffer(part.idx);gl.deleteBuffer(part.buf);gl.deleteVertexArray(part.vao)
     }
-    course.flags.dispose();course=fresh;decals();reset()
+    course.flags.dispose();
+    groundShade.course=null;
+    course=null
+ }
+function installCourse(fresh){
+    releaseCourse();
+    course=fresh;decals();reset()
  }
 
 // Level pad, no boost. Manual in drag, auto elsewhere. Race, drift, drag
@@ -51575,8 +51894,9 @@ const paddock=(()=>{
     if(!tour&&settings.event&&!setupFromPause){
        const ev=settings.event,c=challenge(ev,settings.track),pb=savedTime(settings.track);
        const target=nextChallenge(c,c.level());
-       $('eventInfo').innerHTML='<b>'+target+(pb!=='—'?'   ·   PB '+pb:'')+'</b>'+(ev===6?stripHelp():formats[ev].help)
+       $('eventInfo').innerHTML='<b>'+target+(pb!=='—'?'   ·   PB '+pb:'')+'</b>'+(ev===6?stripHelp():wildRivals()?ev===1?'Dodge late dives. Beat the clock and finish top three.':'Dodge wrecks. Last place drops every 30s.':formats[ev].help)
     }
+    if(!tour&&!settings.event&&wildRivals())$('eventInfo').textContent='Seven rivals risk spins and crashes to get past.';
     if(!setupFromPause){
        let map;
        if(duelEvent()){
@@ -57676,10 +57996,20 @@ const standingsUI=(()=>{
     ['Lena Stone','Late braker','Looks for an inside line on the brakes.'],
     ['Rae Cruz','Attacker','Commits early to a pass and fights for the exit.']
  ];
+ const challengers=[
+    ['Patient','Holds a steady line and waits for the pack to make mistakes.'],
+    ['Slipstream','Stays in the draft, then tries to slingshot past.'],
+    ['Cutback','Swings wide to attack when the inside lane overruns the turn.'],
+    ['Defender','Closes the door early when a rival gains ground.'],
+    ['Flat out','Carries too much speed into some corners and has to catch the slide.'],
+    ['Late braker','Dives for the inside and risks running out of braking room.'],
+    ['All in','Gambles on narrow gaps and tries to rotate the car on the handbrake.']
+ ];
  let rows=[],index=0,angle=0,subject=null,back=false;
  function label(q){
     if(q.me)return ['You','Player',q.out?'Your run ended before the finish.':q.cut?'You were last at the cut.':q.crossed?'Time at the line  ·  '+fmt(q.a.atLine):'Choose a rival to see their driving style.'];
     const a=q.a;
+    if(a.wild!=null&&challengers[a.style])return [entrants[a.style][0],...challengers[a.style]];
     return a.driver?[a.driver,tourRoster[a.craft][0],info[a.craft]]:entrants[a.style]||['Rival','Driver',GARAGE[a.type].name]
  }
  const distance=m=>m>=1000?(m*.001).toFixed(2)+' km':m>=100?Math.round(m)+' m':Math.max(0,m).toFixed(1)+' m';
@@ -57735,7 +58065,7 @@ const standingsUI=(()=>{
        const atGrid=mode==='pause'&&prior==='count';
        $('orderHeading').textContent=atGrid?'Starting grid':mode==='results'?(player.retired?'Race order':settings.event===4?'At the cut':'At the flag'):'Standings';
        const race=settings.event===0?'3 laps':formats[settings.event].name;
-       $('orderTrack').textContent=TRACKS[settings.track].name+'   /   '+race+'   /   '+opts.skill[settings.skill];
+       $('orderTrack').textContent=TRACKS[settings.track].name+'   /   '+race+'   /   '+rivalName();
        $('timeTitle').textContent=rows[0].crossed?'Time / left':settings.event===4?'Gap / cut':'Gap';
        $('orderHint').textContent=rows.some(r=>r.a.featured)?'★ Featured driver   ·   Select a car':'Select a driver   ·   Tap the photo to change view';
        list.replaceChildren(...rows.map((r,i)=>{
@@ -57967,7 +58297,7 @@ const prizeUI=(()=>{
 buildSpline();
 const palette=[0xff1510,0xffbf00,0x1281ff,0xfff6f2,0x19ebc9,0xcf60fa,0xff650a,0x243353];
 const sound=new RaceAudio(), keys=new Set(), fingers=new Map(),fx=$('fx').getContext('2d');
-sound.prepareEngines(settings.car);
+if(!compactGraphics)sound.prepareEngines(settings.car);
 const touchUI=matchMedia('(pointer: coarse),(max-width:720px)');
 let setupFromPause=false,garageAngle=.80,drag=null,flash=0,thunderWait=5;
 let mode='menu',prior,player,rivals,elapsed,lap,rank,times,lapStart,lights,gear,rpm,boostFx,shake,sceneClock=0,physicsTime=0;
@@ -58030,7 +58360,9 @@ function sizeScene(){
 
 
 // Spend spare pixels on the stationary car on standard-density displays.
-const displayRatio=()=>mode==='photo'?Math.min(3,Math.sqrt(4096000/(W*H))):Math.min(Math.max(devicePixelRatio||1,!cockpitTest&&(mode==='menu'||mode==='setup'&&!setupFromPause)?1.6:1),2,Math.sqrt(4050000/(W*H)));
+const displayRatio=()=>compactGraphics?
+ Math.min(1.65,Math.sqrt((mode==='photo'?1120000:676000)/(W*H))):
+ mode==='photo'?Math.min(3,Math.sqrt(4096000/(W*H))):Math.min(Math.max(devicePixelRatio||1,!cockpitTest&&(mode==='menu'||mode==='setup'&&!setupFromPause)?1.6:1),2,Math.sqrt(4050000/(W*H)));
 function resize(){
  W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);
  ratio=displayRatio();
@@ -58295,7 +58627,7 @@ function togglePause(){
  if(mode!=='race'&&mode!=='count')return;
  $('takePhoto').textContent='Photo mode · X';
  prior=mode;clearInput();paddock.pause();show('pause');$('stats').hidden=true;$('restart').hidden=false;
- $('eyebrow').textContent=TRACKS[settings.track].name;$('headline').textContent='PAUSED';
+ $('eyebrow').textContent=(wildRivals()?'MAYHEM  /  ':'')+TRACKS[settings.track].name;$('headline').textContent='PAUSED';
  $('continue').firstElementChild.textContent='RESUME';
  $('pauseHelp').hidden=false;
  $('pauseHelp').innerHTML=touchUI.matches?'Hold Gas to accelerate · Hold Brake at rest to reverse<br>Tap Drift to lock the rear wheels briefly':'WASD or arrows to drive · Hold brake at rest to reverse<br>Shift for handbrake &nbsp; · &nbsp; Space for nitro &nbsp; · &nbsp; Hold R if overturned<br>Q and E to shift &nbsp; · &nbsp; G auto / manual &nbsp; · &nbsp; C camera &nbsp; · &nbsp; H HUD';
@@ -59044,6 +59376,7 @@ function paintScene(dt,frame=null){
  try{return paintView(dt,null)}finally{player=original}
 }
 function paintView(dt,frame){
+ if(compactGraphics)ensureDriverCar(player.type);
  const car=pose(player,frame),cam=camera(car);
  if(inspecting&&mode==='setup'&&!setupFromPause)servicePose(car);
  if(car.type===1&&mode==='setup'&&inspecting&&focusPart===4&&wingDisplay){
@@ -59127,7 +59460,7 @@ canvas.addEventListener('webglcontextrestored',()=>location.reload());
 // Percentages weight completed work. No timer advances the meter and
 // fast machines can skip straight past intermediate progress updates.
 async function buildGrid(){
- const jobs=garageJobs();
+ let jobs=compactGraphics?null:garageJobs();
  // Each worker holds one car. Drain its transfer while the course
  // generator yields, without accumulating a second copy of the fleet.
  let scenery=5,garage=0,stage='Preparing road surfaces';
@@ -59162,16 +59495,25 @@ async function buildGrid(){
  }
  try{
     await landscape(5,stage);
-    const upholstery=prepareTrim(),programs=startPrograms();
-    if(jobs)await Promise.all([prepareTrack(),prepareGarage()]);
-    else{await prepareTrack();await prepareGarage()}
-    await Promise.all([finishPrograms(programs),upholstery])
+    if(compactGraphics){
+       await prepareTrack();
+       jobs=garageJobs();
+       await prepareGarage();
+       jobs?.close();jobs=null;
+       sound.prepareEngines(settings.car);
+       await Promise.all([finishPrograms(startPrograms()),prepareTrim()])
+    }else{
+       const upholstery=prepareTrim(),programs=startPrograms();
+       if(jobs)await Promise.all([prepareTrack(),prepareGarage()]);
+       else{await prepareTrack();await prepareGarage()}
+       await Promise.all([finishPrograms(programs),upholstery])
+    }
  }finally{jobs?.close()}
  installSetup();installPhoto();paddock.install();reset();
  await crLoad.step(96,'Setting up the grid');
  paintScene(0);
  await crLoad.complete();
- warmCompartments();
+ if(!compactGraphics)warmCompartments();
  prevFrame=performance.now();requestAnimationFrame(frame)
 }
 buildGrid().catch(e=>{crLoad.failure();console.error(e)});
@@ -59817,9 +60159,19 @@ function makeHeadLook(){
     trim[0]=clamp(trim[0],-.102,.102);trim[1]=clamp(trim[1],-.041,.036);trim[2]=clamp(trim[2],-.056,.079);
     locked=true
  }
- function launch(){
+ async function launch(){
     const fail=()=>disable('The head tracker could not start in this browser.');
+    const when=epoch;
     try{
+       const parts=await Promise.all(['bundle','loader','simd','detect','face','geometry'].map(async n=>{
+          const embedded=$('vision-'+n);
+          if(embedded)return embedded.textContent;
+          if(location.protocol!=='https:'&&location.protocol!=='http:')throw Error('Tracking files missing');
+          const r=await fetch('vision/'+n+'.txt',{mode:'same-origin'});
+          if(!r.ok)throw Error('Tracking files missing');
+          return r.text()
+       }));
+       if(when!==epoch||!wanted())return;
        token=URL.createObjectURL(new Blob(['('+headPoseWorker.toString()+')()'],{type:'text/javascript'}));
        const instance=worker=new Worker(token);
        worker.onerror=event=>{event.preventDefault();if(instance===worker)fail()};
@@ -59831,8 +60183,8 @@ function makeHeadLook(){
           const now=performance.now();
           if(stamp===epoch&&now-data.stamp<310)accept(data.pose,now)
        };
-       worker.postMessage({parts:['bundle','loader','simd','detect','face','geometry'].map(n=>$('vision-'+n).textContent)})
-    }catch{fail()}
+       worker.postMessage({parts})
+    }catch{if(when===epoch)fail()}
  }
  async function request(){
     const id=++epoch;
