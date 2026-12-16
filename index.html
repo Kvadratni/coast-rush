@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 77</title>
+<title>Coast Rush · 78</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -14884,6 +14884,14 @@ void main(){
       float flowers=smoothstep(.085,.285,density);
       vec3 bloom=vec3(.969,.602,.679)*(.712+.39*c.g)+vec3(-.013,.121,.088)*c.b;
       vec3 flowersOnBark=mix(vec3(.155,.084,.075)*(.55+1.71*density),bloom*(.49+1.34*density),flowers);
+      if(uv.x>.5&&uv.x<.75&&uv.y<.5){
+         // Distinguish red buds, lighter open flowers and the woody spine.
+         float petal=smoothstep(.193,.514,density);
+         float bud=smoothstep(.093,.337,leaves.r-leaves.g);
+         vec3 tint=mix(vec3(.962,.439,.588),vec3(1.,.906,.899),clamp(c.b*.86,0.,1.));
+         vec3 pollen=tint*(.49+.742*density+.091*feather);
+         flowersOnBark=mix(vec3(.246,.126,.104),mix(pollen,pollen*vec3(.907,.414,.459),bud),petal);
+      }
       c=flowersOnBark*min(1.27,c.r*.327);
    }else c*=leaves.rgb;
  }else if(code>=17&&code<=19){
@@ -14907,7 +14915,17 @@ void main(){
     wood*=.74+.7*leaves.r+.38*(crown.a-.5);
     vec3 stone=texture(graniteMap,p*vec2(.027,.019)).rgb;
     float shelf=1.-smoothstep(.251,.711,n.y+.32*(patchwork.r-.48)+.45*(crown.r-.52));
-    c=mix(wood,stone*vec3(.781,.818,.846),shelf);
+    // Break up the broad smooth grassy colour with exposed seams,
+    // lichen and darker folds. All strata follow a shared height field.
+    float leafline=world.y*.111+patchwork.r*1.27+.62*crown.a-.013*world.x;
+    float ledge=abs(fract(leafline)-.5);
+    float band=1.-smoothstep(.006,.069+.48*fwidth(leafline),ledge);
+    float etched=smoothstep(.526,.734,crown.r+.216*leaves.r-.312*(n.y-.8));
+    float stratum=clamp(1.54*shelf+.524*etched+.174*band*(1.-n.y),0.,1.);
+    float clear=smoothstep(.29,.71,patchwork.r*.49+.22*crown.a+.31*leaves.r);
+    wood*=mix(vec3(.623,.733,.71),vec3(1.124,1.032,.844),clear);
+    wood*=.928+.19*crown.r-.167*band*stratum;
+    c=mix(wood,stone*vec3(.709,.734,.728)*(.92+.189*leaves.a-.194*band),stratum);
     vec3 grad=vec3(crown.g-.5,.28*(leaves.b-.5),crown.b-.5);
     grad.xz+=.56*(leaves.gb-.5);
     n=normalize(n-.81*(grad-n*dot(n,grad)));
@@ -26437,6 +26455,295 @@ function wayside(B,i,J,K,s){
 }
 
 
+// Curved sprays at the tips of the blossom branches. The same individual
+// flowers, buds and woody twigs cut out the shadow and reflection passes.
+// The former whole-cypress tile is free since the cypress uses a tapered
+// timber core with overlapping sprays grown up its length.
+function cherryAtlas(atlas){
+ const c=surface(512,512),r=rng(1081129);
+ const bud=[];
+ c.lineCap='round';
+ function stem(x,y,a,b,w,tint){
+    c.lineWidth=w;c.strokeStyle=tint;
+    c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke()
+ }
+ function twig(x,y,angle,l,depth,shade){
+    let a=x,b=y,turn=angle;
+    const steps=depth===2?6:4;
+    for(let i=1;i<=steps;i++){
+       turn+=(r()-.49)*.412-.026*sin(turn);
+       let u=a+sin(turn)*l/steps,v=b-cos(turn)*l/steps;
+       if(u<14||u>498||v<12||v>500)break;
+       const w=(depth===2?5.37:depth?2.41:1.42)*(1.26-.667*i/steps);
+       stem(a,b,u,v,w,'#372625');
+       stem(a+.33,b-.51,u+.29,v-.54,w*.38,'#875f53');
+       if(depth&&i%2||depth===2&&i>2){
+          const sign=i&1?1:-1;
+          twig(u,v,turn+sign*(.48+.84*r()),l*(.231+.257*r()),depth-1,shade*(.85+.283*r()))
+       }
+       if(!depth||depth===1&&i>1||i===steps){
+          for(let j=0;j<3;j++){
+             const phi=turn+(r()-.5)*3.28,len=6+r()*23,d=u+sin(phi)*len,e=v-cos(phi)*len;
+             stem(u,v,d,e,1.24,'#75404b');
+             const count=3+Math.floor(7*r());
+             for(let k=0;k<count;k++){
+                const ax=r()*TAU,rho=Math.sqrt(r())*17;
+                const X=d+rho*cos(ax),Y=e+rho*sin(ax);
+                if(X>16&&Y>16&&X<495&&Y<495)bud.push([X,Y,3.2+5.3*r(),shade*(.741+.315*r())+.21*(.522-Y/512)])
+             }
+          }
+       }
+       a=u;b=v
+    }
+ }
+ for(let i=0;i<7;i++){
+    const a=(i-3)*.388+.04*r(),x=242+33*r();
+    twig(x,471-22*r(),a,((i===3?1.13:.81)+r()*.14)*361,2,.739+.24*r())
+ }
+ // Draw the shaded mass before the bright outside petals. Small stamps
+ // preserve the five lobes without thousands of canvas resets.
+ const stamps=[];
+ for(let i=0;i<20;i++){
+    const g=surface(28,28),gain=.52+.037*i;
+    g.translate(14,14);g.rotate(r()*TAU);g.scale(1,.53+.46*r());
+    const ink=(v)=>'rgb('+[232,197,200].map(c=>Math.min(255,c*gain*v)|0).join(',')+')';
+    for(let j=0;j<5;j++){
+       g.rotate(TAU/5);
+       g.fillStyle=ink(.827+.184*r());
+       g.beginPath();g.moveTo(0,1);
+       g.bezierCurveTo(-6,-1,-7,-14,-1,-12);
+       g.lineTo(0,-10);g.lineTo(1,-12);
+       g.bezierCurveTo(7,-14,6,-1,0,1);g.fill();
+       g.fillStyle=ink(1.037);g.fillRect(-1,-9,2,4)
+    }
+    g.fillStyle='#9d4353';g.beginPath();g.arc(0,0,3.38,0,TAU);g.fill();
+    g.fillStyle='#efb975';g.fillRect(-1,-1,2,2);
+    stamps.push(g.canvas)
+ }
+ bud.sort((a,b)=>a[3]-b[3]);
+ for(let [x,y,k,lum] of bud){
+    const idx=Math.round(clamp(lum-.308)*19);
+    if(r()<.113){
+       c.fillStyle=r()<.47?'#8a3847':'#bc5a6c';
+       c.beginPath();c.ellipse(x,y,k*.51,k*.88,r()*TAU,0,TAU);c.fill()
+    }else c.drawImage(stamps[idx],x-k,y-k,2*k,2*k)
+ }
+ // The cutout is used over a range of 1–4 m, never as a whole tree.
+ atlas.clearRect(1024,0,512,512);
+ atlas.drawImage(c.canvas,1024,0)
+}
+
+// One fork supports several older scaffold branches. Each changes its
+// growth angle twice before the thinner flower-bearing spurs split off.
+// Light reaches the interior through a missing quadrant in the crown.
+function floweringCherry(B,p,h){
+ const r=leafSeed(p),first=B.n;
+ const axis=a=>[cos(a),0,sin(a)];
+ const bearing=TAU*r(),east=axis(bearing),north=axis(bearing+PI*.5);
+ const life=r(),pale=r()**.69,warm=.32+.55*r();
+ const lean=(.061+.10*r())*(r()<.28?-1:1);
+ const stem=(x,y,z)=>mad(mad(mad(p,east,x*h),up,y*h),north,z*h);
+ const lift=(a,d,t,y)=>mad(mad(a,d,t*h),up,y*h);
+ const bark=shine(r()<.5?0x614143:0x513631,.872+.34*r());
+ const limb=(a,b,w,v,sides=4)=>boughWood(B,a,b,h*w,h*v,bark,sides);
+ const low=.134+r()*.123,foot=.017+.012*life;
+ const base=stem(0,.01,0),knee=stem(lean*.23,low*.53,.014),fork=stem(lean*.42,low,-.007);
+ const hub=stem(lean*.164,.361,.039),leader=stem(lean*.27,.483,-.016);
+ taperedStem(B,[stem(.004,-.117,0),base,knee,fork,hub,leader],
+    [foot*2.14,foot*1.28,foot,foot*.82,foot*.541,foot*.256].map(x=>x*h),bark,7);
+ for(let j=0;j<4;j++){
+    const a=axis(bearing+j*1.618);
+    limb(blend(base,knee,.71),lift(base,a,foot*3.13,-.012),foot*.542,.001,3)
+ }
+ function flowers(o,phi,w,height,tilt,light,type=2){
+    const along=axis(phi),tangent=axis(phi+PI*.5);
+    const side=mad(mul(tangent,h*w),up,(r()-.53)*w*h*.42);
+    const rise=mad(mul(up,height*h),along,h*tilt);
+    const bow=mad(mul(along,h*w*.468),up,-h*height*.144);
+    const normV=norm(mad(along,up,.651+.472*r()));
+    const tint=[Math.max(2.54,light*3.218),warm+.123*light,pale+.211*(o[1]-p[1])/h];
+    crownSpray(B,o,side,rise,bow,normV,type,tint,r()<.5)
+ }
+ const count=7+Math.floor(r()*2),gap=bearing+1.51+2.13*r(),spread=.356+.089*r();
+ for(let i=0;i<count;i++){
+    const high=i===0||i===4;
+    const angle=gap+.388+(TAU-.686)*(i+.377*r())/count;
+    const dir=axis(angle),lateral=axis(angle+1.571);
+    const radius=spread*(high?.184+.339*r():.601+.451*r());
+    const origin=i===0?leader:high?hub:i%2?fork:blend(fork,hub,r()*.933);
+    const height=(high?.692+.161*r():.447+.181*r())+.049*(life-.5);
+    const tip=mad(stem(lean,height,.02),dir,radius*h);
+    const elbows=blend(origin,tip,.46);
+    const swing=(r()<.5?-1:1)*(.027+.055*r());
+    const mid=mad(mad(elbows,lateral,swing*h),up,(r()-.643)*h*.139);
+    const crook=mad(mad(blend(mid,tip,.608),lateral,-swing*h*.539),up,h*(r()-.27)*.093);
+    const a=blend(origin,mid,.79),bend=blend(mid,crook,.171);
+    const b=blend(mid,crook,.801),rise=blend(crook,tip,.217);
+    cherryLimb(B,[origin,a,bend,b,rise,tip],[.014,.0103,.0091,.0071,.0067,.0032].map(w=>w*h),bark);
+    // The dense inner portion uses the green leaf atlas for its dark
+    // wood. Pale outer sprays have individual petals on separate stems.
+    const size=.126+.047*r();
+    const light=.88+.196*r();
+    flowers(tip,angle,size,.586*size,-.611*size,light,4);
+    flowers(mad(tip,up,.056*h),angle+1.44,size*.814,size*.633,.048,light,1);
+    for(let j=0;j<(i%2?4:5);j++){
+       const spurAngle=angle+(j-2)*1.114+.368*(r()-.5);
+       const u=axis(spurAngle),side=axis(spurAngle+1.571);
+       const start=j===0?tip:j%2?blend(rise,tip,.194+.638*r()):blend(bend,b,.466+.513*r());
+       const width=.064+.058*r(),upturn=j===3&&i%2?-.06:.046+.106*r();
+       const head=lift(start,u,width,upturn);
+       const hinge=mad(blend(start,head,.603),side,.023*h);
+       limb(start,hinge,.0048,.0026,3);
+       limb(hinge,head,.0027,.00035,3);
+       const reach=.087+.059*r();
+       const bloom=mad(head,up,(j===3?.011:.043)*h);
+       flowers(bloom,spurAngle+1.388,reach,.848*reach,.101*(r()-.47),light*(.92+.171*r()));
+       if(j===0||j===2||j===3)flowers(mad(head,side,-.028*h),spurAngle-.411,reach*.879,.721*reach,-.061,light*.946,2);
+       if(j<2&&i%2===0)flowers(blend(start,head,.771),spurAngle+.351,reach*.869,.059,-.042,light*.86,1)
+    }
+ }
+ flexPlant(B,first,p,h,0)
+}
+
+// The high bank beside Riviera uses exactly the triangles that carry
+// the rock material. Place the roots on a triangle by barycentric weight,
+// so a blade of grass is attached even where two terraces meet.
+function rivieraBank(B,s,i,J,row,next){
+ if(compactGraphics)return;
+ const random=rng((i*793361)^9124831),wet=terrainField(s*.0236,22.7),density=terrainField(s*.0089,2.61);
+ const town=s>265&&s<506||s>2660&&s<2920||s>3540&&s<3860;
+ function ground(k,u,t){
+    const P=row[k],R=next[k+1];
+    if(u>=t)return add(add(mul(P,1-u),mul(row[k+1],u-t)),mul(R,t));
+    return add(add(mul(P,1-t),mul(next[k],t-u)),mul(R,u))
+ }
+ // Plant in drifts instead of alternating a hedge and a tall trunk.
+ if(wet>-.18&&random()<.582+.366*density){
+    const count=1+Math.floor(random()*4);
+    for(let j=0;j<count;j++){
+       const center=ground(1,.232+.724*random(),random());
+       const span=.711+.858*random(),tall=.607+.724*random();
+       canopyWorld.fixture('fans',mad(center,up,-.05),mul(J.r,-1),span,tall,span,[.934,1.044,.91]);
+       for(let l=0;l<3;l++){
+          const t=ground(1,.136+.74*random(),random());
+          canopyWorld.fixture('tuft',mad(t,up,-.031),J.r,.349+.798*random(),.441+random()*.349,.46,0xe0dfad)
+       }
+    }
+ }
+ if(town){
+    if(i%4===1){
+       const p=ground(2,.858,.5);
+       canopyWorld.fixture('vine',mad(p,up,-.139),mul(J.r,-1),2.27+random()*.873,1.76+.655*random(),.913)
+    }
+    return
+ }
+ if((i%3===1&&density<.257||random()<.069)&&s>74){
+    // Fractured toe of the exposed cliff. Stagger the weights of heavy
+    // blocks, place lighter fragments below and keep the rail clear.
+    const k=random()<.593?2:3;
+    const p=ground(k,.331+.319*random(),.172+.67*random());
+    const normal=norm(blend(row[k].bankN,row[k+1].bankN,.332));
+    const size=1.41+random()*.88;
+    roadsideRock(B,mad(p,up,-.16),size,size*(.612+.847*random()),0xb9ac91,random,true,normal);
+    for(let j=0;j<3;j++){
+       let q=ground(2,.221+.427*random(),random()),w=.18+random()*.54;
+       roadsideRock(B,mad(q,up,-w*.143),w,w*(.592+.541*random()),0xcec5b3,random,false,row[2].bankN)
+    }
+ }
+ if(random()<.427+.51*density){
+    const p=ground(2,.451+.484*random(),random());
+    const width=1.33+1.78*random(),h=.75+1.682*random();
+    if(random()<.397+.371*wet)canopyWorld.fixture('vine',mad(p,up,-.315),mul(J.r,-1),width,h,.915+.892*random());
+    else leafyShrub(B,mad(p,up,-.433),width*.783,h,0x93a653);
+ }
+}
+function coastalParts(register){
+ register('fans',91,1.31,(B,lod,variant)=>{
+    const r=rng(751234+variant*1421),count=[7,13,17,24][lod];
+    // Channeled, barbed rosette leaves with a continuous central ridge.
+    for(let j=0;j<count;j++){
+       let a=TAU*r(),length=.33+.392*r(),bend=.422+.573*r();
+       const height=.47+.48*r(),w=.018+.04*r();
+       const stem=t=>[cos(a)*length*(.16*t+.81*t*t),height*(t-.41*bend*t*t),sin(a)*length*(.16*t+.81*t*t)];
+       const tangent=[sin(a),0,-cos(a)];
+       const color=variant===0?0x629575:variant===1?0x7b9262:0x608874;
+       const steps=lod+2;
+       let prev;
+       for(let i=0;i<=steps;i++){
+          const t=i/steps,tip=i===steps;
+          const s=tip?0:w*(1.29-.831*t)*(.46+.81*sin(PI*t));
+          const p=stem(t),row=[mad(p,tangent,-s),mad(p,up,-.46*s),mad(p,tangent,s)];
+          let ink=shine(color,.415+.713*t);
+          if(prev)for(let k=0;k<2;k++){
+             const col=k?ink:shine(ink,.816);
+             if(!tip)B.tri(prev[k],row[k],row[k+1],col);
+             B.tri(prev[k+1],prev[k],row[k+1],col)
+          }
+          prev=row
+       }
+    }
+ },3);
+ register('vine',136,1.18,(B,lod,variant)=>{
+    const r=rng(67182+734111*variant);
+    const flowers=[0x942449,0xc33d67,0xe4c4a2];
+    for(let i=0;i<6;i++){
+       const x=i*.186-.46,y=.521+.508*r(),z=.14+.36*r();
+       const base=[x*.587,-.02,0],stem=[x*.881,y*.621,.147],head=[x,y,z];
+       B.tube(base,stem,.0156,.011,0x4f4026,0,3);
+       B.tube(stem,head,.011,.002,0x655e37,0,3);
+       const leaves=[7,12,21,31][lod],sprays=rng(i*1237819+711*variant);
+       for(let j=0;j<leaves;j++){
+          const top=j%4===0;
+          const root=blend(stem,head,top?1:sprays());
+          const a=j*2.412,width=.041+.089*sprays();
+          const middle=add(root,[.93*width*cos(a),(.7*sprays()-.249)*width,width*sin(a)]);
+          const tip=blend(root,middle,1.87);
+          const normal=[sin(a),.07,-cos(a)];
+          const green=shine(0x588243,.487+.571*sprays());
+          const foot=mad(middle,up,-width*.367);
+          const l=mad(middle,normal,width*.618),u=mad(middle,normal,-width*.618);
+          B.tri(root,l,foot,green);B.tri(foot,u,root,green);
+          B.tri(foot,l,tip,shine(green,1.17));B.tri(foot,tip,u,green);
+          if(top||j%5===0){
+             const tone=shine(flowers[variant],.713+.552*sprays());
+             for(let k=0;k<(lod?4:2);k++){
+                const a=k*1.626;
+                const rim=[tip[0]+.043*cos(a),tip[1]+.044,tip[2]+.053*sin(a)];
+                B.tri(tip,mad(rim,normal,.032),mad(mad(rim,normal,-.037),up,-.024),tone)
+             }
+          }
+       }
+    }
+ },3);
+}
+
+// Transport the cross section along the scaffold branch. Keeping one
+// perimeter at a bend avoids the gap between two overlapping cylinders.
+// Use arclength along the wood for the bark grain, including the crook.
+function cherryLimb(B,points,radius,bark){
+ const steps=5;
+ let previous,across,dist=0;
+ for(let i=0;i<points.length;i++){
+    const p=points[i],q=points[i+1]||p,b=points[i-1]||p;
+    const incoming=norm(sub(p,b)),outgoing=norm(sub(q,p)),direction=norm(add(incoming,outgoing));
+    if(!across)across=norm(cross(direction,abs(direction[1])>.88?X:up));
+    const second=norm(cross(direction,across));
+    across=norm(cross(second,direction));
+    dist+=len(sub(p,b));
+    const ring=[];
+    for(let j=0;j<=steps;j++){
+       const a=TAU*j/steps;
+       const n=mad(mul(across,cos(a)),second,sin(a));
+       ring.push([mad(p,n,radius[i]*(1+.056*sin(a*2+i))),n,shine(bark,.832+.138*n[1]+.11*i/points.length),24,j/steps,dist]);
+    }
+    if(previous)for(let j=0;j<steps;j++){
+       B.pt(...previous[j]);B.pt(...previous[j+1]);B.pt(...ring[j+1]);
+       B.pt(...previous[j]);B.pt(...ring[j+1]);B.pt(...ring[j])
+    }
+    previous=ring
+ }
+}
+
 // Botanical texture sheets are seeded independently from the circuit generator.
 // Transparent space between the twigs is retained in the shadow and reflection passes.
 // The third atlas row contains branch-sized cutouts. A whole shrub
@@ -26865,6 +27172,7 @@ function canopyAtlas(){
     }
     a.putImageData(mask,0,0);
     woodlandSprays(a);
+    if(!compactGraphics)cherryAtlas(a);
     a.globalCompositeOperation='destination-over';
     a.fillStyle='rgba(75,103,56,.043)';a.fillRect(0,0,2048,1536);
     texture(8,a.canvas);
@@ -27034,6 +27342,223 @@ function leafyTree(B,p,h,kind,far=false,colour=null){
 function leafyShrub(B,p,w,h,c){
  plantContact(B,p,w*.961,.652);
  canopyWorld.shrub(p,w,h,c)
+}
+
+// Near offices. The glass is an actual second plane behind the grid.
+// Full-height jambs and floor returns are shared between neighbouring
+// tenants. Only secondary objects are instanced at shorter distances.
+function recessedWall(B,lower,upper,along,across,face,paint,m,u,v,count,storeys,
+                     style,lobby,seed,street,nearest){
+ const width=len(sub(along,lower)),height=upper[1]-lower[1];
+ const level=height/storeys,depth=lobby?.691:m===27?.312:.192;
+ const surface=(a,b,c=0)=>mad(blend(blend(lower,along,a),blend(upper,across,a),b),face,c);
+ const back=-depth,trim=m===27?seed%2?0xc8b299:0xbba79a:style%2?0x5a6b79:0x394249;
+ const bead=m===27?0xe1d4ba:0x81929d,side=m===27?0x80736a:0x263039;
+ const w=width/count,heavy=m===27?.122:.059,margin=heavy*.5/width;
+ B.quad(surface(0,0,back),surface(1,0,back),surface(1,1,back),surface(0,1,back),paint,m,u,v,u+count,v+storeys);
+ // Exposed return stops at the floor above the visible recess. The
+ // recessed pane itself never switches detail levels as we drive past.
+ function mullion(t,l,r,tone){
+    const a=surface(t,0,l),b=surface(t,0,r);
+    B.quad(a,b,surface(t,1,r),surface(t,1,l),tone)
+ }
+ const inside=.006;
+ const rhythm=style%3+1;
+ for(let i=0;i<=count;i++){
+    const at=i/count,end=i===0||i===count;
+    if(!end&&i%rhythm&&level>3.3&&!lobby)continue;
+    const bevel=margin*(end?2.514:i%4?1.:1.69);
+    const left=Math.max(0,at-bevel),right=Math.min(1,at+bevel);
+    const lip=inside+(lobby?.145:i%4?0:.084);
+    if(i>0)mullion(left,back,lip,side);
+    if(i<count)mullion(right,lip,back,side);
+    B.quad(surface(left,0,lip),surface(right,0,lip),surface(right,1,lip),surface(left,1,lip),i%4?trim:bead);
+ }
+ for(let i=0;i<=storeys;i++){
+    const t=i/storeys,hi=Math.min(1,t+.074/height),lo=Math.max(0,t-.087/height);
+    const lip=.041+(i%3?0:.061);
+    const a=surface(0,lo,lip),b=surface(1,lo,lip),c=surface(1,hi,lip),d=surface(0,hi,lip);
+    B.quad(a,b,c,d,trim);
+    if(i>0)B.quad(surface(0,lo,back),surface(1,lo,back),b,a,0x283038);
+    if(i<storeys)B.quad(surface(0,hi,back),surface(1,hi,back),c,d,bead);
+ }
+ if(lobby){
+    // Curved door assembly, transom and a deep brass frame,
+    // set in the lower portion of the taller elevator lobby.
+    const pt=surface(.5,0,.021);
+    canopyWorld.fixture('foyer',pt,face,Math.min(width*.679,6.532),Math.min(4.128,height*.846),.602);
+    return
+ }
+ if(nearest>69*69)return;
+ const baySector=lower[2]>70&&lower[2]<340&&lower[0]>10&&lower[0]<51;
+ const terrace=Math.max(0,Math.round((street-.967-lower[1])/level));
+ const garden=width>11.17&&terrace+1<storeys&&lower[1]<street+1&&
+          (baySector&&face[0]<-.918||nearest<57*57&&face[0]>.973&&style===4&&seed%4===0);
+ if(garden){
+    const pt=surface(.5,terrace/storeys,.148);
+    quayGarden(B,pt,face,width*.987,level*1.42,count,style,seed)
+ }
+ // Vary long rows of identical polished glass between tenants.
+ // A few suites have external sun control and others have planted loggias.
+ const r=rng(seed*31627+123);
+ for(let j=0;j<storeys;j++){
+    const h=lower[1]+j*level;
+    const plane=Math.abs(h-street);
+    if(garden&&j>=terrace-1&&j<=terrace+1)continue;
+    if(plane>22.1||(h>street+10&&r()>.62))continue;
+    const zone=style%2?4:3;
+    const start=seed%zone;
+    for(let k=start;k+zone<=count;k+=zone){
+       const q=r();
+       if(q<(baySector?.231:.533)||h<3.22)continue;
+       const pt=surface((k+zone*.5)/count,(j+.046)/storeys,.136);
+       const planted=(style===1||style===3||style===5)&&q>.818;
+       const scale=len(sub(surface(.97,(j+.2)/storeys),surface(.03,(j+.2)/storeys)))/(.94*width);
+       if(planted)canopyWorld.fixture('loggia',pt,face,w*zone*.933*scale,level*.861,1.02);
+       else if(q>(baySector?.481:.711))canopyWorld.fixture('brise',pt,face,w*zone*.973*scale,level*.873,.63,style%2?0xdeceae:0xd8e1e3)
+    }
+ }
+}
+
+// Local +Z points outward. All these meshes are culled, reflected and
+// shadowed with the same render path as the other architectural parts.
+function officeParts(add,natural){
+ add('foyer',197,1.28,(B,lod,variant)=>{
+    const frame=variant===1?0x9c7d54:0x6b7a80,plaster=variant===2?0x594335:0x333938;
+    const glass=0x21394a;
+    B.box([0,.391,.033],.703,.782,.051,glass,5);
+    for(let s of [-1,1]){
+       B.box([.404*s,.412,.061],.102,.825,.136,plaster);
+       B.box([.247*s,.392,.102],.029,.794,.124,frame);
+    }
+    B.box([0,.87,.013],.955,.166,.244,plaster);
+    B.box([0,.786,.117],.704,.024,.076,0xffd99e,14);
+    // Circular vestibule and split doors. The tinted enclosure has
+    // its own sky reflection even at the lowest detail.
+    const count=lod===0?6:12;
+    for(let i=0;i<count;i++){
+       const pt=(u,h)=>[.185*cos(PI*u/count),h,.077+.752*sin(PI*u/count)];
+       const a=pt(i,.046),b=pt(i+1,.046),c=pt(i+1,.71),d=pt(i,.71);
+       if(i<count/3||i>=count*2/3)B.quad(a,b,c,d,0x527181,5);
+       else B.quad(a,b,c,d,0x122025);
+       B.quad(d,c,pt(i+1,.77),pt(i,.77),frame);
+       if(i%2===0&&lod>0)B.box([a[0],.381,a[2]],.009,.65,.043,0x623f2f)
+    }
+    if(lod){
+       B.box([0,.379,.632],.015,.662,.021,frame);
+       B.box([-.062,.374,.498],.147,.64,.018,0x293d41,5);
+       for(let i=0;i<6;i++)B.box([-.23+.092*i,.871,.161],.061,.061,.022,0xf1e1c1,14);
+       if(lod>1)for(let s of [-1,1]){
+          B.box([.406*s,.067,.331],.187,.155,.709,0x837e70,103);
+          B.box([.406*s,.14,.336],.159,.084,.606,0x394823);
+          for(let k=0;k<6;k++){
+             const x=.406*s+.053*cos(k),a=[x,.16,.333];
+             B.tri(a,[x+.034,.316+.064*cos(k),.393],[x-.02,.241,.602],0x829a5b)
+          }
+       }
+    }
+ },3);
+ add('brise',143,1.24,(B,lod)=>{
+    // Shallow inclined extrusions, here at 1.8–2.1 m spacing.
+    B.box([0,.86,.164],1,.039,.594,0x5d666e);
+    B.box([0,.791,.311],1,.022,.388,0xbfae8c);
+    const r=lod===0?1:3;
+    for(let s of [-.469,0,.469])B.box([s,.835,.299],.013,.233,.718,0x413b39);
+    for(let k=0;k<r;k++){
+       const y=.777+k*.079,z=.35+k*.168;
+       const P=(x,j)=>[x,y-.037*j,z+.238*j];
+       B.quad(P(-.5,0),P(.5,0),P(.5,1),P(-.5,1),0xeee4d0);
+       B.box([0,y-.039,z+.249],1,.014,.026,0xbbb9a6)
+    }
+    if(lod>1)for(let k=-3;k<=3;k++)B.box([k*.145,.821,.268],.0056,.16,.37,0x514942)
+ });
+ add('loggia',163,1.48,(B,lod,variant)=>{
+    const slab=variant?0xb9a892:0xcad2c8;
+    B.box([0,0,.399],1,.069,1.199,slab,103);
+    B.box([0,-.047,.78],1,.023,.281,0x383738);
+    B.box([0,.206,.962],.957,.282,.027,0x375162,5);
+    B.box([0,.368,.969],.996,.021,.053,0xb4b1a3);
+    for(let s of [-1,1]){
+       B.box([.488*s,.206,.476],.012,.321,.968,0x44616f,5);
+       B.box([.49*s,.366,.498],.021,.019,.959,0x9b9b8b)
+    }
+    if(lod>0){
+       const planter=variant===1?.236:-.237;
+       B.box([planter,.122,.603],.389,.26,.511,variant===0?0x87513d:0xa7957a);
+       B.box([planter,.286,.626],.367,.102,.538,0x435437);
+       const r=rng(5977+variant);
+       for(let j=0;j<(lod>1?25:13);j++){
+          const x=planter+(r()-.5)*.398,z=.44+.471*r(),a=[x,.266,z];
+          const q=x+.072*(r()-.5),y=.33+r()*.273;
+          B.tri(a,[q-.018,y,z+.07],[q+.016,y-.068,z+.217],j%2?0x687742:0x34452a)
+       }
+       for(let k=-3;k<=3;k++)B.box([k*.155,.207,.965],.008,.318,.039,0x252931);
+       if(lod>1){
+          B.box([-planter,.179,.423],.157,.064,.584,0x805039);
+          B.box([-planter,.091,.423],.021,.168,.142,0x373836);
+          B.box([-planter,.488,.423],.069,.399,.17,0xb58e6c);
+       }
+    }
+ },3);
+}
+
+// Cantilevered sky gardens at the level of the raised expressway. Builders
+// use the actual bay spacing for the slab, canopy and sun screens.
+function quayGarden(B,c,o,w,h,n,style,seed){
+ const U=[o[2],0,-o[0]],a=Math.atan2(o[0],o[2]),L=w*.5,d=3.94;
+ const p=(x,y,z)=>mad(mad(mad(c,U,x),up,y),o,z);
+ const box=(x,y,z,W,H,D,color,m=0)=>B.box(p(x,y,z),W,H,D,color,m,a);
+ const r=rng(8483+5183*seed),dark=0x27343c,oak=style===1?0xc2844c:0x98714c,ivory=0xe4dac4;
+ box(0,-.203,d*.47,w+.42,.422,d*1.108,0x8e8d82,103);
+ box(0,-.309,d+.17,w+.58,.166,.181,dark);
+ box(0,-.113,d+.176,w+.61,.184,.214,ivory,103);
+ box(0,.016,d*.49,w,.037,d,0x786551);
+ // Backlit timber canopy and a deep fascia visible from the approach.
+ box(0,h,d*.415,w+.52,.279,d*.99,dark);
+ box(0,h+.181,d*.426,w+.723,.104,d*1.082,ivory,103);
+ box(0,h-.097,d*.929,w+.672,.149,.119,oak);
+ for(let k=0;k<=9;k++){
+    box(0,h-.173,.219+k*.363,w+.189,.114,.156,k%3?oak:0x674732)
+ }
+ for(let j=0;j<3;j++)box(0,h-.235,.621+1.087*j,w-.337,.043,.071,0xffcd87,14);
+ const spans=Math.max(3,Math.round(n/2));
+ for(let k=0;k<=spans;k++){
+    const x=mix(-L+.23,L-.23,k/spans);
+    const z=2.7+.159*(k%2);
+    box(x,h*.5,z,.163,h,.178,dark);
+    box(x+.081,h*.5,z+.095,.058,h,.074,oak);
+    B.tube(p(x,h-.926,z),p(x,h-.085,d-.224),.062,.062,0x6c7773,0,5);
+    B.tube(p(x,-.296,d-.358),p(x,-2.641,.204),.159,.227,0x4b5152,0,5);
+    if(k===spans)break;
+    const width=(w-.46)/spans;
+    const mid=x+width*.5;
+    box(mid,.594,d,width-.051,1.046,.041,0x45696e,5);
+    box(mid,1.161,d,width,.056,.069,0xb1baba);
+    box(x,.577,d,.062,1.142,.112,dark);
+    if(k%2===0){
+       box(mid,.431,d-.698,width-.191,.847,1.039,0xb5ab94,103);
+       box(mid,.799,d-.705,width-.261,.131,.892,0x3a3326);
+       for(let j=0;j<4;j++){
+          const b=p(mid+(.72*j/3-.36)*width,.771,d-.759+.24*(r()-.5));
+          leafyShrub(B,b,.75+r()*.371,.59+r()*.75,shadeGreen(j));
+          if(j===1&&width>2.95)leafyTree(B,b,2.14+.886*r(),'pine',true,[1.07,.945,.784])
+       }
+    }else{
+       const q=mid-.21*width;
+       box(q,.444,1.838,width*.446,.138,.61,oak);
+       box(q,.242,1.838,.64,.418,.442,dark);
+       for(let j=0;j<7;j++){
+          const X=mid+width*(.048+.057*j);
+          box(X,h*.46,2.792,.079,h*.902,.365,oak)
+       }
+    }
+ }
+ function shadeGreen(j){return j%2?0x55764a:0x92ad51}
+ for(let s of [-1,1]){
+    box(s*L,.604,d*.5,.054,1.061,d,0x426568,5);
+    box(s*L,1.158,d*.5,.071,.087,d,dark);
+    box(s*L,h*.5,.443,.161,h,.14,oak)
+ }
 }
 
 // Small architectural assemblies share meshes at the scale of a window,
@@ -27325,6 +27850,9 @@ const tracksideParts=(()=>{
        B.data[j]/=3.52;B.data[j+1]/=1.4;B.data[j+2]/=2.23
     }
  });
+ officeParts(add,natural);
+ coastalParts(add);
+ parts.fans.wind=parts.vine.wind=true;
  parts.tuft.wind=parts.dock.wind=true;
  return parts
 })();
@@ -45388,7 +45916,8 @@ function sakuraLand(R){
 // Flowering crowns preserve the trunk routing, twig shading and phase
 // of the wind response. Groups of shoots on a branch bloom together.
 function sakuraTree(B,p,h,far=false){
-  canopyWorld.edge(p,p,h*.49,h*.48,.495,.53);
+ canopyWorld.edge(p,p,h*.49,h*.48,.495,.53);
+ if(!far&&!compactGraphics)return floweringCherry(B,p,h);
  const first=B.n,r=leafSeed(p),start=TAU*r(),U=mul(up,h);
  const north=a=>[h*cos(a),0,h*sin(a)],R=north(start),S=north(start+PI*.5);
  const bloom=.12+.94*r(),white=r()**2,shape=r(),lean=.054+.089*r();
@@ -45455,7 +45984,29 @@ function sakuraCircuit(far,n,ds,relief){
        let dist=level(a,b,true);
        if(dist<48||dist>542||r()>.52+.88*T(.013*a,.011*b))continue;
        let y=level(a,b),h=11+14*r();
-       screen(a,y-.911,b,h,h*(.431+.238*r()),r()*PI,r()<.31?1:4,shine(0x719474,.83+.353*r()))
+       // Companion stems on the same triangular surface. Stands thin
+       // out towards the ridgeline and open turf survives between them.
+       const width=h*(.431+.238*r()),angle=r()*PI,kind=r()<.31?1:4,shade=shine(0x719474,.83+.353*r());
+       if(compactGraphics)screen(a,y-.911,b,h,width,angle,kind,shade);
+       else{
+          const flora=leafSeed([a,y,b]),patch=T(a*.022,b*.019);
+          const conifer=patch<-.19;
+          const height=h*(.706+.171*flora()+.119*patch);
+          screen(a,y-.982,b,height,Math.min(width,height*(conifer?.231:.409)),angle,conifer?0:kind,shade);
+          if(dist>339||patch<-.39||flora()<.143)continue;
+          let shoots=2+Math.floor(2.83*flora()+1.6*patch);
+          if(dist>151&&dist<262&&patch>.013)shoots+=2;
+          for(let j=0;j<shoots;j++){
+             let d=(6.32+10.36*flora())*(j===0?.671:1.);
+             const q=angle+2.4*j+flora()*.721,u=a+cos(q)*d,v=b+sin(q)*d;
+             if(level(u,v,true)<43)continue;
+             const floor=level(u,v);
+             if(abs(floor-y)>d*.726)continue;
+             const minor=height*(.317+.627*flora());
+             const pine=conifer||flora()<.261;
+             screen(u,floor-.644,v,minor,minor*(pine?.15+.086*flora():.333+.131*flora()),q,pine?0:kind,shine(shade,.79+.446*flora()))
+          }
+       }
     }
  }
  const row=[[],[]];
@@ -45531,7 +46082,20 @@ function sakuraCircuit(far,n,ds,relief){
           if(vacant){
              const h=8.361+rv()*4.367;
              const root=mad(p,up,-.417);
-             if(cherry||rv()<.175)sakuraTree(B,root,h,rv()<.109);
+             if(cherry||rv()<.175){
+                const distant=rv()<.109;
+                const growth=leafSeed(p),young=growth()<.153;
+                sakuraTree(B,root,compactGraphics?h:h*(young?.715:.926+.183*growth()),distant);
+                if(!compactGraphics){
+                   const plants=1+Math.floor(growth()*4);
+                   const tint=growth()<.5?0x6f893e:0x879769;
+                   for(let j=0;j<plants;j++){
+                      const a=lawn(1,growth()),b=lawn(2,growth());
+                      const q=blend(a,b,.15+.83*growth()),w=.35+.914*growth();
+                      leafyShrub(B,mad(q,up,-.108),w,w*(.586+.463*growth()),shine(tint,.754+.293*growth()))
+                   }
+                }
+             }
              else if(rv()<.823)leafyTree(B,root,h*(1.07+rv()*.481),rv()<.62?'fir':'pine',true)
           }
        }
@@ -46042,11 +46606,15 @@ function towerShader(){return `
        float desk=1.-smoothstep(.241-width.y,.265+width.y,nearWall.y);
        float chair=(1.-smoothstep(.04,.107+aa,abs(v.x-.131)))*(1.-smoothstep(.024,.078+aa,v.y));
        roomShade*=1.-.64*max(desk,max(chair,screen.x*screen.y))*step(.274,suite.x);
-       float pull=.086+.773*bay.y*bay.y;
+       // Tenants in a room share the rail, but adjacent rooms
+       // can leave their shades at quite different heights.
+       float railBias=mix(.4*bay.y+.6*room.x,suite.x,.32);
+       float pull=.054+.831*smoothstep(.143,.888,railBias);
+       pull+=.087*(bay.x-.5);
        float cutoff=q.y+ray.y*.018/max(.176,incidence);
-       blind=smoothstep(1.-pull-width.y,1.-pull+width.y,cutoff)*smoothstep(.383,.706,suite.y);
-       float rib=sin(q.y*163.)*(1.-smoothstep(.012,.047,fw.y));
-       roomShade=mix(roomShade,.345+.177*bay.x+.029*rib,blind);
+       blind=smoothstep(1.-pull-width.y,1.-pull+width.y,cutoff)*smoothstep(.341,.635,suite.y*.658+room.y*.342);
+       float rib=sin(cutoff*163.)*(1.-smoothstep(.012,.047,fw.y));
+       roomShade=mix(roomShade,.391+.181*bay.x+.093*rib,blind);
        lightBar*=1.-blind;
        edge=smoothstep(.3,.49,frame.x)*.26+smoothstep(.31,.49,frame.y)*.23;
     }
@@ -46990,10 +47558,10 @@ function newCircuit(id,far,n,ds,relief){
     const trim=style===4||style===5?stone:frame,core=style===1?0x242e3d:0x3d4c5d;
     const P=(u,y,v)=>[x+u,y,z+v];
     const anchor=base+256;
-    let roadFace=null,nearest=Infinity;
+    let roadFace=null,nearest=Infinity,street=0;
     if(front)for(let i=0;i<countT;i+=12){
        const p=lut[i],dx=p[0]-x,dz=p[2]-z,q=dx*dx+dz*dz;
-       if(q<nearest){nearest=q;roadFace=norm([dx,0,dz])}
+       if(q<nearest){nearest=q;roadFace=norm([dx,0,dz]);street=p[1]}
     }
     // The near elevations carry projecting rain screens, cast balconies
     // and two-storey lobbies. Remote blocks use the same outer envelope.
@@ -47047,7 +47615,10 @@ function newCircuit(id,far,n,ds,relief){
           }
           else if(rib)far.quad(a,b,c,e,style===5?stone:core,style===5?103:0);
           else if(pitched)wall(a,b,c,e,tint,m,u,v,bays,1/3.42);
-          else far.quad(a,b,c,e,tint,m,u,v,u+bays,v+nFloors);
+          else if(!compactGraphics&&front&&!corner&&span>6.96&&nearest<82**2&&a[1]<street+36&&
+               dot(roadFace,norm(cross(up,sub(b,a))))>-.384){
+             recessedWall(far,a,e,b,c,norm(cross(up,sub(b,a))),tint,m,u,v,bays,nFloors,style,lobby,base*941+j*7+Math.floor(a[1]),street,nearest)
+          }else far.quad(a,b,c,e,tint,m,u,v,u+bays,v+nFloors);
           if(!front&&!high||corner||span<4.1)continue;
           const out=norm(cross(up,sub(b,a))),visible=front&&dot(roadFace,out)>-.16;
           if(!visible&&!(high&&style===0&&!lobby))continue;
@@ -50540,6 +51111,7 @@ function* buildCourseSteps(){
       B.tri(hill[j],next[j],next[j+1],shine(k,.925+.13*rand()),12)
    }
   }
+  if(!bridge&&!breakwater&&!tunnel)rivieraBank(B,s,i,old,hill,next);
   hill=next;
   if(tunnel){
    if(!isTunnel(s-ds))tunnelMouth(B,old,-1);
