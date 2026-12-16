@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 87</title>
+<title>Coast Rush · 88</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -6055,6 +6055,205 @@ class RaceAudio {
     src.playbackRate.value=pitch;
     src.connect(this.gain(this.pan(this.exterior,side),level));src.start(at)
   }
+  // Keep the steel box, the charge elbow and the block independent.
+  // A dent in another panel cannot create an exhaust leak. Wear alone
+  // stays silent until a hanger or the upstream clamp actually lets go.
+  mechanicalVoice(actor,state){
+    const parts=actor?.parts,sh=parts?.shell;
+    const box=sh?.nodes?.[15],lost=!!((sh?.gone&32768)||box?.free||box?.gone);
+    const mount=box?.carrier||sh?.mounts?.[2],broken=mount?.broken||0;
+    const hooks=(broken&1)+((broken>>1)&1);
+    const travel=this.unit(Math.abs(box?.tip||0)*1.71+Math.abs(box?.angle||0)*.69);
+    const motion=this.unit(Math.abs(box?.fall||0)*.33+Math.abs(box?.rate||0)*.26+(box?.scrape||0)*.37);
+    // One mount loads the remaining rubber. Two let the shell swing
+    // on the joint. A torn joint no longer feeds the resonator.
+    state.open=lost?1:broken&4?.837+.137*travel:hooks===2?.389+.318*travel:hooks?.176+.191*travel:0;
+    state.rattle=lost||!broken?0:(.528+.236*hooks)*(.265+.277*travel+.791*motion);
+    state.rock=lost?0:box?.fall||0;
+    state.clasp=box?.clasp>0?1:0;
+    state.side=lost?0:box?.side||0;
+    const tube=parts?.pipe;
+    state.intake=tube?.gone||tube?.free?1:tube?.loose?
+        .45+.55*this.unit(Math.abs(tube.angle||0)*1.26+Math.abs(tube.twist||0)*.39):0;
+    // No noise from the coolant feed. It already has its own steam vent.
+    state.miss=this.unit(((parts?.mechanical?.motor||0)-.515)/.418);
+    return state
+  }
+  // 1,200 samples cover the same two crank revolutions as one
+  // cylinderTrain cycle. All engine loops return on a cycle boundary.
+  // Follow the crank through every shift, including when the display
+  // stutters. Each drop has soft sides, so the metal can ring out.
+  misfireTrack(id){
+    const maps=this.omissions??=[];
+    if(maps[id])return maps[id];
+    const order=this.manifolds[id].order,count=order.length,spacing=1200/count;
+    const cycles=16,data=this.ctx.createBuffer(1,1200*cycles,48000);
+    const v=data.getChannelData(0);
+    // One weak pot, plus an occasional missed charge in the other bank.
+    // The valve gear, belts, fan and compressor all keep moving.
+    const weak=1+id%(count-2);
+    const depth=[1,.89,.29,.964,.63,.18,.961,.982,.69,.965,.98,.43,.86,.15,.974,.51];
+    for(let i=0;i<cycles;i++){
+      const skip=(n,a)=>{
+        const center=(i*count+n+.343)*spacing;
+        const width=Math.max(104,spacing*.934);
+        for(let k=Math.floor(center-width);k<center+width;k++){
+          const j=(k+v.length)%v.length;
+          const x=this.unit((Math.abs(k-center)/width-.254)/.745);
+          v[j]=Math.min(v[j],-a*(1-x*x*(3-2*x)))
+        }
+      };
+      skip(weak,depth[i]);
+      if(i===2||i===7||i===11)skip((weak+Math.floor(count*.53))%count,.89)
+    }
+    return maps[id]=data
+  }
+  firingGate(id,rate,offset,start,paths){
+    const depth=this.ctx.createGain();depth.gain.value=0;
+    const pathsIn=paths.map(out=>{
+      const inlet=this.gain(out,1);depth.connect(inlet.gain);return inlet
+    });
+    const track=this.misfireTrack(id);
+    const src=this.loop(track,depth,rate,offset%(track.length/track.sampleRate),start);
+    return {src,depth,pathsIn,amount:0}
+  }
+  fireTick(line,amount,ratio,rate){
+    this.aim(line.src.playbackRate,ratio,rate);
+    if(line.amount!==amount){
+      line.amount=amount;
+      this.aim(line.depth.gain,.963*amount,amount?.044:.006)
+    }
+  }
+  endFiring(line,when){
+    if(!line)return;
+    line.src.stop(when);
+    line.src.onended=()=>{
+      line.src.disconnect();line.depth.disconnect();
+      for(const n of line.pathsIn)n.disconnect()
+    }
+  }
+  // The remaining hanger can tap its stop when the pipe reverses
+  // direction or the powertrain rocks. Play the little secondary
+  // rebounds through the floor. The collision solver owns large hits.
+  hangerImpact(dest,fault,load,force=1,pitch=1){
+    const c=this.ctx,now=c.currentTime;
+    const last=fault.fall??0,y=fault.rock||0;
+    fault.fall=y;
+    const span=Math.min(1/12,Math.max(1/100,now-(fault.sample??now)));
+    fault.sample=now;
+    const change=Math.abs(y-last);
+    const swing=this.unit(change*.0158/span+(last*y<0?.59*change:0));
+    const kick=Math.abs((fault.demand??load)-load);
+    fault.demand=load;
+    const strike=this.unit(Math.max(kick*1.17,swing));
+    if(!(fault.rattle>0)||fault.clasp||strike<.36||now<(fault.rest||0))return;
+    fault.rest=now+.176;
+    const samples=this.knocks??=[];
+    const index=fault.taps=(1+(fault.taps||0))%3;
+    if(!samples[index]){
+      const len=6696,clip=c.createBuffer(1,len,48000);
+      const d=clip.getChannelData(0);
+      // A hollow lower strike followed by one or two lighter returns.
+      let seed=(index+21)*5019;
+      for(const [start,weight] of [[0,1],[.011+.0031*index,.478],[.032-.0036*index,.246]]){
+        const offset=Math.round(start*48000);
+        for(let k=offset;k<len;k++){
+          const t=(k-offset)/48000;
+          const dust=(seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1;
+          const hit=Math.min(1,t*6570,(len-k)*.005);
+          d[k]+=weight*hit*(.286*Math.sin(2444*t)*Math.exp(-125*t)
+            +.377*Math.sin(4165*t)*Math.exp(-83*t)+.249*Math.sin(10506*t)*Math.exp(-125*t)
+            +.281*Math.sin(17921*t)*Math.exp(-68*t)+.34*dust*Math.exp(-947*t))
+        }
+      }
+      samples[index]=clip
+    }
+    const tap=c.createBufferSource(),g=this.gain(dest,force*(.106+.267*strike)*(.652+.59*fault.rattle));
+    tap.buffer=samples[index];tap.playbackRate.value=pitch*(.945+.036*index);
+    tap.connect(g);tap.onended=()=>{tap.disconnect();g.disconnect()};tap.start()
+  }
+  // An open exhaust radiates the very same pressure pulses upstream
+  // of the silencer. There is no second, unrelated motor or pitch sweep.
+  // Attach the extra filter paths on the first real break only.
+  tornPipe(){
+    const dry=this.exterior;
+    const pan=this.pan(dry),release=this.gain(pan);
+    const end=this.filter(release,'lowpass',5530,-2.1);
+    const mouth=this.filter(end,'peaking',678,1.18);
+    const wall=this.filter(mouth,'peaking',182,1.48);
+    const opening=this.filter(wall,'highpass',77,-1.78);
+    const bracket=this.gain(pan);
+    // When the box is gone, short transients normally absorbed by
+    // the baffles escape the bare pipe. Turbulence rises with flow.
+    const flow=this.gain(pan);
+    const edge=this.filter(flow,'bandpass',2840,.981);
+    const snarl=this.filter(this.gain(flow,.785),'bandpass',4675,.883);
+    const flange=this.filter(bracket,'bandpass',1410,10.5);
+    const can=this.filter(this.gain(bracket,.94),'bandpass',2827,18.1);
+    const blast=this.gain(this.pan(dry,.158));
+    const hiss=this.filter(blast,'bandpass',3585,1.49);
+    const jet=this.filter(this.gain(blast,.525),'bandpass',2220,9.8);
+    this.rotor.connect(hiss);this.rotor.connect(jet);
+    this.bypass={opening,release,end,pan,mouth,wall,flow,edge,snarl,bracket,flange,can,blast,hiss,jet};
+    this.connectBypass();
+    return this.bypass
+  }
+  connectBypass(){
+    const b=this.bypass;
+    if(!b)return;
+    this.portLevel.connect(b.opening);
+    this.portLevel.connect(b.flange);
+    this.portLevel.connect(b.edge);
+    this.headerLevel.connect(b.snarl);
+    this.headerLevel.connect(b.can)
+  }
+  clearBypass(){
+    const b=this.bypass;
+    if(!b)return;
+    for(const g of [b.release,b.bracket,b.blast,b.flow])this.aim(g.gain,0,.006);
+    b.enabled=false
+  }
+  damageTick(state,id,rpm,opening,load,cut,exhaustFall,wind,lift,surge,pulse){
+    const {open,rattle,side,intake}=state;
+    if(!open&&!intake&&!rattle){
+      if(this.bypass?.enabled)this.clearBypass();
+      return
+    }
+    const b=this.bypass||this.tornPipe(),m=this.manifolds[id];
+    const pressure=this.unit(this.pressure);
+    const [,pipe,bright,turbo]=this.profiles[id];
+    const rear=!frontMotors[id],seat=this.seated;
+    const cabin=seat?(rear?.917:.718):1;
+    b.enabled=true;
+    if(rattle)this.hangerImpact(b.pan,state,this.lastGas,seat?1.19:1,.901+.17*bright);
+    // The loss of the rear chamber shortens the remaining pipe.
+    // Split the ring of the loose shell from the changing exhaust pitch.
+    const angle=side*.183*rattle;
+    this.aim(b.pan.pan,angle,.063);
+    this.aim(b.opening.frequency,57+pipe*.074,.084);
+    this.aim(b.wall.frequency,Math.max(107,m.body*(1.11+.119*this.heat)),.073);
+    this.aim(b.wall.gain,3.1+.928*load+1.76*lift,.04);
+    this.aim(b.mouth.frequency,m.collector*(.906+.171*this.heat+.133*surge),.07);
+    this.aim(b.mouth.gain,2.461+1.34*load+1.74*exhaustFall,.052);
+    this.aim(b.end.frequency,(2597+2133*opening+1450*load)*bright,.028);
+    const press=.138+.116*opening+.166*load+.119*wind+.201*surge+.168*lift+.303*exhaustFall;
+    this.aim(b.edge.frequency,(1567+923*opening+476*wind)*bright,.03);
+    this.aim(b.snarl.frequency,(3158+993*opening+601*wind)*bright,.052);
+    this.aim(b.flow.gain,open*open*cabin*pulse*(.077+.139*opening+.11*load+.172*surge+.206*lift),cut?.006:.021);
+    this.aim(b.release.gain,open*cabin*m.level*press*pulse,cut?.006:.022);
+    this.aim(b.flange.frequency,795+.551*m.collector,.093);
+    this.aim(b.can.frequency,2116+pipe*3.83,.093);
+    const beat=.765+.192*this.ripple+.307*this.rpmDrift;
+    this.aim(b.bracket.gain,rattle*(seat?1.48:1.53)*beat*(.391+.442*load+.59*lift+.446*surge),.016);
+    // A torn elbow vents with pressure. A naturally aspirated motor
+    // only draws additional intake air, and cannot vent a turbocharger.
+    const forced=turbo>.45;
+    const air=forced?this.unit((pressure-.04)*1.202)**.872:.144*load*rpm;
+    const hiss=intake*air*(.86+.138*this.ripple)*(cut?.61:1);
+    this.aim(b.hiss.frequency,2367+1507*air+391*intake,.046);
+    this.aim(b.jet.frequency,(1602+973*air+307*(1-intake))*bright,.041);
+    this.aim(b.blast.gain,hiss*(seat?(rear?.437:.326):.418),.022)
+  }
   selectEngine(){
     const id=this.driver,s=this.manifolds[id],unit=this.powerUnit(id);
     if(!unit.headers){
@@ -6065,6 +6264,8 @@ class RaceAudio {
     // Swap banks while the menu has the driving mix down. If a test or
     // replay changes car mid-run, taper the old sources instead of cutting.
     if(this.engine){
+      this.endFiring(this.firingLine,t+.056);
+      this.clearBypass();
       for(const old of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel,this.portLevel]){
         old.gain.cancelScheduledValues(t);
         old.gain.setTargetAtTime(0,t,.007);
@@ -6104,11 +6305,15 @@ class RaceAudio {
     });
     for(const layer of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel,this.portLevel])layer.gain.setTargetAtTime(1,start,.009);
     const spin=this.profiles[id][4]/4800;
-    this.ports=this.loop(unit.ports,this.portLevel,spin,0,start);
-    this.engine=this.loop(unit.exhaust,this.sourceLevel,spin,0,start);
+    this.faults={};
+    this.connectBypass();
+    this.firingLine=this.firingGate(id,spin,0,start,[this.portLevel,this.sourceLevel,this.coastLevel,this.headerLevel]);
+    const [pulses,block,returnPipe,manifold]=this.firingLine.pathsIn;
+    this.ports=this.loop(unit.ports,pulses,spin,0,start);
+    this.engine=this.loop(unit.exhaust,block,spin,0,start);
     this.induction=this.loop(unit.airbox,this.inductionLevel,spin,0,start);
-    this.coast=this.loop(unit.coast,this.coastLevel,spin,0,start);
-    this.headers=this.loop(unit.headers,this.headerLevel,spin,0,start);
+    this.coast=this.loop(unit.coast,returnPipe,spin,0,start);
+    this.headers=this.loop(unit.headers,manifold,spin,0,start);
     // The baked valve train is aligned at idle. Lead by the static
     // travel time here, retaining only the small fluctuations at rest.
     this.tappets=this.loop(unit.tappets,this.tappetLevel,spin*2,this.valveFlight*spin*2,start);
@@ -6162,8 +6367,8 @@ class RaceAudio {
     const whine=fan?blades:single?792+turbine*2358:twin?1320+turbine*2312:five?832+turbine*1638:(i===3?727:i===10?782:975)+turbine*(i===3?1180:i===10?1410:2070);
     this.aim(this.duct.frequency,whine*.58,.071);
     this.aim(this.whistle.frequency,whine*(1+.097*flutter+.006*this.rpmDrift),.029);
-    this.aim(this.pressurized.gain,bleed,.026);
-    this.aim(this.turbo.gain,fan?.089+.121*r+.05*load:(boost?.596:p[3]*(.172+.334*load)*this.pressure*(single?1.45:twin?.932:five?1.414:1))*(1+.49*flutter),.047);
+    this.aim(this.pressurized.gain,bleed*(1-(turbo?.521:0)*this.faults.intake),.026);
+    this.aim(this.turbo.gain,fan?.089+.121*r+.05*load:(boost?.596:p[3]*(.172+.334*load)*this.pressure*(single?1.45:twin?.932:five?1.414:1))*(1+.49*flutter)*(1-(turbo?.62:0)*this.faults.intake),.047);
     this.aim(this.spool.frequency,fan?blades*1.944:734+this.pressure*(single?1754:twin?2670:five?2110:i===3?1440:i===10?1610:1890)+(boost?467:0),.094);
     // The prototype's straight cut box follows road speed. The exposed
     // blower on the V8 is tied to the crank instead.
@@ -6206,7 +6411,9 @@ class RaceAudio {
     // The mounts recoil when the clutch takes up torque. The heavier
     // gearsets settle more slowly than the short-shift sequential boxes.
     const rebound=engaged>0&&engaged<.38?Math.sin(engaged*1.6*Math.PI/s.shift)*Math.exp(-engaged/(1.14*s.shift))*(1.-overlap):0;
-    const damage=this.unit(((p.damage||0)-.13)*1.44);
+    const faults=this.mechanicalVoice(p,this.faults),gap=faults.open;
+    // Panel damage by itself does not disturb the rotating assembly.
+    const damage=this.unit(((p.parts?.mechanical?.motor||0)-.13)*1.44);
     // A flywheel carries over through the throttle cut. The airbox
     // empties quickly on lift while the turbo keeps spinning.
     if(this.lastGas>.59&&gas<.24){
@@ -6284,6 +6491,7 @@ class RaceAudio {
     }
     const ratio=Math.min(redline*1.017,shaft*(grid?Math.min(1,grid.speed/driveRPM):1)+Math.max(0,1-rev)*revMatch*1490)/4800;
     const rate=shifted<.27?s.shift*.162:down<.241?.017:.011+s.shift*.152;
+    this.fireTick(this.firingLine,faults.miss,ratio,rate);
     this.aim(this.engine.playbackRate,ratio,rate);
     this.aim(this.induction.playbackRate,ratio,rate);
     this.aim(this.coast.playbackRate,ratio,rate);
@@ -6341,8 +6549,8 @@ class RaceAudio {
     const openPath=path*load,cam=character.cam-1,boxer=this.driver===7;
     // A hot pipe returns the rarefaction sooner. Pressure in the
     // chamber follows load, retaining a small tail on the overrun.
-    this.aim(this.pressureDelay.delayTime,character.chamber*(1-.119*this.heat+.073*this.manifoldFlow+.041*takeUp-.028*lift),.083);
-    this.aim(this.returnLevel.gain,-character.feedback*(.325+.352*this.flow+.101*bite+.109*this.manifoldFlow),.052);
+    this.aim(this.pressureDelay.delayTime,character.chamber*(1-.119*this.heat+.073*this.manifoldFlow+.041*takeUp-.028*lift)*(1-.397*gap),.083);
+    this.aim(this.returnLevel.gain,-character.feedback*(.325+.352*this.flow+.101*bite+.109*this.manifoldFlow)*(1-.945*gap),.052);
     this.aim(this.pipeLoss.frequency,s.collector*(1.21+.71*this.flow+.41*surge-.18*compress),.108);
     const valve=this.driver===0?.826+.314*path+.407*surge:
       this.driver===1?.626+.407*path+.206*takeUp:this.driver===5?.664+.49*path+.121*takeUp:
@@ -6362,9 +6570,9 @@ class RaceAudio {
     const mechanical=(.013+.104*(1-gate)+.033*lift+.032*load+.051*compress)*(cross?1.074:boxer?1.159:1.035);
     this.aim(this.tappetsLevel.gain,mechanical*(1-.75*gate)*(cut?.54:1),.035);
     this.aim(this.thump.frequency,Math.min(character.form,435)*(.895+.124*this.heat),.14);
-    this.aim(this.thump.gain,(1.27+2.79*bite+1.89*lift+1.271*load+.64*overrun+1.36*compress)*character.thump,.031);
+    this.aim(this.thump.gain,(1.27+2.79*bite+1.89*lift+1.271*load+.64*overrun+1.36*compress)*character.thump*(1-.51*gap),.031);
     this.aim(this.motor.gain,(.978-.057*pull-.205*overrun)*tone*this.engineLevel*texture*(cross?1.23-.359*gate:1)*(cut?.53+.62*overlap:1-.58*limiter),cut?.009:limit>.4?.01:.031);
-    this.aim(this.intake.frequency,(587+rpm*747+load*(709+1081*rpm)+torque*427+intakeSurge*471)*bright,cut?.016:.036);
+    this.aim(this.intake.frequency,(587+rpm*747+load*(709+1081*rpm)+torque*427+intakeSurge*471)*bright*(1+.456*gap),cut?.016:.036);
     this.aim(this.collector.gain,.337+.815*load+1.26*revMatch+3.26*surge+cam*2.52*openPath+.621*this.ripple,.03);
     this.aim(this.collector.frequency,s.collector*(.872+.119*this.heat+.12*surge+.405*cam*openPath),.092);
     this.aim(this.resonator.gain,s.bodyGain-(cross?1.42:.68)*gate+(1.37+(cross?1.87*(1-gate):0))*(1-load)+1.46*intakeSurge+1.21*bite,.048);
@@ -6408,12 +6616,12 @@ class RaceAudio {
     // A pressure pulse excites the rear box on lift. The dimensions
     // are fixed, so this low knock does not glide up with engine RPM.
     this.aim(this.tailKnock.frequency,Math.min(246,pipe*.62+47),.079);
-    this.aim(this.tailOut.gain,(seat?.67:1.)*(.12*intakeSurge+.145*compress+.415*trapped+.185*rollOff+.109*overrun)*balance[2],.033);
+    this.aim(this.tailOut.gain,(seat?.67:1.)*(.12*intakeSurge+.145*compress+.415*trapped+.185*rollOff+.109*overrun)*balance[2]*(1-.984*gap),.033);
     this.aim(this.ductPressure.frequency,lowCut*(.59+.331*gate+.22*bodyLoad),.062);
     this.aim(this.pulseRoll.frequency,Math.min(6550,(837+2537*opening+1748*bodyLoad+832*surge)*chargeLevel*bright),.021);
     this.aim(this.bore.frequency,spreadHz,.038);
     this.aim(this.bore.gain,1.4+3.37*bodyLoad+2.14*surge+.72*lift,.025);
-    this.aim(this.collectorOut.gain,push*otherSide*emit*pulseScale*(.042+chargeLevel*pulseLift),cut?.003:.018);
+    this.aim(this.collectorOut.gain,push*otherSide*emit*pulseScale*(.042+chargeLevel*pulseLift)*(1-.263*gap),cut?.003:.018);
     const shoulder=1+cam*path+.121*takeUp;
     const seated=seat?(midEngine?1.183:1.07):.558;
     const strike=(.063+.13*opening+.402*torque+.33*takeUp+.51*bite+.176*overrun+.15*compress)*shoulder;
@@ -6428,6 +6636,7 @@ class RaceAudio {
     this.aim(this.balanceTube.frequency,Math.max(43,fBank),.023);
     this.aim(this.balanceTube.gain,-8.83*shared*joined*pull,.032);
     this.aim(this.sourceLevel.gain,support*texture*(1.-.058*opening*load-.118*shared*bodyLoad),.031);
+    this.damageTick(faults,this.driver,revPart,opening,bodyLoad,cut,exhaustFall,windUp,lift+.41*overrun,surge,pulseScale);
     this.driveline(ratio,v,load,lift,dt,now,boost,cut)
   }
   startRain() {
@@ -7162,7 +7371,9 @@ class RaceAudio {
         q.gate=this.gain(q.lp);q.drift=0;
         this.aim(q.body.Q,.771+.628*shape.reed**2,.021);
         this.aim(q.gate.gain,1,.018);
-        q.src=this.loop(buffer,q.gate,rate,offset,now);
+        q.partsVoice={};
+        q.pulses=this.firingGate(type,rate,offset,now,[q.gate]);
+        q.src=this.loop(buffer,q.pulses.pathsIn[0],rate,offset,now);
         q.seed=20153+index*199+type*137;q.next=0
       }
       const step=Math.max(.001,now-q.t);
@@ -7211,20 +7422,25 @@ class RaceAudio {
         q.src.loopStart=entries[q.seed%entries.length]*.025;
         q.next=now+.19
       }
+      const condition=this.mechanicalVoice(ai,q.partsVoice);
+      const gap=condition.open*(.439+.561*tail);
+      if(condition.rattle)this.hangerImpact(q.gate,condition,demand,1.83,doppler*(.901+.17*bright));
+      const rasp=condition.rattle*(.597+.403*tail);
+      this.fireTick(q.pulses,condition.miss,rate,.024);
       this.aim(q.src.playbackRate,rate,.024);
       const level=close*headroom*s.level*(.084+.217*this.unit(v/43)+.151*closing)*(7.2/(3.84+dist));
       const drag=ai.braking?this.unit(v/38)*(1-torque):0;
       const detail=.477+.49*torque+.152*bite+.191*surge+.092*lift+.062*drag;
       const volume=level*detail*(.761+.365*tail)*(cut?.687:1)*(1+.014*s.rough*q.drift);
-      this.aim(q.gain.gain,volume,cut?.012:.026);
+      this.aim(q.gain.gain,volume*(1+gap*(.359+.143*torque)+.059*rasp),cut?.012:.026);
       // The induction mouth dominates on approach. The listener hears
       // the lower collector modes and less muffled exhaust behind it.
       const pipe=shape.form*(.57+.797*band),mouth=s.trumpet*(.683+1.21*band+.28*surge);
       const color=bright*(.97+.188*shape.edge-.13*turbo);
       const blendFront=nose*nose*(3-2*nose);
-      this.aim(q.body.frequency,(pipe+(mouth-pipe)*blendFront)*doppler,.037);
-      this.aim(q.body.gain,1.119+tail*s.bodyGain*(.623+torque)+nose*torque*7.86+1.39*bite+.91*lift,.042);
-      this.aim(q.lp.frequency,(688+close*(756+2640*torque+825*bite+478*lift)*(.661+.737*tail))*color*(this.seated?.78:1),.047);
+      this.aim(q.body.frequency,(pipe+(mouth-pipe)*blendFront+gap*(127+178*torque))*doppler,.037);
+      this.aim(q.body.gain,1.119+tail*s.bodyGain*(.623+torque)+nose*torque*7.86+1.39*bite+.91*lift+gap*(2.65+.92*torque)+.917*rasp,.042);
+      this.aim(q.lp.frequency,(688+close*(756+2640*torque+825*bite+478*lift)*(.661+.737*tail))*color*(this.seated?.78:1)*(1+.74*gap+.388*rasp),.047);
       this.aim(q.stereo.pan,Math.tanh(dx/(1.45+.29*Math.abs(dz))),.026);
       // The wake crosses the listener after the exhaust.
       const pass=this.unit((16-dist)/12)**2;
@@ -7235,14 +7451,17 @@ class RaceAudio {
       if((type===6||type===8||type===9)&&dist<25&&q.boost>.26&&(cut||lift>.63)&&now-q.relief>.42){
         this.releasePressure(q.boost,.019,cut,q,doppler);q.relief=now
       }
-      this.aim(q.rush.frequency,922+441*front+511*this.wet+1012*vent+1190*spool,.056);
-      this.aim(q.air.gain,(.064*this.unit(v/37)+.302*closing+.341*vent+.069*spool)*pass*headroom,.044)
+      const escape=condition.intake*(turbo>.45?this.unit(q.boost*1.43)*(.77+.23*nose):.081*torque*band);
+      this.aim(q.rush.frequency,922+1473*escape+441*front+511*this.wet+1012*vent+1190*spool,.056);
+      this.aim(q.air.gain,(.064*this.unit(v/37)+.302*closing+.341*vent+.069*spool+.27*escape)*pass*headroom,.044)
     }
   }
   retire(voice){
     this.aim(voice.air.gain,0,.026);
     this.aim(voice.gain.gain,0,.026);
     const s=voice.src,gate=voice.gate;
+    this.endFiring(voice.pulses,this.ctx.currentTime+.052);
+    voice.pulses=null;
     this.aim(gate.gain,0,.007);
     s.stop(this.ctx.currentTime+.052);
     s.onended=()=>{s.disconnect();gate.disconnect()};
