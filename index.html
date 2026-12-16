@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 78.1</title>
+<title>Coast Rush · 79</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -13555,38 +13555,55 @@ uniform mat3 model;
 uniform vec3 loc;
 #ifdef CAR
 uniform float automobile,nearby;
-// A car can occupy an entire side window at the apex. The shared cube
-// looks out from inside the driver's car, so it cannot contain that car.
-// Project rays from the passing body into a view taken from its own side.
+// Distant traffic shares the track probe. For nearby cars the projection
+// follows both moving vehicles on each frame, including the side facing
+// away from the current probe face. An orthographic image holds colour and
+// depth, with a transparent guard band between adjacent images.
 uniform sampler2D passingMap;
-uniform mat3 passingFrame;
-uniform vec2 passingTile;
-vec4 passingLight(vec3 r,float rough){
-   vec3 d=(world-vehiclePos)*vehicleAxes;
-   d.y-=.761;
-   vec3 v=r*vehicleAxes;
-   // Enter the exterior box, including the arches. Refine that first
-   // estimate with the distance recorded alongside the paint colour.
-   vec3 inv=sign(v)/max(abs(v),vec3(.00002));
-   vec3 center=-inv*d,span=abs(inv)*vec3(1.075,.781,2.41);
+uniform mat3 passingFrame[2],passingLocal[2];
+uniform vec4 passingWindow[2],passingOrigin[2];
+uniform int passingCount;
+vec4 otherVehicle(vec3 r,float rough,int i){
+   vec3 delta=world-passingOrigin[i].xyz;
+   vec3 d=delta*passingLocal[i];
+   vec3 v=r*passingLocal[i];
+   vec3 inv=mix(vec3(-1.),vec3(1.),greaterThanEqual(v,vec3(0.)))/max(abs(v),vec3(.00002));
+   vec3 center=-inv*d,span=abs(inv)*vec3(1.09,.809,2.425);
    vec3 a=center-span,b=center+span;
    float start=max(.034,max(a.x,max(a.y,a.z)));
    float end=min(b.x,min(b.y,b.z));
    if(end<=start)return vec4(0.);
-   vec3 ray=r*passingFrame;
-   vec3 p=(world-vehiclePos-vehicleAxes[1]*.761)*passingFrame;
+   vec3 ray=r*passingFrame[i];
+   if(ray.z<.008)return vec4(0.);
+   vec3 p=delta*passingFrame[i];
    vec3 hit=p+ray*start;
-   vec2 scale=vec2(1./5.76,1./4.8);
-   vec2 st=vec2(.5,passingTile.x)+hit.xy*scale;
-   vec4 front=textureLod(passingMap,st,.74);
+   vec4 tile=passingWindow[i];
+   vec2 scale=vec2(tile.z/5.76,1./4.8);
+   vec2 st=hit.xy*scale;
+   vec2 pad=vec2(.463*tile.z,.225);
+   vec4 front=textureLod(passingMap,tile.xy+clamp(st,-pad,pad),.61);
    float dz=(.69-front.a)*10.-hit.z;
-   float t=clamp(dz/max(.24,ray.z),0.,min(1.13,end-start));
-   vec2 uv=st+scale*ray.xy*t*smoothstep(.46,.68,front.a);
-   uv.y=clamp(uv.y,passingTile.x-.213,passingTile.x+.213);
-   vec4 sampleCar=textureLod(passingMap,uv,clamp(.36+.68*rough,.5,3.9));
-   float coverage=smoothstep(.017,.613,sampleCar.a);
-   float cut=smoothstep(-.14,.458,ray.z)*smoothstep(0.,.163,end-start);
-   return vec4(sampleCar.rgb*1.055,passingTile.y*coverage*cut);
+   float t=clamp(dz/max(.21,ray.z),0.,min(1.36,end-start));
+   vec2 uv=st+scale*ray.xy*t*smoothstep(.427,.653,front.a);
+   vec2 edge=smoothstep(pad*.891,pad,abs(uv));
+   float lod=clamp(.053+.83*rough,.5,3.55);
+   vec4 sampleCar=textureLod(passingMap,tile.xy+clamp(uv,-pad,pad),lod);
+   float coverage=smoothstep(.012,.573,sampleCar.a);
+   float cut=smoothstep(.0,.494,ray.z)*smoothstep(0.,.183,end-start);
+   // Alpha stores inverse depth for opaque parts and a coverage-weighted
+   // value on a filtered silhouette. Avoid a black rim at the boundary.
+   float trim=1.-max(edge.x,edge.y);
+   vec3 light=sampleCar.rgb*(1.022+.517*(1.-smoothstep(.126,.61,sampleCar.a)));
+   return vec4(light,passingOrigin[i].w*coverage*cut*trim);
+}
+vec4 passingLight(vec3 r,float rough){
+   vec4 a=otherVehicle(r,rough,0);
+   if(passingCount>1&&a.a<.995){
+      vec4 b=otherVehicle(r,rough,1);
+      float t=b.a*(1.-a.a),f=a.a+t;
+      a=vec4((a.rgb*a.a+b.rgb*t)/max(f,.0001),f);
+   }
+   return a;
 }
 
 #else
@@ -14646,7 +14663,7 @@ vec3 roadTint(){
 uniform int groundGroups;
 uniform ivec3 groundHidden;
 uniform highp uint absentTyres;
-uniform vec4 groundXZ[4],groundFrame[32],groundSteer,groundCamber,groundLoad;
+uniform vec4 groundXZ[4],groundFrame[32],groundWheel[32];
 float diffuseEdge(float d,float h){
  // Cosine-weighted visibility of a half-plane seen from the road.
  return .5-.5*d*inversesqrt(d*d+h*h);
@@ -14730,28 +14747,32 @@ vec3 roadContact(float dist,float daylight,float wet){
        plate*=1.-smoothstep(.52,.90,edge);
        float tire=0.;
        vec2 d=p-vec2(sign(p.x)*(front?.930:.910),front?1.395:-1.435);
-       if(!projected&&dot(d,d)<.46){
-          int axle=(front?0:2)+(p.x>0.?1:0);
-          float turn=i==0?groundSteer[axle]:(front?origin.w:0.);
-          float camber=i==0?groundCamber[axle]:0.;
-          float pressure=i==0?groundLoad[axle]:1.;
-          float cs=cos(turn),sn=sin(turn);
-          vec2 t=mat2(cs,sn,-sn,cs)*d;
-          // Lower edge of the cambered casing, in the steered wheel frame.
-          t.x+=.374*camber;
-          t=abs(t);
-          float halfTread=front?.095:.143;
-          vec2 outside=max(t-vec2(halfTread,.033+.018*pressure),0.);
-          float blur=.023+.00048*dist;
-          float seam=1.-smoothstep(.0,blur,length(outside*vec2(1.,.51)));
-          // The tangent plane gets farther from the casing quadratically
-          // along the road, but opens immediately past either sidewall.
-          vec2 b=vec2(max(t.x-halfTread,0.)*1.72,t.y);
-          float fall=dot(b,b);
-          float shoulder=(1.-smoothstep(.045,.37,fall))/(1.+fall*20.);
-          if((absentTyres&(1u<<uint(4*vehicle+axle)))==0u)
-             tire=.78*shoulder+(.985-.78*shoulder)*seam;
-          else plate*=.71+.29*smoothstep(.02,.193,dot(d,d));
+       if(dot(d,d)<.56){
+          int k=i+(front?0:2)+(p.x>0.?1:0);
+          vec4 patchData=groundWheel[k];
+          if((absentTyres&(1u<<uint(k)))==0u){
+             // A suspended wheel still blocks light. Only the thin line
+             // under the tread vanishes in the first few cm of daylight.
+             float separation=max(0.,-patchData.w);
+             if(separation<.21){
+                float pressure=max(patchData.w,0.);
+                float cs=cos(patchData.z),sn=sin(patchData.z);
+                vec2 t=abs(mat2(cs,sn,-sn,cs)*(p-patchData.xy));
+                float spread=separation*.68;
+                float halfTread=(front?.096:.142)+.005*pressure;
+                float halfLength=.018+.042*sqrt(pressure);
+                vec2 outside=max(t-vec2(halfTread,halfLength),0.);
+                float blur=.017+.00051*dist+spread;
+                float seam=1.-smoothstep(.0,blur,length(outside*vec2(1.,.55)));
+                seam*=1.-smoothstep(.0,.036,separation);
+                vec2 b=vec2(max(t.x-halfTread,0.)*1.62,t.y);
+                float fall=dot(b,b)/(1.+10.*spread);
+                float shoulder=(1.-smoothstep(.040,.318,fall))/(1.+fall*19.);
+                shoulder*=(.705+.084*min(pressure,1.7))/(1.+separation*13.);
+                shoulder*=1.-smoothstep(.071,.21,separation);
+                tire=mix(shoulder,.985,seam);
+             }
+          }else if(!projected)plate*=.71+.29*smoothstep(.02,.193,dot(d,d));
        }
        // Direct sun already has directional visibility. Limit occlusion
        // of the wet reflection while retaining a firm contact core.
@@ -16485,8 +16506,8 @@ void main(){
    // Width of the clear film lobe, expressed as a cone on the 384px
    // reflection probe. Combine the finish and pixel footprints in variance.
    float prism=body>.5&&detailMode.x==4.?1.:0.;
-   float filmWidth=mix(.0105+.0049*pearl+.0035*prism-.0036*metal,.218,satin);
-   filmWidth=mix(filmWidth,.0085+.021*satin,moisture*.86);
+   float filmWidth=mix(.0136+.0036*pearl+.003*prism-.0062*metal,.197,satin);
+   filmWidth=mix(filmWidth,.0087+.018*satin,moisture*.86);
    float rough=code==46?4.:code==6?1.68:code==47?1.58:code==48?1.15:.76;
    // A machined face reflects broad patches of the surroundings.
    if(code==6&&uv.x>86.&&uv.x<96.)rough=mix(4.36,2.67,smoothstep(.27,.634,albedo.b));
@@ -16494,8 +16515,29 @@ void main(){
    rough=code==4?.5*log2(exp2(surfaceLod*2.)+sq(192.*filmWidth)):max(rough,surfaceLod);
    vec3 reflectionPoint=passID==2?r:paintRay(r);
    vec3 env=paintSample(reflectionPoint,r,rough);
+   ${compactGraphics?'':`
+   // The reflection of a window can be many times longer across the
+   // shoulder of a fender than along it. Integrate the long axis and
+   // retain detail along the other one. The same footprint follows the
+   // outer glass. This is in the reflected image, never screen space.
+   if(passID==0&&own>.0&&(code==4||code==45)){
+      float xx=dot(dx,dx),yy=dot(dy,dy),xy=dot(dx,dy);
+      float diff=sqrt(sq(xx-yy)+4.*xy*xy);
+      float wide=.5*(xx+yy+diff),narrow=max(0.,xx+yy-wide);
+      float film=code==4?sq(filmWidth):.000048;
+      float ellipse=smoothstep(1.7,6.7,(wide+film)/(narrow+film));
+      float strength=ellipse*own*smoothstep(.00009,.00068,wide);
+      if(strength>.007){
+         vec3 dir=xx>=yy?dx+dy*(xy/max(.000001,wide-yy)):dy+dx*(xy/max(.000001,wide-xx));
+         vec3 halfStep=.318*dir*(length(reflectionPoint)*sqrt(wide/max(.000001,dot(dir,dir))));
+         float lod=max(.49,.5*log2(1.+29400.*max(narrow,.123*wide)+36864.*film));
+         vec3 sides=paintSample(reflectionPoint-halfStep,r,lod)+paintSample(reflectionPoint+halfStep,r,lod);
+         env=mix(env,.50*sides,strength*.69);
+      }
+   }
+   `}
    vec4 traffic=vec4(0.);
-   if(nearby>.0&&passingTile.y>.0&&(code==4||code==45||code==47||code==5)){
+   if(passID==0&&passingCount>0&&(code==4||code==45||code==47||code==5)){
       traffic=passingLight(r,rough);
       env=mix(env,traffic.rgb,traffic.a);
    }
@@ -16538,18 +16580,9 @@ void main(){
    if(code==4){
      vec3 pigment=paint;
      if(pearl>.5){
-        // Interference pigment under the clear coat. Rotate chroma
-        // slightly around the neutral axis. Keep the base colour present
-        // even at a grazing angle, including in the shadow of a ridge.
-        vec3 whiteAxis=vec3(.57735027);
-        float flip=smoothstep(.02,.92,1.-V);
-        float phase=.325*flip*(.87-1.66*smoothstep(-.44,.82,dot(n,sun)));
-        float neutral=dot(whiteAxis,paint);
-        vec3 baseGrey=neutral*whiteAxis;
-        vec3 hue=baseGrey+(paint-baseGrey)*cos(phase)+cross(whiteAxis,paint)*sin(phase);
-        pigment=clamp(hue,vec3(.015),vec3(1.18));
-        float nacre=.5+.5*cos(9.64*V+2.53*dot(n,sun));
-        pigment+=vec3(.038,.046,.078)*flip*(.34+.66*nacre);
+        // Retain the chosen pigment in shadow. The pearl colour is
+        // carried by the illuminated interference layer below.
+        pigment=paint*(.988-.064*fr);
      }
      if(prism>.5){
         // Two interference pigments. Vary their relative contribution
@@ -16619,7 +16652,19 @@ void main(){
      float mid=specLobe(solar,17.);
      float scatter=specLobe(solar,3.4);
      float chroma=max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b));
-     broad=mix(broad,traffic.rgb,traffic.a*.27);
+     broad=mix(broad,traffic.rgb,traffic.a*.36);
+     // Integrated mica response. Refraction narrows the angular range
+     // that the flakes see. Sample wavelengths separately at the half
+     // angle for the sun and for an extended source in the probe.
+     vec3 interference=vec3(1.);
+     vec3 pearlSun=vec3(1.);
+     if(pearl>.5){
+        float depth=sqrt(.574+.426*V*V);
+        float sunlight=sqrt(.574+.213*(1.-dot(sun,ray)));
+        vec3 wave=vec3(12.96,15.43,18.42);
+        interference=vec3(.935)+.41*cos(wave*depth+vec3(.05,.15,.23));
+        pearlSun=vec3(.916)+.51*cos(wave*sunlight+vec3(.05,.15,.23));
+     }
      float tone=dot(broad,Y);
      float form=.566+.138*roll+.152*facing+.047*wall;
      form*=.946+.138*travel+.095*V;
@@ -16631,8 +16676,8 @@ void main(){
      vec3 binder=flakeTint*(1.-.58*satin)*(1.-.77*metal);
      // Pearl has a wider nacre return under a slightly hazier top layer.
      float sparkle=(.191-.097*pearl)*mid+(.072+.083*pearl)*scatter;
-     under+=binder*(direct*travel*(.008+sparkle)+indirect*(.016+.025*facing))*ao;
-     under+=binder*ao*broad*(.074+.139*wall+.05*roll);
+     under+=binder*(direct*pearlSun*travel*(.008+sparkle)+indirect*(.016+.025*facing))*ao;
+     under+=binder*interference*ao*broad*(.070+.132*wall+.052*roll);
      under+=base*(.018+.07*satin+.073*metal)*broad*ao;
      // Aluminium and mica are distributed unevenly through the binder.
      // Their small-scale variation follows the panel under a moving light.
@@ -16673,13 +16718,20 @@ void main(){
      // clear film takes a Fresnel share once. Metallic flakes and pigment
      // share what passes through. Broad sky and its sharp image are one
      // source, so filtering only redistributes their energy.
-     float fresnel=mix(.038,.026,moisture);
-     float grazing=fr*(1.-V);
-     fresnel+=(.962-.49*filmWidth)*grazing;
+     // Unpolarized dielectric reflection. Water and dry urethane have
+     // different indices. Finite roughness masks the very last glancing
+     // angles, particularly on satin paint and distant, curved panels.
+     float etaFilm=mix(.665,.747,moisture);
+     float micro=filmWidth+.21*sqrt(footprint);
+     float NV=sqrt(min(1.,V*V+sq(micro)*.41));
+     float transmitted=sqrt(1.-sq(etaFilm)*(1.-NV*NV));
+     float fresnel=.5*(sq((etaFilm*NV-transmitted)/(etaFilm*NV+transmitted))+
+                      sq((NV-etaFilm*transmitted)/(NV+etaFilm*transmitted)));
+     fresnel*=1.-.56*filmWidth*(1.-NV);
      float mask=clamp(block,0.,1.)*mix(.61,1.,ao);
      vec3 hazy=paintSample(reflectionPoint,r,max(rough,3.86));
      hazy=mix(hazy,traffic.rgb,traffic.a*.549);
-     float crisp=(.921-.167*pearl-.084*prism+.042*metal+.065*moisture)*glossiness;
+     float crisp=(.784-.106*pearl-.054*prism+.175*metal+.127*moisture)*glossiness;
      vec3 reflected=mix(hazy,env,min(.966,crisp));
      reflected=mix(broad,reflected,.49+.51*glossiness);
      float source=dot(reflected,Y);
@@ -16689,19 +16741,31 @@ void main(){
      // before applying the small dielectric share. Weight bright openings
      // at the skyline using actual probe coverage, including passing cars.
      float edge=smoothstep(.025,.278,source-tone);
-     float ribbon=exp(-sq((r.y-.161)*6.75))*smoothstep(.213,.603,source);
-     float lift=(.479+.23*edge+.452*ribbon+.242*wall)*bright*daylight;
-     lift+=.655*night*smoothstep(.051,.462,source);
-     vec3 clear=reflected*(.996+lift*(.13+.87*glossiness));
+     float opening=smoothstep(.02,.23,dot(env-hazy,Y));
+     float lift=(.062+.447*edge+.238*opening)*bright*daylight;
+     lift+=night*(.235+.701*edge)*smoothstep(.062,.463,source);
+     vec3 clear=reflected*(.997+lift*(.21+.79*glossiness));
      clear*=mix(mask,sqrt(mask),.51+.49*steep);
-     clear*=1.-.121*chroma*daylight*smoothstep(.114,.7,r.y);
-     // Mild microfacet masking for a long, nearly tangent optical path.
-     clear*=1.-.132*steep*glossiness*(1.-.54*metal);
-     clear*=1.+(.081*pearl+.049)*grainResponse*bright;
+     clear*=1.-.082*chroma*daylight*smoothstep(.114,.7,r.y);
+     clear*=1.-.084*steep*glossiness*(1.-.54*metal);
+     // The coloured lobe follows large areas of reflected light. The
+     // clear layer above it catches a narrow, neutral image. Flakes
+     // becoming smaller than a pixel contribute through this lobe.
+     vec3 powderLight=mix(broad,hazy,.32);
+     vec3 metallicTint=mix(flakeTint,sqrt(max(flakeTint,vec3(0.))),.22);
+     metallicTint=mix(metallicTint,vec3(.91,.94,1.),.146+.263*pearl);
+     float flop=smoothstep(.18,.93,V);
+     float radiance=dot(powderLight,Y);
+     float gleam=(.051+.105*flop+.049*wall+.068*pearl)*smoothstep(.075,.75,radiance);
+     float flakeWeight=mask*glossiness*(1.-metal)*(.84+.16*ao);
+     float scattered=1.+(.073+.069*pearl)*grainResponse;
+     vec3 mica=powderLight*interference*gleam+direct*pearlSun*travel*(.075*mid+.168*specLobe(solar,31.));
+     under*=1.-(.105+.07*chroma)*(1.-flop)*flakeWeight;
+     under+=metallicTint*mica*flakeWeight*scattered;
      // Chrome has a coloured metal layer behind the same dielectric
      // skin. Its reflection is broader than the clear coat above it.
-     vec3 plating=mix(hazy,env,.691)*sqrt(mask)*(.783+.619*bright)*mix(vec3(.823),sqrt(max(base,vec3(0.))),.471);
-     vec3 sublayer=mix(under*under,under*under*.525+plating*plating*.712,metal);
+     vec3 plating=mix(hazy,env,.677)*sqrt(mask)*(.791+.281*bright+.22*edge)*mix(vec3(.823),sqrt(max(base,vec3(0.))),.471);
+     vec3 sublayer=mix(under*under,under*under*.537+plating*plating*.683,metal);
      c=sqrt(mix(sublayer,clear*clear,clamp(fresnel,0.,.998)));
      // A small direct reflection. Broaden by the footprint of the
      // reflected vector and conserve the area as the peak narrows.
@@ -16730,7 +16794,7 @@ void main(){
            float fine=alloyFlake(497.*localPos+.31,497.*pitch,halfDir,localNormal,.23+.12*pearl);
            pin+=fine*(1.-smoothstep(.00075,.00274,pitch))*1.21;
         }
-        vec3 chip=mix(flakeTint,vec3(1.),.48+.25*pearl);
+        vec3 chip=mix(flakeTint,vec3(1.),.48+.25*pearl)*pearlSun;
         c+=chip*key*pin*3.68*activeFlakes;
      }
    }else if(code==58){
@@ -16822,7 +16886,10 @@ void main(){
        if(body>.5&&passID==0&&face>0.){
           vec3 tangent=vec3(slide.x*.37,slide.y*.65,slide.z*.55);
           vec3 echo=reflectionPoint+model*tangent*(pane*(2.+2.6*length(reflectionPoint)));
-          inner=paintSample(echo,r,min(5.,rough+1.16));
+          inner=paintSample(echo,r,min(5.,rough+.91));
+          // A car crossing the outer image occludes the sky in the
+          // secondary reflection too. Avoid a light halo on its roof.
+          inner=mix(inner,traffic.rgb,.94*traffic.a);
           inner*=mix(1.+night*.3,.66,tunnel);
        }
        // The silicate edge is greener and catches a narrow second
@@ -16836,19 +16903,25 @@ void main(){
        vec3 tint=mix(vec3(.822,.994,1.046),vec3(.527,.782,.798),band);
        vec3 doublet=(inner+.23*shoulder)*tint;
        float coverage=1.-.68*frost;
-       float coating=R+(front?.153:back?.092:.119)*transmit;
-       coating*=1.-.108*moisture;
-       float returnLight=secondary*(.94-.43*band)*coverage;
-       vec3 outside=(env+.36*shoulder)*edgeTint;
+       // Reflected light is returned twice through tinted glass. Use
+       // the weak, head-on return to reveal the cabin and reserve the
+       // strongest sky image for long paths and specular highlights.
+       float coating=R+(front?.071:back?.053:.059)*transmit;
+       coating*=1.-.133*moisture;
+       float returnLight=secondary*(.96-.46*band)*coverage;
+       vec3 outside=(env+.21*shoulder)*edgeTint;
        // Slight desaturation of bright sky. A near-horizontal
        // reflected ray samples the bright edge of the cloud layer.
        float skyline=1.-smoothstep(.08,.89,abs(r.y));
        float luma=dot(outside,vec3(.213,.715,.072));
        outside=mix(outside,luma*vec3(.93,1.,1.03),.258);
        float skylight=smoothstep(.16,.63,r.y)*(1.-tunnel);
-       float cosineBias=1.+.24*skyline-.215*band;
-       c=coating*(outside+doublet*returnLight)*cosineBias;
-       c+=skyFill*skylight*(.021+.049*skyline)*(.52+.48*V);
+       float cosineBias=1.+.116*skyline-.176*band;
+       float reflected=coating*(1.+returnLight);
+       float surfaceLift=.33*smoothstep(.37,.96,luma)*(.45+.55*skyline);
+       vec3 laminate=(outside+doublet*returnLight)/(1.+returnLight);
+       c=laminate*min(.988,reflected*(cosineBias+surfaceLift*(1.-R)));
+       c+=skyFill*skylight*(.018+.031*skyline)*(.52+.48*V);
        float shadeMask=band*(1.-lip);
        c+=shadeMask*vec3(.007,.027,.025)*skyFill;
        c*=1.-shadeMask*.135;
@@ -21560,11 +21633,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
     }
     const detail=passID===0&&pose.localDetail||0;
     gl.uniform1f(p.nearby,detail);
-    if(detail){
-       const image=pose.passing;
-       gl.uniform2f(p.passingTile,image?.y||0,image?.weight||0);
-       if(image)gl.uniformMatrix3fv(p.passingFrame,false,image.m)
-    }
+    if(passID===0)bindVehicleImages(p,pose.passing);
     if(passID===0&&pose.color&&(detail||pose===car)){
        gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,models[pose.type].field);
        if(lighting.climate[3]>.01){
@@ -21962,6 +22031,31 @@ function bindLooseContacts(cars,cam){
  if(n||solid.hasBroken)gl.uniform1i(solid.debrisCount,n);
  solid.hasBroken=n
 }
+// One vec4 per wheel for every vehicle, including rivals. Locate each
+// footprint in the same frame as the floor pass, even when the body's
+// lower silhouette is being projected for a jump. A positive fourth
+// channel is effective tyre load, a negative one is separation in metres.
+const wheelPrints=new Float32Array(8*4*4);
+function collectWheelPrints(o,i){
+ const h=o.ride,b=o.chassis,fr=groundFrames,side=wheelPrints;
+ for(let m=0;m<4;m++){
+    const k=i+m*4,turn=h?h.steer[m]:(m<2?o.steer||0:0);
+    let x=axleX[m],z=axleZ[m];
+    const patch=b&&h?.planes[4*m+3]&&h.patches[m]?.center;
+    if(patch){
+       const a=patch[0]-fr[i],c=patch[1]-fr[i+1],d=patch[2]-fr[i+2];
+       x=a*fr[i+4]+c*fr[i+5]+d*fr[i+6];
+       z=a*fr[i+8]+c*fr[i+9]+d*fr[i+10]
+    }
+    const camber=h?.camber[m]||0,r=.374*sin(camber);
+    side[k]=x-r*cos(turn);
+    side[k+1]=z+r*sin(turn);
+    side[k+2]=turn;
+    const gap=b&&h?.rubberGap?h.rubberGap[m]:o.clearance||0;
+    const load=h?.load[m]??1;
+    side[k+3]=gap>0?-gap:Math.min(2.35,load*.65+Math.min(2.5,-gap*58)+(b?0:.35))
+ }
+}
 function bindRoadContacts(cars,inside){
  let n=0,hidden=0,mirrorMask=1,captureMask=1,absentTyres=0;
  groundCenters.fill(1e5);
@@ -21984,25 +22078,15 @@ function bindRoadContacts(cars,inside){
    groundFrames.set(o.color,i+12);groundFrames[i+15]=dim[2];
    if(o.chassis){
       if(o.chassis.tilt<.979||o.clearance>.106||trialRails&&abs(o.chassis.road.x)>8.8)groundFootprint(o,i,j);
-      for(let m=0;m<4;m++)if(o.ride.load[m]<.054)absentTyres|=1<<(i/4+m)
    }
+   collectWheelPrints(o,i)
  }
  gl.uniform3i(solid.groundHidden,hidden,mirrorMask,captureMask);
  gl.uniform1ui(solid.absentTyres,absentTyres>>>0);
  gl.uniform1i(solid.groundGroups,(n+3)>>2);
  gl.uniform4fv(solid['groundXZ[0]'],groundCenters);
  gl.uniform4fv(solid['groundFrame[0]'],groundFrames,0,n*16);
- const h=cars[0].ride;
- if(h){
-   gl.uniform4fv(solid.groundSteer,h.steer);
-   gl.uniform4fv(solid.groundCamber,h.camber);
-   gl.uniform4fv(solid.groundLoad,h.load)
- }else{
-   const turn=cars[0].steer||0;
-   gl.uniform4f(solid.groundSteer,turn,turn,0,0);
-   gl.uniform4f(solid.groundCamber,0,0,0,0);
-   gl.uniform4f(solid.groundLoad,1,1,1,1)
- }
+ gl.uniform4fv(solid['groundWheel[0]'],wheelPrints,0,n*16);
 }
 // Only asphalt, paint, kerbs and tyre films read the puddle image. Bound
 // their vertical projection in the *reflected* camera, not the eye view.
@@ -22039,50 +22123,104 @@ function wetRows(cam,ref,chunks){
  // trilinear footprint through level 4. Round out to whole mip blocks.
  return Math.min(mirror.h,16*Math.ceil((mirror.h*(.56+.5*top*lens[1])+24)/16))
 }
-// Each row contains the driver's car as seen by one of the two closest
-// opponents. Leave the target unallocated when driving alone. Render
-// only the vehicle, sharing the main lighting and shadow maps.
+// Allocate the projection target only for near traffic. On Ultra each
+// slot has its own receiver and source, sharing the main shadow maps.
 let passingImage=null;
-function passingViews(cam,models,cars,center){
- if(cars.length<2)return;
- let rows=0,clip;
- const subject=cars[0],origin=mad(subject.p,subject.u,.761);
- for(let i=1;i<cars.length&&rows<2;i++){
-    const receiver=cars[i];
-    if(!receiver.localDetail||receiver.distanceToEye>=14.6)continue;
-    const delta=sub(origin,mad(receiver.p,receiver.u,.764)),gap=len(delta);
-    if(gap>=12.55||gap<.6)continue;
-    if(!seesVehicle(clip??=viewPlanes(cam),receiver))continue;
-    if(!rows){
+const reflectionHistory=new WeakMap();
+function nearbyImages(cam,cars){
+ const subject=cars[0],pairs=[];
+ for(const o of cars){o.passing=null;o.directImage=false}
+ if(cars.length<2||gfx.level<2)return pairs;
+ const live=gfx.level===3&&!compactGraphics;
+ const origin=mad(subject.p,subject.u,.761);
+ let clip;
+ for(let i=1;i<cars.length;i++){
+    const other=cars[i],gap=len(sub(origin,mad(other.p,other.u,.761)));
+    if(gap>=12.55||gap<.6||other.wetHull)continue;
+    const detail=other.localDetail||0;
+    const visible=detail>0&&other.distanceToEye<14.6&&seesVehicle(clip??=viewPlanes(cam),other);
+    if(!visible&&(!live||cam.inside))continue;
+    const strength=clamp((12.55-gap)/4.9);
+    const recent=reflectionHistory.get(other.color);
+    const weight=strength*strength*(3-2*strength);
+    pairs.push({other,gap,visible,weight,priority:gap-(recent?1.36:0)})
+ }
+ pairs.sort((a,b)=>a.priority-b.priority);
+ const chosen=pairs.slice(0,2);
+ for(const item of pairs){
+    const selected=chosen.includes(item);
+    reflectionHistory.set(item.other.color,selected);
+    if(live&&selected&&!cam.inside&&item.gap<9.07)item.other.directImage=true
+ }
+ return chosen
+}
+function passingViews(cam,models,cars,center,targets){
+ if(!targets.length)return;
+ const live=gfx.level===3&&!compactGraphics;
+ const columns=live?2:1;
+ let count=0;
+ function shoot(obj,receiver,weight){
+    const origin=mad(obj.p,obj.u,.761),f=norm(sub(origin,mad(receiver.p,receiver.u,.761)));
+    const axis=abs(dot(obj.u,f))>.971?obj.r:obj.u,r=norm(cross(axis,f)),u=cross(f,r);
+    const m=basis(r,u,f),p=mad(origin,f,-7);
+    if(!count){
        passID=5;
-       if(!passingImage)passingImage=target(240,200,18,true);
+       if(!passingImage||passingImage.w!==240*columns){
+          disposeTarget(passingImage);
+          passingImage=target(240*columns,200,18,true)
+       }
        gl.activeTexture(gl.TEXTURE0+18);
        gl.bindTexture(gl.TEXTURE_2D,null);
        gl.bindFramebuffer(gl.FRAMEBUFFER,passingImage.fb);
        gl.clearBufferfv(gl.COLOR,0,new Float32Array(4));
        gl.clear(gl.DEPTH_BUFFER_BIT)
     }
-    const f=norm(delta),r=norm(cross(subject.u,f)),u=cross(f,r);
-    const m=basis(r,u,f),p=mad(origin,f,-7);
-    const strength=clamp((12.55-gap)/4.9)*receiver.localDetail;
-    receiver.passing={m,y:.25+.5*rows,weight:strength*strength*(3-2*strength)};
-    gl.viewport(0,100*rows++,240,100);
+    const row=count%2,col=count>>1;
+    (receiver.passing??=[]).push({m,axes:obj.m,origin,weight,x:(col+.5)/columns,y:.25+.5*row,du:1/columns});
+    count++;
+    gl.viewport(240*col,100*row,240,100);
     setup(coach,{p,m,time:cam.time,lens:[1/2.88,1/1.2]},center);
     gl.uniform1i(coach.eyeView,0);
     setGauges(coach);
-    let mesh=models.low[subject.type];
-    draw(coach,mesh,subject);
+    // Use one part-aware silhouette throughout a pass. Changing the
+    // mesh at the instant a door comes off repaints the entire image.
+    const mesh=live?models.mid[obj.type]:models.low[obj.type];
+    draw(coach,mesh,obj);
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
-    draw(coach,mesh,subject,true);
+    draw(coach,mesh,obj,true);
     gl.disable(gl.BLEND)
  }
- if(!rows)return;
+ for(const {other,weight,visible} of targets){
+    if(visible)shoot(cars[0],other,weight*other.localDetail);
+    if(live&&!cam.inside)shoot(other,cars[0],weight);
+ }
+ if(!count)return;
  gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  gl.activeTexture(gl.TEXTURE0+18);
  gl.bindTexture(gl.TEXTURE_2D,passingImage.texture);
  gl.generateMipmap(gl.TEXTURE_2D)
+}
+// Reuse packing buffers. Vehicle motion is resolved in the exact frame
+// of the receiving material. No orientation is written to the chassis.
+const passingViewsM=new Float32Array(18),passingLocalM=new Float32Array(18);
+const passingBlocks=new Float32Array(8),passingOriginM=new Float32Array(8);
+function bindVehicleImages(p,images){
+ const n=images?.length||0;
+ gl.uniform1i(p.passingCount,n);
+ if(!n)return;
+ for(let i=0;i<n;i++){
+    const q=images[i],k=i*4;
+    passingViewsM.set(q.m,9*i);
+    passingLocalM.set(q.axes,9*i);
+    passingBlocks[k]=q.x;passingBlocks[k+1]=q.y;passingBlocks[k+2]=q.du;
+    passingOriginM.set(q.origin,k);passingOriginM[k+3]=q.weight
+ }
+ gl.uniform4fv(p['passingOrigin[0]'],passingOriginM,0,4*n);
+ gl.uniform4fv(p['passingWindow[0]'],passingBlocks,0,4*n);
+ gl.uniformMatrix3fv(p['passingFrame[0]'],false,passingViewsM,0,9*n);
+ gl.uniformMatrix3fv(p['passingLocal[0]'],false,passingLocalM,0,9*n)
 }
 // The two banks of instruments are inclined in different planes.
 // Reflect the real eye through each face. Project the moving driver
@@ -22186,6 +22324,7 @@ function render(cam,cars,chunks,distant,models){
  beginMetalFrame(cars);
  passID=0;
  prepareRivals(cam,cars,models);
+ const liveImages=nearbyImages(cam,cars);
  const vehicleMesh=obj=>{
    if(!models.low||cam.loose&&(obj.isSubject||obj===car&&photoSubject()===player))return models[obj.type];
    if(obj===car&&passID!==3)return models[car.type];
@@ -22356,7 +22495,7 @@ function render(cam,cars,chunks,distant,models){
      // From inside, the front bulkhead and dashboard already screen
      // the mirror image directly under this car in both planar passes.
      if(cam.inside&&obj===car&&(pass===1||pass===3))continue;
-     const beyond=pass===4?obj===car&&!c.wing||obj.d>106:pass===2?obj===car||obj.d>43:obj.behind;
+     const beyond=pass===4?obj===car&&!c.wing||obj.d>106:pass===2?obj===car||obj.d>43||obj.directImage:obj.behind;
      const outside=beyond||obj!==car&&!(obj.isSubject&&cam.loose)&&!seesVehicle(clip,obj);
      const visible=outside?null:vehicleMesh(obj);
      // The low-detail shell has no detachable hardware. If it is too
@@ -22579,7 +22718,7 @@ function render(cam,cars,chunks,distant,models){
    gl.bindTexture(gl.TEXTURE_2D,backGlass.texture);gl.generateMipmap(gl.TEXTURE_2D);
    gl.bindTexture(gl.TEXTURE_2D,mirror.texture)
  }
- if(gfx.level>=2)passingViews(cam,models,cars,center);
+ if(gfx.level>=2)passingViews(cam,models,cars,center,liveImages);
  streamingWater.refresh(cam,models[car.type].wiper);
  let w=canvas.width,h=canvas.height;
  // A device texture limit can clamp Photo and Race to exactly the same
@@ -58957,7 +59096,7 @@ const blank4=()=>new Float32Array(4);
 function restRide(){
  return {lastSpeed:0,lastAngle:0,torque:0,travel:blank4(),vel:blank4(),ground:blank4(),
    load:new Float32Array([1,1,1,1]),spin:blank4(),rpm:blank4(),steer:blank4(),skid:blank4(),
-   heat:blank4(),patches:[],camber:blank4(),lift:blank4(),planes:new Float32Array(16),roll:0,pitch:0,heave:0,hand:0,rack:0,columnRate:0}
+   heat:blank4(),patches:[],camber:blank4(),lift:blank4(),rubberGap:blank4(),planes:new Float32Array(16),roll:0,pitch:0,heave:0,hand:0,rack:0,columnRate:0}
 }
 function steeringPair(rack,out,type=0){
  const k=Math.tan(rack)/2.83,scale=rackFor(type).ack;
@@ -59166,6 +59305,9 @@ function chassisRide(p,dt,rain){
     const nx=vdot(t.n,b.r),ny=vdot(t.n,b.u),nz=vdot(t.n,b.f);
     const c=cos(h.steer[j]),s=sin(h.steer[j]),k=4*j;
     const distance=wheelRadius+(compression+deflection-t.compression)*ny;
+    // Keep the full visual separation for the road pass, even after
+    // the tyre is too far from the surface to need tread deformation.
+    h.rubberGap[j]=ny>.62?clamp(distance-.3785,-.042,.35):.35;
     const flat=ny>.62&&distance<.421&&!t.missing;
     h.planes[k]=flat?nx*c-nz*s:0;
     h.planes[k+1]=flat?ny:1;
@@ -63712,7 +63854,7 @@ const lastPose=new WeakMap();
 const roadChannels=['s','x','rx','rz','nx','ny','nz','y'];
 const viewChannels=['rise','bank','height','wide','offset'];
 const headChannels=['x','y','z','glance','nod','bank'];
-const wheelChannels=['camber','steer','lift','spin','planes'];
+const wheelChannels=['camber','steer','lift','spin','planes','rubberGap','load'];
 function storePose(p){
  const b=p.body;
  if(!b?.clock)return;
