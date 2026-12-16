@@ -1033,7 +1033,14 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
 #failures .weakHinge{fill:#ff6f38;stroke:#ffd4a4}
 #failures .missing{opacity:1;fill:#360f16d2;stroke:#ff6349;stroke-dasharray:3.4 1.5;stroke-width:2.1}
 #pitStatus{display:flex;align-items:center;width:fit-content;max-width:100%;font:900 italic clamp(10px,1.58vmin,22px) Arial;letter-spacing:.042em;line-height:1.1;text-transform:uppercase;color:#ffcd51;background:#070e1aed;border-left:.34em solid;padding:.33em .53em .34em;margin:0 0 .49em auto}
-#pitStatus[hidden]{display:none}
+#pitStatus[hidden],#failures #tempGauge[hidden]{display:none}
+#failures #tempGauge{display:flex;align-items:center;gap:4%;margin:.22em .04em 0;color:#ffcc48}
+#failures #tempGauge[data-level=hot]{color:#ff6640}
+#failures #tempGauge[data-level=falling]{color:#78d9ff}
+#failures #tempGauge svg{flex:none;width:21%;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linejoin:round}
+#tempGauge span{position:relative;flex:1;background:#48618199;height:clamp(4px,.74vmin,10px);border-radius:2px;overflow:hidden}
+#tempGauge span:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#080d1b 0 20%)}
+#tempGauge i{display:block;height:100%;background:currentColor;transform:scaleX(var(--heat));transform-origin:left}
 #pitStatus.critical{color:#ff7959}
 body.seated #pitStatus{font-size:clamp(9px,1.38vmin,20px)}
 @media(max-width:510px){#pitStatus{font-size:9px;letter-spacing:.02em}}
@@ -2435,7 +2442,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    <path id="transaxle" d="M28 57h8v4h-8Z" class="latent"/>
  </g>
  <path d="m28 51 4-5 4 5h-3v6h-2v-6Z" fill="#d5dde3"/>
-</svg></button><div id="pitStatus" hidden></div><div id="integrity"  hidden><span id="bodyLabel"></span><div><i id="damageFill"></i></div></div><div id="digits"><button id="gear" aria-keyshortcuts="G">1</button><span id="speed">0</span><span class="caption">km/h</span></div>
+</svg><span id="tempGauge" hidden aria-hidden="true"><svg viewBox="0 0 18 23"><path d="M6 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0Zm3-5v9m6-12h3m-3 4h3"/></svg><span><i></i></span></span></button><div id="pitStatus" hidden></div><div id="integrity"  hidden><span id="bodyLabel"></span><div><i id="damageFill"></i></div></div><div id="digits"><button id="gear" aria-keyshortcuts="G">1</button><span id="speed">0</span><span class="caption">km/h</span></div>
 <div id="rpm"><i></i></div><div id="nitro"><svg viewBox="0 0 20 24"><use href="#bolt"/></svg><span id="tankTitle">NITRO</span><span id="draftLabel" hidden>Draft</span><div id="boostbar"><i></i></div></div></div>
 </div>
 <button type="button" id="recover" data-key="Recover" hidden><span>HOLD R TO RIGHT CAR</span><i></i></button>
@@ -7046,7 +7053,7 @@ class RaceAudio {
     this.last[name]=t;
     if(name==='hit')return this.strike(strength,contact);
     if(name==='scrape')return this.scrape();
-    const physical=['shift','blip','boost','vent','overrun','land','splash','snap','shatter','clack','rip','tap','crack','window'].includes(name);
+    const physical=['shift','blip','boost','vent','coolant','overrun','land','splash','snap','shatter','clack','rip','tap','crack','window'].includes(name);
     const dest=physical?this.exterior:name==='thunder'?this.car:this.mix;
     const sound=(type,from,to,level,length,delay=0,pan=0)=>{
       if(silent)return;
@@ -7064,7 +7071,10 @@ class RaceAudio {
       }
       pitch.setValueAtTime(from,start);pitch.exponentialRampToValueAtTime(to,end);
       env.gain.setValueAtTime(0,start);
-      if(name==='vent'){
+      if(name==='coolant'){
+        env.gain.linearRampToValueAtTime(level,start+.034);
+        env.gain.linearRampToValueAtTime(.81*level,start+.37*length)
+      }else if(name==='vent'){
         // A pressure release grows and trails off over several impeller
         // turns. Keep a shorter attack on the individual flutter pulses.
         env.gain.linearRampToValueAtTime(level,start+Math.min(.024,length*.061));
@@ -7079,6 +7089,16 @@ class RaceAudio {
       sound('sine',hz*2,hz*2,.049,length*.7,delay)
     };
     switch(name){
+      case 'coolant':{
+        const pan=contact?.pan||0,hot=contact?.hot;
+        const level=strength*(hot?.184:.267),h=hot?.71:1;
+        // Pressure falls slowly through the torn fitting. A second,
+        // wider band follows the metal tick and hangs in the engine bay.
+        sound('noise',3820*h,1420,.84*level,hot?1.361:1.924,.066,pan);
+        sound('noise',7640*h,3610,.356*level,1.072,.085,pan*.58);
+        sound('noise',963,317,.218*level,.926,.195,pan*.75);
+        break
+      }
       case 'window':
       case 'crack':{
         const pan=contact?.pan||0,burst=name==='window';
@@ -21575,7 +21595,7 @@ vec3 scatter(vec3 p,bool water){
        float r=-2.28-a,t=(water?.54:.41)+.24*max(0.,r);
        vec2 b=vec2(lateral-.75,h-.07)/t;
        float halo=1./(1.+dot(b,b)+(water?.39:.47)*r*r);
-       float red=(water?1.073:.73)*lights[i].a+(water?.216:.27)*weather.y;
+       float red=(water?1.24:.85)*lights[i].a+(water?.406:.37)*weather.y;
        light+=vec3(1.,.093,.032)*halo*red*(1.-.774*min(1.,fill.g));
     }
  }
@@ -21614,13 +21634,13 @@ void main(){
  vec3 v=mix(drift.xyz,impulse.xyz,damping);
  // Vertical speed relative to the bank is stored below the material ID.
  // World-space vertical velocity includes climbing or descending the road.
- float loft=(steam?1.67:fract(props.x)*12.5)*flight+drift.y*(age-flight);
+ float loft=(steam?2.56:fract(props.x)*12.5)*flight+drift.y*(age-flight);
  if(vapor){
     float eddy=age*(1.-damping);
     // Roll off the trailing tyre and shear apart in the slipstream.
     float phase=seed*6.2832+age*(wet?11.:6.2);
     p.xz+=vec2(sin(phase),cos(phase))*(wet?.48:type==1?.96:.64)*eddy;
-    float lift=(wet?.58:type==1?1.33+.61*sin(phase):.84)*eddy;
+    float lift=(steam?1.74+.43*sin(phase):wet?.58:type==1?1.33+.61*sin(phase):.84)*eddy;
     p.y+=lift;loft+=lift;
  }else if(type==4||shard){
     // Project the flight onto the local road tangent. Keep the car's
@@ -21682,7 +21702,7 @@ void main(){
           +vec3(.05,.069,.085)*weather.y;
     alpha*=(1.-smoothstep(.02,.96,t))*smoothstep(0.,.009,age)*smoothstep(.29,1.09,depth);
  }else if(vapor){
-    float disperse=(steam?.693:wet?2.006:type==1?1.63:1.26)*(.79+.47*seed);
+    float disperse=(steam?.84:wet?2.006:type==1?1.846:1.49)*(.79+.47*seed);
     radius+=age*disperse;
     // Bound screen coverage when following a car through its wake.
     if(wet){
@@ -21695,8 +21715,19 @@ void main(){
     tangent=mat2(cos(swirl),sin(swirl),-sin(swirl),cos(swirl))*tangent;
     vec3 tint=wet?vec3(.88,.967,1.078):type==1?vec3(.917,.938,.982):soil;
     // Denser low smoke is shaded by the body. Its top edge picks up more sky.
-    if(type==1)tint*=.87+.26*smoothstep(.08,.64,loft);
+    if(type==1)tint*=.81+.37*smoothstep(.08,.73,loft);
     color=tint*(illumination+carsLight*1.31)+vec3(.047,.073,.094)*weather.y;
+    if(type==1&&!steam){
+       // An illuminated rim emerges above the shadow of the car.
+       float lift=smoothstep(.14,.91,loft);
+       color+=tint*beam*(.024+.215*sunGlow)*lift;
+       // Expose the plume between body shadow and the backlit edge
+       // without blowing out the near tread at a low sun angle.
+       float peak=max(max(color.r,color.g),color.b);
+       color*=mix(.745,1.,lift)/(1.+.42*max(0.,peak-.803));
+       color=mix(color,vec3(dot(color,vec3(.269,.591,.14))),.135*sunGlow);
+       alpha*=1.-.51*smoothstep(.245,.61,age)*(1.-smoothstep(2.7,6.3,depth));
+    }
     if(wet){
        color+=tint*(beam*(.21+1.82*sunGlow)+.059*fill);
        color*=.771+.183*smoothstep(.0,.47,loft);
@@ -21705,7 +21736,7 @@ void main(){
     }
     if(steam){
        color+=vec3(.3,.353,.383)*fill+beam*(.076+.48*sunGlow);
-       alpha*=smoothstep(.81,1.94,depth);
+       alpha*=smoothstep(.81,1.94,depth)*(1.-.49*smoothstep(21.,49.,roll)*smoothstep(.2,.61,age));
     }
     float dissolve=1.-smoothstep(.026,.967,t);
     alpha*=dissolve*smoothstep(.0,.011,age)*(wet?smoothstep(1.09,2.84,depth):smoothstep(1.01,3.83,depth));
@@ -21940,6 +21971,15 @@ void main(){
           const veil=frame.trail*clamp((z-.43)*6.2);
           if(veil>0){
              const loft=frame.volume*veil;
+             // Water entrained by the spinning rear wheel rises in
+             // narrow streaks. Cross flow bends the upper mist inward.
+             const crest=clamp(.61+.33*pulse+.129*sin(station*.43+side));
+             const swirl=veil*(.2+.8*crest)*frame.rotation;
+             upward+=swirl*(.49+1.04*seed);
+             lateral-=swirl*(1.44+.73*seed);
+             duration+=.069*swirl;
+             radius+=.04*swirl;
+             parcel*=.86+.49*crest;
              along+=.04*veil;
              upward+=(veil*(.346+.766*seed)+loft*.373)*frame.rotation;
              lateral*=1.-.21*loft;
@@ -21952,22 +21992,66 @@ void main(){
              parcel*=1+.123*loft*sin(.418*station+side*1.43)
           }
        }else if(kind===smoke){
-          // A narrow hot core breaks into a cooler rolling plume. Signed
-          // shear drags it off the sliding side of the contact patch.
-          const swirl=sin((frame.s-(1-t)*speed*dt)*1.09+side);
-          const core=z>.54,hot=frame.heat;
-          parcel=(core?1.32:.91)*(1+.29*swirl);
-          along=.264+z*.556;lateral=.82+3.38*seed+.61*swirl;
-          height=core?.131:.086;behind=-.12;
-          sideDrift=-frame.shear*(2.36+2.98*seed);
-          upward=.79+(core?1.71:2.67)*rand()+.26*swirl;
-          duration=(core?.47+.22*rand():.91+.48*rand())*(.93+.18*hot);
-          drag=core?4.86:3.82;
-          radius=(core?.186:.179)+(.151+.077*hot)*rand();advection=.84
+          // Dense rubber leaves the side of the tyre that is dragging.
+          // A faster core follows the rotating tread. Slower puffs fall
+          // out of the wake and keep the line of the previous slide.
+          const s=frame.s-age*speed;
+          const hot=frame.heat,core=z>.49,lean=frame.shear;
+          const swirl=sin(.692*s+side)+.47*sin(1.916*s-side*1.473);
+          const turn=clamp(abs(lean)*2.3);
+          const peel=clamp(lean*2.85,-1,1);
+          const load=clamp(frame.load,.34,1.31);
+          const carry=.4+.6*amount;
+          parcel=(core?1.24:.81)*(1+.244*swirl)*(.74+.37*load);
+          // The near plume leaves the trailing edge, then bends
+          // across the wake as the tilted tread sheds its load.
+          height=core?.123:.078;
+          offset=side*(.046+.094*rand())-.082*peel;
+          behind=-.096-.109*rand();
+          if(core){
+             along=.68+z*.226;
+             lateral=.59+seed*1.88+.44*swirl;
+             sideDrift=-peel*(1.87+seed*3.01)*carry;
+             upward=(.56+.968*rand()+.34*swirl+.38*load)*(.86+.43*turn);
+             duration=.286+.194*rand()+.115*hot;
+             drag=5.14+1.23*amount;radius=.097+.143*seed;
+             advection=.73;parcel*=.89
+          }else{
+             along=.147+z*.895;
+             lateral=1.14+seed*2.6+.83*swirl;
+             sideDrift=-peel*(2.92+seed*3.05)*carry;
+             upward=.928+2.39*rand()+.41*swirl+.37*turn;
+             duration=(.916+.583*rand())*(.85+.27*hot);
+             drag=3.41+.69*seed;
+             radius=.226+(.124+.082*hot)*rand();advection=.81+.27*seed
+          }
+          // Some smoke is pulled into the low pressure zone behind
+          // the diffuser. Its rolling vortices fill the wake between
+          // the two tyre tracks, particularly at high road speed.
+          if(!frame.front&&seed<.365&&amount>.14){
+             const returnFlow=clamp(amount*1.49)*(1.-.29*turn);
+             offset-=side*.194;
+             lateral=mix(lateral,-4.63-9.1*seed,returnFlow);
+             along=mix(along,.491+.169*seed,returnFlow);
+             sideDrift*=.716;
+             radius+=.118*returnFlow;
+             upward*=.736;
+             parcel*=.856
+          }
        }else if(kind===dust){
-          along=.11+z*.237;lateral=.27+seed*1.84;
-          upward=.36+1.41*rand();duration=.63+.39*rand();
-          drag=4.86;radius=.166+.139*rand()
+          // A compact burst of sand and a lower cloud of fine dust.
+          // The latter gets entrained behind the car. Saturated turf
+          // sends up heavy clods in the grit branch instead.
+          const blip=sin(.649*frame.s+1.146*side)+.56*sin(frame.s*1.623);
+          const coarse=z>.52;
+          parcel=(.91+.24*blip)*(.83+.29*frame.scuff);
+          along=coarse?.56+.28*z:.113+.491*z;
+          lateral=.713+seed*2.57+.461*blip;
+          sideDrift=-frame.shear*(3.62+seed*3.88);
+          upward=(coarse?.61+1.17*rand():1.02+1.95*rand())*(.77+.46*frame.scuff);
+          duration=coarse?.28+.25*rand():.67+.52*rand();
+          drag=coarse?5.47:3.66;radius=(coarse?.192:.256)+.196*rand();
+          advection=coarse?.51:1.13
        }else if(kind===drop){
           along=.073+.784*z;lateral=.61+amount*(.88+10.79*seed)*frame.squeeze;
           offset=side*(.13+.089*rand());height=.045;behind=z>.667?.172:-.133;
@@ -22017,7 +22101,7 @@ void main(){
     const h=tracks[id],{p,f,speed,dt}=frame;
     if(h.stamp!==previous||previous<0||Math.hypot(p[0]-h.p[0],p[1]-h.p[1],p[2]-h.p[2])>speed*dt+2.4){
        for(let i=0;i<3;i++)h.p[i]=p[i]-f[i]*speed*dt;
-       h.budget.fill(0)
+       h.budget.fill(0);h.heat=0
     }
     h.stamp=stamp;
     return h
@@ -22084,19 +22168,24 @@ void main(){
  // A perforated condenser releases a brief jet at the dent. A warm
  // cooling system continues to vent a lighter trail. Reuse the smoke
  // texture and sort order, with a smaller radius and independent RNG.
- function vent(car,dt,own){
-    const q=car.parts,d=q.coreDent,m=q.mechanical;
-    if(!d||!m||car.d>41||q.vent==null||effects.length>=capacity-286)return;
-    const t=Math.max(0,stamp-q.vent);
-    const pressure=clamp((d[2]-.377)*1.65)*(.96*Math.exp(-t*.83)+.22*Math.exp(-t*.23)+.283*m.temp);
-    if(pressure<.061)return;
-    const cfg=shutLines[car.type],seat=fitMount(q.frame,car.type).cooler;
-    const z=cfg[12]+.009;
-    const point=[0,4,8].map(j=>seat[j]*d[0]+seat[j+1]*d[1]+seat[j+2]*z+seat[j+3]);
-    const origin=add(car.p,bodyAxis([car.r,car.u,car.f],point));
+ function vent(car,dt,own,rear=false){
+    const q=car.parts,d=rear?q.hoseLeak:q.coreDent,m=q.mechanical;
+    const start=rear?d?.start:q.vent;
+    if(!d||!m||car.d>41||start==null||effects.length>=capacity-286)return;
+    const t=Math.max(0,stamp-start);
+    const split=rear?d.size:clamp((d[2]-.38)*1.82);
+    const relief=(m.steam||0)*split/Math.max(.012,m.leak||0);
+    const pressure=split*(.96*Math.exp(-t*.83)+.22*Math.exp(-t*.23))+relief*(.55+.32*Math.pow(1-(m.release||0),4));
+    if(pressure<.049)return;
+    const seat=fitMount(q.frame,car.type)[rear?'motor':'cooler'];
     let history=vents.get(d);
+    const pivot=rear?(history?.pivot||chargeRoute(car.type).pivot):null;
+    const x=rear?d.side*(Math.abs(pivot[0])+.153):d[0];
+    const y=rear?pivot[1]+.042:d[1],z=rear?pivot[2]-.062:shutLines[car.type][12]+.009;
+    const point=[0,4,8].map(j=>seat[j]*x+seat[j+1]*y+seat[j+2]*z+seat[j+3]);
+    const origin=add(car.p,bodyAxis([car.r,car.u,car.f],point));
     if(!history||stamp-history.t>.18){
-       history={p:origin,t:stamp,rate:0};vents.set(d,history)
+       history={p:origin,t:stamp,rate:0,pivot};vents.set(d,history)
     }
     const quota=history.rate+dt*clamp(pressure,0,1)*(own?51:32);
     const count=Math.min(5,Math.floor(quota));history.rate=quota-Math.floor(quota);
@@ -22104,16 +22193,16 @@ void main(){
     for(let j=0;j<count;j++){
        const slot=effects.length,i=slot*stride,seed=steam(),u=(j+.41)/count;
        const age=dt*(1-u);
-       const kick=.62+.96*pressure,side=(steam()-.461)*1.04+1.34*d[3];
-       const jet=mad(mad(mul(car.f,kick*(.78+seed)),car.r,side*kick),car.u,1.52+1.04*seed);
+       const kick=.62+.96*pressure,side=(steam()-.461)*1.04+1.34*(rear?d.side:d[3]);
+       const jet=mad(mad(mul(car.f,(rear?-1:1)*kick*(.78+seed)),car.r,side*kick),car.u,1.9+1.34*seed);
        for(let k=0;k<3;k++){
           data[i+k]=mix(history.p[k],origin[k],u);
           data[i+4+k]=v[k]*.97+jet[k];
           data[i+8+k]=wind[k]*.776
        }
-       data[i+3]=stamp-age;data[i+7]=.351+.458*steam();data[i+11]=3.9;
+       data[i+3]=stamp-age;data[i+7]=.476+.643*steam();data[i+11]=3.76;
        data[i+12]=1.94;data[i+13]=.052+.053*seed;
-       data[i+14]=(.247+.196*steam())*(.673+.399*pressure)*(own&&inCar()?.21:1);
+       data[i+14]=(.334+.215*steam())*(.708+.469*pressure)*(own&&inCar()?.21:1);
        data[i+15]=seed;life[slot].wash=false;life[slot].l=age;effects.push(life[slot])
     }
     history.p=origin;history.t=stamp
@@ -22130,6 +22219,7 @@ void main(){
     for(let car of cars){
        const own=car===cars[0],loose=car.contacts?.some(c=>c.cover&&c.load>.055);
        if(car.parts?.vent!=null)vent(car,dt,own);
+       if(car.parts?.hoseLeak)vent(car,dt,own,true);
        const launching=duelEvent()&&car.contacts?.some(t=>t.flare>.03);
        if(!launching&&((!own&&(car.d>73||(!wet&&!loose&&!car.tandem&&!car.rotating)))||car.speed<3))continue;
        const src=own?player:rivals.find(o=>o.color===car.color);
@@ -22162,6 +22252,7 @@ void main(){
           const flowing=(power>.025||water&&flare>.055)&&(tire?.damp??!inside);
           if(flowing&&!edge&&tire&&abs(tire.x)>8.55)continue;
           const h=attach(index*4+j,frame,prev);
+          if(edge>.031||flowing)h.heat=0;
           if(edge>.031){
              // Let a tyre running on grass carry sod and dirt up in the
              // direction it was travelling. Damp clumps are darker and
@@ -22176,7 +22267,7 @@ void main(){
              frame.u=norm(cross(tire.f,r));
              frame.scuff=force*(.61+.39*wheel);
              const dry=clamp(1.-1.52*wetSoil)**2;
-             release(dust,h,frame,(38+speed*1.73)*bite*dry,(sod?.389:.312)*edge*dry);
+             release(dust,h,frame,(49+speed*1.84)*bite*dry,(sod?.421:.479)*edge*dry);
              release(grit,h,frame,(61+speed*(sod?3.46:2.23))*bite,(sod?.94:.82)*edge)
           }else if(flowing){
              const rear=front?.51:1;
@@ -22208,11 +22299,14 @@ void main(){
              if(own||car.d<29)release(fan,h,frame,(41+speed*3.32)*quality*(front?.709:1),
                (front?.368:.494)*energy*(own?1:clamp((29-car.d)/17)))
           }else if(launching||own||src.tandem||car.rotating){
-             const trace=(own?tire?.burn:null)??clamp((slip-.31)*1.62)*clamp((speed-5)/16)*(.6+.4*load)*(front?.49:1);
-             const burn=water?0:Math.max(trace,.86*flare);
-             if(burn>.045){
-                const vapor=sqrt(burn)*(own?1:.51);
-                release(smoke,h,frame,(21+speed*1.81+52*flare)*vapor,(.349+.093*flare)*vapor);
+             const trace=tire?.burn??clamp((slip-.276)*1.55)*clamp((speed-5)/16)*(.54+.46*load)*(front?.49:1);
+             const heat=water?0:Math.max(trace,.86*flare);
+             h.heat+=(heat-h.heat)*(1-Math.exp(-dt*(heat>h.heat?32:water?41:10.1)));
+             const burn=water?0:Math.max(.78*heat,h.heat);
+             if(burn>.039){
+                const vapor=sqrt(burn)*(own?1:.41+.403*quality);
+                frame.heat=burn;frame.load=load;frame.front=front;
+                release(smoke,h,frame,(23+speed*1.88+51*flare)*vapor,(.397+.093*flare)*vapor);
                 if(burn>.4)release(crumb,h,frame,(11+speed*.51)*burn,.86*burn)
              }
           }
@@ -44228,6 +44322,9 @@ function harborBlocks(B,banks,lots,ds,check,blocks){
  }
 }
 
+function lakeBridge(s){
+ return s>54&&s<288||s>1720&&s<2075||s>3980&&s<4180
+}
 function newCircuit(id,far,n,ds,relief){
  if(id===6)return sakuraCircuit(far,n,ds,relief);
  if(id===5)return downsCircuit(far,n,ds,relief);
@@ -44852,7 +44949,7 @@ function newCircuit(id,far,n,ds,relief){
     shippingPort(850,1065);
     wakeStrips()
  }
- const bridge=s=>city||s>54&&s<288||s>1720&&s<2075||s>3980&&s<4180;
+ const bridge=s=>city||lakeBridge(s);
  function harbor(B,i,J,K){
     const at=J.at,s=i*ds;
     harborStreet(B,i,J);
@@ -49498,13 +49595,16 @@ function faultMessage(p){
     if(b.dragHeat>.71*bearingLimit||!m||elapsed%4.4<2.48)return partShort[7+j]+warning
  }
  if(!m&&!sh?.open)return '';
+ if(m?.thermal===2&&elapsed%4.25<2.52)return 'Overheating';
+ if(m?.thermal&&m.trend<-.009&&elapsed%3.8<1.97)return 'Cooling down';
  let rows=[];
  if(m){
     if(m.power<.976)rows.push('Power  '+Math.round(m.power*100)+'%');
     if(abs(m.pull)>.0014)rows.push(m.pull>0?'Pulls right':'Pulls left');
     if(m.front>.13||m.rear>.13)rows.push('Suspension');
-    if(m.temp>.48)rows.push('Overheating');
-    else if(m.cooling>.135)rows.push('Coolant leak');
+    if(m.thermal===1)rows.push('Running hot');
+    else if(m.leak>0&&m.thermal!==2)rows.push('Coolant leak');
+    else if(m.cooling>.135&&!m.thermal)rows.push('Cooling loss');
     if(m.gear>.18)rows.push('Gearbox');
     if(m.brake>.07)rows.push('Brakes  '+Math.round((1-m.brake)*100)+'%')
  }
@@ -49550,6 +49650,8 @@ function markSystems(p,labels){
        if(m[key]>.01)labels.push(text+' '+Math.round(100*(1-m[key]))+'%')
     }
     if(abs(m.pull)>.0014)labels.push(m.pull>0?'Pulls right':'Pulls left');
+    if(m.leak)labels.push('Coolant '+Math.ceil(m.coolant*100)+'% remaining');
+    if(m.thermal)labels.push(m.thermal===2?'Overheating':m.trend<-.009?'Cooling down':'Running hot');
     if(m.power<.995)labels.push('Power '+Math.round(m.power*100)+'%')
  }
 }
@@ -49583,16 +49685,21 @@ function updateFailures(p){
  if(warning!==pit.textContent){
     pit.textContent=warning;pit.hidden=!warning
  }
- pit.classList.toggle('critical',!!p.retired||p.body?.dragHeat>.71*bearingLimit||!!m&&(m.temp>.49||m.power<.699||m.front>.73));
+ pit.classList.toggle('critical',!!p.retired||p.body?.dragHeat>.71*bearingLimit||!!m&&(m.thermal===2||m.power<.699||m.front>.73));
  if(worn)code+='/'+p.body.wheels.map(t=>Math.round((t.rimWear||0)*100)).join('.');
- if(active&&m)code+='/'+[m.motor,m.cooling,m.gear,m.brake,m.power,...m.spring].map(n=>Math.round(n*100)).join('.');
+ if(active&&m)code+='/'+[m.motor,m.cooling,m.gear,m.brake,m.power,m.temp,m.coolant??1,m.thermal||0,+(m.trend<-.009),...m.spring].map(n=>Math.round(n*100)).join('.');
  if(active)code+='/'+p.type+'/'+(sh?.open||0)+'/'+loose;
  if(loose)for(let i of [1,5,6,12])if(loose&(1<<i)){
     code+='/'+fittingStatus(sh,i)+(doorPart(i)?doorStep(sh,i):'')
  }
  if(code===lastFailures)return;
  lastFailures=code;
- const row=$('failures');
+ const row=$('failures'),temp=$('tempGauge');
+ temp.hidden=!(m&&(m.cooling>.135||m.leak>0||m.thermal||m.cut>.005));
+ if(!temp.hidden){
+    temp.style.setProperty('--heat',Math.min(1,.076+m.temp*1.182).toFixed(3));
+    temp.dataset.level=m.thermal===2?'hot':m.trend<-.009?'falling':'warm'
+ }
  row.hidden=!code;
  if(!code)return;
  const labels=[];
@@ -53498,7 +53605,7 @@ function chassisLoad(p,c,impact){
  if(Math.max(e,d,w)<6.77)return;
  const m=brokenParts(p).mechanical??={
     spring:new Float32Array(4),toe:new Float32Array(4),
-    motor:0,cooling:0,gear:0,temp:0,aero:0,brake:0,drag:0,pull:0,power:1,grip:1,
+    motor:0,cooling:0,gear:0,temp:0,soak:0,coolant:1,leak:0,cut:0,thermal:0,aero:0,brake:0,drag:0,pull:0,power:1,grip:1,
     front:0,rear:0,impact:0
  };
  const front=frontMotors[p.type],share=axleShare[p.type];
@@ -53517,6 +53624,13 @@ function chassisLoad(p,c,impact){
  bayStrike(p,c,motorLoad,coolingLoad);
  m.motor=feed(m.motor,stress(motorLoad,11.72,20.8));
  m.cooling=feed(m.cooling,stress(coolingLoad,8.76,17.17));
+ if(!front&&!nose&&coolingLoad>15.38){
+    const q=p.parts;
+    // A rear impact on a mid- or rear-engine car can split the feed
+    // hose beside the motor without damaging the front heat exchanger.
+    const vent=q.hoseLeak??={start:elapsed,side:sign,size:0};
+    vent.size=Math.max(vent.size,.16+.84*clamp((coolingLoad-15.38)/11.86))
+ }
  m.gear=feed(m.gear,stress(shaft,11.24,20.96));
  m.aero=feed(m.aero,stress(e,9.72,24.3)*(nose?.542:.684));
  const strut=(i,force)=>{
@@ -53535,18 +53649,70 @@ function chassisLoad(p,c,impact){
  m.impact=Math.max(m.impact,impact);
  updateChassis(p,0)
 }
+// The engine stores heat under load. The coolant follows it with a
+// delay, so a lift immediately after a long pull cannot instantly bring
+// power back. A radiator can lose airflow without actually leaking.
+function coolantCycle(p,q,m,dt){
+ const crushed=m.cooling;
+ const hole=q.vent!=null?clamp(((q.coreDent?.[2]||0)-.38)*1.82):0;
+ const split=q.hoseLeak?.size||0;
+ const leak=m.leak=Math.max(m.leak||0,hole,split);
+ if(!crushed&&!leak)return;
+ const v=Math.max(0,p.v||0),gas=p.retired?0:clamp(p.gas??.4);
+ const gear=clamp(p.shift?.gear||1,1,6);
+ const rev=clamp(v/ratioSpeeds[p.type][gear],.125,1);
+ const water=typeof wetness==='function'?wetness():0;
+ const air=clamp(v/51)*(.79+.21*cos(p.beta||0))*(p.flight?.83:1);
+ const ram=air*(1-.84*crushed);
+ const fan=.201*(1-.81*crushed);
+ // On overrun, closed throttle and fuel cut leave a small friction
+ // load. High revs under power shed much more heat into the coolant.
+ const request=clamp((.081+.009*rev+gas*(.611+.459*rev)+(p.nitro?.273:0))*(p.retired?.72:1),0,1.37);
+ m.soak??=0;m.coolant??=1;
+ m.soak+=(request-m.soak)*(1-Math.exp(-dt*(request>m.soak?.967:.527)));
+ // Coolant lost through a cut hose never returns during this race.
+ const pressure=.14+.49*m.soak+.37*m.temp;
+ m.coolant=Math.max(.068,m.coolant-dt*leak*(.0019+.0151*pressure));
+ const missing=1-m.coolant;
+ const demand=(.096+1.058*m.soak)*crushed+.51*missing*(.34+.66*m.soak);
+ const cooling=(.052*water+.178*ram+.061*fan)*clamp(3.6*crushed+.683*missing);
+ const target=clamp(demand-cooling);
+ const rate=target>m.temp?.071+.044*leak+.027*missing:.069+.133*(air+fan)+.04*water+.081*air*(1-gas);
+ // Small dings only restrict the air supply. Keep the established
+ // mild load response, then blend to heat soak as the core collapses.
+ // A breach immediately puts the system on the leaking circuit.
+ const prior=m.temp;
+ const light=leak?0:clamp((.246-crushed)/.156);
+ const flow=crushed*clamp(.172+(p.gas??clamp(.42+(p.ax||0)*.057))*.82+.175*clamp(v/62));
+ const speed=flow>prior?.078:.149;
+ const mild=prior+clamp(dt*speed)*(flow-prior);
+ const hot=prior+(target-prior)*(1-Math.exp(-rate*dt));
+ m.temp=light===1?mild:mix(hot,mild,light);
+ m.trend=mix(rate*(target-m.temp),speed*(flow-m.temp),light);
+ const cut=.36*clamp((m.temp-.147)/.826)**1.34;
+ m.cut=light===1?.362*m.temp:mix(cut,.362*m.temp,light);
+ const old=m.thermal||0;
+ m.thermal=m.temp>(old===2?.414:.508)?2:m.temp>(old?.144:.197)?1:0;
+ m.steam=leak*(.268*m.soak+.821*m.temp)*(.219+.781*Math.sqrt(m.coolant));
+ if(dt>0&&!p.retired&&leak){
+    // Steam builds up between relief pulses. Coasting vents pressure
+    // more slowly and will eventually silence a hot, damaged motor.
+    m.release=clamp((m.release||0)+dt*(m.thermal===2&&m.steam>.285?.037+.279*m.steam+.081*gas:-.467));
+    if(!m.hiss||m.release>=1){
+       m.hiss=true;m.release=0;
+       if(typeof player!=='undefined'&&p===player&&typeof sound!=='undefined'&&sound.cue)sound.cue('coolant',clamp(leak*.39+m.steam*.56,.16,1),{pan:split>hole?q.hoseLeak.side*.37:(q.coreDent?.[0]||0),hot:m.thermal===2})
+    }
+ }
+}
 function updateChassis(p,dt){
  const q=p.parts,m=q?.mechanical;
  if(!m)return;
  const mask=q.shell?.open||0;
  const v=p.v||0,fast=clamp(v/62);
- const gas=p.gas??clamp(.42+(p.ax||0)*.057);
- // A punctured radiator builds heat under load. Lifting and coasting
- // reduce the thermal limit, while impact damage itself remains.
- const demand=clamp(.172+gas*.82+.175*fast);
- const target=m.cooling*demand;
- m.temp+=clamp(dt*(target>m.temp?.078:.149))*(target-m.temp);
- m.power=clamp((1-.46*m.motor)*(1-.31*m.gear)*(1-.362*m.temp),.283,1);
+ coolantCycle(p,q,m,dt);
+ const output=(1-.46*m.motor)*(1-.31*m.gear);
+ m.power=clamp(output*(1-(m.cut||0)),.283,1);
+ m.cut=1-m.power/output;
  const wing=mask&16?1:0,nose=mask&8?1:0,skirt=mask&2048?1:0;
  m.grip=clamp(1-.137*m.front-.104*m.rear-fast*fast*(.11*wing+.058*skirt+.043*nose+.048*m.aero),.575,1);
  let lift=0;
@@ -54264,11 +54430,11 @@ function looseCover(s,x){
  }
  if(u<=7.45)return 0;
  if(trialRails&&u>8.55&&settings.track===2)return -1;
- if(settings.track===0){
-    const where=mod(s,trackLen);
-    if(coastBridge(where)||coastTunnel(where))return 0;
-    if(trialRails&&x< -8.55)return -1
- }
+ // Viaducts and the city circuit have a paved strip all the way
+ // to the barrier. Match the bridge spans used to draw the course.
+ const where=mod(s,trackLen),tr=settings.track;
+ if(tr===3||tr===4&&lakeBridge(where)||tr<3&&fixedRoad(tr,where))return 0;
+ if(!tr&&trialRails&&x< -8.55)return -1;
  return clamp((u-7.45)/.232)
 }
 
@@ -57376,7 +57542,10 @@ function conditionSheet(open){
     if(tube)inspectPart(label('Pressure pipe',tube.free?'Detached':tube.loose?'Loose':'Clip broken',tube.free?1:.46),46,'pressure pipe');
     if(core)inspectPart(label('Radiator',p.parts.vent!=null?'Leaking':'Bent',core[2]),47,'radiator');
  }
- label('Heat',m?.temp>.48?'Overheating':m?.temp>.18?'Hot':'Normal',m?.temp>.18?m.temp*1.2:0);
+ if(p.parts?.hoseLeak)label('Rear hose','Leaking',.75);
+ if(m?.leak)scale('Coolant left',m.coolant);
+ label('Heat',m?.thermal===2?'Overheating':m?.thermal?m.trend<-.009?'Cooling down':'Hot':m?.trend>.014?'Rising':'Normal',m?.thermal?m.temp*1.2:0);
+ if(m?.cut>.005)label('Heat penalty','−'+Math.round(m.cut*100)+'% power',m.cut*2.5);
  addRow(sheet,'h3','Suspension');
  for(let j=0;j<4;j++){
     if(sh?.open&(1<<(7+j)))label(axleNames[j],'Wheel lost',1);
