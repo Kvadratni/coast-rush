@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 83</title>
+<title>Coast Rush · 84</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -4720,6 +4720,28 @@ class RaceAudio {
     // uses seconds and tracks heat independently of crank speed.
     // Starter specifications give loaded crank RPM, flywheel and
     // pinion tooth counts, then the reduction from armature to pinion.
+    // New high-pressure layer, low cut, collector peak, two fixed
+    // structural modes, mount gain and intake emphasis in garage order.
+    // Balance the two views independently. These trims belong to the
+    // engine, leaving wind, tire, traffic and contact audio untouched.
+    // Values are loaded pressure trim, in-car trim, and tail on lift.
+    this.collectorBalance=[
+      [.694,.733,1.21],[.878,.979,1.02],[.758,.985,1.2],
+      [.714,.811,1.4],[.766,.916,1.43],[.773,.835,.87],
+      [.746,.996,1.39],[.704,.702,1.32],[.802,1.056,1.43],[.665,.744,1.11]
+    ];
+    this.engineColours=[
+      [.558,189,509,847,2380,.277,1.08],
+      [.354,96,905,1251,3286,.297,1.18],
+      [.371,106,576,817,2153,.25,.94],
+      [.326,81,479,716,2018,.278,1.16],
+      [.381,115,561,788,2190,.261,1.12],
+      [.39,196,1174,1554,3463,.313,1.18],
+      [.446,112,595,936,2170,.329,1.11],
+      [.439,136,423,936,2304,.178,1.147],
+      [.394,97,507,854,2461,.297,1.076],
+      [.438,121,807,1140,3104,.338,1.19]
+    ];
     this.voicing=[
       {center:7130,starter:[227,128,10,3.24],bell:1445,tick:1950,edge:.26,delay:[1,9,4,11,0,9,3,12],
        banks:.683,path:117,rebound:.494,lope:1.063,hpf:372,drive:.141,torque:1.236,breath:.453,form:433,thump:1.086,
@@ -4829,7 +4851,7 @@ class RaceAudio {
       'use strict';
       const engine={
         ${this.compressorSurge},${this.spectators},
-        ${this.powerUnit},${this.pipes},${this.engineBank},${this.splicePoints},${this.contactBuffers},
+        ${this.cylinderTrain},${this.powerUnit},${this.pipes},${this.engineBank},${this.splicePoints},${this.contactBuffers},
         ${this.gridSpin},${this.gridState},${this.starterBuffer},
         ctx:{createBuffer(n,length,sampleRate){
            const channels=Array.from({length:n},()=>new Float32Array(length));
@@ -5177,6 +5199,86 @@ class RaceAudio {
     for(let i=0;i<n;i++){left[i]*=norm;right[i]*=norm}
     return this.splicePoints(buf,slow?0:1)
   }
+  // The head, runners and collectors are driven by the same crank. This
+  // source describes a train of short pressure fronts, one per firing.
+  // Unlike the wall and airbox returns, the intervals scale with shaft
+  // speed. One mono bank takes 225 KiB at 48 kHz. No recording is used.
+  cylinderTrain(id){
+    const cycle=1200,runs=48,N=cycle*runs;
+    const unit=this.ctx.createBuffer(1,N,48000),v=unit.getChannelData(0);
+    const spec=this.manifolds[id],p=this.profiles[id],shape=this.voicing[id];
+    const count=spec.order.length,spacing=cycle/count;
+    // Rise time, rebound, relative length of the return path, coupling
+    // between collectors, scatter, amplitude of the combustion edge.
+    const [rise,returnGain,length,link,scatter,edge]=[
+      [ .128,.482,.284,.04,.067,.213],  // short equal-length flat eight
+      [ .119,.419,.363,1.338,.095,.268],
+      [ .123,.41,.352,.35,.23,.345],
+      [ .103,.469,.433,.68,.582,.274],
+      [ .132,.573,.379,.607,.46,.453],
+      [ .078,.678,.37,.417,.093,.414],
+      [ .092,.573,.493,.29,.509,.372],
+      [ .114,.518,.421,.191,.14,.215],
+      [ .115,.563,.357,.244,.222,.313],
+      [ .084,.421,.442,.478,.326,.333]
+    ][id];
+    // A flat crank and a common plenum can retain the second order of
+    // the pressure pulse. A divided system radiates more from each bank.
+    const [core,ring,puff,stagger]=[
+      [.303,.348,.403,.041],[.058,.162,.458,.297],
+      [.16,.14,.587,.08],[.13,.28,.561,.088],
+      [.081,.518,1.789,.106],[.25,.18,.411,.076],
+      [.151,.24,.617,.135],[.291,.253,.414,.097],
+      [.231,.153,.524,.083],[.171,.149,.62,.184]
+    ][id];
+    let state=(1208349+id*102356)>>>0;
+    const rnd=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/2147483648)-1;
+    const width=Math.ceil(spacing*2.1),kernel=new Float32Array(width),snap=new Float32Array(width);
+    for(let j=0;j<width;j++){
+       const t=j/spacing;
+       const body=t/rise,positive=(1-Math.exp(-6.3*body))*Math.exp(-body*.83);
+       const tail=t/(.316+rise);
+       const pull=.49*(1-Math.exp(-2.6*tail))*Math.exp(-1.41*tail);
+       const pressure=positive-pull;
+       const release=t*.43/rise;
+       const tick=Math.sin(t*(18.75+3.3*length)+.841*(1-Math.exp(-15*t)))*Math.exp(-release);
+       // Impulse response of the runner on a fixed-length firing cycle.
+       const phase=t*2*Math.PI;
+       const pressureMode=core*Math.sin(phase)*Math.exp(-1.41*t)
+             +ring*Math.sin(phase*2)*Math.exp(-1.79*t);
+       kernel[j]=pressure+.084*tick+pressureMode;
+       snap[j]=(Math.sin(t*34.21+.61*(1-Math.exp(-18*t)))+.53*Math.sin(t*55.43))*Math.exp(-9.7*t);
+    }
+    let drift=0,flow=0;
+    for(let i=0;i<runs*count;i++){
+       const n=i%count,right=spec.order[n]==='R',pivot=spec.length[n]+shape.delay[n]*.47;
+       drift=.84*drift+.16*rnd();flow=.717*flow+.283*rnd();
+       const delay=pivot*scatter+(2.58+.52*scatter)*rnd()+2.71*drift+(right?spacing*stagger:0);
+       const first=i*spacing+delay,offset=Math.floor(first),fraction=first-offset;
+       const echo=Math.round(spacing*length+scatter*pivot*.41+2.32*flow);
+       const port=(1-link*.447*(right?1:-1))*(1+scatter*.284*(p[5][n]-.787));
+       const energy=port*(1+.174*flow+.059*rnd());
+       const sharpen=edge*(1+.217*rnd()-.262*flow);
+       const lift=returnGain*(1+.136*drift+.056*rnd());
+       const i0=offset+N;let turbulence=0;
+       for(let j=0;j<width;j++){
+          // Fractional arrival at the collector. Short-burst turbulence
+          // breathes with the flow and decays within the same cycle.
+          const k=(i0+j)%N;
+          turbulence=turbulence*.565+.435*rnd();
+          const spike=kernel[j]+sharpen*snap[j];
+          const x=energy*(spike+puff*turbulence*(Math.abs(spike)+.068));
+          v[k]+=x*(1-fraction);
+          v[(k+1)%N]+=x*fraction;
+          v[(k+echo)%N]-=energy*kernel[j]*lift
+       }
+    }
+    let avg=0,sum=0;
+    for(let j=0;j<N;j++){avg+=v[j];sum+=v[j]*v[j]}
+    avg/=N;const gain=.226/Math.sqrt(sum/N-avg*avg);
+    for(let j=0;j<N;j++)v[j]=(v[j]-avg)*gain;
+    return this.splicePoints(unit,1)
+  }
   powerUnit(id){
     if(this.units[id])return this.units[id];
     const [,,bright,,,pattern]=this.profiles[id];
@@ -5482,7 +5584,7 @@ class RaceAudio {
     }
     for(let j=0;j<click.length;j++)click[j]/=max;
     for(const layer of [exhaust,airbox,coast])this.splicePoints(layer,2);
-    const unit=this.units[id]={exhaust,airbox,coast,charge,latch};
+    const unit=this.units[id]={exhaust,airbox,coast,charge,latch,ports:this.cylinderTrain(id)};
     if(five||id===8||id===9)unit.relief=this.compressorSurge(id);
     return unit
   }
@@ -5733,7 +5835,7 @@ class RaceAudio {
       g.src=src;g.amp=amp
     }
     if(offset<fire){
-      for(const v of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel]){
+      for(const v of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel,this.portLevel]){
         v.gain.cancelScheduledValues(now);
         v.gain.setTargetAtTime(0,now,.007);
         v.gain.setTargetAtTime(1,g.at+fire+.016,.039)
@@ -5749,7 +5851,7 @@ class RaceAudio {
     if(g.at!==null){
       g.offset=now-g.at;g.at=null;
       if(g.id===this.playing&&g.offset<this.startCurves[g.id].fire){
-        for(const v of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel]){
+        for(const v of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel,this.portLevel]){
           v.gain.cancelScheduledValues(now);
           v.gain.setTargetAtTime(1,now+(cancel&&this.active?0:.122),.012)
         }
@@ -5779,15 +5881,16 @@ class RaceAudio {
     // Swap banks while the menu has the driving mix down. If a test or
     // replay changes car mid-run, taper the old sources instead of cutting.
     if(this.engine){
-      for(const old of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel]){
+      for(const old of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel,this.portLevel]){
         old.gain.cancelScheduledValues(t);
         old.gain.setTargetAtTime(0,t,.007);
         old.gain.setValueAtTime(0,t+.055)
       }
-      for(const src of [this.engine,this.induction,this.coast,this.headers,this.tappets]){
+      for(const src of [this.engine,this.induction,this.coast,this.headers,this.tappets,this.ports]){
         src.stop(t+.056);src.onended=()=>src.disconnect()
       }
     }
+    this.engineColour=this.engineColours[id];
     this.playing=id;this.engineLevel=s.level;this.meterId=null;
     // A retune takes a few milliseconds so a car change leaves no edge.
     this.aim(this.resonator.frequency,s.body,.007);
@@ -5803,6 +5906,7 @@ class RaceAudio {
     this.coastLevel=this.gain(this.coastFilter);
     this.headerLevel=this.gain(this.pipesEQ);
     this.tappetLevel=this.gain(this.camcase);
+    this.portLevel=this.gain(this.ductPressure);this.portLevel.connect(this.headRing);this.portLevel.connect(this.coverRing);this.portLevel.connect(this.jetBand);this.portLevel.connect(this.tailKnock);
     const modes=[[388,913,2440,3550],[377,1108,2670,4190],[335,768,2120,3450],[297,716,1880,3710],
       [296,679,1920,3170],[435,1141,2570,4110],[341,754,2060,3430],[352,921,2360,3490],
       [324,735,2250,4010],[375,892,2290,3620]][id];
@@ -5810,8 +5914,9 @@ class RaceAudio {
        this.aim(filter.frequency,modes[i],.013);
        (i<2?this.sourceLevel:this.headerLevel).connect(filter)
     });
-    for(const layer of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel])layer.gain.setTargetAtTime(1,start,.009);
+    for(const layer of [this.sourceLevel,this.inductionLevel,this.coastLevel,this.headerLevel,this.tappetLevel,this.portLevel])layer.gain.setTargetAtTime(1,start,.009);
     const spin=this.profiles[id][4]/4800;
+    this.ports=this.loop(unit.ports,this.portLevel,spin,0,start);
     this.engine=this.loop(unit.exhaust,this.sourceLevel,spin,0,start);
     this.induction=this.loop(unit.airbox,this.inductionLevel,spin,0,start);
     this.coast=this.loop(unit.coast,this.coastLevel,spin,0,start);
@@ -5892,7 +5997,7 @@ class RaceAudio {
       this.engine.loopStart=pick(2);
       this.induction.loopStart=pick(2);
       this.coast.loopStart=pick(2);
-      this.headers.loopStart=pick(1);
+      this.headers.loopStart=pick(1);this.ports.loopStart=this.headers.loopStart;
       this.tappets.loopStart=pick(0);
       this.nextSequence=now+.077+.085*chance()
     }
@@ -6078,6 +6183,62 @@ class RaceAudio {
     this.aim(this.throat.frequency,pipe*2.36+rpm*683+takeUp*(forced?131:345),.048);
     this.aim(this.intakeAir.gain,(.011+.096*load+.043*this.flow+(forced?.228:.256)*surge)*(.53+.79*rpm),.049);
     this.aim(this.raspBody.gain,.77*(.018+.090*load+.198*surge+.128*openPath*cam+.087*takeUp+.031*compress)*(.286+.92*rpm),.02);
+    // The valve pulses follow independently held gears as well as
+    // free revs. The metal paths respond immediately to valve load.
+    // Intake air fills more slowly. Keep the tach and crank unchanged.
+    const revPart=this.unit((ratio*4800-idle)/(redline-idle));
+    const [emit,lowCut,throatHz,headHz,wallHz,through,chargeGain]=this.engineColour;
+    const bodyLoad=.89*torque+.11*load;
+    const opening=this.unit(.164+.536*revPart+.376*bodyLoad+.32*openPath);
+    const seat=this.seated,midEngine=!frontMotors[this.driver];
+    const balance=this.collectorBalance[this.driver];
+    const trim=balance[seat?1:0];
+    const rollOff=lift*balance[2]*.431;
+    const otherSide=seat?(midEngine?.867:.617):1;
+    // A first-order drop in pipe pressure on a hard lift. Long pipes
+    // keep radiating between individual exhaust charges on overrun.
+    const trapped=this.unit((this.flow-this.throttle)*1.36+this.unburnt*.543);
+    const exhaustFall=balance[2]*(.144*trapped+.094*flutter+.133*compress);
+    const attack=trim+(1.-trim)*(1.-bodyLoad)*.67;
+    const push=attack*(1+.076*bite+.055*intakeSurge);
+    const chargeLevel=forced?.59+.41*charge:1;
+    const pulseLift=(.097+.68*opening)*bodyLoad+.123*compress+.141*lift+
+          .149*takeUp+.227*surge+.15*bite+.087*overrun+exhaustFall;
+    const pulseScale=(cut?.147+.35*overlap:1-.76*limiter)*(.938+.053*this.ripple+.079*this.manifoldFlow);
+    const spreadHz=throatHz*(.754+.161*this.heat+.126*revPart+.122*surge);
+    // In each bend of the pipe, pressure and flow affect how much of
+    // the edge breaks into broadband noise. Keep it below the firing
+    // envelope on clean short headers. The larger, loping motor has
+    // more turbulence and a broader tail behind each loaded pulse.
+    const windUp=revPart*(.373+.627*bodyLoad),burst=windUp+.71*bite+.39*intakeSurge;
+    const vent=cross?1.605:boxer?.5:forced?.677:this.driver===1?.731:.611;
+    const choke=forced?.54+.46*charge:.881+cam*path;
+    this.aim(this.portHiss.gain,push*vent*choke*(.019+.042*bodyLoad+.276*burst+.128*lift+.124*trapped)*(cut?.3:1),.029);
+    this.aim(this.jetBand.frequency,Math.min(4800,(1102+2524*opening+448*windUp)*bright),.046);
+    this.aim(this.ports.playbackRate,ratio,rate);
+    // A pressure pulse excites the rear box on lift. The dimensions
+    // are fixed, so this low knock does not glide up with engine RPM.
+    this.aim(this.tailKnock.frequency,Math.min(246,pipe*.62+47),.079);
+    this.aim(this.tailOut.gain,(seat?.67:1.)*(.12*intakeSurge+.145*compress+.415*trapped+.185*rollOff+.109*overrun)*balance[2],.033);
+    this.aim(this.ductPressure.frequency,lowCut*(.59+.331*gate+.22*bodyLoad),.062);
+    this.aim(this.pulseRoll.frequency,Math.min(6550,(837+2537*opening+1748*bodyLoad+832*surge)*chargeLevel*bright),.021);
+    this.aim(this.bore.frequency,spreadHz,.038);
+    this.aim(this.bore.gain,1.4+3.37*bodyLoad+2.14*surge+.72*lift,.025);
+    this.aim(this.collectorOut.gain,push*otherSide*emit*pulseScale*(.042+chargeLevel*pulseLift),cut?.003:.018);
+    const shoulder=1+cam*path+.121*takeUp;
+    const seated=seat?(midEngine?1.183:1.07):.558;
+    const strike=(.063+.13*opening+.402*torque+.33*takeUp+.51*bite+.176*overrun+.15*compress)*shoulder;
+    this.aim(this.headReturn.gain,attack*seated*through*(strike+.178*rollOff+.215*trapped)*(cut?.33:1.),cut?.007:.018);
+    this.aim(this.headRing.frequency,headHz*(.966+.049*this.heat),.14);
+    this.aim(this.coverRing.frequency,wallHz*(.997+.018*this.heat),.17);
+    this.aim(this.inductionLevel.gain,(seat?(midEngine?1.35:1.136):.91)*chargeGain*(.77+.254*this.flow+.23*surge+.099*bite),.035);
+    const support=(seat?.951:.909)-.084*gate*load+.039*overrun;
+    const fBank=ratio*20*s.order.length;
+    const shared=this.driver===0?1.:boxer?.81:cross?.492:0;
+    const joined=this.unit(.75*bodyLoad+.325*pull);
+    this.aim(this.balanceTube.frequency,Math.max(43,fBank),.023);
+    this.aim(this.balanceTube.gain,-8.83*shared*joined*pull,.032);
+    this.aim(this.sourceLevel.gain,support*texture*(1.-.058*opening*load-.118*shared*bodyLoad),.031);
     this.driveline(ratio,v,load,lift,dt,now,boost,cut)
   }
   startRain() {
@@ -6626,7 +6787,10 @@ class RaceAudio {
     this.clatter=this.filter(this.tappetsLevel,'lowpass',2400,-1.3);
     // Pressure fluctuations act on each firing and valve opening.
     // Use a separate clock for the flow across the valve seats.
-    this.outlet=this.gain(this.intake,1);
+    // On equal-length headers, the two banks cancel part of the
+    // alternating-bank order when they reach the common outlet.
+    this.balanceTube=this.filter(this.intake,'peaking',180,1.65);
+    this.outlet=this.gain(this.balanceTube,1);
     // Changes in gas speed move the leading edge of individual
     // valve pulses slightly against the direct exhaust. The low
     // pressure path has its own travel time, independent of crank RPM.
@@ -6638,6 +6802,20 @@ class RaceAudio {
     this.pulsation=this.gain(this.outlet.gain);
     this.pulsation.connect(this.camcase.gain);
     this.plume=this.filter(this.pulsation,'bandpass',410,.791);
+    // A pressure return radiates from the back of the car. Two fixed
+    // modes also travel through the head casting and its mounts into the
+    // cabin. Cut the former with the throttle and let the metal ring out.
+    this.collectorOut=this.gain(this.exterior);
+    this.portHiss=this.gain(this.exterior);
+    this.jetBand=this.filter(this.portHiss,'bandpass',2783,1.76);
+    this.pulseRoll=this.filter(this.collectorOut,'lowpass',3530,-2);
+    this.tailOut=this.gain(this.exterior);
+    this.tailKnock=this.filter(this.tailOut,'bandpass',137,2.12);
+    this.bore=this.filter(this.pulseRoll,'peaking',470,1.71);
+    this.ductPressure=this.filter(this.bore,'highpass',95,-1);
+    this.headReturn=this.gain(this.car);
+    this.headRing=this.filter(this.pan(this.headReturn,-.24),'bandpass',913,3.1);
+    this.coverRing=this.filter(this.gain(this.pan(this.headReturn,.28),.481),'bandpass',2530,4.5);
     this.selectEngine();
     // Early reflections return from each side of the road. Separate these
     // from the later, diffuse echoes in a tunnel or a built-up section.
