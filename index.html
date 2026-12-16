@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 82</title>
+<title>Coast Rush · 83</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -4464,7 +4464,7 @@ function makePressings(b,type,low){
           for(let n=0;n<cur.length;n++){
              const p=cur[n],q=cur[(n+1)%cur.length];
              if(abs(coord(line,p))>.000012||abs(coord(line,q))>.000012)continue;
-             if(Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])>((id===5||id===6)&&j<2?.00008:.005))edges.push([id,Array.from(p.subarray(0,3)),Array.from(q.subarray(0,3)),j])
+             if(Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])>((id===5||id===6)&&j<2?.00008:(id===1||id===12)&&j<4?.000017:.005))edges.push([id,Array.from(p.subarray(0,3)),Array.from(q.subarray(0,3)),j])
           }
        }
     }
@@ -4650,6 +4650,32 @@ function innerPanels(b,flags,edges,cfg,type){
           quad(u,v,at(c,.036,-py*.01),at(a,.036,-py*.01),0x494e50,178);done(id+16)
        }
        continue
+    }
+    // Follow every actual edge of the upper pressing, including the high
+    // shoulder near the cowl. The rolled lip is welded to the body. The
+    // second skin below still travels with the dislodged hood or lid.
+    if(k<4&&(id===1||id===12&&[2,4,5,6,7].includes(type))){
+       const hood=id===1;
+       const [fore,aft,A,B,,,ha,hb]=rearDeck[type];
+       const start=hood?back:fore,end=hood?nose:aft,wa=hood?W:A,wb=hood?V:B;
+       const rim=p=>{
+          const t=clamp((p[2]-start)/(end-start));
+          const x=p[0]/mix(wa,wb,t);
+          const seat=hood?mix(H,Y,t):type===5?.828-.011*t+.051*(1-t)*(1-x*x):
+             Math.min(ha,hb)-.012*x*x+.008*sin(t*PI);
+          const y=Math.min(p[1]-.014,seat-(hood?.049:.057));
+          const section=(u,v,h)=>{
+             const s=.5+(t-.5)*v;
+             return [x*mix(wa,wb,s)*u,h,mix(start,end,s)]
+          };
+          return [section(.993,.991,p[1]-.006),
+                  section(.986,.983,mix(p[1],y,.624)),section(.952,.931,y)]
+       };
+       const [l,d,h]=rim(a),[r,e,g]=rim(c);
+       quad(a,c,r,l,0xbabbbc,179);
+       quad(l,r,e,d,0x888992,179);
+       quad(d,e,g,h,0x6d7174,179);
+       done(16+id)
     }
     const depth=id===12?(type===3?[0,0,.019]:[0,-.022,0]):door?[-Math.sign(a[0])*.041,0,0]:
       id===2||id===11?[0,0,id===2?-.042:.033]:[0,id===3?.022:-.024,0];
@@ -10018,6 +10044,21 @@ const opticGlass=`
            if(rear)scatter+=vec3(.652,.082,.049)*(.127+(failure>.91?.0:night*.565+.818*brake));
            c+=scatter*score*(.41+.945*smoothstep(-.001,.001,cut));
            alpha+=shade*(1.-alpha);
+           // A crack has two faces. On a glancing view the reverse
+           // face is visible through a short path in the outer shell.
+           // Their separation follows the view, including on a loose unit.
+           if(aa<.0063){
+              vec2 axis=v/max(dist,.0001);
+              vec2 across=vec2(-axis.y,axis.x);
+              vec2 local=(ray*model).xy;
+              local.x*=sign(point.x);
+              float separation=dot(local,across)*.0041;
+              float inner=1.-smoothstep(.00025,.00102+aa,abs(cut+separation));
+              float flare=pow(abs(dot(local,axis)),4.);
+              float shine=inner*(1.-grazing)*ratio*edge*smoothstep(.07,.62,severity);
+              c+=(scatter*vec3(.593,.797,.991)+.151*skyFill)*shine*(.286+.76*flare);
+              alpha+=.59*shine*(1.-alpha);
+           }
            if(failure>.91){
               // Jagged missing facets expose the physical reflector
               // and a tilted projector behind the polycarbonate cover.
@@ -13018,6 +13059,9 @@ void main(){
  normal=partBasis()*(outletSteel?nor:settledMetal()?fixedN:bendNormal(wheel(nor,true),rest,moved));albedo=col;
  reveal=int(pressing)&63;
  code=mat.x==13.?6:int(mat.x+.5);uv=mat.yz;
+ // Only the exposed lamp mounting recess uses this tag. Keep its
+ // fasteners metallic and the backing plate matte after detachment.
+ if(mat.x==6.1875)code=col.r>.448?182:col.r>.263?178:177;
  if(mat.x==57.25)albedo=vec3(1.);
  if(detached>.5){
     world=flung(pos,1.);normal=flung(nor,0.);panelShift=vec3(0.);distress=0.;
@@ -14418,6 +14462,17 @@ vec4 splinteredPane(vec4 base,vec3 ray,vec3 n,bool cockpit){
       float sparkle=.5+.5*sin(11.08*radial.x+39.1*radial.y+dot(ray,model[0])*5.);
       edge=hit*(spine+.285*left)*(.653+.226*sparkle+.193*(1.-incident));
       shade=hit*right*1.072;
+      // The two faces of the laminate separate along the fracture.
+      // Suppress the second line once the two fall in the same pixel.
+      if(front&&px<.0055){
+         vec2 lateral=(ray*model).xy*vec2(.00318,.00261);
+         vec2 behind=st+mat2(a,-b,b,a)*lateral/lengthScale;
+         float inner=textureGrad(cracksMap,behind,dx,dy).r;
+         float angled=smoothstep(.0004,.0029,length(lateral));
+         float ghost=inner*(1.-spine)*hit*angled*(1.-smoothstep(.0015,.0055,px));
+         edge+=.42*ghost;
+         shade+=.14*ghost;
+      }
       frost=hit*(1.-smoothstep(.0,.023*lengthScale,dist))*(.28+.72*spine);
    }
    if(!front){
@@ -14689,6 +14744,27 @@ vec3 dirtyRim(vec3 clean,vec3 p,vec2 radial,vec3 lighting,float rain){
           scraped=(.234+lighting)*vec3(.94,.934,.901)*bright+clean*.22;
       }
       clean=mix(clean,scraped,scar);
+      // A deep scuff exposes only the narrow ply in the crushed arc.
+      // Use the same unspun coordinates and direction as the dent. The
+      // weave becomes a soft band when a texel covers several threads.
+      if(loss>.412&&blur<.998){
+         vec2 axis=i==0?vec2(.6,-.8):i==1?vec2(-.96,-.28):i==2?vec2(.8,.6):vec2(-.28,.96);
+         float along=dot(radial,vec2(-axis.y,axis.x));
+         float fold=smoothstep(.668,.977,dot(axis,radial)/max(.03,r));
+         float bare=smoothstep(.412,.861,loss)*fold*(1.-blur)*depth;
+         float thick=smoothstep(.018,.71,bare);
+         float bite=bevel-(tyre?.023:-.006)+.0061*cut+.006*grit+.0024*sin(along*101.);
+         float radius=tyre?.006+.01*thick:.002+.004*thick;
+         float strand=along*257.+(tyre?44.:-78.)*bevel;
+         float ringing=1.-smoothstep(.00046,.0033,pitch);
+         float fibre=.5+.5*cos(strand*6.2831853)*ringing;
+         float peeled=smoothstep(.031,.721,bare+.23*cut+.217*grit);
+         float core=1.-smoothstep(radius*.44,radius+max(.002,pitch),abs(bite));
+         vec3 lining=tyre?vec3(.498,.431,.327)*(.338+.703*fibre):vec3(.727,.717,.684)*(.59+.54*fibre);
+         float amount=clamp(peeled*bare*1.83,0.,1.);
+         clean=mix(clean,clean*.34,amount*(1.-smoothstep(radius,radius+.008,abs(bite))));
+         clean=mix(clean,lining*(.248+lighting)*(.87+.51*grit),amount*core);
+      }
    }
    float amount=tyre?1.-smoothstep(.356,.374,r):smoothstep(.063,.187,r);
    amount*=smoothstep(-.081,-.004,wheelData.w);
@@ -17711,10 +17787,10 @@ void main(){
  // baked cavity describes a complete shell. Replace that occlusion in a
  // newly visible recess with a depth gradient, including reflected light
  // from the ground underneath the car. Direct light uses the moving shadow.
- if(code>=177&&code<=189){
+ if(code>=177&&code<=190){
     bool pipePart=uv.x< -134.5&&uv.x> -136.5;
     bool freePipe=pipePart&&uv.x< -135.5;
-    vec3 sheet=pipePart?trimRest:here-panelShift;
+    vec3 sheet=trimRest;
     vec3 localN=n*model;
     vec3 R=reflect(ray,n);
     vec2 cell=sheet.xz+vec2(.16372,.82731)*sheet.y;
@@ -17847,7 +17923,127 @@ void main(){
        spec+=.22*wet+.39*scrape*gouge;
        coat+=.124*wet;
     }
-    c=base*room*rough+env*(spec*(.444+.217*rough));
+    if(code==190){
+       // Dark floor covering, stamped crossmembers and lighter metal
+       // pipes share a single underfloor pass. Rest coordinates survive
+       // a roll. World-space light still stays upright during the roll.
+       float alloy=smoothstep(.17,.385,albedo.r);
+       escape=.817;
+       spec=.104+.698*alloy;
+       coat=.167+.386*alloy;
+       rough=.857+.317*grain+.161*mottling;
+       room+=skyFill*(.186+.493*up)+vec3(.134,.121,.103)*day*down;
+       env+=tint*(.037+.076*roof)*(.244+.756*day);
+    }
+    if(passID==0&&textureSize(envMap,0).x>=384){
+       // Lock the machining, stitching and heat shielding to the
+       // original part, including a piece which has left the car. Filter
+       // across cells before a moving car can resolve their pitch.
+       vec3 matPt=trimRest,an=abs(trimFace);
+       vec2 flatPt=an.y>=max(an.x,an.z)?matPt.xz:an.x>an.z?matPt.zy:matPt.xy;
+       float texel=max(length(dFdx(flatPt)),length(dFdy(flatPt)));
+       float fine=1.-smoothstep(.0011,.0059,texel);
+       float mid=1.-smoothstep(.0033,.0129,texel);
+       vec2 track=flatPt*vec2(.164,1.04)+.053*matPt.y;
+       vec3 surface=texture(noiseTex,flatPt*.578+vec2(.415,.112)).rgb-.5;
+       vec2 lined=texture(noiseTex,track*1.213).rg-.5;
+       float dirtMask=smoothstep(.119,.486,mottling+.71*surface.r);
+       float film=wet*(.39+.61*up);
+       float metal=code==182?1.:code==178?.81:code==187?.72:code==184?.512:
+                    code==190?smoothstep(.17,.384,albedo.r)*.91:0.;
+       float enamel=code==179||code==189?1.:0.;
+       float haze=code==182?.071:code==189?.29:.38;
+       float radius=code==182?2.526:code==179?3.694:code==187?4.21:5.01;
+       vec2 slope=vec2(surface.g,grain)*.146+lined*.089;
+       if(metal>.01){
+          // Fine directional striations on turned fasteners and raw
+          // stampings. The small marks break up the reflected window.
+          float tool=sin((flatPt.y+.0062*flatPt.x)*1544.+lined.r*2.8)*fine;
+          float fleck=smoothstep(.151,.446,lined.x+.62*lined.y)*mid;
+          slope=vec2(slope.x*.419,slope.y*.692+.148*tool);
+          rough*=.944+.093*tool+.068*fleck+.118*lined.x;
+          base*=mix(vec3(.972,.989,1.),vec3(.77,.62,.513),dirtMask*haze);
+          spec+=.297*fleck;
+       }
+       if(code==187){
+          // Drawn diamond dimples on the thin foil above an exhaust.
+          vec2 die=vec2(flatPt.x+flatPt.y,flatPt.x-flatPt.y)*327.;
+          vec2 flute=sin(die);
+          float gear=cos(die.x)*cos(die.y);
+          slope+=vec2(flute.x+flute.y,flute.x-flute.y)*(.173*mid);
+          rough=1.+.23*gear*mid+.118*grain;
+          float temper=smoothstep(.163,.42,.58*mottling+.61*surface.r+.12*sin(matPt.z*18.));
+          base*=mix(vec3(.976,.958,.889),vec3(.51,.473,.64),temper*.764);
+       }
+       if(code==184){
+          // Fine rows of folded fins. A narrow crease glints on one
+          // side and leaves the next row in shadow, even on the bend.
+          vec2 cell=flatPt*vec2(47.4,112.);
+          float s=cos(6.2831853*(cell.y+.371*abs(fract(cell.x)-.5)));
+          float side=sin(6.2831853*cell.x);
+          float front=smoothstep(-.32,.41,s);
+          rough*=mix(.881,.53+.761*front+.238*abs(side),fine);
+          slope+=vec2(side*.182,s*.207)*fine;
+          spec+=.285*front*fine;
+       }
+       if(code==180||code==186||code==188){
+          float carbon=code==188?1.:0.;
+          vec2 t=vec2(flatPt.x+flatPt.y,flatPt.x-flatPt.y)*94.1;
+          float over=step(.5,fract((floor(t.x)+3.*floor(t.y))*.25));
+          float strand=cos(6.283185*mix(t.x,t.y,over));
+          float weft=sin(18.849556*mix(t.y,t.x,over));
+          float fur=(.17*strand+.088*weft)*mid;
+          rough*=.958+fur+grain*.181;
+          base*=vec3(.935,.964,1.)*(1.-.172*dirtMask);
+          slope+=mix(vec2(.77,-.74),vec2(-.61,.68),over)*fur;
+          spec+=carbon*(.119+.684*fur)+.094*edge*edge;
+       }
+       if(code==181||code==183||code==177){
+          float washed=dirtMask*.53+.16+.219*film;
+          base*=vec3(.871,.905,.928)+vec3(.21,.145,.081)*washed;
+          rough*=.97+.244*surface.y+.113*grain;
+          slope*=code==177?1.2:.88;
+          spec+=.122*edge*edge+.091*film;
+       }
+       if(code==190){
+          float shoe=smoothstep(.162,.546,abs(matPt.x))*(1.-smoothstep(.634,.801,abs(matPt.x)));
+          float dust=smoothstep(.061,.38,.61*surface.b+.74*mottling+.076*sin(matPt.x*34.));
+          vec2 scuff=texture(noiseTex,matPt.xz*vec2(3.06,.073)).rg;
+          float skim=smoothstep(.583,.819,scuff.x)*smoothstep(.35,.682,scuff.y+grain*.122);
+          float score=skim*(.26+.541*shoe)*mid;
+          base=mix(base,vec3(.181,.147,.119),.36*dust);
+          base=mix(base,vec3(.466,.447,.413),score);
+          spec+=.413*score;
+       }
+       float polish=.19+.66*metal+.314*enamel+.186*film;
+       // Perturb only the light return. The aperture, contact shade
+       // and collision projections keep the true surface normal.
+       vec3 h=abs(n.y)<.92?vec3(.0,1.,.0):vec3(1.,.0,.0);
+       vec3 u=normalize(cross(n,h)),v=cross(u,n);
+       vec3 bump=normalize(n+(u*slope.x+v*slope.y)*(.367+.336*mid));
+       vec3 rr=reflect(ray,bump);
+       vec3 environ=skyEnv(rr,max(1.9,radius-.624*film+.383*dirtMask));
+       environ/=1.+environ*(.827-.413*metal);
+       float lip=sq(edge)*(.923+.319*sq(edge));
+       float mask=clamp(.246+.81*escape,.221,1.);
+       float occlusion=clamp(.396+.777*rough,0.,1.);
+       float coverage=mask*occlusion*(1.-.733*tunnel);
+       env=mix(env,environ*(.344+.647*lip+.232*metal)*coverage,.25+.487*metal+.18*enamel);
+       vec3 returnLight=skyEnv(bump,6.132);
+       room=mix(room,room*.886+returnLight*coverage*.48,.69);
+       // Keep small details inside the cavity at a different value
+       // from the brightly exposed end of the same part.
+       room*=.842+.229*escape+.075*dirtMask;
+       room+=source*(.314*(max(0.,dot(sun,bump))-diffuse));
+       base*=1.-.219*film;
+       float gleam=max(0.,dot(sun,rr));
+       float sheen=pow(gleam,42.+156.*polish);
+       spec*=.92+film*.361;
+       glare=mix(glare,sheen,.66);
+       coat+=film*.164;
+       if(code==182)coat*=1.183;
+    }
+    c=max(vec3(.0),base*room*rough+env*(spec*(.444+.217*rough)));
     c+=source*(spec*.216*blur+coat*.663*glare);
  }else if(reveal>=16&&reveal<48&&code!=45){
     // Bolts, sheared tabs and the factory reverse faces.
@@ -19175,7 +19371,14 @@ function incision(type,split,stock){
     normal=[sg*.463,.102,dir];direction=[sg,.223+rise,-dir*.41];
     span=.305;fold=.064
  }else if(id===12){
-    point=[sg*.293,1.31,-.134];normal=[sg*.226,1,0];direction=[.29,0,1];span=.356;fold=.068
+    if(type===5){
+       // The prototype is glazed almost to the centre. Its only painted
+       // roof area is the 88 mm spine tapering aft between the panes.
+       point=[sg*.004,1.139,-.436];normal=[0,1,-.173];
+       direction=[sg*.046,0,1];span=.217;fold=.016
+    }else{
+       point=[sg*.293,1.31,-.134];normal=[sg*.226,1,0];direction=[.29,0,1];span=.356;fold=.068
+    }
  }else{
     point=[sg*.956,.248,.123*shear];normal=[sg,.075,0];direction=[0,rise*.39,1];span=.447;fold=.042
  }
@@ -19212,11 +19415,17 @@ function tearGeometry(type,plan,stock,lod){
  const {v:src,i:idx,part}=stock;
  const kinks=lod===2?12:lod===1?22:34,cell=2*span/kinks;
  const noise=rng(plan.seed^113409),bank=new Float32Array(kinks+1);
- const width=fold*(1.33+.61*amp),open=amp*.294*fold,lip=amp*.884*fold;
+ // A torn bumper has a pigmented plastic core. Deep drawn steel has
+ // a narrow bright lip and a contrasting coat at the edge of the chip.
+ const moulded=plan.id>=8&&plan.id<=11;
+ const drift=rng(plan.seed^43117),rake=.68+.58*drift(),toe=drift()*.52-.26;
+ const notch=(.16+.071*drift())*fold;
+ const width=fold*(1.33+.61*amp),open=amp*.246*fold,lip=amp*(moulded?.886:.712)*fold;
  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
  for(let i=0;i<=kinks;i++){
     const x=i/kinks;
-    bank[i]=fold*(.118*sin(x*11+phase)+.122*(noise()-.45)+.073*sin(25*x+phase*.7)+.049*sin(71.*x))
+    bank[i]=fold*(.103*sin(x*11*rake+phase)+.077*(noise()-.45)+.067*sin(25*x+phase*.7)+.031*sin(71.*x))+
+       notch*(toe+.34)*sin(17.*x+phase)*Math.exp(-27*(x-.5-toe)**2)
  }
  let reach=span*(.424+.517*amp);
  const line=x=>{
@@ -19267,7 +19476,7 @@ function tearGeometry(type,plan,stock,lod){
     const fall=smooth((reach-abs(x))/(.38*span))*smooth((.157-abs(p[14]))/.098);
     const dist=clamp(1-h/width);
     const turn=fall*dist*dist*(2-dist);
-    const peel=Math.max(0,1-Math.abs(x/span-.356*Math.sin(phase))*3.56);
+    const peel=Math.max(0,1-Math.abs(x/span-.356*Math.sin(phase)-toe*.37)*3.56);
     const snag=.87-.22*Math.sin(phase+8.66*x/span)+.484*peel;
     let tint=0;
     if(turn>1e-6){
@@ -19282,7 +19491,7 @@ function tearGeometry(type,plan,stock,lod){
        for(let j=0;j<3;j++)q[j]+=n[j]*lift+v[j]*across+u[j]*along;
        tint=turn
     }
-    q[12]=tint;return q
+    q[12]=tint;q[13]=x;q[14]=p[13];return q
  }
  // Keep the normal smooth where it meets undamaged paint. The short
  // sheared lip and the reverse of the torn edge have their own normals.
@@ -19297,8 +19506,10 @@ function tearGeometry(type,plan,stock,lod){
        data[at++]=p[0];data[at++]=p[1];data[at++]=p[2];
        data[at++]=mix(p[3],nx,t);data[at++]=mix(p[4],ny,t);data[at++]=mix(p[5],nz,t);
        if(kind){
-          data[at++]=shade*.955;data[at++]=shade*.96;data[at++]=shade;data[at++]=kind===1?47:kind===2?6:0;
-          data[at++]=0;data[at++]=0
+          const finish=kind===1?(moulded?173:172):kind===2?173:kind===3?174:kind===4?175:176;
+          const gain=kind===1&&moulded?.39:1;
+          data[at++]=shade*.955*gain;data[at++]=shade*.96*gain;data[at++]=shade*gain;data[at++]=finish;
+          data[at++]=p[13];data[at++]=p[14]
        }else for(let j=6;j<12;j++)data[at++]=p[j]
     }
  }
@@ -19311,7 +19522,8 @@ function tearGeometry(type,plan,stock,lod){
        for(let j=0;j<3;j++)w[j]+=point[12]*(n[j]*standoff+v[j]*roll*sign);
        return w
     };
-    const f=slide(p,-.0087,-.002),g=slide(q,-.0087,-.002);
+    const gauge=moulded?-.0037:-.0022;
+    const f=slide(p,gauge,-.001),g=slide(q,gauge,-.001);
     face(p,q,g,1,.694);face(p,g,f,1,.718);
     const r=slide(p,-.029,.011),s=slide(q,-.029,.011);
     face(f,g,s,2,.194);face(f,s,r,2,.151);
@@ -19379,7 +19591,7 @@ function tearGeometry(type,plan,stock,lod){
        strip(part,sign,3)
     }
  }
- const levels=lod===2?[.0058,.039,width]:[.0054,.014,.044,.081,width].filter((a,i)=>i===4||a<width-.003);
+ const levels=lod===2?[.0042,.039,width]:[.0038,.011,.044,.081,width].filter((a,i)=>i===4||a<width-.003);
  for(let k=0;k<idx.length;k+=3){
     const a=idx[k],b=idx[k+1],c=idx[k+2];
     const lo=Math.min(tx[a],tx[b],tx[c]),hi=Math.max(tx[a],tx[b],tx[c]);
@@ -19549,12 +19761,109 @@ function lowerChassis(type){
     bevel(0,.259,.205,.164,.04,.019,coat);
     for(let s of sides)fasten(.078*s,.26,.019,.009)
  }
+ // The underside can face a chase camera only during a jump or roll.
+ // Carry the brake and fuel lines over the floor ribs. The smaller
+ // retainers follow the tube bends and the paired sill jacking points.
+ const disc=(x,z,d,r,c,steps=12,t=.006)=>{
+    const at=k=>[x,h-d-k,z];
+    b.tube(at(-.002),at(t),r,r*.973,c,6,steps,true)
+ };
+ const mount=(x,z,d,wide=1)=>{
+    disc(x,z,d,.051*wide,voids,16,.003);
+    disc(x,z,d+.003,.042*wide,0x766f64,15);
+    disc(x,z,d+.008,.031*wide,0x292d31,13,.004);
+    disc(x,z,d+.011,.019*wide,0x968c7e,6);
+    disc(x,z,d+.016,.008*wide,coat,6,.002)
+ };
+ for(const s of sides){
+    // Pinch weld and sill drain slots. The stage car uses a second
+    // doubler inboard of each jacking pad.
+    const wide=type===5?.766:.829;
+    plate(s*wide,.012,.018,1.932,.014,0x373a3e);
+    for(let j=0;j<8;j++)plate(s*wide,-.684+j*.19,.019,.027,.015,voids);
+    for(let end of sides){
+       const z=end*.805;
+       bevel(.73*s,z,.209,.163,.029,.013,0x282d33);
+       plate(.735*s,z,.032,.147,.023,0x15191c);
+       fasten(.688*s,z,.018,.012);
+       fasten(.776*s,z,.019,.009);
+       const ax=end>0?1.395:-1.435;
+       // The inboard bushes, steering boot and reinforcing plate
+       // remain on the car even after a wheel has left the hub.
+       const at=(x,z,y)=>[x*s,h-y,ax+z];
+       const near=at(.649,0,-.027);
+       const brace=at(.453,.23,.015);
+       b.tube(near,brace,.049,.032,coat,6,9,true);
+       b.tube(near,at(.453,-.23,.015),.049,.032,coat,6,9,true);
+       for(let sign of sides)mount(s*.453,ax+sign*.23,.012,.736);
+       disc(s*.556,ax,.006,.079,voids,15,.005);
+       disc(s*.556,ax,.01,.069,0x3f4547,15,.002);
+       disc(s*.556,ax,.012,.042,black,12,.003);
+       fasten(s*.556,ax,.014,.016);
+       for(let j=0;j<4;j++){
+          const x=.614+j*.041;
+          b.tube(at(x,0,.009-j*.018),at(x+.025,0,-.011-j*.018),.043-.003*j,.028,0x292d31,6,10)
+       }
+    }
+ }
+ if(touring){
+    for(let k=0;k<3;k++){
+       const x=-.545-k*.027;
+       const at=(dx,z,d)=>[x+dx,h-d,z];
+       const tail=type===4?.206:.158;
+       pipe([at(tail,-1.181,-.012),at(tail,-1.058,.022),at(.03,-.88,.017),at(0,-.63,.018),
+          at(0,.37,.018),at(.051,.514,.016),at(.049,.697,.016),at(.121,.932,.02),at(.211,1.057,.006)],
+          k===2?.009:.0057,[0x846953,0x898b87,0x353837][k]);
+       for(let z of [-.553,.167])b.tube(at(0,z-.033,.018),at(0,z+.033,.018),.009,.009,0x9b9083,6,7)
+    }
+    for(let z of [-.617,-.214,.214,.62]){
+       const x=z>.5?-.527:-.573;
+       plate(x,z,.137,.034,.029,0x373b3e);
+       fasten(x+.057,z,.029,.0064);fasten(x-.055,z,.029,.0064)
+    }
+    // Flanged cast sump and a removable inspection plate. The edges
+    // catch light next to the shaded recesses of the drain plugs.
+    bevel(-.188,1.424,.123,.216,.027,.027,0x4f504e);
+    mount(-.186,1.445,.027,.765);
+    for(let z of [1.192,1.564])mount(.201,z,.017,.629);
+    bevel(-.153,-1.078,.204,.294,.034,.022,0x414243);
+    for(let j=0;j<6;j++)plate(-.153,-1.179+j*.04,.158,.01,.025,0x77746d);
+    const at=(x,z,d)=>[x,h-d,z];
+    // Stamped V-brace spans the tunnel, with two independent ears.
+    for(let s of sides){
+       const point=(x,z,d)=>at(x*s,z,d);
+       const link=(a,bx,cx,col)=>b.quad(point(a,-.704,.031),point(bx,-.691,.031),point(cx+.063,-.327,.033),point(cx,-.345,.033),col,6);
+       link(.354,.427,.034,0x555554);
+       b.tube(point(.397,-.692,.035),point(.066,-.344,.036),.009,.009,0x777576,6,6);
+       mount(.398*s,-.69,.032,.664)
+    }
+    plate(0,-.335,.281,.063,.039,coat);
+    for(let x of [-.081,.081])fasten(x,-.333,.039,.012)
+ }else{
+    // Kevlar skid strips, captive turn fasteners and the air scoops
+    // serving the transmission ahead of the diffuser.
+    for(let s of sides){
+       const x=.471*s;
+       bevel(x,-.019,.051,1.622,.014,.022,0x564735);
+       for(let i=0;i<4;i++)disc(x,-.684+i*.435,.021,.013,0x878176,8);
+       for(let j=0;j<4;j++){
+          const z=-.393-j*.104,centre=s*(.248+.011*j);
+          bevel(centre,z,.198,.093,.022,.021,voids);
+          plate(centre,z+.031,.179,.016,.025,0x43474e,s*.095)
+       }
+       bevel(s*.721,.387,.123,.282,.021,.014,0x494d4f);
+       for(let j=0;j<6;j++)plate(s*.721,.291+.039*j,.095,.026,.016,black,s*.076)
+    }
+    mount(.06,1.536,.019,.82);
+    mount(-.06,1.536,.019,.82)
+ }
  // The low prototypes have shallow stampings. Keep the bottom within
  // their measured impact envelope even at full suspension compression.
  const factor=sidePipe?1:.672;
  for(let i=0;i<b.n;i+=12){
     const a=b.data,y=a[i+1];
     if(y<h)a[i+1]=h+(y-h)*factor;
+    a[i+9]=190;
     const gain=(.795+.205*clamp(-a[i+4]))*(.93+.07*cos(89*a[i]+13*a[i+2]));
     for(let k=6;k<=8;k++)a[i+k]*=gain;
  }
@@ -19701,6 +20010,82 @@ function compartment(type,tag,light=false){
  // These are authored at the same stations as the close parts. Omit
  // buried bolt heads, small hoses, stampings and subpixel seams.
  if(light){
+    // A distant car, the mirror and a reflected silhouette used to
+    // lose the entire interior behind a missing panel. Keep just the
+    // walls, rails, openings and principal masses of the close model.
+    // All positions come from the same door, wheel and lid stations.
+    if(id===1||id===12){
+       const hood=id===1;
+       const [fore,aft,wa,wb,la,lb,ha,hb]=rearDeck[type];
+       const hatch=type===3,sealed=street||type===0;
+       const near=hatch?-1.211:type===8?-.932:sealed?(type===0?-1.547:-1.437):fore;
+       const far=type===2?-2.141:hatch?-2.121:aft;
+       const level=hatch?.938:sealed?(gt?.968:.855):lm?.821:type===8?.999:Math.min(ha,hb);
+       const point=hood?D:(x,t,d)=>[x*mix(wa,wb,t),level-d,mix(near,far,t)];
+       const strip=(x0,x1,t0,t1,d)=>[point(x0,t0,d),point(x0,t1,d),point(x1,t1,d),point(x1,t0,d)];
+       if(liner){
+          // An open hatch or glazed engine deck must still transmit light.
+          const open=!hood&&(gt||street||hatch||type===8),blower=hood&&type===4;
+          const t=blower?.7:.869;
+          const edge=strip(-.932,.932,.06,.934,.021);
+          const inner=strip(-.751,.751,.15,t,.036);
+          seam(edge,inner,smoke,bodyshell);
+          if(!open&&!blower)q(...inner,coal,fabric);
+          for(const side of [-1,1])bar(point(side*.859,.116,.041),point(side*.74,.89,.041),.052,.027,gun,bodyshell);
+          return b
+       }
+       const rim=strip(-.958,.958,.036,.96,.031),floor=strip(-.912,.912,.063,.926,.253);
+       seam(strip(-1.019,1.019,.01,.984,.011),rim,steel,bodyshell);
+       seam(rim,floor,vinyl,polymer);q(...floor,shadow,fabric);
+       for(const s of [-1,1])bar(point(s*.886,.103,.052),point(s*.86,.908,.056),.063,.048,gun,polymer);
+       if(hood===!!frontMotors[type]){
+          const high=Math.min(point(0,.81,0)[1],point(0,.26,0)[1]);
+          const z=(point(0,.145,0)[2]+point(0,.798,0)[2])*.5;
+          const w=hood?V:wb,d=Math.abs(point(0,.816,0)[2]-point(0,.16,0)[2]);
+          const tint=type===0||type===6?0xac4b22:type===2||type===7?0x8e2822:smoke;
+          box([0,high-.192,z],w*1.188,.174,d,gun,metal);
+          for(const s of [-1,1]){
+             box([s*w*.365,high-.098,z],w*.432,.057,d*.885,tint,painted);
+             rod([s*w*.603,high-.1,z+d*.41],[s*w*.678,high-.096,z-d*.373],.037,black,rubber,6)
+          }
+          box([0,high-.084,z],w*.221,.064,d*.74,steel,metal)
+       }else{
+          for(let j=-1;j<=1;j++)bar(point(-.578,.5+.124*j,.24),point(.578,.5+.124*j,.24),.021,.016,coal,polymer)
+       }
+       return b
+    }
+    if(id===5||id===6){
+       const width=driverRigs[type].sillData.sideWidth;
+       const P=(x,y,z)=>[x*side,y,z];
+       const u=hinge-doorZ,m=.5*(hinge+doorZ);
+       if(liner){
+          box(P(width-.053,.5*(sill+belt),m),.048,belt-sill-.06,u-.07,vinyl,polymer);
+          box(P(width-.109,sill+.398*(belt-sill),m),.111,.083,u*.63,black,polymer);
+          box(P(width-.111,belt-.169,m+.095*u),.063,.023,.242,zinc,plated)
+       }else{
+          box(P(width-.065,sill-.012,m),.174,.128,u+.065,smoke,bodyshell);
+          box(P(width-.078,sill+.054,m),.107,.02,u-.014,coal,polymer);
+          for(let s of [-1,1]){
+             box(P(width-.052,.5*(belt+sill),m+s*u*.51),.097,belt-sill,.104,smoke,bodyshell);
+             box(P(width-.091,.5*(belt+sill),m+s*u*.48),.041,belt-sill,.044,shadow,rubber)
+          }
+       }
+       return b
+    }
+    if(id>=7&&id<=10&&!liner){
+       const z=id<=8?1.395:-1.435;
+       const P=(x,y,d)=>[x*side,.372+y,z+d];
+       const arch=(t,x)=>P(x,Math.min(.398,.399*cos(t)),.399*sin(t));
+       for(let i=0;i<12;i++){
+          const a=-2.111+i*4.222/12,d=a+4.222/12;
+          b.tri(arch(a,.646),arch(d,.646),P(.646,-.038,0),vinyl,fabric);
+          q(arch(a,.646),arch(d,.646),arch(d,.988),arch(a,.988),coal,polymer)
+       }
+       for(const s of [-1,1])rod(P(.676,-.107,s*.282),P(.86,-.112,.019*s),.025,steel,metal,5);
+       rod(P(.74,.371,-.122),P(.838,.009,-.031),.059,gun,metal,7);
+       rod(P(.837,0,0),P(.999,0,0),.071,gun,metal,8,.036);
+       return b
+    }
     if(id===13||id===14){
        const rear=id===14,{top,fold,face,post,low,dir}=bumperSection(type,rear);
        const P=(x,y,d)=>[x,y,dir*(face-d-Math.max(0,abs(x)-.424)**2*.471)];
@@ -19984,10 +20369,119 @@ function compartment(type,tag,light=false){
     }
     const rail=(w,h,t,d)=>hatch(w,h,t,d);
     const edge=rail(1.014,.508,.5,.024),rolledIn=rail(.961,.466,.5,.029);
+    // The lower folded gutter sits behind the live cut. It also caps
+    // the clipped corners of a long nose that reaches the grille first.
+    const square=loop((x,y)=>D(x,.5+y,.047),1.061,.531,.009,5);
+    seam(square,edge,steel,bodyshell);
+    for(const s of [-1,1]){
+       const edgePoint=(x,t,d)=>D(s*x,t,d);
+       for(let end of [0,1]){
+          const f=(x,t,d)=>edgePoint(x,end?1-t:t,d);
+          const a=f(.723,.026,.029),z=f(.948,.025,.027);
+          const l=f(.935,.147,.029),p=f(.783,.072,.026);
+          q(a,z,l,p,smoke,bodyshell);
+          q(l,p,mad(p,up,-.023),mad(l,up,-.023),gun,metal);
+          bar(f(.881,.053,.025),f(.932,.106,.023),.019,.004,steel,bodyshell);
+          bolt(f(.897,.061,.024),up,.0094,silver);
+          bolt(f(.793,.041,.025),up,.0069,gun)
+       }
+       for(let t of [.172,.412,.661,.824]){
+          const u=edgePoint(.942,t,.038);
+          stamp(u,up,.0135,gun,metal);
+          bolt(mad(u,up,.006),up,.0068,zinc)
+       }
+       // Clipped latch release and the end of the spring eye.
+       if(s>0){
+          const path=arc(edgePoint(.901,.765,.042),edgePoint(.905,.95,.006),edgePoint(.814,.947,.021),edgePoint(.142,.946,.021),14);
+          line(path,.0057,black,rubber,7,[3,8,12],steel);
+          rod(path[14],edgePoint(.041,.919,.016),.0027,zinc,plated,7);
+          rod(path[14],edgePoint(.112,.938,.018),.0089,gun,metal,8)
+       }
+    }
     seam(edge,rolledIn,silver,bodyshell);
     seam(rolledIn,rail(.922,.444,.5,.044),gun,bodyshell);
     seam(rail(.922,.444,.5,.044),rail(.881,.428,.5,.213),vinyl,polymer);
     hose(rolledIn,.0117,coal,rubber,9,true);
+    // Tie the upper front cross member to the closed wings above the
+    // grille. This return sits above the crushable radiator section. A
+    // compact transom and the latch stop at the real shut line.
+    const transomStart=b.n;
+    if(!lm){
+       const centre=[.046,.051,.027,.063,.042,0,.054,.046,.044,.051][type];
+       const crown=[.023,.014,.026,.014,.035,0,.009,.023,.01,.014][type];
+       const U=(x,s,y)=>{
+          const t=1-s/span;return D(x,t,-(centre-crown*x*x+y))
+       };
+       const sections=[[.004,-.01],[.008,-.004],[.014,-.003],[.017,-.009],[.057,-.014],[.064,-.022],[.07,-.044],[.087,-.101]];
+       for(let i=0;i<22;i++){
+          const x=2*i/22-1,e=2*(i+1)/22-1;
+          const row=a=>sections.map(([s,y])=>U(a,s,y));
+          const a=row(x),l=row(e);
+          for(let k=0;k<a.length-1;k++)q(a[k],a[k+1],l[k+1],l[k],
+             [gun,zinc,steel,smoke,vinyl,gun,coal][k],k<=2?bodyshell:k<=4?metal:polymer)
+       }
+       for(let side of [-1,1]){
+          for(let i=0;i<4;i++){
+             const x=side*(.224+.216*i),p=U(x,.032,-.011);
+             stamp(p,up,.014,coal,polymer);
+             bolt(mad(p,up,.0044),up,.0074,i===0?zinc:gun)
+          }
+          const stop=U(side*.849,.041,-.015);
+          rod(stop,mad(stop,up,.009),.023,vinyl,rubber,11);
+          rod(mad(stop,up,.009),mad(stop,up,.019),.015,black,rubber,11,.017);
+          bar(U(side*.922,.047,-.021),U(side*.944,.164,-.069),.043,.021,smoke,bodyshell);
+          // The lower latch halves meet the U-shaped striker on the lid.
+          bar(U(side*.033,.052,-.011),U(side*.037,.073,-.023),.024,.015,gun,metal);
+          bolt(U(side*.077,.04,-.011),up,.008,zinc)
+       }
+       // Close the duct above the radiator. A folded splash shield
+       // reaches under the latch from the top edge of the slam panel.
+       // Its depth follows the setback of each cooling pack.
+       const reach=[.132,.158,.149,.196,.136,.077,.195,.132,.143,.158][type];
+       const tray=(x,t,h=0)=>{
+          const s=mix(.052,reach,t);
+          const height=mix(-.016,-.014-centre*.73,t)-.004*sin(t*PI);
+          return U(x*(.998-.079*t),s,height+h)
+       };
+       for(let side of [-1,1]){
+          const R=(x,t,h)=>tray(side*x,t,h);
+          const slice=t=>[R(.0,t),R(.218,t),R(.234,t,-.005),R(.647,t,-.006),
+             R(.673,t),R(.824,t),R(.873,t,.004),R(.982,t,-.003),R(1,t,-.016)];
+          let last=slice(0);
+          for(const t of [.14,.742,.93,1]){
+             const next=slice(t);
+             for(let k=0;k<8;k++)q(last[k],next[k],next[k+1],last[k+1],
+               [0x3c4148,gun,coal,smoke,vinyl,gun,steel,coal][k],k===6?bodyshell:polymer);
+             last=next
+          }
+          for(let k=0;k<last.length-1;k++){
+             const u=last[k],p=last[k+1];
+             q(u,p,mad(p,up,-.061),mad(u,up,-.061),smoke,polymer)
+          }
+          // Short formed louvers. The blind folds stop ahead of the
+          // hot radiator fins so their ribs stay visible from above.
+          for(let k=0;k<8;k++){
+             const x=.259+.05*k;
+             const a=R(x,.323,-.002),g=R(x+.012,.734,.0);
+             bar(a,g,.011,.006,steel,polymer);
+             bar(mad(a,X,side*.01),mad(g,X,side*.01),.009,.005,black,polymer)
+          }
+          const mount=R(.742,.656,.002);
+          stamp(mount,up,.017,black,rubber);
+          bolt(mad(mount,up,.006),up,.0094,zinc)
+       }
+       // A safety catch under the top flange and the release lever.
+       bar(tray(-.053,.24,.01),tray(-.113,.819,.011),.027,.014,gun,metal);
+       bar(tray(-.113,.819,.011),tray(-.183,.816,.011),.032,.013,steel,metal);
+       bolt(tray(-.053,.242,.016),up,.0093,zinc);
+       hose([tray(.021,.187,.007),tray(.019,.363,.017),tray(.022,.532,.016),tray(.057,.554,.014)],.0059,steel,plated,8);
+       const link=U(0,.062,-.028);
+       rolled(link,.149,.026,.055,.011,steel,metal);
+       rolled(add(link,[0,.013,0]),.068,.005,.031,.004,black,polymer);
+       const pawl=add(link,[.013,.016,0]);
+       rod(mad(pawl,X,-.019),mad(pawl,X,.012),.0061,zinc,plated,7)
+    }
+    b.transom=[transomStart,b.n];
     const base=lm?.183:tub?.237:.286;
     rolled([0,base-.033,back+.506*span],2*W,.065,.985*span,.058,coal,polymer);
     // Bulkhead and header, closed to the side rails all the way down.
@@ -20812,6 +21306,19 @@ function compartment(type,tag,light=false){
     line(arc(P(.67,.213,.211*dir),P(.941,.271,dir*.309),P(.909,.151,dir*.249),lineEnd,16),.004,gun,rubber,6,[3,13],vinyl);
     wheel(start,(x,y,z)=>clamp((x-.688)/.196)*clamp((.308-y)/.215));
     start=b.n;
+    // A ferrule clamps the hose to the upright. The second cable has a
+    // separate rubber keeper on the arm and ends at the wheel sensor.
+    const coupling=mad(lineEnd,out,.016);
+    rod(lineEnd,coupling,.014,steel,metal,8);
+    rod(coupling,mad(coupling,out,.013),.0122,gold,metal,6);
+    bolt(mad(coupling,out,.013),out,.0069,zinc);
+    const wire=P(.905,.098,dir*.179);
+    line(arc(lineEnd,wire,P(.917,.173,dir*.114),P(.91,.132,dir*.077),11),.0049,vinyl,rubber,6,[2,8],silver);
+    const bleeder=P(.935,.084,dir*.155);
+    rod(coupling,bleeder,.0092,gun,metal,8);
+    rod(bleeder,P(.965,.076,dir*.162),.013,smoke,metal,9);
+    rod(bleeder,mad(bleeder,up,.018),.0088,steel,metal,6,.0067);
+    rod(mad(bleeder,up,.015),mad(bleeder,up,.024),.0075,coal,rubber,8);
     const eye=P(runner,0,0);
     const faceX=ahead?1.008:.994;
     const depth=faceX-runner;
@@ -21551,6 +22058,7 @@ function flexCompartment(b,tag,type){
  const finGrid=[.029,.027,.098];let step=grid;
  const a=b.data;
  let data=new Float32Array(a.length),n=0;
+ let [keepStart,keepEnd]=[-1,-1];
  function ensure(size){
     if(size<=data.length)return;
     const larger=new Float32Array(data.length*2);
@@ -21593,6 +22101,8 @@ function flexCompartment(b,tag,type){
  }
  for(let i=0;i<b.n;i+=36){
     let wide=false;
+    if(i===b.transom?.[0])keepStart=n;
+    if(i===b.transom?.[1])keepEnd=n;
     const crushable=a[i+10]===-129&&a[i+11]>.5;
     step=crushable?finGrid:grid;
     if(crushable||a[i+10]>-123.5)for(let j=i;j<i+3;j++){
@@ -21608,6 +22118,7 @@ function flexCompartment(b,tag,type){
     const cfg=shutLines[type],front=cfg[12],grille=cfg[10];
     const a=front-.374,d=(front-.112-a)/(cfg[1]+.025-a);
     for(let j=0;j<n;j+=12){
+       if(j>=keepStart&&j<keepEnd)continue;
        const z=data[j+2],y=data[j+1];
        if(z<=a)continue;
        const f=clamp((grille+.019-y)/.076);
@@ -21907,7 +22418,7 @@ function openingDraws(mesh,pose,range){
  const light=!dr;
  const limit=range&&dr?.segments?dr.segments.indexOf(range):-1;
  for(let id=1;id<=shellCount;id++){
-    if(light&&id<13&&id!==11&&id!==3&&id!==2)continue;
+    if(light&&(id===4||pose.d>115&&id<13&&id!==11&&id!==3&&id!==2))continue;
     if(id===4&&shell.open&4096)continue;
     if(id===15&&!(shell.open&32768)&&shell.open&18432){
        if(limit<0){const inner=vehicleInsert(pose.type,47,light);if(inner)draws.push(inner)}
@@ -21923,7 +22434,7 @@ function openingDraws(mesh,pose,range){
           const link=exhaustHangers(pose);
           if(link)draws.push(link)
        }
-       if(!j&&(id===1||id===12)&&!(shell.gone&(1<<id))){
+       if(!j&&!light&&(id===1||id===12)&&!(shell.gone&(1<<id))){
           const spring=liveStays(pose,id);
           if(spring)draws.push(spring)
        }
@@ -34764,6 +35275,47 @@ function coupe(carId=0,low=false,mid,omitFull=false){
      b.tube(pin,mad(pin,A,.023),.0037,.003,s<0?0x12171b:0xa55129,seat,6);
      b.tube(mad(pin,A,.023),mad(pin,A,.029),.0022,.0013,0xe8a65b,seat,6)
   }
+  // Stay on the carrier bolted to the car. The broken unit already has
+  // its own driver module and pins. Here the loom enters a grommet low
+  // on the wall, climbs the embossing and ends behind the fixed plug.
+  if(!(hatch&&rear)&&!compactGraphics){
+     const dx=rear?-.139:.146;
+     const k0=skin.indexOf(entry);
+     const flange=(a,bx,t1,t2,z,c)=>{
+        const a1=point(a,t1,z,.076),b1=point(bx,t1,z,.076);
+        const a2=point(a,t2,z,.076),b2=point(bx,t2,z,.076);
+        b.quad(a1,b1,b2,a2,c,seat)
+     };
+     for(let j=2;j<stations-2;j++){
+        const a=skin[j],u=skin[j+1];
+        flange(a,u,.486,.546,face-.072,0x363b41);
+        flange(a,u,.546,.636,face-.073,0x262930);
+        if(j%4===0&&Math.abs(j-k0)>2){
+           const p=point(a,.328,face-.071,.076),v=point(a,-.713,face-.061,.063);
+           b.tube(p,v,.005,.004,0x31363b,seat,5)
+        }
+     }
+     const mouth=skin[clamp(Math.round(stations*(rear?.226:.811)),3,stations-3)];
+     const f=point(mouth,-.263,face-.079,.076);
+     const lead=mad(f,A,.025);
+     const rad=clamp(mouth.h*.358,.012,.025);
+     b.tube(f,mad(f,A,.012),rad,rad*.978,0x47494d,seat,9,true);
+     b.tube(mad(f,A,.009),mad(f,A,.019),rad*.913,rad*.776,0x13161c,seat,9,true);
+     b.tube(mad(f,A,.017),lead,rad*.686,rad*.617,0x363940,seat,8,true);
+     const bend=mad(mad(blend(fixed,lead,.495),A,-.028),Y,-Math.min(entry.h*.415,.043));
+     const end=mad(fixed,A,-.033);
+     const along=t=>blend(blend(lead,bend,t),blend(bend,end,t),t);
+     for(let j=0;j<7;j++){
+        const a=along(j/7),u=along((j+1)/7);
+        b.tube(a,u,.007,.007,0x181b22,seat,6);
+        if(j===1||j===5)b.tube(blend(a,u,.28),blend(a,u,.713),.0083,.0087,j===1?0x7d7972:0xbd7932,seat,6)
+     }
+     const ear=point(skin[clamp(k0+Math.sign(dx)*3,2,stations-2)],.545,face-.073,.076);
+     const stud=mad(ear,A,.017);
+     b.tube(ear,stud,.012,.012,0x636971,seat,8,true);
+     b.tube(stud,mad(stud,A,.005),.008,.008,0xc0b8a4,seat,6,true);
+     b.tube(mad(stud,A,.005),mad(stud,A,.00553),.0036,.0036,0x22242b,seat,6,true);
+  }
   // A keyed bayonet socket. The two pins sit either side of the
   // original cable end so a taut lead terminates inside the boot.
   const plug=(x,y,w)=>mad(mad(mad(socket,X,x),Y,y),A,-w);
@@ -40379,6 +40931,28 @@ function coupe(carId=0,low=false,mid,omitFull=false){
      const seat=c=>[c,6.1875];
      surroundAt(.764,.894,.589,.248,.035,[[0,.006],[.004,.013],[.009,.014],[.016,.009],[.021,.007]],
        [seat(0x262c33),seat(0x686d73),seat(0x1e2126),seat(0x090d16)],seat(0x11141a),map);
+     // The hatch has a wraparound quarter panel directly behind the
+     // cassette, so the usual deep recess would be buried in the skin.
+     // Press this socket, harness and captive tabs onto the local mount.
+     if(!compactGraphics){
+        const boss=(x,y,z,w,h,c,n=10)=>{
+           const a=map(x,y,z),d=map(x,y,z+h);
+           b.tube(a,d,w,w*.96,c,6.1875,n,true);
+        };
+        const pipe=(a,d,w,c)=>b.tube(map(...a),map(...d),w,w,c,6.1875,7);
+        for(let x of [.652,.711,.853,.931]){
+           pipe([x,.844,.01],[x,.946,.011],.004,0x2c323c);
+           if(x===.711||x===.931)boss(x,.945,.009,.009,.008,0xa9aaab,6)
+        }
+        for(let y of [.816,.949])pipe([.564,y,.009],[.858,y,.012],.005,0x3f4244);
+        for(let [z,w,h,c] of [[.006,.043,.009,0x343944],[.015,.037,.008,0x585c64],[.023,.032,.003,0x928872],[.026,.029,.003,0x15171d]])boss(.792,.887,z,w,h,c,13);
+        for(let x of [.782,.802])boss(x,.887,.029,.004,.006,0xcf9946,6);
+        boss(.623,.875,.008,.021,.009,0x3f454f);
+        boss(.623,.875,.017,.015,.006,0x15171c);
+        const lead=[[.623,.875,.019],[.64,.864,.029],[.689,.845,.037],[.719,.844,.033],[.752,.871,.025]];
+        for(let j=1;j<lead.length;j++)pipe(lead[j-1],lead[j],.006,0x22252b);
+        pipe([.687,.846,.037],[.698,.845,.036],.0078,0x9a9387)
+     }
      for(let x of [.666,.693]){
        const hi=x>.68?.778:.552;
        if(x>.68)path(line(14,t=>mount(x,mix(hi,.583,t),.003)),.0038,dark);
