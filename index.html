@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 73</title>
+<title>Coast Rush · 73.1</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -9284,6 +9284,81 @@ function projectShadows(lamps,chunks,cars,models){
  gl.uniform4f(depth.projector,0,0,0,0)
 }
 
+// Incoming irradiance at the greenhouse. Decide which lobes actually
+// point towards this vehicle once per pose. Resolve their shadows at
+// each shaded point inside, using the same windows as the street lamps.
+const cabinLamps=(()=>{
+ const points=new Float32Array(16),rgb=new Float32Array(16);
+ const soft=x=>{x=clamp(x);return x*x*(3-2*x)};
+ const dry=[];
+ function sources(cab,cars,night){
+    if(compactGraphics||gfx.level<2||cab.wetHull||cars.length<2)return dry;
+    const eye=mad(mad(cab.p,cab.u,1.026),cab.f,.135);
+    const bulbs=[];
+    for(const o of cars){
+       if(o===cab||o.d>48||(!night&&!o.brake))continue;
+       const delta=sub(eye,o.p),x=dot(delta,o.r),z=dot(delta,o.f);
+       const ahead=z>0,braking=clamp(+o.brake||0);
+       if(ahead&&!night||abs(z)<1.61||abs(z)>25||abs(x)>12)continue;
+       const [span,h,reach,warm]=ahead?beamProfiles[o.type]:stopSites[o.type];
+       const dz=abs(z-reach),ground=dot(delta,o.u)-h;
+       const faulty=ahead?lostLights(o):missingRear(o);
+       if(faulty===3)continue;
+       const band=soft((abs(z)-1.61)/1.02)*soft((25-abs(z))*.16);
+       const strength=ahead?night*1.62:.13*night+braking*(.185+.846*night);
+       const tint=ahead?[.798+.267*warm,.873+.056*warm,1.056-.372*warm]:[1.142,.059,.022];
+       const base=mad(mad(o.p,o.u,h),o.f,reach);
+       for(let j=0;j<2;j++){
+          if(faulty&(1<<j))continue;
+          const offset=(2*j-1)*span;
+          const p=mad(base,o.r,offset);
+          if(o.wetHull&&p[1]<.047)continue;
+          const across=(x-offset)/((ahead?1.29:1.83)+dz*(ahead?.315:.729));
+          const above=(ground+(ahead?.027*dz:0))/((ahead?.482:.566)+dz*(ahead?.066:.226));
+          const stretch=across*across+.73*above*above;
+          if(stretch>5.33)continue;
+          const fault=(ahead?o.parts?.state:o.parts?.rear)?.[j]||0;
+          const dent=soft(((o.dents||o.wear)?.[ahead?j:2+j]||0)-.32);
+          const intensity=band*strength*Math.exp(-stretch)*(1-.55*fault)*(1-.83*dent);
+          const d=sub(eye,p),d2=dot(d,d);
+          if(d2<.32)continue;
+          let flux=intensity/(1+d2*(ahead?.040:.093));
+          if(flux<.004)continue;
+          // Project intervening cars onto this ray, so a tight train
+          // doesn't illuminate the driver through several opaque boots.
+          if(d2>12.25)for(const mid of cars){
+             if(mid===cab||mid===o||mid.d>48||mid.wetHull)continue;
+             const v=sub(mad(mid.p,mid.u,.706),p);
+             const at=dot(d,v)/d2;if(at<=.022||at>=.945)continue;
+             const q=mad(v,d,-at);
+             const edge=Math.max(abs(dot(q,mid.r))-.887,abs(dot(q,mid.u))-.573,abs(dot(q,mid.f))-1.984);
+             flux*=.041+.959*soft((edge+.145)*3.95)
+          }
+          if(flux<.005)continue;
+          const m=sub(p,cab.p);
+          bulbs.push({at:[dot(m,cab.r),dot(m,cab.u),dot(m,cab.f)],flux,tint,ahead})
+       }
+    }
+    return bulbs.sort((a,b)=>b.flux-a.flux)
+ }
+ function upload(program,cab,cars,night){
+    const a=sources(cab,cars,night),n=Math.min(4,a.length);
+    gl.uniform1i(program.cabinCount,n);
+    if(!n)return;
+    const threshold=a[4]?.flux||0;
+    for(let j=0;j<n;j++){
+       const q=a[j],f=q.flux*soft((q.flux-threshold)/(.008+.216*threshold));
+       points.set(q.at,4*j);points[4*j+3]=q.ahead?.148:.192;
+       rgb[4*j]=q.tint[0]*f;rgb[4*j+1]=q.tint[1]*f;rgb[4*j+2]=q.tint[2]*f;
+       rgb[4*j+3]=q.ahead?1:0
+    }
+    gl.uniform4fv(program['cabinSource[0]'],points,0,4*n);
+    gl.uniform4fv(program['cabinRadiance[0]'],rgb,0,4*n)
+ }
+ return {upload,sources}
+})();
+
+
 const classicReflector=`
      if((body>.5||nearby>.43)&&uv.x>1.12){
         // Coordinates are on the formed metal, before the outer screen.
@@ -9426,8 +9501,13 @@ const opticGlass=`
         vec3 pathCam=(bent*(thick/max(.43,-dot(bent,surf))))*view;
         vec2 dims=vec2(textureSize(decals,0)),here=gl_FragCoord.xy/dims;
         vec2 delta=(.5*pathCam.xy*lens-(here-.5-.5*offset)*pathCam.z)*gl_FragCoord.w;
-        float prism=albedo.g*(.009*slope+.00065*flute);
-        delta+=.5*lens*gl_FragCoord.w*lane*prism;
+        // Keep the two surfaces separate. A groove steers a bundle
+        // through a fraction of its own projected pitch. Without this
+        // bound one rib folds the emitter over its neighbours at 4K.
+        float prism=albedo.g*(.0036*slope+.00027*flute);
+        vec2 kick=.5*lens*gl_FragCoord.w*lane*prism;
+        vec2 cycles=kick*dims*pitch;
+        delta+=kick*inversesqrt(1.+dot(cycles,cycles)*320.);
         delta*=inversesqrt(1.+dot(delta*dims,delta*dims)*.009);
         vec2 at=clamp(here+delta,.0001,.9999);
         vec4 sampleA=textureLod(decals,at,0.);
@@ -10466,6 +10546,10 @@ function prepareTrim(){
 
 function trimGLSL(){return `
 uniform highp sampler2DArray trimTex;
+#ifdef UPHOLSTERY
+uniform int cabinCount;
+uniform vec4 cabinSource[4],cabinRadiance[4];
+#endif
 
 // P and D are points and directions in the rigid cell. The base of the
 // measured glass lies FORWARD of the top. The outward normal in the YZ
@@ -14885,6 +14969,29 @@ void main(){
        }
        lighting+=lamps*bounceLamp;
     }
+    #ifdef UPHOLSTERY
+    if(closeTrim&&cabinCount>0){
+       vec3 reflected=reflectRay*model;
+       for(int j=0;j<4;j++){
+          if(j>=cabinCount)break;
+          vec3 l=cabinSource[j].xyz-trimPoint;
+          float inv=inversesqrt(max(.096,dot(l,l)));
+          l*=inv;
+          float edge=.046+cabinSource[j].w*min(.81,inv);
+          float through=windowPath(trimPoint,l,edge);
+          float contact=clamp(.767*ao+.233,.0,1.);
+          float grazing=max(.0,dot(nn,l));
+          float cut=smoothstep(screenLine.x-.315,screenLine.x+.057,trimPoint.y);
+          float opening=through*contact*(.279+.721*cut);
+          vec3 tint=cabinRadiance[j].rgb*opening;
+          lighting+=tint*(.064+.778*grazing*response);
+          float hit=max(.0,dot(l,reflected));
+          float shape=specLobe(hit,8.)+.824*specLobe(hit,41.);
+          float pile=.081*rim*(.37+.63*fabric);
+          emission+=tint*(.017+pile+(.864*polish+.043)*shape)*(.227+.773*grazing);
+       }
+    }
+    #endif
     // Light from the instruments reaches the inner rim and gloves
     // first. The separate timing screen lights the passenger side
     // of the transmission tunnel and the shifter on a manual car.
@@ -17477,6 +17584,7 @@ sizeReflections();
 // Only size-dependent resources are replaced. The track, GPU car
 // meshes, camera and the current race are left untouched.
 function resetQualityTargets(){
+ photoFilm.dispose();
  disposeTarget(scene);scene=null;disposeTarget(lightFilm);lightFilm=null;
  disposeTarget(backGlass);backGlass=null;
  disposeTarget(passingImage);passingImage=null;
@@ -21209,7 +21317,9 @@ function render(cam,cars,chunks,distant,models){
    if(obj.wetHull||obj.d>118||countLights>=8||(!lighting.air[3]&&!obj.brake))continue;
    const i=4*countLights++;
    positions.set(obj.p,i);positions[i+3]=+obj.brake||0;
-   forward.set(obj.f,i);forward[i+3]=lightingMask(obj,true);
+   forward.set(obj.f,i);// Only the player has the two separately shadowed projectors.
+   // The drag opponent also owns a dents array.
+   forward[i+3]=obj===car?8*missingRear(obj):1+lightingMask(obj);
  }
  gl.uniform1i(solid.lightsOnRoad,countLights);
  if(countLights){gl.uniform4fv(solid['fleet[0]'],positions);gl.uniform4fv(solid['heading[0]'],forward)}
@@ -21399,6 +21509,7 @@ function render(cam,cars,chunks,distant,models){
         gl.uniform1i(p.sideCasters,cast.length);
         if(cast.length)gl.uniform3fv(p['sideOrigin[0]'],centers);
         if(fixtures.length)configureLighting(p,fixtures);
+        cabinLamps.upload(p,car,cars,lighting.air[3]);
         setGauges(p);
         draw(p,shell,obj,false,null,null,parts.lining);
         gl.useProgram(coach.id);
@@ -21555,7 +21666,15 @@ function render(cam,cars,chunks,distant,models){
  if(gfx.level>=2)passingViews(cam,models,cars,center);
  streamingWater.refresh(cam,models[car.type].wiper);
  let w=canvas.width,h=canvas.height;
- if(!scene||scene.w!==w||scene.h!==h){disposeTarget(scene);scene=makeFilm(w,h)}
+ // A device texture limit can clamp Photo and Race to exactly the same
+ // size. Try HDR once on entry even if the old target happens to fit.
+ const exposureTarget=mode==='photo'&&gfx.level===3&&!compactGraphics&&filmCap;
+ if(!scene||scene.w!==w||scene.h!==h||scene.photoOnly&&!exposureTarget||
+    exposureTarget&&!hdr&&!scene.triedHDR){
+    photoFilm.dispose();disposeTarget(scene);scene=makeFilm(w,h);
+    scene.triedHDR=exposureTarget
+ }
+ cam=photoFilm.begin(cam);
  gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb||null);
  gl.viewport(0,0,w,h);
  scenePass(cam,0);
@@ -21588,7 +21707,8 @@ function render(cam,cars,chunks,distant,models){
  gl.uniform4f(post.solar,sx,sy,sunInFrame?(1-lighting.climate[2])*(1-lighting.climate[0]):0,abs(lighting.climate[1]));
  gl.uniform4f(post.weather,cam.time,cam.inside||interior()?0:wetness()*(.59+.41*clamp(player.v/62)),w/h,cam.lens[1]*.5);
  shutterHistory.upload(cam,cars,exposure);
- gl.drawArrays(gl.TRIANGLES,0,3);
+ if(photoFilm.active)photoFilm.draw();
+ else gl.drawArrays(gl.TRIANGLES,0,3);
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);
  if(haze){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,textures[3])}
 }
@@ -22992,6 +23112,13 @@ function makeFilm(w,h){
    const main=film(gl.RGBA16F,4);
    if(main){hdr=true;return main}
  }
+ // The signed inverse-depth channel and overbright lamps do not fit
+ // in unorm8. At 4K in Ultra spend the budget on one HDR sample per
+ // exposure and refine the static view over multiple browser frames.
+ if(filmCap&&mode==='photo'&&gfx.level===3){
+    const photo=film(gl.RGBA16F,0);
+    if(photo){hdr=true;photo.photoOnly=true;return photo}
+ }
  const counts=sampleCounts(gl.RGBA8);
  const samples=[4,2].find(n=>depthSamples.includes(n)&&counts.includes(n));
  return (samples&&film(gl.RGBA8,samples))||target(w,h,6,false)
@@ -23007,6 +23134,100 @@ function resolveFilm(t){
  }else gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);
  gl.generateMipmap(gl.TEXTURE_2D);
 }
+
+
+// A still photograph can use more subpixel positions than fit in a single
+// multisample framebuffer. Accumulate the finished exposures in half float,
+// after the lens pass, with no presentation readback or CPU pixel copies.
+// The first sample is always centred. Every subsequent pair has zero mean.
+// Nothing in this path is allocated at phone or driving resolutions.
+const photoFilm=(()=>{
+ const use=!compactGraphics&&filmCap;
+ const filmOut=use?program(screenVS,`
+   uniform highp sampler2D result;
+   out vec4 outc;
+   void main(){outc=texelFetch(result,ivec2(gl_FragCoord.xy),0);}
+ `):null;
+ const positions=[[0,0],[3,-1],[-3,1],[1,3],[-1,-3],[4,2],[-4,-2],[2,-4],[-2,4]];
+ let revision=0,plate=null,source=null,signature='',model=null,number=0,limit=0,deadline=0;
+ function dispose(){
+    if(plate){disposeTarget(plate);plate=null}
+    model=source=null;number=limit=0;signature=''
+ }
+ function allocate(w,h){
+    const texture=gl.createTexture(),fb=gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,w,h);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+    gl.bindTexture(gl.TEXTURE_2D,scene.texture);
+    const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if(ok)return {w,h,texture,fb};
+    gl.deleteFramebuffer(fb);gl.deleteTexture(texture);
+    return null
+ }
+ function begin(cam){
+    if(!use||!hdr||gfx.level!==3||mode!=='photo'||gl.isContextLost()){
+       if(source)dispose();
+       return cam
+    }
+    if(source!==scene){
+       dispose();source=scene;
+       plate=allocate(scene.w,scene.h)
+    }
+    if(!plate)return cam;
+    const s=cam.shift||zero;
+    const key=[...cam.p,...cam.r,...cam.u,...cam.f,...cam.lens,...s,cam.time,
+       still.at,still.focus,still.shutter,still.preset,still.pressId,settings.time,
+       settings.weather,settings.track,settings.finish,settings.paint].join(',');
+    const subject=photoSubject();
+    if(subject!==model||signature!==key){
+       model=subject;signature=key;number=0;revision++;
+       limit=scene.samples>1?5:9;
+       deadline=performance.now()+94
+    }
+    if(!number||number>=limit)return cam;
+    const q=positions[number],span=scene.samples>1?.174:.222222222;
+    return {...cam,shift:[s[0]+q[0]*span/scene.w,s[1]+q[1]*span/scene.h]}
+ }
+ function present(){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,plate.texture);
+    gl.useProgram(filmOut.id);gl.uniform1i(filmOut.result,6);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.bindTexture(gl.TEXTURE_2D,scene.texture)
+ }
+ function draw(){
+    if(number<limit){
+       gl.bindFramebuffer(gl.FRAMEBUFFER,plate.fb);
+       if(number){
+          gl.blendColor(0,0,0,1/(number+1));
+          gl.blendEquation(gl.FUNC_ADD);
+          gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);
+          gl.enable(gl.BLEND)
+       }
+       gl.drawArrays(gl.TRIANGLES,0,3);
+       if(number){
+          gl.disable(gl.BLEND);gl.blendColor(0,0,0,0);
+          gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+       }
+       number++
+    }
+    present()
+ }
+ return {begin,draw,dispose,present,
+    get active(){return !!plate},
+    get revision(){return revision},
+    get count(){return number},
+    get samples(){return limit},
+    get pending(){return number<limit},
+    due(now){return number<limit&&now>=deadline}
+ }
+})();
 
 // Meter a small grid on the existing mip pyramid. Keep the history on
 // the GPU so there is no CPU readback or synchronization at race speed.
@@ -59209,6 +59430,7 @@ function openPhoto(){
 }
 function closePhoto(play){
  if(mode!=='photo')return;
+ flushFrameSave();photoFilm.dispose();
  still.loose=null;still.hands?.clear();still.field=null;still.which=0;
  conditionSheet(false);
  if(still.finish){
@@ -59387,20 +59609,53 @@ function photoKey(e,down){
  else return;
  e.preventDefault()
 }
-function savePhoto(){
- if(mode!=='photo')return;
- // Copy both canvases in the same draw. The WebGL drawing buffer is
- // discarded after presentation, and the HUD is deliberately excluded.
- const out=surface(canvas.width,canvas.height);
- paintScene(0);
- out.drawImage(canvas,0,0);out.drawImage(fx.canvas,0,0,canvas.width,canvas.height);
- const file='Coast Rush - '+GARAGE[photoSubject().type].name+' - '+TRACKS[settings.track].name+'.png';
- out.canvas.toBlob(blob=>{
+let savingFrame=0,printJob=null;
+function flushFrameSave(){
+ if(!printJob)return;
+ const {sheet,file}=printJob;
+ if(savingFrame){
+    cancelAnimationFrame(savingFrame);savingFrame=0;
+    const b=$('savePhoto');
+    b.disabled=false;b.removeAttribute('aria-busy');
+    b.querySelector('span').textContent='Save PNG'
+ }
+ printJob=null;
+ sheet.canvas.toBlob(blob=>{
     if(!blob)return;
     const a=document.createElement('a'),url=URL.createObjectURL(blob);
     a.download=file;a.href=url;a.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000)
  },'image/png')
+}
+function savePhoto(){
+ if(mode!=='photo'||printJob||gl.isContextLost())return;
+ // Keep an immediate copy of the chosen instant, including the weather
+ // but never the HUD. If the camera stays put, replace it with the
+ // fully resolved exposure. A resize or a new subject cannot change
+ // the photograph or cancel a requested download.
+ const file='Coast Rush - '+GARAGE[photoSubject().type].name+' - '+TRACKS[settings.track].name+'.png';
+ paintScene(0);
+ const sheet=surface(canvas.width,canvas.height),serial=photoFilm.revision;
+ const capture=()=>{
+    sheet.drawImage(canvas,0,0);
+    sheet.drawImage(fx.canvas,0,0,canvas.width,canvas.height)
+ };
+ capture();printJob={sheet,file};
+ if(!photoFilm.pending){flushFrameSave();return}
+ const b=$('savePhoto');b.disabled=true;b.setAttribute('aria-busy','true');
+ b.querySelector('span').textContent='Saving…';
+ const refine=()=>{
+    if(mode!=='photo'||serial!==photoFilm.revision||gl.isContextLost()){
+       flushFrameSave();return
+    }
+    paintScene(0);
+    if(serial===photoFilm.revision&&photoFilm.active){
+       if(photoFilm.pending){savingFrame=requestAnimationFrame(refine);return}
+       capture()
+    }
+    flushFrameSave()
+ };
+ savingFrame=requestAnimationFrame(refine)
 }
 function installPhoto(){
  const stage=$('photoStage'),hands=still.hands=new Map();
@@ -61104,7 +61359,7 @@ function frame(now){
  if(mode==='setup')studio.tick(dt);
  if(prizeUI.active())prizeUI.tick(dt);
  sincePaint+=dt;
- if(cockpitTest||active||dirty||(mode==='setup'&&(revTarget||revRPM>.15||sceneClock-afterfire<.15))||(mode==='menu'||mode==='setup')&&sincePaint>(wetness()?.033:.057)){paintScene(dt,displaySample());sincePaint=0}
+ if(cockpitTest||active||dirty||mode==='photo'&&!savingFrame&&photoFilm.due(now)||(mode==='setup'&&(revTarget||revRPM>.15||sceneClock-afterfire<.15))||(mode==='menu'||mode==='setup')&&sincePaint>(wetness()?.033:.057)){paintScene(dt,displaySample());sincePaint=0}
  requestAnimationFrame(frame)
 }
 canvas.addEventListener('webglcontextlost',e=>{
