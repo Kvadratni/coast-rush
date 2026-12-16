@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 78</title>
+<title>Coast Rush · 78.1</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -1168,6 +1168,57 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
  #resolutionLock{padding:.6em}
  #resolutionLock span{display:none}
 }
+/* Physical keys have their own page. Keep the assignment prompt in sight
+   even at the bottom of the radio section on a small display. */
+#keyBar{position:sticky;top:0;z-index:1;background:#132844;border-bottom:1px solid #84a8d544;display:flex;align-items:center;gap:.57em;padding:.78em var(--pad);line-height:1.35}
+#keyStatus{flex:1;color:#d5e4fa;font-size:.94em}
+#keyGrid{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:1.7em 2.85em;padding:1.28em var(--pad) 1em}
+#keyGrid .rigOverline{margin-bottom:.69em;color:var(--teal)}
+#keyGrid .keyLine{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) repeat(2,5.4em);gap:.42em;border-top:1px solid var(--sep);padding:.31em 0;line-height:1.14}
+#keyGrid .keyLine span{font-size:.96em}
+#keyGrid button,#keyBar button,#keyNews button{border-radius:.4em;min-height:2.48em;font:900 .93em/1 Arial,sans-serif;color:white;background:#284263;border:1px solid #83a2cb66;padding:.22em .44em;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+#keyBar button{padding:.32em 1em}
+#keyGrid .vacant{background:#0001;border-style:dashed;color:var(--ice)}
+#keyGrid button:hover,#keyBar button:hover{background:#415e83}
+#keyGrid .listening,#keyBar #keyApply{color:#081427;background:var(--yellow);border-color:var(--yellow)}
+#keyGrid .listening{font-size:.93em}
+#keyboardPage .keyFoot{color:var(--ice);font-weight:500;line-height:1.45;padding:0 var(--pad) 1.12em;margin:.28em 0}
+#keyNews{position:absolute;left:5.8%;bottom:max(3.38vh,env(safe-area-inset-bottom));display:flex;align-items:center;gap:1.1em;z-index:1;padding:.79em .8em .79em 1.23em;max-width:88.4%;font:700 clamp(12px,1.76vmin,20px)/1.3 Arial,sans-serif;border-radius:0 .65em .65em 0;border:1px solid #83a4ce65;border-left:.3em solid var(--yellow);background:linear-gradient(110deg,#102743f7,#091425f7);box-shadow:0 .45em 2em #0208194d;pointer-events:auto}
+#keyNews>div{display:flex;align-items:center;gap:1.12em}
+#keyNews b{font:italic 950 1.11em/1 var(--studioBold);text-transform:uppercase;letter-spacing:-.036em}
+#keyNews div>span{display:flex;align-items:center;gap:.52em;white-space:nowrap}
+#keyNews kbd{font:900 .96em/1 Arial;min-width:0;padding:.46em .62em;box-shadow:0 2px 0 #7895b4;background:#e9f1fe;color:#09172b;text-shadow:none;border:none}
+#keyNews i{color:#86a6ca;font-style:normal}
+#keyNews #keyEdit{gap:.6em;padding:.4em 1.02em;background:var(--yellow);color:#071224}
+#keyNews #keyEdit span{font-size:1.35em}
+#keyNews #keyDismiss{font:500 1.54em/1 Arial;min-height:1.8em;min-width:1.8em;background:transparent;color:#d2deee;border:none}
+#keyNews button:hover{filter:brightness(1.19)}
+body.newKeys #home .instructions{display:none}
+#controlsPanel nav{gap:clamp(.5em,2vw,1.85em)}
+@media(max-width:850px),(max-aspect-ratio:6/5){#keyNews>div{align-items:start;flex-direction:column;gap:.6em}#keyNews{gap:.5em}}
+@media(max-width:710px){
+ #keyGrid{grid-template-columns:1fr;row-gap:1.14em}
+ #controlsPanel nav{justify-content:space-between;gap:.24em}
+ #controlsPanel nav button{white-space:nowrap;font-size:clamp(9.75px,2.78vw,13px)}
+ #controlsPanel nav em{display:none}
+ #keyBar button{padding-inline:.62em}
+}
+@media(max-width:540px){
+ #keyNews{flex-wrap:wrap;max-width:92%;width:max-content;left:4%;padding:.77em .8em}
+ #keyNews>div{width:100%}
+ #keyNews #keyDismiss{position:absolute;top:.1em;right:.2em}
+ #keyGrid .keyLine{grid-template-columns:minmax(0,1fr) repeat(2,4.9em)}
+ #keyGrid button{min-height:2.85em}
+}
+@media(max-width:360px){#controlsPanel nav{padding-inline:.73em}#keyGrid{padding-inline:.9em}#keyBar{padding-inline:.75em}}
+@media(min-width:711px){
+ #keyGrid .keyBlock:nth-child(3){grid-column:1/-1}
+ #keyGrid .keyBlock:nth-child(3){display:grid;grid-template-columns:1fr 1fr;column-gap:2.85em}
+ #keyGrid .keyBlock:nth-child(3) .rigOverline{grid-column:1/-1}
+}
+#homeKeys kbd{white-space:nowrap;min-width:1.94em;width:auto}
+@media(min-width:721px) and (max-width:1030px){#home #homeKeys{gap:.66em;font-size:clamp(9px,1.11vw,11px)}}
+
 
 #failures .latent{opacity:0}
 #failures .warning{opacity:1;fill:#ffca37;stroke:#ffe391}
@@ -2423,11 +2474,19 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 </div>
 <div id="launch"><button class="action" id="start">FREE PLAY <svg viewBox="0 0 25 20"><use href="#next"/></svg></button>
 <button class="action" id="customize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v2h4v3c0 4-2.2 6.2-6 6.9l-1.5 1.3-2.2.8v3H18v3H6v-3h4.7v-3l-2.2-.8L7 14c-3.8-.7-6-3-6-7V4h4zm0 4H3c0 3 .8 4.6 2.9 5.5zm14 0-.9 5.5C20 10.7 21 9 21 6z"/></svg><span>CAREER</span><em id="tourCount" hidden></em></button></div>
-<div class="instructions">
-<span><kbd><svg viewBox="0 0 24 24"><use href="#arrow"/></svg></kbd><b>Accelerate</b></span>
-<span><kbd><svg viewBox="0 0 24 24" style="transform:rotate(180deg)"><use href="#arrow"/></svg></kbd><b>Brake / reverse</b></span>
-<span><kbd><svg viewBox="0 0 24 24" style="transform:rotate(-90deg)"><use href="#arrow"/></svg></kbd><kbd><svg viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#arrow"/></svg></kbd><b>Steer</b></span>
-<span><kbd>Space</kbd><b>Nitro</b></span><span><kbd>Shift</kbd><b>Tap to drift</b></span><span class="shiftHelp"><kbd>Q</kbd><kbd>E</kbd><b>Shift gears</b></span><span><kbd>C</kbd><b>Camera</b></span><span><kbd>Esc</kbd><b>Pause</b></span>
+<aside id="keyNews" hidden aria-label="New keyboard defaults">
+ <div><b>Keyboard update</b><span><kbd>Space</kbd> Handbrake <i>·</i> <kbd>Shift</kbd> Nitro</span></div>
+ <button id="keyEdit" aria-haspopup="dialog">Edit keys <span aria-hidden="true">›</span></button>
+ <button id="keyDismiss" title="Dismiss" aria-label="Dismiss keyboard update">×</button>
+</aside>
+<div class="instructions" id="homeKeys">
+<span><kbd data-race-key="ArrowUp" data-arrow>↑</kbd><b>Accelerate</b></span>
+<span><kbd data-race-key="ArrowDown" data-arrow>↓</kbd><b>Brake / reverse</b></span>
+<span><kbd data-race-key="ArrowLeft" data-arrow>←</kbd><kbd data-race-key="ArrowRight" data-arrow>→</kbd><b>Steer</b></span>
+<span><kbd data-race-key="Handbrake">Space</kbd><b>Handbrake</b></span>
+<span><kbd data-race-key="Boost">Shift</kbd><b>Nitro</b></span>
+<span class="shiftHelp"><kbd data-race-key="KeyQ">Q</kbd><kbd data-race-key="KeyE">E</kbd><b>Shift gears</b></span>
+<span><kbd data-race-key="KeyC">C</kbd><b>Camera</b></span><span><kbd>Esc</kbd><b>Pause</b></span>
 </div>
 <div class="instructions" id="touchhelp">Touch controls &nbsp; · &nbsp; Hold Gas to accelerate</div>
 </div>
@@ -2834,6 +2893,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  </header>
  <nav aria-label="Settings pages">
   <button data-controls="drivePage" aria-pressed="true">Driving</button>
+  <button data-controls="keyboardPage" aria-pressed="false">Keyboard</button>
   <button data-controls="graphicsPage" aria-pressed="false">Graphics</button>
   <button data-controls="bindingPage" aria-pressed="false">Devices</button>
   <button data-controls="trackingPage" aria-pressed="false">Head tracking <em>Beta</em><i id="trackingReady" hidden></i></button>
@@ -2843,7 +2903,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    <div class="telemetry">
     <label id="mapPreference">
      <input id="showTrackMap" type="checkbox" autocomplete="off" aria-keyshortcuts="I">
-     <span><strong>Track map</strong><small>Your car is yellow. Toggle with <kbd>I</kbd> in a race.</small></span>
+     <span><strong>Track map</strong><small>Your car is yellow. Toggle with <kbd data-race-key="KeyI">I</kbd> in a race.</small></span>
     </label>
     <div class="rigOverline">Live inputs <i id="rigDot"></i></div>
     <svg id="wheelTest" viewBox="-116 -96 232 194" aria-hidden="true">
@@ -2873,25 +2933,32 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    </div>
    <div id="driverGuide">
     <div class="rigOverline">Quick reference</div>
-    <table aria-label="Default driving controls">
+    <table aria-label="Current driving controls">
      <thead><tr><th>Action</th><th>Keyboard</th><th>Gamepad</th></tr></thead>
      <tbody>
       <tr><td>Steer</td><td>A / D</td><td>Left stick</td></tr>
       <tr><td>Throttle</td><td>W</td><td>RT / R2</td></tr>
       <tr><td>Brake / reverse</td><td>S</td><td>LT / L2</td></tr>
-      <tr><td>Handbrake</td><td>Shift</td><td>A / Cross</td></tr>
+      <tr><td>Handbrake</td><td>Space</td><td>A / Cross</td></tr>
       <tr><td>Right car</td><td>Hold R</td><td>Hold X / Square</td></tr>
-      <tr><td id="dragKey">Nitro</td><td>Space</td><td>B / Circle</td></tr>
+      <tr><td id="dragKey">Nitro</td><td>Shift</td><td>B / Circle</td></tr>
       <tr><td>Shift down / up</td><td>Q / E</td><td>LB / RB</td></tr>
       <tr><td>Camera</td><td>C</td><td>Y / Triangle</td></tr>
       <tr><td>Recenter</td><td>Y</td><td>R3</td></tr>
       <tr><td>Pause</td><td>Esc</td><td>Start</td></tr>
      </tbody>
     </table>
-    <p>Arrow keys also drive. Hold the brake at rest to reverse. Tap the handbrake to start a slide. G switches between automatic and manual. Look around the cockpit with the right stick.</p>
+    <p>Edit race keys in Keyboard. Hold the brake at rest to reverse. Tap the handbrake to start a slide. <strong data-race-key="KeyG">G</strong> switches between automatic and manual. Look around the cockpit with the right stick.</p>
     <button class="controlPrimary" id="openDevices">Configure devices <span>›</span></button>
    </div>
   </div>
+ </section>
+ <section id="keyboardPage" hidden aria-label="Race key bindings">
+   <div id="keyBar"><span id="keyStatus" role="status" aria-live="polite">Choose a key to change it. Use + for an alternate.</span>
+    <button id="keyReset">Restore defaults</button><button id="keyCancel" hidden>Cancel</button><button id="keyApply" hidden>Swap</button>
+   </div>
+   <div id="keyGrid"></div>
+   <p class="keyFoot">Either Shift key works. In Drag Duel the nitro key also shifts up. To remove a spare binding, select it and press Delete.</p>
  </section>
  <section id="graphicsPage" hidden aria-label="Graphics">
   <div id="graphicsGrid">
@@ -52751,7 +52818,7 @@ function stageStep(dt,device){
 function stripGas(p,dt,device){
  stripConditions();
  const r=p.dragRun;
- const button=!!(held('Space')||device?.boost>.45);
+ const button=!!(held('Boost')||device?.boost>.45);
  if(button&&!r.keys&&r.release&&p.v>5)stripChange(p,true);
  r.keys=button;
  if(!r.release){
@@ -52845,8 +52912,9 @@ function stripProgress(dt){
 }
 
 function stripInput(){
- return controls.ready?['THROTTLE',controls.upshiftHint||'E OR SPACE','BRAKE']:
-    touchUI.matches?['GAS','SHIFT','BRAKE']:['W','E OR SPACE','S']
+ const k=id=>raceKeys.hint(id).toUpperCase(),up=k('KeyE')+' OR '+k('Boost');
+ return controls.ready?['THROTTLE',controls.upshiftHint||up,'BRAKE']:
+    touchUI.matches?['GAS','SHIFT','BRAKE']:[k('ArrowUp'),up,k('ArrowDown')]
 }
 function stripHelp(pause=false){
  const [gas,up,brake]=stripInput();
@@ -52861,9 +52929,12 @@ function launchBand(r){
 function launchHud(p,d){
  const r=p.dragRun,w=r.window,n=launchRPM(r);
  const [gas,,brake]=stripInput();
- const pad=r.control==='CLUTCH'?'CLUTCH':held('Handbrake')?'SHIFT':
-    keys.has('ArrowDown')?'↓':keys.has('KeyS')?'S':brake;
- const throttle=keys.has('ArrowUp')?'↑':keys.has('KeyW')?'W':gas;
+ const pressed=(id,fallback)=>{
+    for(const code of keys)if(raceKeys.action(code)===id)return raceKeys.label(raceKeys.key(code)).toUpperCase();
+    return fallback
+ };
+ const pad=r.control==='CLUTCH'?'CLUTCH':held('Handbrake')?pressed('Handbrake',brake):pressed('ArrowDown',brake);
+ const throttle=pressed('ArrowUp',gas);
  const low=n<w.lo,high=n>w.hi;
  const tach=$('launchTach');
  const advance=d.fired,armed=r.hold&&r.control!=='NEUTRAL';
@@ -62908,6 +62979,202 @@ const prizeUI=(()=>{
  return {bind,close,key,navigate,tick,draw,active:()=>page.open}
 })();
 
+// The race has a physical-key map. Menu, photo and text editing shortcuts
+// are deliberately independent. Escape remains an unconditional way out.
+function drivingKeyMap(read,write){
+ const groups=[
+   ['Driving',[
+     ['ArrowUp','Throttle','KeyW','ArrowUp'],['ArrowDown','Brake / reverse','KeyS','ArrowDown'],
+     ['ArrowLeft','Steer left','KeyA','ArrowLeft'],['ArrowRight','Steer right','KeyD','ArrowRight'],
+     ['Handbrake','Handbrake','Space'],['Boost','Nitro','Shift'],
+     ['KeyQ','Shift down','KeyQ'],['KeyE','Shift up','KeyE'],
+     ['KeyG','Auto / manual','KeyG'],['KeyR','Right car','KeyR']
+   ]],
+   ['View & race',[
+     ['KeyC','Change camera','KeyC'],['KeyY','Recenter view','KeyY'],['KeyT','Cockpit test','KeyT'],
+     ['KeyI','Track map','KeyI'],['KeyH','Show / hide HUD','KeyH'],['KeyL','Standings','KeyL'],
+     ['KeyX','Photo mode','KeyX'],['KeyF','Full screen','KeyF'],['KeyO','Settings','KeyO'],['KeyP','Pause','KeyP']
+   ]],
+   ['Radio',[
+     ['KeyV','Open radio','KeyV'],['KeyK','Play / pause','KeyK'],['KeyB','Previous track','KeyB'],['KeyN','Next track','KeyN'],['KeyM','Mute all','KeyM']
+   ]]
+ ];
+ const model=groups.flatMap(g=>g[1]),store='keyboard.v1';
+ const titles=Object.fromEntries(model.map(([id,name])=>[id,name]));
+ const base=()=>Object.fromEntries(model.map(([id,,a,b])=>[id,[a,b||'']]));
+ const pretty={ArrowUp:'↑',ArrowDown:'↓',ArrowRight:'→',ArrowLeft:'←',Backquote:'\x60',Minus:'−',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',IntlBackslash:'\\ Intl',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',PageDown:'PgDn',PageUp:'PgUp',NumpadAdd:'Num +',NumpadSubtract:'Num −',NumpadMultiply:'Num ×',NumpadDivide:'Num /',NumpadDecimal:'Num .',NumpadEnter:'Num ↵',NumpadEqual:'Num =',Enter:'Enter',Space:'Space',Shift:'Shift',Home:'Home',End:'End',Insert:'Ins'};
+ const key=code=>code==='ShiftLeft'||code==='ShiftRight'?'Shift':code;
+ const label=code=>pretty[code]||code.replace(/^(Key|Digit)/,'').replace('Numpad','Num ');
+ const ok=c=>typeof c==='string'&&(Object.hasOwn(pretty,c)||/^(Key[A-Z]|Digit[0-9]|Numpad[0-9])$/.test(c));
+ function valid(map){
+   if(!map||typeof map!=='object')return false;
+   const seen=new Set();
+   for(const [id] of model){
+     const slots=map[id];
+     if(!Array.isArray(slots)||slots.length!==2||!slots[0])return false;
+     for(const c of slots)if(c!==''){
+       if(!ok(c)||seen.has(c))return false;
+       seen.add(c)
+     }
+   }
+   return true
+ }
+ let map=base(),byKey=new Map();
+ try{
+   const all=JSON.parse(read(store));
+   if(valid(all))for(const [id] of model)map[id]=all[id].slice()
+ }catch{}
+ const index=()=>{
+    byKey.clear();
+    for(const [id] of model)map[id].forEach((c,i)=>{if(c)byKey.set(c,[id,i])})
+ };
+ index();
+ const action=c=>c==='Escape'?'Escape':byKey.get(key(c))?.[0]||'';
+ const hint=(id,i=0)=>label(map[id][i]);
+ const list=id=>map[id].filter(Boolean).map(label).join(' / ');
+ function persist(next){
+   if(!valid(next))throw Error('Invalid keyboard layout');
+   map=next;index();
+   const text=JSON.stringify(map);
+   try{write(store,text);return read(store)===text}catch{return false}
+ }
+ function replace(id,slot,c){
+    const next=Object.fromEntries(model.map(([name])=>[name,map[name].slice()]));
+    const other=byKey.get(c);
+    if(other)next[other[0]][other[1]]=next[id][slot];
+    next[id][slot]=c;
+    for(const [name] of model)if(!next[name][0])next[name].reverse();
+    return persist(next)
+ }
+ return {groups,key,ok,label,hint,list,action,replace,owner:c=>byKey.get(c),name:id=>titles[id],
+    binding:(id,i=0)=>map[id][i],reset:()=>persist(base())}
+}
+
+// Empty alternates are allowed. A different action's last key cannot
+// be removed when assigning an extra binding to another action.
+function installKeyEditor(){
+ const layout=raceKeys,area=$('keyGrid'),line=$('keyStatus'),accept=$('keyApply'),no=$('keyCancel');
+ const fields=[],quick=$('drivePage').querySelector('tbody'),rows=[...quick.rows];
+ let target=null,proposal=null;
+ const say=t=>{line.textContent=t};
+ const hint=layout.hint;
+ const put=(el,value)=>{el.textContent=value};
+ const physical=c=>layout.label(layout.key(c));
+ function sync(){
+    for(const {button,id,slot} of fields){
+       const label=hint(id,slot),name=layout.name(id);
+       put(button,label||'+');
+       button.classList.toggle('vacant',!label);
+       button.title=label?'Change '+name+' · '+label:'Add alternate for '+name;
+       button.setAttribute('aria-label',name+(slot?' alternate':' primary')+', '+(label||'unassigned'))
+    }
+    for(const el of document.querySelectorAll('[data-race-key]')){
+       const id=el.dataset.raceKey;
+       const alt=el.hasAttribute('data-arrow')&&layout.binding(id,1)===id;
+       put(el,hint(id,alt?1:0))
+    }
+    const primer=[hint('ArrowLeft')+' / '+hint('ArrowRight'),layout.list('ArrowUp'),layout.list('ArrowDown'),layout.list('Handbrake'),'Hold '+hint('KeyR'),layout.list('Boost'),hint('KeyQ')+' / '+hint('KeyE'),layout.list('KeyC'),layout.list('KeyY'),'Esc / '+hint('KeyP')];
+    primer.forEach((value,i)=>put(rows[i].cells[1],value));
+    const choice=$('showTrackMap');
+    choice.setAttribute('aria-keyshortcuts',layout.binding('KeyI').replace(/^Key|^Digit/,''));
+    if(mode==='pause'&&!touchUI.matches)updatePauseHelp()
+ }
+ function cancel(message='Choose a key to change it. Use + for an alternate.'){
+    if(target){target.button.classList.remove('listening');target.button.removeAttribute('aria-pressed')}
+    proposal=null;target=null;accept.hidden=no.hidden=true;
+    $('keyReset').hidden=false;
+    sync();say(message)
+ }
+ function ready(item){
+    cancel();target=item;
+    item.button.classList.add('listening');item.button.setAttribute('aria-pressed','true');
+    put(item.button,'…');
+    $('keyReset').hidden=true;no.hidden=false;
+    const clear=layout.binding(item.id,item.slot)&&layout.binding(item.id,1-item.slot);
+    say('Press a key for '+layout.name(item.id).toLowerCase()+' · Esc cancels'+(clear?' · Delete clears':''))
+ }
+ function done(ok,message){
+    const button=target?.button||$('keyReset');
+    cancel(ok?message+' · Saved':message+' · Storage unavailable, session only');
+    button.focus({preventScroll:true})
+ }
+ function apply(){
+    if(!proposal)return;
+    if(proposal.reset)done(layout.reset(),'Default keys restored');
+    else if(target)done(layout.replace(target.id,target.slot,proposal.code),proposal.message)
+ }
+ accept.onclick=apply;no.onclick=()=>cancel('No changes made.');
+ $('keyReset').onclick=()=>{
+    cancel('Restore all default race keys?');
+    proposal={reset:true};$('keyReset').hidden=true;no.hidden=accept.hidden=false;
+    put(accept,'Restore');accept.focus({preventScroll:true})
+ };
+ function key(e,down){
+    if(!proposal&&!target)return false;
+    if(!down)return true;
+    if(e.code==='Tab'){if(!proposal)cancel();return false}
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)cancel('No changes made.');return true}
+    if(proposal){
+       if(e.code==='Enter'||e.code==='Space'&&[no,accept].includes(e.target)){
+          e.preventDefault();if(!e.repeat){if(e.target===no)no.click();else apply()}
+       }
+       return true
+    }
+    if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing){
+       say('Choose a single key without ⌘, Ctrl or Alt.');return true
+    }
+    e.preventDefault();
+    if(e.repeat)return true;
+    const {id,slot}=target,old=layout.binding(id,slot),next=layout.key(e.code);
+    if(next==='Backspace'||next==='Delete'){
+       if(!old){cancel();return true}
+       if(!layout.binding(id,1-slot)){say('Keep at least one key. Press a replacement or Esc.');return true}
+       done(layout.replace(id,slot,''),'Cleared '+physical(old));return true
+    }
+    if(!layout.ok(next)){say('Try a letter, number, arrow, Space, Shift or punctuation key.');return true}
+    if(next===old){cancel('Already assigned.');return true}
+    const other=layout.owner(next),name=layout.name(id);
+    if(!other||other[0]===id){
+       if(!old&&other){cancel('Already assigned to '+name+'.');return true}
+       done(layout.replace(id,slot,next),name+' · '+physical(next));return true
+    }
+    const current=layout.name(other[0]);
+    if(!old&&!layout.binding(other[0],1-other[1])){
+       say(physical(next)+' is the only key for '+current+'. Change its binding first.');return true
+    }
+    const note=old?'Swap '+physical(next)+' ('+current+') and '+physical(old)+' ('+name+')?':'Move '+physical(next)+' from '+current+' to '+name+'?';
+    proposal={code:next,message:name+' · '+physical(next)+(old?'    '+current+' · '+physical(old):'')};
+    say(note);accept.hidden=false;put(accept,old?'Swap':'Move');accept.focus({preventScroll:true});
+    return true
+ }
+ for(const [title,list] of layout.groups){
+    const section=document.createElement('div');section.className='keyBlock';
+    const head=document.createElement('div');head.className='rigOverline';put(head,title);
+    section.append(head);area.append(section);
+    for(const [id,name] of list){
+       const row=document.createElement('div'),label=document.createElement('span');row.className='keyLine';put(label,name);
+       row.append(label);section.append(row);
+       for(let slot=0;slot<2;slot++){
+          const button=document.createElement('button'),item={button,id,slot};
+          button.type='button';button.onclick=()=>ready(item);
+          button.dataset.raceBind=id;button.dataset.slot=slot;
+          fields.push(item);row.append(button)
+       }
+    }
+ }
+ function announce(){
+    if(getVal('keyboard.notice1')==='seen'||matchMedia('(pointer:coarse) and (hover:none)').matches)return;
+    $('keyNews').hidden=false;document.body.classList.add('newKeys');
+    save('keyboard.notice1','seen')
+ }
+ function dismiss(){$('keyNews').hidden=true;document.body.classList.remove('newKeys')}
+ $('keyDismiss').onclick=dismiss;
+ $('keyEdit').onclick=()=>{dismiss();controls.open();document.querySelector('[data-controls="keyboardPage"]').click()};
+ window.addEventListener('blur',()=>{if(target||proposal)cancel('Key change cancelled.')});
+ sync();
+ return {key,cancel,announce,dismiss,active:()=>!!(target||proposal)}
+}
+
 // Game state and input
 buildSpline();
 const palette=[0xff1510,0xffbf00,0x1281ff,0xfff6f2,0x19ebc9,0xcf60fa,0xff650a,0x243353];
@@ -63099,6 +63366,7 @@ function shiftKey(step){
 }
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0')+'.'+String(Math.floor(t*1000)%1000).padStart(3,'0');
 function show(next){
+ if(next!=='menu')keyEditor.dismiss();
  prizeUI.close();standingsUI.sync(next);
  if(mode==='setup'){cancelRev();setInspect(false)}
  if(next==='menu'||next==='results')document.body.classList.remove('plainRace');
@@ -63221,7 +63489,7 @@ function reset(){
 function start(){
  sound.start();radio.start();setupFromPause=false;gridSeed=crypto.getRandomValues(new Uint32Array(1))[0];reset();show('count');sound.ignite(settings.car);
  if(duelEvent()){stageStrip();return}
- setMessage('3',settings.event===5?(settings.role?'LEAD  ·  SET THE PACE':'CHASE  ·  STAY 5–25 M BACK'):controls.ready?'PRESS THE THROTTLE':touchUI.matches?'HOLD GAS':'HOLD ↑ TO ACCELERATE');sound.cue('count')
+ setMessage('3',settings.event===5?(settings.role?'LEAD  ·  SET THE PACE':'CHASE  ·  STAY 5–25 M BACK'):controls.ready?'PRESS THE THROTTLE':touchUI.matches?'HOLD GAS':'HOLD '+raceKeys.hint('ArrowUp').toUpperCase()+' TO ACCELERATE');sound.cue('count')
 }
 function menu(){paddock.restore();reset();resetDetail();show('menu');if(scale!==1){scale=1;sizeScene()}}
 function clearInput(){
@@ -63243,7 +63511,11 @@ function togglePause(){
  $('eyebrow').textContent=(wildRivals()?'MAYHEM  /  ':'')+TRACKS[settings.track].name;$('headline').textContent='PAUSED';
  $('continue').firstElementChild.textContent='RESUME';
  $('pauseHelp').hidden=false;
- $('pauseHelp').innerHTML=touchUI.matches?'Hold Gas to accelerate · Hold Brake at rest to reverse<br>Tap Drift to lock the rear wheels briefly':'WASD or arrows to drive · Hold brake at rest to reverse<br>Shift for handbrake &nbsp; · &nbsp; Space for nitro &nbsp; · &nbsp; Hold R if overturned<br>Q and E to shift &nbsp; · &nbsp; G auto / manual &nbsp; · &nbsp; C camera &nbsp; · &nbsp; H HUD';
+ updatePauseHelp();sound.cue('click')
+}
+function updatePauseHelp(){
+ const k=raceKeys.hint;
+ $('pauseHelp').innerHTML=touchUI.matches?'Hold Gas to accelerate · Hold Brake at rest to reverse<br>Tap Drift to lock the rear wheels briefly':`${k('ArrowUp')} gas · ${k('ArrowDown')} brake / reverse · ${k('ArrowLeft')} and ${k('ArrowRight')} steer<br>${k('Handbrake')} handbrake &nbsp; · &nbsp; ${k('Boost')} nitro &nbsp; · &nbsp; Hold ${k('KeyR')} if overturned<br>${k('KeyQ')} and ${k('KeyE')} to shift &nbsp; · &nbsp; ${k('KeyG')} auto / manual &nbsp; · &nbsp; ${k('KeyC')} camera &nbsp; · &nbsp; ${k('KeyH')} HUD`;
  if(duelEvent()){$('pauseHelp').innerHTML=stripHelp(true);$('eyebrow').textContent=stripSites[settings.track][0]}
  if(settings.event===5){
     $('eyebrow').textContent='TANDEM   /   '+formats[5].summary.toUpperCase();
@@ -63251,7 +63523,6 @@ function togglePause(){
        '<br>Slide the same way as your partner for a sync bonus.<br>Link slides or lift to bank. A spin or contact costs the combo.'
  }
  if(touchUI.matches&&!duelEvent()&&settings.event!==5)$('pauseHelp').innerHTML+='<br>Tap the gear number to switch between auto and manual.';
- sound.cue('click')
 }
 function results(){
  $('takePhoto').textContent=player.retired?.off&&fallFrames.has(player)?'Crash photos · X':player.retired&&!player.retired.off?'Inspect wreck · X':'Photo mode · X';
@@ -63281,7 +63552,8 @@ document.addEventListener('fullscreenchange',fullScreenChanged);document.addEven
 $('volume').onclick=toggleSound;$('full').onclick=full;$('start').onclick=()=>openSetup(false);
 $('pause').onclick=togglePause;$('continue').onclick=()=>mode==='pause'?togglePause():paddock.proceed();
 $('quit').onclick=menu;$('restart').onclick=start;
-const arrows={KeyW:'ArrowUp',KeyS:'ArrowDown',KeyA:'ArrowLeft',KeyD:'ArrowRight',ShiftLeft:'Handbrake',ShiftRight:'Handbrake'};
+const arrows={KeyW:'ArrowUp',KeyS:'ArrowDown',KeyA:'ArrowLeft',KeyD:'ArrowRight'};
+const raceKeys=drivingKeyMap(getVal,save);
 function keyboard(e,down){
  if(!crLoad.ready){
    if(!down||e.repeat||e.metaKey||e.shiftKey||e.ctrlKey||e.altKey||e.isComposing)return;
@@ -63290,7 +63562,17 @@ function keyboard(e,down){
    if((e.code==='Enter'||e.code==='Space')&&e.target===document.body)e.preventDefault();
    return
  }
+ if(!down)keys.delete(e.code);
  if(studio.busy)return;
+ // Only live driving is remapped. Keep physical codes for keyup, including
+ // when two keys are held for one action or a dialog takes focus.
+ if((mode==='race'||mode==='count')&&!document.querySelector('dialog[open]')){
+    if(down&&(e.ctrlKey||e.altKey||e.metaKey||e.isComposing))return;
+    const code=raceKeys.action(e.code);
+    if(!code)return;
+    const original=e;
+    e={code,physical:e.code,repeat:e.repeat,target:e.target,preventDefault:()=>original.preventDefault()}
+ }
  if(prizeUI.key(e,down)||standingsUI.key(e,down))return;
  if(controls.key(e,down))return;
  if(paddock.key(e,down))return;
@@ -63331,9 +63613,9 @@ function keyboard(e,down){
  }
  let k=arrows[e.code]||e.code;
  if(down&&(k==='Enter'||k==='Space')&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return;
- if(!k.startsWith('Arrow')&&!['Space','Handbrake','Enter','Escape','KeyP','KeyF','KeyR','KeyM','KeyC'].includes(k))return;
+ if(!k.startsWith('Arrow')&&!['Space','Handbrake','Boost','Enter','Escape','KeyP','KeyF','KeyR','KeyM','KeyC'].includes(k))return;
  e.preventDefault();
- if(!down){keys.delete(e.code);return}
+ if(!down)return;
  if(e.repeat)return;
  if(k==='KeyC'){changeCamera();return}
  if(k==='KeyM'){toggleSound();return}
@@ -63364,7 +63646,7 @@ function keyboard(e,down){
    return
  }
  if(k==='Handbrake'&&mode==='race')player.tapped=true;
- keys.add(e.code)
+ keys.add(e.physical||e.code)
 }
 window.addEventListener('keydown',e=>keyboard(e,true));window.addEventListener('keyup',e=>keyboard(e,false));
 function focusLost(){if(!crLoad.ready)return;cancelRev();clearInput();if(mode==='race'||mode==='count')togglePause()}
@@ -63377,8 +63659,8 @@ for(const b of document.querySelectorAll('#pedals button,#recover')){
  b.onpointercancel=b.onpointerup=b.onlostpointercapture=e=>{fingers.delete(e.pointerId);b.classList.remove('down')}
 }
 const held=k=>{
- for(let v of keys)if((arrows[v]||v)===k)return true;
- for(let v of fingers.values())if(v===k)return true;return false
+ for(let v of keys)if(raceKeys.action(v)===k)return true;
+ for(let v of fingers.values())if((v==='Space'?'Boost':v)===k)return true;return false
 };
 function setMessage(text,extra='',small=false,duration=.99){
  notice=text;subtext=extra;noticeTime=duration;
@@ -63643,7 +63925,7 @@ function simulate(dt){
  p.handInput=p.dragRun?0:held('Handbrake')?1:device?.hand||0;
  const digital=+held('ArrowRight')-(+held('ArrowLeft'));
  let steering=digital;
- const power=held('Space')||device?.boost>.45;
+ const power=held('Boost')||device?.boost>.45;
  p.direct=!!(device?.wheel&&!steering);
  if(!steering&&device){
     steering=device.steer||0;
@@ -63993,7 +64275,7 @@ function hud(){
  el.hidden=!can;
  if(can){
     const pad=controls.recoveryHint;
-    const binding=touchUI.matches?'HOLD':pad?'HOLD R OR '+pad:'HOLD R';
+    const binding=touchUI.matches?'HOLD':'HOLD '+raceKeys.hint('KeyR').toUpperCase()+(pad?' OR '+pad:'');
     const label=player.blocked?'TRAFFIC NEARBY':binding+' TO RIGHT CAR';
     if(el.firstElementChild.textContent!==label)el.firstElementChild.textContent=label;
     el.style.setProperty('--held',clamp(player.requested/.794))
@@ -64160,6 +64442,7 @@ async function buildGrid(){
  await crLoad.step(96,'Setting up the grid');
  paintScene(0);
  await crLoad.complete();
+ keyEditor.announce();
  if(!compactGraphics)warmCompartments();
  prevFrame=performance.now();requestAnimationFrame(frame)
 }
@@ -64939,12 +65222,15 @@ function makeDrivingControls(){
  const message=(word,ms=4000)=>{notice.hidden=!word;tag(notice,word);noticeEnd=performance.now()+ms};
  installGraphics();
  function updateNote(){
-   if(page==='trackingPage')tag(note,'Head tracking uses head position and tilt. Eye movements are ignored.');
+   if(page==='keyboardPage')tag(note,'Race keys save on this device. Esc always pauses. Menus keep their shortcuts.');
+   else if(page==='trackingPage')tag(note,'Head tracking uses head position and tilt. Eye movements are ignored.');
    else if(page==='graphicsPage')tag(note,'Changes apply immediately. All presets use the same driving physics.');
    else if(page==='bindingPage')tag(note,'Each device saves its own settings. You can drive with several at once.');
    else tag(note,lib.devices.length?'D-pad moves through menus. A selects, B goes back and Start races.':'Press a button on your controller to wake it.');
  }
  function selectPage(id){
+    if(page==='keyboardPage')keyEditor.cancel();
+    previewKeys.clear();
     for(let b of panel.querySelectorAll('[data-controls]')){
        const show=b.dataset.controls===id;
        arm(b,show);$(b.dataset.controls).hidden=!show
@@ -64991,7 +65277,7 @@ function makeDrivingControls(){
  $('trialSettings').onclick=()=>testView(false);
  $('trialDone').onclick=applyTest;
  $('trialFold').onclick=()=>fold(!panel.classList.contains('compact'));
- function back(){if(cockpitTest)testView(false);else if(lib.lesson)cancel();else close()}
+ function back(){if(page==='keyboardPage'&&keyEditor.active()){keyEditor.cancel();return}if(cockpitTest)testView(false);else if(lib.lesson)cancel();else close()}
  function open(test=false){
     test=test===true;
     if(!crLoad.ready||mode==='photo'||document.querySelector('dialog[open]'))return;
@@ -65003,6 +65289,7 @@ function makeDrivingControls(){
  }
  function close(hold=false){
     if(!panel.open)return;
+    if(page==='keyboardPage')keyEditor.cancel();
     testView(false,false);panel.close();cancel();arm(opener,false);opener.blur();clearInput();if(hold!==true)look.resume();blockMenu=true
  }
  opener.onclick=open;
@@ -65011,8 +65298,10 @@ function makeDrivingControls(){
  panel.addEventListener('close',()=>{if(!panel.open){testView(false,false);cancel();look.resume()}});
  function key(e,down){
     if(panel.open){
-       const code=arrows[e.code]||e.code;
-       if(down)previewKeys.add(code);else previewKeys.delete(code);
+       if(page==='keyboardPage'&&keyEditor.key(e,down))return true;
+       if(page==='drivePage'){
+          if(down)previewKeys.add(e.code);else previewKeys.delete(e.code)
+       }
        if(down&&e.code==='Escape'){e.preventDefault();if(!e.repeat)back()}
        else if(down&&page==='trackingPage'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.code==='KeyT'){
           e.preventDefault();if(!e.repeat){if(cockpitTest)applyTest();else testView(true)}
@@ -65158,17 +65447,18 @@ function makeDrivingControls(){
     if(resetDue&&now>=resetDue)cancel();
     if(now>=noticeEnd)notice.hidden=true;
     if(page==='drivePage'){
-       const keyboard=+previewKeys.has('ArrowRight')-+previewKeys.has('ArrowLeft');
+       const pressed=id=>{for(const c of previewKeys)if(raceKeys.action(c)===id)return true;return false};
+       const keyboard=+pressed('ArrowRight')-+pressed('ArrowLeft');
        const angle=Math.round((keyboard||v.steer||0)*(v.wheel?v.wheel*.5:135));
        $('rimDial').setAttribute('transform','rotate('+angle+')');
        tag($('inputAngle'),angle?(angle>0?'R ':'L ')+abs(angle)+'°':'Centred');
        tag($('rigGear'),v.gate?String(v.gate):'N');
        for(const k in meters){
           const [bar,label]=meters[k],key={gas:'ArrowUp',brake:'ArrowDown'}[k];
-          const n=Math.round(100*((key&&previewKeys.has(key)?1:0)||v[k]||0))+'%';
+          const n=Math.round(100*((key&&pressed(key)?1:0)||v[k]||0))+'%';
           bar.style.width=n;tag(label,n)
        }
-       const names=['hand','boost','up','down','view','pause'].filter(k=>v[k]>.5||k==='hand'&&previewKeys.has('Handbrake')||k==='boost'&&previewKeys.has('Space'));
+       const names=['hand','boost','up','down','view','pause'].filter(k=>v[k]>.5||pressed(({hand:'Handbrake',boost:'Boost',up:'KeyE',down:'KeyQ',view:'KeyC',pause:'KeyP'})[k]));
        tag($('liveButtons'),names.map(k=>rigActions[k]).join('  ·  ')||'Ready');
        $('rigDot').classList.toggle('active',!!(angle||v.gas||v.brake||v.gate||names.length))
     }else if(page==='bindingPage'&&lib.selected){
@@ -65384,6 +65674,7 @@ function makeDrivingControls(){
    get state(){return state},get ready(){return lib.devices.some(d=>d.profile.map.gas&&!d.profile.off)},
    get pan(){return viewPan},get count(){return lib.devices.length}}
 }
+const keyEditor=installKeyEditor();
 const controls=makeDrivingControls();
 
 </script>
