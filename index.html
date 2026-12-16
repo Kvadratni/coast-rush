@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 67.2</title>
+<title>Coast Rush · 68</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -1174,6 +1174,48 @@ body.seated #nitro:has(#draftLabel:not([hidden])) #tankTitle{display:none}
 @media(max-height:412px) and (min-aspect-ratio:95/100){
  body.duel #dialog #pauseHelp{line-height:1.3;font-size:clamp(11px,3.27vh,15px)}
 }
+/* Launch instruments share the sight line and lettering of the shift light. */
+.duel #stripPanel.revving{
+ width:min(24em,92vw);box-sizing:border-box;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;
+ gap:.48em .76em;background:linear-gradient(104deg,#060f20f7,#0b1a30ed 75%,#091831eb);
+ border:1px solid #adcfec66;border-bottom:2px solid #849bb15c;box-shadow:0 .35em 1.04em #0005;
+ padding:.62em .94em .87em;clip-path:polygon(.69em 0,100% 0,calc(100% - .69em) 100%,0 100%)
+}
+#stripPanel.revving.go{border-color:var(--go);background:linear-gradient(108deg,#082428f7,#063432ed)}
+.revving #stripTree{grid-row:1;grid-column:1;gap:.44em;box-shadow:none;background:#0007;padding:.36em .52em}
+.revving #stripTree i{height:1.09em;width:1.09em}
+.revving #stripHint{grid-row:1;grid-column:2;color:var(--yellow);font-size:.876em;justify-self:center;text-shadow:none;font-weight:1000;letter-spacing:.025em}
+.revving.go #stripHint{color:var(--go);font-style:italic}
+#launchTach{--highlight:var(--go);width:100%;grid-row:2;grid-column:1/-1;text-align:left}
+#launchTach.low{--highlight:#ffc94f}
+#launchTach.high{--highlight:#ff795b}
+#launchFigures{display:flex;align-items:baseline;justify-content:space-between;gap:.46em;padding:.08em .24em .6em .04em;letter-spacing:0;border-top:1px solid #a8c1dd34;line-height:1.27}
+#launchFigures strong{font-size:.8em;letter-spacing:.045em;color:#b3c4da;min-width:7.6em}
+#launchNumber{font-size:2.08em;letter-spacing:-.035em;color:white;font-style:italic;font-weight:1000}
+#launchState{font-size:.73em;font-weight:1000;letter-spacing:.08em;color:var(--highlight)}
+#launchFigures span{font-size:.71em;color:#adbed5;letter-spacing:.035em}
+#launchWindow{color:var(--go);font-size:1.31em;letter-spacing:.012em}
+#launchScale{position:relative;height:.78em;transform:skew(-12deg);box-shadow:0 0 0 1px #dfedff52;
+ background:linear-gradient(to right,#32465b 0 90%,#77322d 90% 100%)}
+#launchScale i,#launchScale b,#launchScale em,#launchScale:after{position:absolute;inset:0}
+#launchScale i{right:calc(100% - var(--mark));background:linear-gradient(90deg,#9cacc4,#fbfdff)}
+#launchScale b{left:var(--start);right:calc(100% - var(--end));background:#37ddb7;box-shadow:0 0 .51em #67ffe43a}
+.match #launchScale b{background:#61ffe0;box-shadow:0 0 .55em #5affd9a3}
+#launchScale:after{content:"";background:repeating-linear-gradient(90deg,#00162d99 0 1.3px,transparent 1.3px 2.5%)}
+#launchScale em{z-index:1;left:var(--mark);right:auto;width:clamp(2px,.21em,6px);background:#fff;top:-42%;bottom:-38%;transform:translateX(-50%);box-shadow:0 0 0 1px #03172c,0 0 4px #030d21}
+#launchScale em:before{content:"";position:absolute;left:50%;top:-1px;transform:translateX(-50%);border:.27em solid transparent;border-top:.31em solid white}
+.duel #careerResult .launchSlip{font-size:.96em;color:#92e9db}
+.duel #pedals.lineReady #driveKeys{position:static}
+.duel #pedals.lineReady #turnKeys,.duel #pedals.lineReady #dragGrip{visibility:hidden}
+.duel #pedals.lineReady [data-key=ArrowDown]{position:absolute;left:0;bottom:0;color:#fff4c1;border-color:var(--yellow);background:#261d14cf}
+.duel #pedals.lineReady [data-key=ArrowDown].down{color:var(--night);background:var(--yellow);border-color:white}
+@media(max-width:380px){
+ .duel #stripPanel.revving{font-size:min(3.6vw,13px)}
+}
+@media(max-height:490px) and (min-aspect-ratio:1/1){
+ .duel #stripPanel.revving{gap:.25em .77em;padding:.4em 1em .64em;font-size:clamp(10px,3vh,14px)}
+ #launchFigures{padding-bottom:.39em}
+}
 </style><style>#service{display:none}
 #setupPage.inspecting #service{display:flex;position:absolute;align-items:flex-start;z-index:1;left:max(var(--edge),env(safe-area-inset-left));top:max(var(--edge),env(safe-area-inset-top));font:900 clamp(11px,1.42vmin,16px) Arial;--unit:clamp(36px,5.55vmin,58px);--glass:#08142ae8;--line:1px solid #ffffff58;pointer-events:auto}
 #service button{display:flex;align-items:center;justify-content:center;color:#fff;padding:0 .93em;min-height:var(--unit);font-weight:900;letter-spacing:.052em;text-transform:uppercase;background:none}
@@ -2319,6 +2361,10 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 <div id="skid" hidden></div><div id="message" aria-live="polite"></div>
 <div id="stripPanel">
   <div id="stripTree" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="launchTach" hidden>
+    <div id="launchFigures"><strong><b id="launchNumber">0</b> RPM</strong><b id="launchState">LOW</b><span>TARGET &nbsp;<b id="launchWindow"></b></span></div>
+    <div id="launchScale" aria-hidden="true"><i></i><b></b><em></em></div>
+  </div>
   <div id="stripBar" hidden><i></i><b></b><em></em></div>
   <div id="stripReadout">STAGED</div>
   <div id="stripHint"></div>
@@ -3642,6 +3688,12 @@ const racks=[
  [35.4,.44,13.2,12.7],[32,.63,15.5,15.5],[29.5,.54,12.25,11.7],[34,.57,14.25,14.25],[35,.476,13.6,12.75],
  [36,.41,12.9,11.55],[32.8,.554,13.15,11.86]
 ].map(([deg,ack,centre,end])=>({lock:deg*PI/180,ack,centre,end}));
+// Idle and redline in RPM. The flywheel, audio and instruments share
+// one set of endpoints, even with no audio device connected.
+const crankLimits=[
+ [1020,8340],[1180,9260],[940,7560],[860,7220],[780,6540],
+ [1370,9940],[975,7820],[910,8250],[980,8250],[1190,8810]
+];
 const stripPack=[
  {name:'Veloce GT',info:'Balanced',power:1.069,speed:1.013,steer:1.025,grip:1.029},
  {name:'Strada X',info:'Top speed',power:1.046,speed:1.091,steer:0.972,grip:1.009},
@@ -3755,7 +3807,7 @@ const formats=[
  {name:'Elimination',laps:Infinity,summary:'30s cuts',help:'Every 30 seconds the last racer drops out.'},
  {name:'Tandem Drift',laps:1,get summary(){return settings.role?'Lead run':'Chase run'},
     get help(){return settings.role?'Set the pace. Drift ahead and earn a bonus when your partner matches.':'Drift 5–25 m behind. Match their slide for a sync bonus. Lift to bank.'}},
- {name:'Drag Duel',laps:1,summary:'¼ mile',help:'Launch on green. Stay in lane and shift manually in the green band.'}
+ {name:'Drag Duel',laps:1,summary:'¼ mile',help:'Hold the brake and match the launch RPM. Release on green. Shift manually.'}
 ];
 const settings={role:0,skill:1,event:0,blur:1,track:0,car:0,time:1,weather:0,paint:0,finish:0,view:0};
 const opts={role:['Chase','Lead'],skill:['Club','Sport','Pro'],event:formats,blur:['Off','Light','Strong'],track:TRACKS,car:GARAGE,time:TIMES,weather:WEATHER,paint:PAINTS,finish:['Metallic','Satin','Pearl','Chrome','Prism'],view:['Chase','Close','Wide','Cockpit']};
@@ -4324,19 +4376,19 @@ class RaceAudio {
       {mount:1.425,bank:.827,order:'LRLRLR',length:[25,12,2,24,11,0],scatter:5,echo:168,pipe:233,body:132,bodyGain:4.336,collector:744,trumpet:478,level:.993,inlet:1.036,rough:.932,shift:.112,loft:.148,snap:1.147,overlap:.152,catchGain:.904,link:1.063},
       {mount:1.472,bank:1.373,order:'LRLRLRLR',length:[0,17,9,12,2,14,6,18],scatter:6,echo:92,pipe:332,body:186,bodyGain:3.691,collector:1082,trumpet:687,level:1.003,inlet:1.149,rough:1.048,shift:.053,loft:.174,snap:1.316,overlap:.229,catchGain:.938,link:1.232}
     ];
-    // Rev limit, pipe resonance, exhaust brightness, turbo, idle, bank strengths.
+    // Pipe resonance, exhaust brightness, turbo and bank strengths.
     this.profiles=[
-      [8340, 174, 1.08,.14,1020, [1,.62,.95,.54,1,.54,.87,.59]],
-      [9260, 255, 1.25,.22,1180, [1,.86,.95,.75,.94,.88,.95,.86,.93,.86]],
-      [7560, 147, .96, .91, 940, [1,.58,.92,.84,.49,1]],
-      [7220, 119, .9, 1.26, 860, [1,.58,.73,.93]],
-      [6540,  98, .79, .08, 780, [1,.28,.33,.95,.39,1,.88,.24]],
-      [9940, 316,1.32, .1, 1370, [1,.88,.79,.97,.85,.78,.97,.92,.83,.95,.86,.81]],
-      [7820, 157, .956,1.19, 975, [1,.779,.734,.978,.634]],
-      [8250, 177,1.116,   0, 910, [1,.73,.892,.754,.952,.691]],
-      [8250, 159,1.037,1.275,980, [1,.883,.946,.958,.876,.936]],
-      [8810, 216,1.174,.964,1190, [1,.724,.892,.632,.966,.696,.925,.756]]
-    ];
+      [174, 1.08, .14, [1,.62,.95,.54,1,.54,.87,.59]],
+      [255, 1.25, .22, [1,.86,.95,.75,.94,.88,.95,.86,.93,.86]],
+      [147, .96, .91, [1,.58,.92,.84,.49,1]],
+      [119, .9, 1.26, [1,.58,.73,.93]],
+      [98, .79, .08, [1,.28,.33,.95,.39,1,.88,.24]],
+      [316, 1.32, .1, [1,.88,.79,.97,.85,.78,.97,.92,.83,.95,.86,.81]],
+      [157, .956, 1.19, [1,.779,.734,.978,.634]],
+      [177, 1.116, 0, [1,.73,.892,.754,.952,.691]],
+      [159, 1.037, 1.275, [1,.883,.946,.958,.876,.936]],
+      [216, 1.174, .964, [1,.724,.892,.632,.966,.696,.925,.756]]
+    ].map(([pipe,bright,boost,banks],i)=>[crankLimits[i][1],pipe,bright,boost,crankLimits[i][0],banks]);
     this.starters=[];
     this.startCurves=this.manifolds.map((m,id)=>{
       const [max,,,,idle,pattern]=this.profiles[id],cyl=pattern.length;
@@ -5496,7 +5548,8 @@ class RaceAudio {
     // Slip only under drive as the car leaves the line. A free rev at
     // rest and the sprint through the gears both follow the tach input.
     const slip=(.372-.787*s.shift)*this.throttle*this.unit(v*45)*this.unit(1-v/.224);
-    const rev=Math.min(1,Math.hypot(rpm+rise*(1-rpm),slip));
+    const atLine=p.dragRun&&!p.dragRun.linked;
+    const rev=atLine?rpm:Math.min(1,Math.hypot(rpm+rise*(1-rpm),slip));
     // Keep the launch and unloaded garage revs independent of road speed.
     const drive=typeof mode!=='undefined'&&mode==='race';
     const speed=Number.isFinite(p.v)?p.v:75*v;
@@ -5510,7 +5563,7 @@ class RaceAudio {
     // rev counter follows this same shaft, including a downshift blip.
     const coupling=drive&&p.shift?this.unit((band-.13)*4.2)*(1-this.spinClutch)*(p.shift.neutral?0:1-(p.clutch||0)):0;
     const link=coupling*coupling*(3-2*coupling);
-    const weight=link*this.unit((shifted-s.shift)/.16)*this.unit((down-.176)*9)*.969;
+    const weight=atLine?0:link*this.unit((shifted-s.shift)/.16)*this.unit((down-.176)*9)*.969;
     const driveRPM=idle+(redline-idle)*rev;
     const target=driveRPM+(Math.max(idle,redline*band)-driveRPM)*weight;
     // The rear tyres can spin up under power. During handbraking unload
@@ -5842,7 +5895,7 @@ class RaceAudio {
       const lock=front?0:this.unit(h?.hand);
       const skid=this.unit(h?.skid?.[j]??(slide*(front?.79:1)+.11*lateral));
       // During a standing burnout, only the driven patches slide.
-      const wheel=front?0:spin*(1-lock);
+      const wheel=p.dragRun?(p.body?.wheels[j]?.flare||0):front?0:spin*(1-lock);
       const rubbing=Math.max(gripSpeed,this.unit(wheel*1.55));
       const slip=this.unit(Math.max(lock,skid,wheel,slide*(front?.48:.91))+rub*.27+(p.rotation?.13:0));
       // Longitudinal speed follows the wheel even if it's almost locked.
@@ -6317,7 +6370,8 @@ class RaceAudio {
       const road=Math.abs(ai.body?.shaft??v);
       const braking=ai.braking?this.unit((voice?-q.accel:9)/15):0;
       const gear=ai.shift?.gear||1;
-      const band=ai.retired?0:this.unit(road/(ai.reverse?13.7:bounds[gear]));
+      const staging=ai.dragRun&&!ai.dragRun.linked;
+      const band=ai.retired?0:staging?ai.dragRun.crank:this.unit(road/(ai.reverse?13.7:bounds[gear]));
       const rev=idle+(max-idle)*band;
       if(!voice){
         const buffer=this.engineBank(type);
@@ -6336,7 +6390,7 @@ class RaceAudio {
       const accel=Math.max(-19,Math.min(15,(v-q.v)/step));
       q.accel+=(accel-q.accel)*(1-Math.exp(-step/.072));
       const estimate=this.unit(.374*this.unit(v/9)+.249*this.unit(v/54)+.066*q.accel);
-      const demand=ai.braking||ai.retired||ai.rotation?0:this.unit((ai.gas??estimate)*(.77+.23*(ai.parts?.mechanical?.power??1))+(ai.nitro?.14:0));
+      const demand=ai.braking&&!staging||ai.retired||ai.rotation?0:this.unit((ai.gas??estimate)*(.77+.23*(ai.parts?.mechanical?.power??1))+(ai.nitro?.14:0));
       const surge=this.unit((demand-q.load)*1.72),lift=this.unit((q.load-demand)*1.49);
       q.load+=(demand-q.load)*(1-Math.exp(-step/(demand>q.load?.131:.059)));
       if(gear!==q.gear){
@@ -6861,6 +6915,9 @@ class RaceAudio {
       else this.ignition=null
     }
     let demand=grid?.rpm??rpm,throttle=grid?.gas??gas;
+    // Drag Duel integrates its own flywheel, clutch drop and fuel cut.
+    // Applying the grid rev control here would mask throttle modulation.
+    if(p.dragRun)this.launch=null;
     if(this.launch){
       const a=this.launch,s=this.manifolds[this.driver];
       const age=entering?Math.min(step,dt||step):step;
@@ -21974,12 +22031,13 @@ void main(){
     for(let car of cars){
        const own=car===cars[0],loose=car.contacts?.some(c=>c.cover&&c.load>.055);
        if(car.parts?.vent!=null)vent(car,dt,own);
-       if((!own&&(car.d>73||(!wet&&!loose&&!car.tandem&&!car.rotating)))||car.speed<3)continue;
+       const launching=duelEvent()&&car.contacts?.some(t=>t.flare>.03);
+       if(!launching&&((!own&&(car.d>73||(!wet&&!loose&&!car.tandem&&!car.rotating)))||car.speed<3))continue;
        const src=own?player:rivals.find(o=>o.color===car.color);
        if(!src||src.flight)continue;
        const inside=settings.track===0&&mod(src.s,trackLen)>1930&&mod(src.s,trackLen)<2090;
        const water=inside?0:wet;
-       if(!water&&!loose&&!own&&!src.tandem&&!car.rotating)continue;
+       if(!launching&&!water&&!loose&&!own&&!src.tandem&&!car.rotating)continue;
        const index=own?0:src.index+1;
        const speed=src.v,amount=clamp((speed-3)/51);
        const power=water*sqrt(amount);
@@ -21989,7 +22047,7 @@ void main(){
        const quality=own?1:(.111+.674*clamp((61-car.d)/57))*(1-.37*clamp((speed-49)/26));
        const drift=own||src.tandem||car.rotating?wrap((src.travel||0)-src.angle):0;
        const course=src.body?norm(src.body.v):mad(mul(car.f,cos(drift)),car.r,sin(drift));
-       for(let j=own||loose?0:2;j<4;j++){
+       for(let j=own||loose||launching?0:2;j<4;j++){
           if(src.retired?.wheel===j)continue;
           const tire=car.contacts?.[j],front=j<2,side=j%2?1:-1;
           if(tire&&tire.load<.055)continue;
@@ -22001,7 +22059,8 @@ void main(){
           const r=tire?.r||car.r;
           const shear=tire?dot(course,r):0;
           const frame={p,f,r,u:car.u,speed,wind,side,amount,dt,s:tire?.s??src.s,shear,heat:tire?.burn||0};
-          const flowing=power>.025&&(tire?.damp??!inside);
+          const flare=tire?.flare||0;
+          const flowing=(power>.025||water&&flare>.055)&&(tire?.damp??!inside);
           if(flowing&&!edge&&tire&&abs(tire.x)>8.55)continue;
           const h=attach(index*4+j,frame,prev);
           if(edge>.031){
@@ -22024,7 +22083,7 @@ void main(){
              const rear=front?.51:1;
              // Use the steered, unsprung wheel frame for water discharge.
              // A locked wheel still pushes a bow wave but lifts less mist.
-             const roll=tire&&car.ride?.rpm?clamp(abs(car.ride.rpm[j])*.376/speed,0,1.46):1;
+             const roll=tire&&car.ride?.rpm?clamp(abs(car.ride.rpm[j])*.376/Math.max(.1,speed),0,1.46):1;
              frame.f=tire?.f||course;
              if(tire)frame.u=cross(frame.f,r);
              frame.front=front;frame.forward=dot(course,frame.f);
@@ -22036,7 +22095,7 @@ void main(){
              frame.cloud=frame.trail*frame.volume*(1.03+.99*(1-quality));
              frame.rotation=.45+.55*roll;
              frame.squeeze=clamp(.93+.07*load+.59*side*shear,.52,1.49);
-             const energy=power*clamp((.74+.26*load+.17*slip)*frame.squeeze,.32,1.38);
+             const energy=Math.max(.69*flare*water,power*clamp((.74+.26*load+.17*slip)*frame.squeeze,.32,1.38));
              const density=rear*quality;
              if(own||car.d<25){
                 frame.opacity=energy*(own?1:clamp((25-car.d)/11));
@@ -22049,11 +22108,12 @@ void main(){
                energy*(own?.96:.729*clamp((48-car.d)/23)));
              if(own||car.d<29)release(fan,h,frame,(41+speed*3.32)*quality*(front?.709:1),
                (front?.368:.494)*energy*(own?1:clamp((29-car.d)/17)))
-          }else if(own||src.tandem||car.rotating){
-             const burn=(own?tire?.burn:null)??clamp((slip-.31)*1.62)*clamp((speed-5)/16)*(.6+.4*load)*(front?.49:1);
+          }else if(launching||own||src.tandem||car.rotating){
+             const trace=(own?tire?.burn:null)??clamp((slip-.31)*1.62)*clamp((speed-5)/16)*(.6+.4*load)*(front?.49:1);
+             const burn=water?0:Math.max(trace,.86*flare);
              if(burn>.045){
                 const vapor=sqrt(burn)*(own?1:.51);
-                release(smoke,h,frame,(21+speed*1.81)*vapor,.349*vapor);
+                release(smoke,h,frame,(21+speed*1.81+52*flare)*vapor,(.349+.093*flare)*vapor);
                 if(burn>.4)release(crumb,h,frame,(11+speed*.51)*burn,.86*burn)
              }
           }
@@ -48551,17 +48611,16 @@ const stripTime=seconds=>Number.isFinite(seconds)?seconds.toFixed(3)+' s':'—';
 const stripCarET=[11.419,11.016,11.446,12.247,11.242,10.869,12.018,12.675,11.886,10.953];
 const stripRainET=[11.448,11.115,11.872,12.248,11.701,11.222,12.02,12.677,11.991,10.956];
 const stripStormET=[11.578,11.317,12.113,12.25,12.028,11.456,12.022,12.679,12.204,10.958];
-function stripTarget(id,track){
- const weather=settings.weather;
+function stripTarget(id,track,weather=roadClass()){
  const list=weather===3?stripRainET:weather===4?stripStormET:stripCarET;
  const slope=weather===3?7.196:weather===4?7.521:6.889;
  return list[id]+stripSites[track][2]*slope
 }
 
-function stripChallenge(track){
- const gold=stripTarget(settings.car,track)+.295;
+function stripChallenge(track,surface=roadClass()){
+ const gold=stripTarget(settings.car,track,surface)+.295;
  const marks=[gold+1.122,gold+.453,gold].map(x=>Math.round(x*1000)/1000);
- const key=recordKey(6,track,settings.car)+'.medal';
+ const key=recordKey(6,track,settings.car,surface)+'.medal';
  return {marks,key,level:()=>clamp(Math.trunc(+getVal(key)||0),0,3),
     medal:t=>t<=marks[2]?3:t<=marks[1]?2:t<=marks[0]?1:0,
     label:i=>stripTime(marks[i])}
@@ -48581,11 +48640,77 @@ function stripOpponent(seed,grid){
  const index=draw()>.84?2:draw()>.72?1:0;
  return rivalsNear[Math.min(rivalsNear.length-1,index)][0]
 }
-function stripRun(bot,side,draw){
+// The clutch holds the car on the line while the driver free-revs.
+// Amount of lock-up it can accept depends on the torque curve, tyre
+// compound and whether the front axle can take some of the load.
+function launchWindow(id,wet=wetness()){
+ const [idle,limit]=crankLimits[id],span=limit-idle;
+ const m=drivetrain[id],awd=!!axleShare[id];
+ const response=.455+.41*(m.peak-.73)+.15*(.70-m.low);
+ const bite=.71*(stripPack[id].grip-1)+(awd?.114:id===4?.043:0);
+ const center=response+bite-(awd?.121:.167)*wet;
+ const radius=(awd?.081:.074)-.009*wet;
+ const mark=x=>50*Math.round((idle+x*span)/50);
+ const lo=mark(center-radius),hi=mark(center+radius);
+ return {idle,limit,span,lo,hi,center:((lo+hi)*.5-idle)/span,
+   inertia:clamp(1.24-.013*m.response+.26*(m.low-.67),.83,1.16)}
+}
+function stageMotor(p,gas,dt){
+ const r=p.dragRun,w=r.window;
+ // Intake response, pumping losses and the fuel cut all act on crank
+ // speed. A steady analogue position or short taps can hold a rev.
+ r.pedal=ease(r.pedal,gas,gas>r.pedal?25:31,dt);
+ const z=r.rev,loss=.214+.47*z+.248*z*z;
+ const pull=r.cut?0:r.pedal*(1.29+.22*loss);
+ r.crank=r.rev=clamp(z+dt*(pull-loss)/w.inertia);
+ if(r.rev>=1)r.cut=true;
+ if(r.rev<.955)r.cut=false;
+ if(!r.bot)rpm=.13+.84*r.rev;
+ p.gas=gas
+}
+function launchRPM(r){
+ return Math.round(r.window.idle+r.rev*r.window.span)
+}
+function launchResult(r){
+ const w=r.window,n=launchRPM(r);
+ const bog=clamp((w.lo-n)/(w.lo-w.idle));
+ const hot=clamp((n-w.hi)/(w.limit-w.hi));
+ const miss=Math.max(bog,hot);
+ const label=miss===0?'PERFECT':miss<.21?'GOOD':bog?'BOGGED':'OVER-REV';
+ return {rpm:n,lo:w.lo,hi:w.hi,label,bog,hot}
+}
+function launchCar(p,dt){
+ const r=p.dragRun;
+ r.release=true;r.react=Math.max(0,elapsed-dt);
+ const shot=r.launch=launchResult(r);
+ // Store the clutch bite once. A driver who lifts to hook the tyres
+ // back up can shorten a bad launch, but cannot retake the judgement.
+ r.grade=shot.label==='PERFECT'?2:shot.label==='GOOD'?1:0;
+ r.last=shot.label+(r.grade?' LAUNCH':'');r.show=1.09;
+ r.breakaway=r.slipTime=r.sync=0
+}
+function stageRival(p,dt){
+ const r=p.dragRun;
+ // A separate driver works a pedal, aiming for the middle of the
+ // same window. Less experienced drivers hunt around it and react late.
+ r.think-=dt;
+ if(r.think<=0){
+    const target=r.aim+(r.draw()-.5)*(.187-.156*r.skill);
+    const loss=.214+.47*target+.248*target*target;
+    r.press=clamp(loss/(1.29+.22*loss)+(target-r.rev)*2.64);
+    r.think=.064+(1-r.skill)*.099+r.draw()*.057
+ }
+ stageMotor(p,r.press,dt);
+ p.braking=1
+}
+function stripRun(bot,side,draw,id=settings.car){
  const level=settings.skill;
  const skill=level===0?.2:level===1?.667:1;
+ const zone=launchWindow(id);
+ const aim=bot?clamp(zone.center+(draw()-.49)*(.73-.534*skill),.09,.944):0;
  return {bot,side,total:null,trap:0,react:null,et:null,last:'',grade:1,show:0,
-   seen:0,good:0,spin:0,changes:[],times:[],invalid:'',preload:bot?(.44+.51*skill)*(.77+.23*draw()):0,
+   seen:0,good:0,spin:0,changes:[],times:[],invalid:'',
+   window:zone,rev:0,crank:0,linked:false,cut:false,pedal:0,hold:false,control:'',launch:null,aim,think:0,press:0,
    autoBand:bot?.95+(draw()-.35)*(.124-.071*skill):1.032,skill,opponentDelay:bot?.154+.278*(1-skill)+draw()*(.119+.183*(1-skill)):0,
    target:side*laneSpacing,release:false,keys:false,draw}
 }
@@ -48595,8 +48720,8 @@ function stageStrip(){
  const lane=draw()<.5?-1:1;
  const a=stripOpponent(gridSeed,rivals);
  rivals=[a];
- const d=state.duel={wait:.764+.74*draw(),phase:-1,fired:false,early:false,
-   ready:false,falseAge:0,exit:0};
+ const d=state.duel={wait:1.584+.497*draw(),phase:-1,fired:false,early:false,
+   ready:false,falseAge:0,exit:0,clock:0,surface:roadClass()};
  const start=stagingLine(settings.track)-axleOffset;
  finish=start+quarterMile;
  // The same longitudinal and steering integrator drives both cars.
@@ -48606,45 +48731,66 @@ function stageStrip(){
  for(const p of [player,a]){
     const bot=p===a;
     p.shift.manual=!bot;
-    p.dragRun=stripRun(bot,bot?-lane:lane,draw);
+    p.dragRun=stripRun(bot,bot?-lane:lane,draw,p.type);
     p.s=start;p.x=p.dragRun.target;p.draft=0;p.fuel=0;
     p.ride.lastSpeed=0;p.ride.lastAngle=0;
     p.ride.rpm.fill(0);p.ride.spin.fill(0)
  }
- lights=d.wait+1.35;rank=1;
+ lights=d.wait+1.35;rank=1;rpm=.13;
  for(const b of [$('integrity'),$('nextSplit'),$('skid')])b.hidden=true;
  stripLights(-1);
  setMessage('');sound.cue('count')
 }
+function stripConditions(){
+ const state=eventState,d=state.duel,surface=roadClass();
+ if(d.surface===surface)return;
+ d.surface=surface;
+ // A change in the pause menu moves the live window for drivers still
+ // on the brake. After launch, record the fastest surface actually used.
+ for(const p of [player,rivals[0]]){
+    const r=p.dragRun;
+    if(r.release)continue;
+    const next=launchWindow(p.type);
+    if(r.bot)r.aim=clamp(r.aim+next.center-r.window.center,.09,.944);
+    r.window=next
+ }
+ const bucket=player.dragRun.release?Math.min(surface,state.roadClass):surface;
+ if(bucket!==state.roadClass)timingBoard(state,bucket)
+}
 function stripPedals(p,device){
  const gas=held('ArrowUp')?1:device?.gas||0;
- const release=gas>.165&&p.braking<.154&&p.clutch<.586&&!p.shift.neutral;
- if((p.braking>.35||p.clutch>.76)&&gas>.184&&!p.dragRun.release){
-    p.gas=gas
- }
+ const brake=Math.max(p.braking,held('Handbrake')?1:device?.hand||0);
+ const r=p.dragRun;
+ const guard=brake>.154||p.clutch>.586||!!p.shift.neutral;
+ // A driver may be between throttle taps as the brake comes up. The
+ // flywheel already has energy. Sample it here, even with zero gas.
+ const release=!guard&&(gas>.165||r.hold&&r.rev>.072);
+ r.hold=guard;
+ const control=p.clutch>.586?'CLUTCH':brake>.154?'BRAKE':p.shift.neutral?'NEUTRAL':'';
+ r.control=control;
+ if(!r.release)p.gas=gas;
  return {gas,release}
 }
 function stageStep(dt,device){
  const d=eventState.duel,p=player,r=p.dragRun;
+ stripConditions();
+ d.clock+=dt;
  const {gas,release}=stripPedals(p,device);
- // Holding the service brake or clutch allows preloading the drivetrain.
- // A held key on retry has to be released once before the tree arms.
+ // A held trigger on retry must be released or covered with a brake.
  if(!d.ready&&!release)d.ready=true;
- if(!d.ready)r.preload=0;
  if(d.ready&&release&&!d.early){
     r.invalid='False start';d.early=true;
     stripLights(4);sound.cue('lap')
  }
  if(d.early){
-    rpm=ease(rpm,.132,12,dt);
-    p.gas=0;
+    stageMotor(p,0,dt);
     d.falseAge+=dt;
     if(d.falseAge>=.823){rank=2;results()}
     return
  }
- if(!d.ready)return;
- r.preload=ease(r.preload,gas*(p.braking>.154||p.clutch>.586?1:0),gas>.14?4.9:7.1,dt);
- rpm=ease(rpm,.134+.542*r.preload+.012*r.preload*sin(39*sceneClock),10,dt);
+ if(!d.ready){p.gas=0;return}
+ stageMotor(p,r.hold?gas:0,dt);
+ stageRival(rivals[0],dt);
  lights=Math.max(0,lights-dt);
  const phase=lights>1.35?-1:lights>.9?0:lights>.45?1:lights>0?2:3;
  if(d.phase!==phase){
@@ -48656,19 +48802,17 @@ function stageStep(dt,device){
  }
 }
 function stripGas(p,dt,device){
+ stripConditions();
  const r=p.dragRun;
- const {gas,release}=stripPedals(p,device);
  const button=!!(held('Space')||device?.boost>.45);
  if(button&&!r.keys&&r.release&&p.v>5)stripChange(p,true);
  r.keys=button;
  if(!r.release){
-    if(release){
-       r.release=true;r.react=Math.max(0,elapsed-dt);
-       r.last='RT   '+stripTime(r.react);r.show=.85
-    }else{
-       r.preload=ease(r.preload,gas,7.1,dt);
-       p.gas=0;p.braking=Math.max(p.braking,.54);
-       return
+    const {gas,release}=stripPedals(p,device);
+    if(release)launchCar(p,dt);
+    else{
+       stageMotor(p,r.hold?gas:0,dt);
+       p.braking=1
     }
  }
 }
@@ -48676,12 +48820,13 @@ function driveStripRival(a,dt){
  if(a.done||a.retired)return;
  const r=a.dragRun,t=r.opponentDelay;
  if(elapsed<=t){
-    a.gas=0;a.braking=1;a.clutch=0;steerInput(a,0,dt);
+    stageRival(a,dt);
+    a.clutch=0;steerInput(a,0,dt);
     stepChassis(a,raceTrim(a.type),roadWet(a),false,dt);
     updateGearbox(a,dt);updateRide(a,dt,roadWet(a));return
  }
  if(!r.release){
-    r.react=Math.max(0,elapsed-dt);r.release=true;
+    launchCar(a,dt);
     r.throttle=.84+.105*r.skill+.055*r.draw()
  }
  const inFinish=r.total!=null;
@@ -48736,8 +48881,8 @@ function stripCrossings(p,dt){
 function stripProgress(dt){
  const d=eventState.duel,a=rivals[0],r=player.dragRun,b=a.dragRun;
  stripCrossings(player,dt);stripCrossings(a,dt);
- if(!r.release&&elapsed>6.997)r.invalid='No launch';
- if(!r.total&&elapsed>30)r.invalid='Time limit';
+ if(!r.invalid&&!r.release&&elapsed>6.997)r.invalid='No launch';
+ if(!r.invalid&&!r.total&&elapsed>30)r.invalid='Time limit';
  if(!r.invalid&&!r.total&&b.total&&elapsed>b.total+10)r.invalid='Time limit';
  const out=!!r.invalid;
  const lost=a.retired||b.invalid;
@@ -48753,16 +48898,49 @@ function stripProgress(dt){
 }
 
 function stripInput(){
- return controls.ready?['THROTTLE',controls.upshiftHint||'E OR SPACE']:touchUI.matches?['GAS','SHIFT']:['W OR ↑','SPACE OR E']
+ return controls.ready?['THROTTLE',controls.upshiftHint||'E OR SPACE','BRAKE']:
+    touchUI.matches?['GAS','SHIFT','BRAKE']:['W','E OR SPACE','S']
 }
 function stripHelp(pause=false){
- const [gas,up]=stripInput();
- return pause?'Press '+gas+' on green. Stay inside your lane.<br>Hold the brake with the throttle to preload. Release the brake on green.<br>Shift manually with '+up+' in the green band. Fastest total wins.':
-   'Manual shifts. Launch on green with '+gas+'. Use '+up+' in the green band.'
+ const [gas,up,brake]=stripInput();
+ const target=launchBand(launchWindow(settings.car))+' RPM';
+ const prep='Hold '+brake+' and '+(controls.ready?'rev':'tap '+gas)+' to '+target+'.';
+ return pause?prep+' Release '+brake+' on green.<br>Low revs bog the engine. Too high can spin the tires.<br>Shift with '+up+' in the green band. Stay in lane.':
+   prep+' Release '+brake+' on green. Shift with '+up+'.'
+}
+function launchBand(r){
+ return r.lo+'–'+r.hi
+}
+function launchHud(p,d){
+ const r=p.dragRun,w=r.window,n=launchRPM(r);
+ const [gas,,brake]=stripInput();
+ const pad=r.control==='CLUTCH'?'CLUTCH':held('Handbrake')?'SHIFT':
+    keys.has('ArrowDown')?'↓':keys.has('KeyS')?'S':brake;
+ const throttle=keys.has('ArrowUp')?'↑':keys.has('KeyW')?'W':gas;
+ const low=n<w.lo,high=n>w.hi;
+ const tach=$('launchTach');
+ const advance=d.fired,armed=r.hold&&r.control!=='NEUTRAL';
+ const analog=controls.ready&&gas===throttle;
+ const how=analog?'BRAKE + THROTTLE':'HOLD '+pad+' + TAP '+throttle;
+ let cue=!d.ready?'LIFT OFF '+throttle:!armed?how:
+    high?'EASE OFF '+throttle:low?analog?'RAISE REVS':'TAP '+throttle+' TO REV':'RELEASE '+pad+' ON GREEN';
+ if(advance)cue=p.shift.neutral?'SELECT FIRST':armed?'GO  ·  RELEASE '+pad:'GO  ·  HOLD '+throttle;
+ const panel=$('stripPanel');
+ panel.classList.toggle('go',advance);
+ tach.className=high?'high':low?'low':'match';
+ $('launchNumber').textContent=n;
+ $('launchState').textContent=high?'HIGH':low?'LOW':'MATCH';
+ $('launchWindow').textContent=launchBand(w);
+ const bar=$('launchScale');
+ bar.style.setProperty('--mark',(100*n/w.limit)+'%');
+ bar.style.setProperty('--start',(100*w.lo/w.limit)+'%');
+ bar.style.setProperty('--end',(100*w.hi/w.limit)+'%');
+ $('stripHint').textContent=cue
 }
 function configureStrip(on){
  if(!document.body?.classList)return;
  document.body.classList.toggle('duel',on);
+ $('pedals').classList.toggle('lineReady',on);
  const gas=$('dragThrottle'),grip=$('dragGrip');
  gas.dataset.key=on?'ArrowUp':'Space';gas.setAttribute('aria-label',on?'Throttle':'Nitro');
  grip.dataset.key=on?'GearUp':'Handbrake';grip.textContent=on?'SHIFT':'DRIFT';
@@ -48789,22 +48967,21 @@ function stripHud(){
  const remain=Math.max(0,quarterMile-(r.distance||0));
  $('position').textContent=rank;$('lap').textContent=Math.round(remain);
  $('clock').textContent=stripTime(r.total??elapsed);
- const pre=!r.release||d.early;
+ const pre=!r.release||d.early,staging=pre&&!r.invalid;
  $('stripTree').hidden=!pre;
+ $('stripPanel').classList.toggle('revving',staging);
+ $('launchTach').hidden=!staging;
+ $('pedals').classList.toggle('lineReady',staging);
  let text='',hint='',color='#fff';
- const bar=$('stripBar'),[gas,up]=stripInput();
+ const bar=$('stripBar'),[,up]=stripInput();
  const ready=stripPrompt(p);
  $('dragGrip').classList.toggle('lit',ready);
  bar.hidden=pre||p.shift.gear===6||r.total!=null||!!r.invalid;
  if(r.invalid){
     text=d.early?'RED LIGHT':r.invalid.toUpperCase();hint='RUN VOID';color='#ff836e'
- }else if(pre){
-    const pedal=p.clutch>.586?'CLUTCH':'BRAKE';
-    text=!d.ready?'LIFT OFF':d.fired?'GO':r.preload>.18?'HOLD '+pedal:'STAGED';
-    hint=!d.ready?'RELEASE THE THROTTLE':r.preload>.18?'RELEASE ON GREEN':gas+' ON GREEN';
-    if(d.fired)hint=r.preload>.18?'RELEASE '+pedal:'HOLD '+gas;
-    if(!d.fired&&d.ready)hint+='  ·  '+(up==='SHIFT'?'TAP SHIFT':up==='SHIFTER'?'USE SHIFTER':'SHIFT WITH '+up);
-    color=d.fired?'#71ffd4':'#ffda3a'
+ }else if(staging){
+    // The live tach shares the tree position with shift feedback.
+    text=''
  }else if(r.total!=null){
     text='FINISH';hint=r.trap.toFixed(1)+' KM/H';color='#ffda3a'
  }else{
@@ -48816,13 +48993,17 @@ function stripHud(){
     }
     if(ready){text='SHIFT  ↑';hint=up;color='#72ffd5'}
     else if(!p.shift.to&&p.shift.gear<6&&stripBand(p)>1.008){text='SHIFT  ↑';hint=up;color='#ff8c62'}
-    else if(r.show>0){text=r.last;color=r.grade===2?'#63ffcb':r.grade===0?'#ffac7a':'#fff'}
+    else if(r.show>0){
+       text=r.last;color=r.grade===2?'#63ffcb':r.grade===0?'#ffac7a':'#fff';
+       if(!r.changes.length&&r.launch)hint=r.launch.rpm+' RPM   ·   RT '+stripTime(r.react)
+    }
     else if(r.flash>0){text=(r.split===0?'60 FT':'⅛ MI')+'   '+stripTime(r.times[r.split]-r.react);color='#ffe460'}
     else if(p.shift.gear<6){text=p.shift.to?'SHIFTING':r.spin>.56?'WHEELSPIN':'BUILD REVS';hint=up+' IN GREEN'}
     else if(r.times[2]){text='⅛ MI  '+stripTime(r.times[2]-r.react)}
+    if(p.gas<.15&&p.v<3&&p.shift.gear===1&&!p.shift.to)hint=p.shift.neutral?'SELECT FIRST':'HOLD '+stripInput()[0]+' TO ACCELERATE'
  }
  const read=$('stripReadout');read.hidden=!text;read.textContent=text;read.style.color=color;
- $('stripHint').textContent=hint;
+ if(staging)launchHud(p,d);else $('stripHint').textContent=hint;
  const delta=p.s-a.s;
  $('stripGap').textContent=pre?'':(delta>0?'+':'')+delta.toFixed(1)+' m';
  for(let [id,k] of [['stripMe',r],['stripOther',b]]){
@@ -48847,11 +49028,11 @@ function careerValue(i){
 function finishStrip(){
  const r=player.dragRun;
  const c=eventState.goal,valid=validSlip(r);
- const prior=Number(getVal(bestKey()))||0,better=valid&&(!prior||r.total<prior);
+ const prior=Number(getVal(eventState.book))||0,better=valid&&(!prior||r.total<prior);
  const level=valid?c.medal(r.total):0;
  if(better){
-    save(bestKey(),r.total);
-    save(bestKey()+'.slip',JSON.stringify({reaction:r.react,elapsed:r.et,trap:r.trap,splits:r.times,shifts:r.good}))
+    save(eventState.book,r.total);
+    save(eventState.book+'.slip',JSON.stringify({reaction:r.react,elapsed:r.et,trap:r.trap,splits:r.times,shifts:r.good,launch:r.launch}))
  }
  const tour=typeof paddock!=='undefined'&&paddock.round>=0;
  if(!tour&&level>c.level())save(c.key,level);
@@ -48872,14 +49053,24 @@ function stripSlip(el){
  el.hidden=!!player.retired;
  if(el.hidden)return;
  if(r.invalid||!r.total){
-    el.textContent=r.invalid==='False start'?'False start. Wait for green or hold the brake with the throttle.':r.invalid==='Lane violation'?'Keep all four wheels in your lane.':r.invalid==='No launch'?'Use '+stripInput()[0]+' to launch on green.':r.invalid+'. Finish a clean run to set a time.';
+    el.textContent=r.invalid==='False start'?'False start. Hold the brake while revving. Release it on green.':r.invalid==='Lane violation'?'Keep all four wheels in your lane.':r.invalid==='No launch'?'Use '+stripInput()[0]+' to launch on green.':r.invalid+'. Finish a clean run to set a time.';
     return
  }
  const line=b.total&&!b.invalid?('Rival  '+stripTime(b.total)+'    ·    Margin  '+stripTime(abs(r.total-b.total))):'Rival   '+(b.invalid||(rivals[0].retired?'DNF':'Still running'));
  el.textContent=line+'    ·    Best  '+stripTime(r.pb);
  const timing=document.createElement('small');
  timing.textContent='60 ft   '+stripTime(r.times[0]-r.react)+'    ·    ⅛ mi   '+stripTime(r.times[2]-r.react)+'    ·    '+r.trap.toFixed(1)+' km/h    ·    '+r.good+' perfect';
- el.append(timing)
+ el.append(timing);
+ launchSlip(el,r)
+}
+function launchSlip(el,r){
+ const a=r?.launch;
+ if(!a)return;
+ const note=document.createElement('small');
+ note.className='launchSlip';
+ const label={PERFECT:'Perfect',GOOD:'Good',BOGGED:'Bogged','OVER-REV':'Over-rev',WHEELSPIN:'Wheelspin'}[a.label];
+ note.textContent=label+'   ·   '+a.rpm+' RPM   /   Target '+launchBand(a);
+ el.append(note)
 }
 
 // Race rules share a fixed-step clock with the drivetrain. All progress
@@ -48918,7 +49109,7 @@ function timingBoard(r,surface){
 }
 
 function challenge(ev,track,surface=roadClass()){
- if(ev===6)return stripChallenge(track);
+ if(ev===6)return stripChallenge(track,surface);
  const gold=timedGold(ev,track,surface);
  const weight=[1,1.1,1,1.1,1.25,.95,1.4][track];
  const drift=ev===3||ev===5,clock=ev===1||ev===2;
@@ -50374,16 +50565,16 @@ const testSheet=[
    [262.7607,3.0184,1.5988,26.8607]
  ],
  [
-   [259.0307,3.4387,1.5791,28.3249],
-   [278.9786,3.1954,1.5524,29.0123],
-   [255.1571,3.2733,1.5862,28.6081],
-   [249.1814,4.0528,1.6459,27.9963],
-   [260.1383,3.1734,1.5242,28.8075],
-   [262.2142,3.0191,1.6086,26.0463],
-   [258.0978,3.9446,1.574,27.9109],
-   [250.7364,4.6179,1.6151,27.8021],
-   [254.1825,3.7779,1.5985,28.4241],
-   [262.7657,3.0635,1.586,26.9196]
+   [259.031,3.4224,1.5791,28.3249],
+   [278.9788,3.18,1.5524,29.0123],
+   [255.1573,3.2592,1.5862,28.6081],
+   [249.1816,4.0372,1.6459,27.9963],
+   [260.1385,3.1564,1.5242,28.8075],
+   [262.2144,3.0051,1.6086,26.0463],
+   [258.0981,3.9259,1.574,27.9109],
+   [250.7366,4.5988,1.6151,27.8021],
+   [254.1827,3.7602,1.5985,28.4241],
+   [262.7658,3.0489,1.586,26.9196]
  ],
  [
    [259.0122,3.3971,1.4825,28.334],
@@ -50422,16 +50613,16 @@ const testSheet=[
    [262.6879,3.0232,1.3501,32.6547]
  ],
  [
-   [258.9098,3.4796,1.3415,34.4358],
-   [278.8268,3.3385,1.3189,35.2794],
-   [255.0234,3.8157,1.3476,34.7809],
-   [249.1519,4.0547,1.3956,34.0438],
-   [260.0014,3.7595,1.2973,35.0267],
-   [262.0554,3.4868,1.3601,31.6657],
-   [258.0664,3.9466,1.3396,33.944],
-   [250.6352,4.6192,1.3649,33.8118],
-   [254.0543,3.9296,1.3532,34.563],
-   [262.7253,3.0655,1.3462,32.7274]
+   [258.91,3.4632,1.3415,34.4358],
+   [278.827,3.323,1.3189,35.2794],
+   [255.0235,3.8047,1.3476,34.7809],
+   [249.1521,4.0358,1.3956,34.0438],
+   [260.0015,3.7497,1.2973,35.0267],
+   [262.0556,3.4717,1.3601,31.6657],
+   [258.0667,3.928,1.3396,33.944],
+   [250.6355,4.6001,1.3649,33.8118],
+   [254.0546,3.9121,1.3532,34.563],
+   [262.7255,3.051,1.3462,32.7274]
  ],
  [
    [258.8782,3.5184,1.2477,34.4474],
@@ -50470,16 +50661,16 @@ const testSheet=[
    [262.6575,3.1424,1.287,34.4028]
  ],
  [
-   [258.8596,3.6639,1.2807,36.2789],
-   [278.7912,3.6063,1.2591,37.1696],
-   [254.9694,4.1147,1.2868,36.6426],
-   [249.1403,4.0553,1.3321,35.8679],
-   [259.9403,4.1745,1.239,36.9024],
-   [261.9911,3.7827,1.2972,33.3606],
-   [258.054,3.9473,1.2796,35.7645],
-   [250.5954,4.6196,1.3015,35.625],
-   [254.0281,4.2168,1.291,36.4149],
-   [262.7094,3.0662,1.2847,34.4782]
+   [258.8598,3.6485,1.2807,36.2789],
+   [278.7914,3.5925,1.2591,37.1696],
+   [254.9695,4.1057,1.2868,36.6426],
+   [249.1405,4.0364,1.3321,35.8679],
+   [259.9404,4.1667,1.239,36.9024],
+   [261.9913,3.7684,1.2972,33.3606],
+   [258.0543,3.9286,1.2796,35.7645],
+   [250.5956,4.6005,1.3015,35.625],
+   [254.0283,4.2011,1.291,36.4149],
+   [262.7097,3.0517,1.2847,34.4782]
  ],
  [
    [258.849,3.7881,1.1887,36.2913],
@@ -50778,7 +50969,7 @@ const career=(()=>{
    ],
    [
     ['Ridge Runner',1,2,8,0,0,[4,2,1],'apex','The specialist sets up wide and accelerates early. Protect your exit.'],
-    ['Redline',6,1,4,1,0,[13.90,12.30,11.35],null,'Hold brake and throttle to preload. Release the brake at green.'],
+    ['Redline',6,1,4,1,0,[13.90,12.30,11.35],null,'Hold the brake. Match the launch RPM and release on green.'],
     ['Petal Drift',3,6,8,3,0,[2400,6200,12600],null,'Link the switchbacks. A spin costs any unbanked points.'],
     ['Last Leaf',4,4,3,0,3,[4,2,1],'defender','Avoid last place every 30 seconds. Allow more stopping room in the rain.'],
     ['Night Shift',2,3,6,2,3,[153,133,117],null,'A wet night against the clock. Compare each sector to your best.'],
@@ -51382,6 +51573,7 @@ const paddock=(()=>{
        const title=o.cars.map(id=>GARAGE[id].name).join(' & ');
        result.innerHTML='<button type="button" aria-haspopup="dialog" title="View unlocked car" id="carPrize" style="--car:'+o.cars.at(-1)+'"><i aria-hidden="true"></i><span><strong>'+title+' unlocked</strong><small>'+notes.join('   ·   ')+'</small></span><span aria-hidden="true" class="prizeOpen"><svg viewBox="0 0 26 19" stroke="currentColor" stroke-width="2"><path d="M10 2C6 2 1 5 1 9s5 7 12 7 12-3 12-7c0-2-2-4-4-5"/><path d="m7 13 5 3-5 3"/><circle cx="13" cy="8" r="3.2"/></svg>View</span></button>'
     }else result.textContent=notes.join('   ·   ');
+    if(r.kind==='drag')launchSlip(result,player.dragRun);
     const next=rounds[o.next];
     $('continue').firstElementChild.textContent=!passed?'RETRY':o.promotion?'VIEW '+rankName(o.promotion).toUpperCase():
        crown?'VIEW CAREER':g&&o.next===career.last(g)&&!career.passed(g)?'VIEW FINAL':next.series!==g?'VIEW EVENTS':'NEXT EVENT';
@@ -53358,7 +53550,8 @@ const tirePrints=(()=>{
     const p=player,spin=!!p.rotation;
     c.damp=wet;
     const slip=clamp(c.slip),load=clamp(c.load,0,1.72),front=c.front;
-    const speed=clamp((p.v-1.7)/11);
+    const flare=c.flare||0;
+    const speed=Math.max(flare,clamp((p.v-1.7)/11));
     if(load<.055||abs(c.cover||0)>.46||abs(c.x)>7.8||speed<=0){
        w.tail=null;w.dose=w.hot=0;c.burn=0;return
     }
@@ -53369,12 +53562,12 @@ const tirePrints=(()=>{
     const lock=front?0:clamp(Math.max(+hand,p.ride?.hand||0));
     const drag=spin?.56+.44*loss:Math.max(lock,scrub*(.47+.53*clamp(loss*3.66)));
     const impact=p.scrapeSide===c.side?clamp((p.scrub||0)*1.86):0;
-    const force=Math.max(drag,impact*(front?.61:.38));
+    const force=Math.max(flare,drag,impact*(front?.61:.38));
     const imprint=force*(front&&!spin?.46+.35*loss+.19*p.braking:1);
     const pressure=(.21+.79*load)*speed;
     // Heating follows friction power, then cools more slowly on dry tarmac.
     // The wake reads this visual signal only. No feedback to grip or braking.
-    const work=wet?0:clamp(imprint*pressure*(.63+.49*clamp(p.v/45)));
+    const work=wet?0:clamp(Math.max(flare,imprint*pressure*(.63+.49*clamp(p.v/45))));
     w.hot+=(work-w.hot)*(1-Math.exp(-dt*(work>w.hot?5.9:wet?12:2.17)));
     c.burn=wet?0:clamp((.31+.69*w.hot)*work+.26*w.hot*w.hot);
     // A rolling tyre also leaves a temporary, less reflective path on a
@@ -53766,7 +53959,7 @@ function tireContacts(p,b=p.body,h=p.ride){
     const steer=h.steer[i],c=cos(steer),d=sin(steer),g=b.wheels[i].road;
     const n=[g.nx,g.ny,g.nz],side=norm(cross(n,mad(mul(b.f,c),b.r,d)));
     return {p:center.slice(),s,x,cover:looseCover(s,x),side:i%2?1:-1,front:i<2,load:h.load[i],slip:h.skid[i],
-       steer,f:cross(side,n),r:side}
+       steer,f:cross(side,n),r:side,flare:b.wheels[i].flare||0}
  })
 }
 
@@ -53955,6 +54148,7 @@ function stripChange(p,tap=false){
 }
 function stripTorque(p,drive,wet,dt){
  const r=p.dragRun,sh=p.shift,g=sh.gear,stick=stickShift(p.type);
+ if(!r.release)return 0;
  const band=p.v/ratioSpeeds[p.type][g];
  // Latch the judgment on the first step of an upshift, including a
  // gate from a physical shifter, before the selector crosses neutral.
@@ -53985,18 +54179,40 @@ function stripTorque(p,drive,wet,dt){
     transmission=1-dip*(stick?.952:.728)
  }
  const age=r.react==null?0:Math.max(0,elapsed-r.react);
- const throttle=1-(.537-.477*r.preload)*Math.exp(-age*9.85);
- const available=drive*base*cap*transmission*throttle;
- // A wet, unprepared surface rewards a progressively applied throttle.
- // As grip rises, both drivers get exactly the normal car's engine curve.
- const split=axleShare[p.type],launch=clamp(1-(p.v/28)**2);
- const grip=(split?17.375:p.type===4?17.19:15.977)*stripPack[p.type].grip*(1-(split?.273:.356)*wet);
- const wheelTorque=Math.max(0,available)*p.gas;
- const excess=Math.max(0,wheelTorque-grip);
- const spin=launch*clamp(excess*.137)*(1-(p.clutch||0))*(sh.neutral||p.braking?0:1);
- r.spin=ease(r.spin,spin,spin>r.spin?13.8:8.2,dt);
- p.driveSpin=Math.max(p.driveSpin,r.spin);
- return available-(p.gas>.01?launch*excess/p.gas:0)-1.44*r.spin-2.1*clamp((band-1)*28)
+ const shot=r.launch,awd=!!axleShare[p.type];
+ const bog=shot?.bog||0,hot=shot?.hot||0;
+ // A cold engine takes time to pull through first gear. A good launch
+ // lets the flywheel carry the motor across the lowest-torque region.
+ const cold=bog*bog*(3-2*bog);
+ const build=clamp(age/(.443+.619*cold));
+ const takeup=1-.93*cold*(1-build*build*(3-2*build));
+ const slip=clamp(((p.body?.shaft||0)-Math.max(p.v,0)-.84)/5.2);
+ r.spin=ease(r.spin,slip,slip>r.spin?24:11,dt);
+ // The excess energy of a clutch dump reaches the hubs briefly. Their
+ // own inertia, normal loads and contact-patch speed decide which tyres
+ // break away. Easing the throttle helps them recover rolling grip.
+ const bite=(1-(p.clutch||0))*(sh.neutral||p.braking>.154?0:1);
+ const engaged=!!shot&&age<1.64&&g===1&&!sh.to;
+ const discharge=engaged?clamp((.117-age)*27)*bite:0;
+ // The clutch plate bites hard for four ticks at most. The angular
+ // impulse spins the hubs through the differential, never the chassis.
+ const snap=engaged?clamp((.041-age)*90)*bite:0;
+ r.impulse=discharge*.872*(1-bog)+snap*hot*(awd?42.8:29.5);
+ if(engaged&&hot>0){
+    const work=clamp(slip*1.83)*hot*clamp(1.45-age*3.5);
+    r.breakaway=Math.max(work,r.breakaway-(1.13+2.57*(1-p.gas))*dt);
+    r.slipTime+=dt*slip;
+    if(r.slipTime>.045&&r.launch.label==='OVER-REV'){
+       r.launch.label='WHEELSPIN';if(!r.seen)r.last=r.launch.label
+    }
+    // Slip across the plate wastes torque until the revs come down.
+    // A lift during the flare lets it take up the load earlier.
+    r.sync+=dt*(1+clamp(1-p.gas)*1.84)
+ }else r.breakaway=0;
+ const clutchSlip=hot?hot*clamp(1-r.sync/(.49+.56*hot+(awd?.041:.178)*wet)):0;
+ const relief=engaged?clamp((age-.027)*24)*(.815*clutchSlip+.146*r.breakaway):0;
+ const available=drive*base*cap*transmission*takeup*(1-relief);
+ return available-2.1*clamp((band-1)*28)
 }
 
 // One timeline drives torque transfer, cabin hardware, audio and gauges.
@@ -54088,8 +54304,24 @@ function updateGearbox(p,dt){
      }else if(sh.manual&&next)selectGear(p,next)
    }
  }
+ // On both lanes the first clutch take-up starts at the staged crank
+ // speed. Use the same inertia and driven-hub speed for sound and dials.
+ const r=p.dragRun;
+ if(r?.release&&r.launch){
+    const age=Math.max(0,elapsed-r.react);
+    r.linked=age>=1.62||sh.gear>1||!!sh.to||!!p.retired;
+    if(!r.linked){
+       const flywheel=r.rev*clamp(1-age/(1.21+.22*r.rev))*(.69+.31*Math.exp(-age*6.3));
+       const speed=abs(p.body?.shaft??p.v);
+       const crank=clamp((speed/bounds[1]*r.window.limit-r.window.idle)/r.window.span);
+       const running=Math.max(crank,flywheel,p.gas*.235*clamp(age*3.12));
+       const free=sh.neutral?1:p.clutch||0;
+       r.crank=ease(r.crank,mix(running,p.gas,free),free?7:21,dt)
+    }
+ }
  if(p!==player)return;
  gear=sh.gear;
+ if(r&&!r.linked){rpm=.13+.84*r.crank;return}
  // A low-rpm clutch floor keeps the engine idling at rest. The audio
  // renderer adds launch slip, throttle blips, tire spin and shift cuts.
  const speed=abs(p.body?.shaft??p.v);
@@ -54692,7 +54924,7 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
  const frontSum=b.wheels[0].load+b.wheels[1].load;
  const rearSum=b.wheels[2].load+b.wheels[3].load;
  const total=b.totalLoad;
- const throttle=b.drive;
+ const throttle=b.drive+(p.dragRun?.impulse||0);
  const axleDemand=share?mix(share,frontSum/Math.max(.001,total),.48):0;
  
  // Cross the centre differential toward the rear for the drift
@@ -54764,7 +54996,8 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        // They increase longitudinal capacity on a prepared surface.
        const radial=p.dragRun&&id===4&&!front?1.166-.117*wet:1;
        const longitudinal=(p.dragRun?1.9:1.87)*(1-.14*wet);
-       const traction=weight*longitudinal*grip*feel*radial*driveMu;
+       const spinningOut=p.dragRun?.breakaway&&torque>.03?p.dragRun.breakaway*clamp((roll-uf-1.1)/3):0;
+       const traction=weight*longitudinal*grip*feel*radial*driveMu*(1-(share?.62:.53)*spinningOut);
        const rearGrip=front?1:(drifting?1.157:1.189);
        const deflection=front?.056/vehicle.steer:.038/spec.bite;
        const slideK=clamp((abs(slipAngle)-(front?.139:.259))*(front?1.61:1.38));
@@ -54864,6 +55097,13 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
     if(!t.missing){
        const rotational=(front?.0035:.0041)*wheelRadius*(roll-free);
        linearAdd(b.L,b.r,rotational)
+    }
+    if(p.dragRun){
+       // Heat the rubber where a powered wheel is actually overrunning
+       // the road. A spinning tyre can smoke at zero vehicle speed.
+       const excess=Math.max(0,Math.min(t.slip,free-bodySpeed)-1.68);
+       const work=torque>.03&&weight>.14&&!t.missing?clamp(excess/11)*clamp(load*1.22):0;
+       t.flare=ease(t.flare||0,work,work>(t.flare||0)?26:8,dt)
     }
     t.spin=free;
     h.rpm[j]=free/wheelRadius;
@@ -55221,7 +55461,7 @@ function railFeedback(p,b,dt,g,q,n,side,tangent,closing,j,tear){
  b.lastBrush=b.clock;b.brushSide=side;
  p.rubbing=clamp((p.rubbing||0)+dt*1.64,0,.62);
  p.scrapeSide=side;
- if(p.dragRun&&p.dragRun.total==null)p.dragRun.invalid='Wall contact';
+ if(p.dragRun&&p.dragRun.total==null&&!p.dragRun.invalid)p.dragRun.invalid='Wall contact';
  if(typeof tyreWake!=='undefined'&&(p===player||abs(gap(p.s,player.s))<64))
     tyreWake.wall?.(p,side,closing,tangent,dt,add(b.c,q));
  if(closing>1.16||speed>8&&p.rubbing>.019){
@@ -55720,7 +55960,8 @@ function stepChassis(p,vehicle,wet,nitro,dt){
  staticContacts(p,b,dt);
  // Static tyre friction at rest on a grade. Keep the parked bearing
  // where the driver left it, even after a spin or a reverse manoeuvre.
- if(prior<.17&&b.touch>=3&&!p.gas&&magSq(b.v)<.0064&&abs(b.w[1])<.087){
+ const stationary=!p.gas||p.dragRun&&!p.dragRun.release;
+ if(prior<.17&&b.touch>=3&&stationary&&magSq(b.v)<.0064&&abs(b.w[1])<.087){
     const hold=b.brakes+b.coast+9*p.rearBrake;
     const slope=sqrt(b.road.nx*b.road.nx+b.road.nz*b.road.nz);
     if(hold+.19>gravity*slope){
@@ -57019,7 +57260,7 @@ function moveMachine(dt){
    const [max,,,,idle]=sound.profiles[id];
    // Ignition follows the same curve as the starter, including when
    // audio is muted. Use the countdown clock so a pause holds the pose.
-   const grid=m.grid=mode==='count'?sound.gridState(id,3-lights,running,throttle):null;
+   const grid=m.grid=mode==='count'?sound.gridState(id,player.dragRun?eventState.duel.clock:3-lights,running,throttle):null;
    // Engine acceleration pushes back through the mounts. Transfer the
    // short reaction torque to the sprung body, leaving the hub centres
    // and the driving simulation untouched. Spring rates follow the car.
@@ -57038,7 +57279,8 @@ function moveMachine(dt){
    // both instruments and the moving components, including when muted.
    if(grid)throttle=grid.gas;
    const target=grid?grid.speed:(idle+(max-idle)*running)*awake;
-   const speed=m.reading=inspect?target:sound.meterRPM(id,target);
+   const staging=player.dragRun&&!player.dragRun.release;
+   const speed=m.reading=inspect||staging?target:sound.meterRPM(id,target);
    if(shellType(id)===6){
       // Gauge lag in a mechanical line. Match the sound model's
       // compressor input if Web Audio is temporarily unavailable.
@@ -57122,6 +57364,9 @@ function clearInput(){
  previewStop(false);
  turnLeft=turnRight=false;
  if(player)player.tapped=false;
+ // Lost focus, opening Photo and pausing clear active fingers and keys.
+ // Dropping those inputs must never count as letting go of the clutch.
+ if(player?.dragRun&&!player.dragRun.release)player.dragRun.hold=false;
  keys.clear();fingers.clear();
  for(let el of document.querySelectorAll('#pedals button,#recover'))el.classList.remove('down');
 }
