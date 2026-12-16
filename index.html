@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 70</title>
+<title>Coast Rush · 71</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -85,6 +85,7 @@ h2{font:1000 min(10.8vh,11vw)/.95 "Arial Black",Arial,sans-serif;letter-spacing:
 #pedals button:last-child[data-key=Space]{color:#63f7ff;border-color:#63f7ff}
 #pedals button.down{color:#111725;background:var(--yellow);border-color:var(--yellow)}
 #pedals button[data-key=Space].down{color:#111725;background:#63f7ff}
+#error button{background:var(--yellow);padding:1em 1.4em;border-radius:.42em;color:var(--night);font-weight:900}
 #error{background:#0c1631;position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:10vw;line-height:1.8;z-index:10}
 @media(pointer:coarse),(max-width:720px){
  .instructions{display:none}#touchhelp{display:flex;letter-spacing:.045em}
@@ -689,6 +690,9 @@ body:is([data-mode=race],[data-mode=count]) #options .icon{transition-property:b
 #bootSong:disabled{cursor:default}
 #bootSong:disabled #bootKey{background:#c4ccdb;color:#414a5b}
 #bootSong:not(.playing) .songStop,#bootSong.playing .songPlay{display:none}
+#bootFast{position:absolute;right:max(var(--gutter),env(safe-area-inset-right));top:max(6.5%,env(safe-area-inset-top));padding:.93em 1.2em;border:1px solid #cfdeff5c;border-radius:5px;background:#071129db;color:#f4f7ff;font:800 clamp(11px,1.7vmin,16px)/1.2 Arial}
+#bootFast:hover,#bootFast:focus-visible{border-color:var(--yellow);color:var(--yellow)}
+@media(max-aspect-ratio:11/10){#bootFast{top:max(2%,env(safe-area-inset-top));font-size:11px;padding:.7em 1em}}
 #bootAgain{background:var(--yellow);padding:12px 21px;color:var(--night);font-weight:900}
 #boot[data-error] #bootMeter,#boot[data-error] #bootRail,#boot[data-error] #bootSignal,#boot[data-error] #bootSong{display:none}
 #boot[data-error] #bootStatus{color:white;letter-spacing:.01em;text-transform:none;font-size:clamp(14px,2.66vmin,24px)}
@@ -1028,6 +1032,126 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
 #railTest em{font-size:.76em;font-style:normal;color:var(--yellow);text-transform:uppercase;letter-spacing:.12em;margin-left:.35em}
 #railTest small{color:#bdcce1;display:block;font-size:.88em;line-height:1.45;margin-top:.4em}
 #railTest:focus-within{outline:2px solid var(--yellow);outline-offset:2px}
+
+/* Quality controls share the settings dialog with the wheel and camera.
+   The current scene is copied once per change, including while paused. */
+#graphicsGrid{display:grid;grid-template-columns:4fr 5fr;align-items:stretch;gap:1.42em 2.1em;padding:1.62em var(--pad);min-height:100%;box-sizing:border-box;grid-template-rows:minmax(19em,1fr) auto}
+#presetPick{display:grid;grid-template-rows:auto repeat(4,1fr);gap:.58em;min-width:0}
+#presetPick .rigOverline{padding:.13em 0 .3em .05em}
+#presetPick button,#fastGraphics{background:#07142b80;border:1px solid #acc9f633;border-radius:.55em;min-width:0;text-align:left;font:700 1em/1.25 Arial;color:#eef5ff;padding:.64em 1em;letter-spacing:0;text-transform:none;position:relative}
+#presetPick button{display:grid;align-content:center;padding-right:2.4em}
+#presetPick button:after{content:'';position:absolute;right:1em;width:.81em;aspect-ratio:1;top:50%;transform:translateY(-50%);border-radius:50%;box-shadow:0 0 0 1.5px #879aba,inset 0 0 0 2.4px #172235}
+#presetPick [aria-pressed=true]{border-color:var(--yellow);background:linear-gradient(100deg,#ffdf171f,#ffdf170a);color:var(--yellow)}
+#presetPick [aria-pressed=true]:after{box-shadow:0 0 0 1.5px var(--yellow),inset 0 0 0 2.4px #172235;background:var(--yellow)}
+#presetPick button span,#fastGraphics strong{display:flex;align-items:center;gap:.75em;font:italic 1000 1.23em/1.1 Arial;letter-spacing:-.025em;text-transform:uppercase}
+#presetPick em{font:900 .59em/1 Arial;letter-spacing:.06em;border:1px solid #b4cbed4d;color:var(--ice);padding:.29em .5em;border-radius:.34em}
+#graphicsGrid small{display:block;color:var(--ice);font:600 .89em/1.31 Arial;margin-top:.32em;letter-spacing:0}
+#pictureTest{display:grid;grid-template-rows:minmax(11em,1fr) auto;gap:.9em;min-width:0}
+#graphicsFrame{overflow:hidden;position:relative;background:#091426;border-radius:.55em;isolation:isolate}
+#graphicsPreview{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:66% 50%;z-index:-1}
+#graphicsScene{position:absolute;inset:0;padding:1.2em 1.32em;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(transparent 29%,#050e2080 70%,#040b1beb);box-shadow:inset 0 0 0 1px #bddaff24;border-radius:inherit}
+#graphicsScene #graphicsBadge{font:900 .78em/1 Arial;letter-spacing:.16em;color:var(--yellow);text-transform:uppercase}
+#graphicsScene strong{display:block;font:italic 1000 2.22em/1.2 Arial;text-transform:uppercase;letter-spacing:-.05em;color:white}
+#graphicsStats{display:grid;gap:.78em 1.2em;grid-template-columns:1fr 1fr;margin:0}
+#graphicsStats div{border-top:1px solid var(--sep);padding:.65em 0 .18em}
+#graphicsStats dt{font:800 .74em/1 Arial;letter-spacing:.09em;text-transform:uppercase;color:var(--ice)}
+#graphicsStats dd{margin:.25em 0 0;font:900 1.09em/1.05 Arial;font-variant-numeric:tabular-nums}
+#fastGraphics{grid-column:1/-1;display:flex;gap:1.15em;align-items:center;padding:1.07em 1.3em}
+#fastGraphics svg{width:2.5em;flex:none;color:var(--ice)}
+#fastGraphics b{margin-left:auto;border-radius:2em;width:3.18em;flex:none;background:#364f70;padding:.23em;box-sizing:content-box}
+#fastGraphics b:after{content:'';background:#fff;display:block;width:1.38em;aspect-ratio:1;border-radius:50%;transition:transform .18s}
+#fastGraphics[aria-checked=true]{border-color:var(--teal);background:#62efbd0e}
+#fastGraphics[aria-checked=true] :is(svg,strong){color:var(--teal)}
+#fastGraphics[aria-checked=true] b{background:var(--teal)}
+#fastGraphics[aria-checked=true] b:after{transform:translateX(1.8em);background:#102235}
+#garage #shutter button:disabled{opacity:.58}
+@media(max-height:680px) and (min-width:641px){
+ #graphicsGrid{gap:1em 1.5em;padding-block:1em;grid-template-rows:minmax(17.7em,1fr) auto}
+ #presetPick{gap:.41em}
+ #presetPick button{padding-block:.46em}
+ #fastGraphics{padding-block:.75em}
+}
+@media(max-width:640px){
+ #graphicsGrid{padding:1.15em var(--pad);gap:1.12em;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;align-content:start}
+ #pictureTest{grid-row:1;grid-template-rows:clamp(9.7em,23dvh,18em) auto;gap:.58em}
+ #graphicsStats{gap:.42em 1em}
+ #graphicsStats div{display:flex;flex-direction:column;padding-top:.44em}
+ #graphicsScene{padding:.82em 1.13em}
+ #graphicsScene strong{font-size:1.9em}
+ #graphicsPreview{object-position:66% 56%}
+ #presetPick{grid-template-rows:auto repeat(4,minmax(3.84em,1fr));gap:.42em}
+ #presetPick button{padding-block:.6em}
+ #fastGraphics{gap:.65em;padding:.88em 1em}
+ #fastGraphics svg{display:none}
+}
+@media(max-width:520px){
+ #controlsPanel nav{justify-content:space-between;gap:.42em}
+ #controlsPanel nav button{font-size:clamp(10px,3.07vw,13px);white-space:nowrap;padding-inline:0}
+ #controlsPanel nav em{display:none}
+}
+@media(max-width:350px){#graphicsGrid small{font-size:.81em}#graphicsScene strong{font-size:1.62em}}
+
+
+#fastGraphics svg{fill:none}
+@media(max-width:640px){
+ #graphicsGrid{padding-block:.78em;gap:.75em}
+ #pictureTest{grid-template-rows:clamp(8em,21dvh,18em) auto}
+ #fastGraphics{grid-row:2}
+}
+@media(max-width:640px) and (max-height:810px){
+ #presetPick{grid-template-columns:1fr 1fr;grid-template-rows:auto repeat(2,minmax(4.2em,1fr))}
+ #presetPick .rigOverline{grid-column:1/-1}
+ #presetPick button{padding:.75em}
+ #presetPick button:after{right:.76em;top:1.33em;width:.66em}
+ #presetPick button span{font-size:1.08em;gap:.52em}
+ #presetPick em{font-size:.54em;padding:.3em}
+ #pictureTest{grid-template-rows:clamp(7.6em,18dvh,12.8em) auto}
+ #graphicsStats div{padding-top:.33em}
+ #fastGraphics{padding-block:.76em}
+ #fastGraphics strong{font-size:1.13em}
+}
+@media(max-width:640px) and (max-height:626px){
+ #graphicsStats div:nth-child(n+3),#presetPick .rigOverline{display:none}
+ #presetPick{grid-template-rows:repeat(2,minmax(3.6em,1fr))}
+ #graphicsGrid{gap:.6em;padding-block:.67em}
+ #graphicsScene{padding:.58em .86em}
+ #graphicsScene strong{font-size:1.64em}
+}
+@media(min-width:641px) and (max-height:502px){
+ #graphicsGrid{grid-template-rows:minmax(11.3em,1fr) auto;gap:.57em 1.25em;padding-block:.62em}
+ #presetPick{gap:.32em;grid-template-rows:repeat(4,1fr)}
+ #presetPick .rigOverline,#presetPick button small{display:none}
+ #presetPick button{padding-block:.34em}
+ #presetPick button span,#fastGraphics strong{font-size:1.06em}
+ #pictureTest{grid-template-rows:minmax(6em,1fr) auto;gap:.31em}
+ #graphicsStats{grid-template-columns:1.08fr 1fr .82fr .84fr;gap:.45em}
+ #graphicsStats dd{font-size:.97em}
+ #graphicsStats dt{font-size:.65em}
+ #graphicsStats div{padding-top:.4em}
+ #graphicsScene{padding:.63em .91em}
+ #graphicsScene strong{font-size:1.68em}
+ #fastGraphics{padding:.55em .88em}
+ #fastGraphics svg{width:1.96em}
+ #fastGraphics span{display:flex;align-items:center;gap:1em}
+ #fastGraphics small{margin:0;font-size:.81em}
+ #fastTitle{white-space:nowrap}
+}
+@media(min-width:641px) and (max-height:395px){
+ #graphicsGrid{grid-template-rows:minmax(10.6em,1fr) auto}
+ #fastGraphics{padding-block:.44em}
+ #controlsPanel:has(#graphicsPage:not([hidden])) header{padding-block:.4em}
+}
+@media(min-width:641px) and (max-height:351px){
+ #graphicsStats,#controlNote:is(#controlsPanel:has(#graphicsPage:not([hidden])) *){display:none}
+ #pictureTest{grid-template-rows:1fr}
+ #graphicsGrid{grid-template-rows:minmax(9.6em,1fr) auto}
+ #fastGraphics small{display:none}
+}
+
+
+@media(max-height:810px) and (max-width:370px){#presetPick #autoTier{display:none}}
+@media(max-height:810px) and (max-width:640px){#graphicsGrid{gap:.62em;padding-block:.6em}}
+
 
 #failures .latent{opacity:0}
 #failures .warning{opacity:1;fill:#ffca37;stroke:#ffe391}
@@ -2159,6 +2283,7 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 <path fill="white" d="M-101 23H26v17h-57zm7 32H26v14h-56zm18 29H33v13H-7Z"/>
 <use href="#coast" fill="white"/><use href="#rush" fill="#ffdf17"/>
 </g></svg>
+<button type="button" id="bootFast" hidden>Restart in Performance mode</button>
 <div id="bootFooter">
   <div id="bootPreview"><strong>Open Coast Rush in a browser</strong>Racing needs JavaScript and WebGL 2. If this is a file preview on iPhone, open the game’s web link in Safari.</div>
   <div>
@@ -2179,6 +2304,15 @@ const crLoad=(()=>{
  el('bootPreview').remove();
  boot.dataset.run='1';
  let failed=false,done=false;
+ const retry=el('bootFast');
+ function offerPerformance(){
+    if(!done&&location.hash!=='#performance'&&el('error')?.hidden!==false)retry.hidden=false
+ }
+ retry.onclick=()=>{
+    if(done)return;
+    location.hash='performance';location.reload()
+ };
+ setTimeout(offerPerformance,7300);
  function progress(n,stage){
     if(failed||done)return;
     n=Math.round(n);
@@ -2206,7 +2340,8 @@ const crLoad=(()=>{
    document.dispatchEvent(new Event('cr-load-failed'));
    const graphics=el('error');
    label.textContent=graphics&&!graphics.hidden?graphics.textContent:'Stopped at '+el('bootValue').textContent+' during '+label.textContent.toLowerCase()+'. Reload to try again.';
-   el('bootAgain').hidden=false;el('bootAgain').onclick=()=>location.reload()
+   el('bootAgain').hidden=false;el('bootAgain').onclick=()=>location.reload();
+   offerPerformance()
  }
  window.addEventListener('error',failure);
  // Give the browser a paint opportunity before each batch. An inactive
@@ -2360,7 +2495,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
      <button id="railSwitch" type="button" role="switch" aria-label="Breakaway rails" aria-checked="true" title="Steel with amber bands can break. A fall ends your run." hidden><i aria-hidden="true"></i><b>Breakaway rails</b><span id="railCount"></span><em aria-hidden="true"></em></button>
     </div>
     <div id="conditionsRow"></div>
-    <div id="blurOptions"><small>Motion blur</small><div id="shutter" role="group" aria-label="Motion blur"><button>Off</button><button>Light</button><button>Strong</button></div></div>
+    <div id="blurOptions"><small id="blurLabel">Motion blur</small><div id="shutter" role="group" aria-label="Motion blur"><button>Off</button><button>Light</button><button>Strong</button></div></div>
     <button id="tourGoal" hidden></button>
    </article>
    <div id="tourDeck">
@@ -2387,7 +2522,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 </div>
 <button id="cameraLive" hidden aria-label="Camera in use. Turn off head tracking"><i></i><span id="cameraWord">Tracking</span></button>
 <div id="options">
-<button id="controlsOpen" class="icon" aria-label="Controls" title="Controls and head tracking (O)" aria-haspopup="dialog" aria-keyshortcuts="O" aria-controls="controlsPanel"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="m14 6 6-1q3.5-.5 4.3 3L27 17q0 4-3.6 3L19 16H9l-4.4 4Q1 21 1 17l2.7-9Q4.5 4.5 8 5Z"/><path d="M6 11h5m-2.5-2.5v5m10.6-4h.1m2 2.7h.1"/></svg><span>CONTROLS</span></button>
+<button id="controlsOpen" class="icon" aria-label="Settings" title="Graphics, controls and head tracking (O)" aria-haspopup="dialog" aria-keyshortcuts="O" aria-controls="controlsPanel"><svg viewBox="-2 -2 28 28" aria-hidden="true"><path d="M10 2h4l.6 2.5 2.1.9 2.2-1.3 2.9 2.9-1.3 2.2.9 2.1L24 12v3l-2.6.7-.9 2.1 1.3 2.2-2.9 2.9-2.2-1.3-2.1.9L14 25h-4l-.6-2.5-2.1-.9-2.2 1.3L2.2 20l1.3-2.2-.9-2.1L0 15v-3l2.6-.7.9-2.1L2.2 7l2.9-2.9 2.2 1.3 2.1-.9Z" transform="translate(0 -1.5)"/><circle cx="12" cy="12" r="4.2"/></svg><span>SETTINGS</span></button>
 <button class="icon" id="lens" aria-label="Change camera" title="Change camera (C)"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 5h3l1.5-2h7L17 5h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 12.5a5 5 0 1 0 10 0 5 5 0 1 0-10 0m2 0a3 3 0 1 1 6 0 3 3 0 1 1-6 0"/></svg><span>Inspect</span></button>
 <button id="radioOpen" class="icon" aria-label="Race radio" title="Race radio (V)" aria-haspopup="dialog" aria-controls="radioPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path id="musicNote" d="m9 6 12-3v12.6a3.85 3.85 0 1 1-2.5-3.5V7L11 8.87v9.1a3.85 3.85 0 1 1-2.5-3.6V6Z"/></svg><span>RADIO</span></button>
 <button class="icon" id="volume" aria-label="Mute sound" title="Mute sound (M)"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2Z"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="on" d="M15.5 8a6 6 0 0 1 0 8M18.5 5a10 10 0 0 1 0 14"/><path class="off" d="m16 9 6 6m-6 0 6-6"/></g></svg></button>
@@ -2675,11 +2810,12 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 </dialog>
 
 <dialog id="controlsPanel" aria-labelledby="controlTitle">
- <header><h2 id="controlTitle">Controls</h2><span id="deviceCount"></span>
-  <button id="controlClose" class="icon" aria-label="Close controls"><svg viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="3" d="M5 5l14 14M19 5 5 19"/></svg></button>
+ <header><h2 id="controlTitle">Settings</h2><span id="deviceCount"></span>
+  <button id="controlClose" class="icon" aria-label="Close settings"><svg viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="3" d="M5 5l14 14M19 5 5 19"/></svg></button>
  </header>
- <nav aria-label="Control settings">
+ <nav aria-label="Settings pages">
   <button data-controls="drivePage" aria-pressed="true">Driving</button>
+  <button data-controls="graphicsPage" aria-pressed="false">Graphics</button>
   <button data-controls="bindingPage" aria-pressed="false">Devices</button>
   <button data-controls="trackingPage" aria-pressed="false">Head tracking <em>Beta</em><i id="trackingReady" hidden></i></button>
  </nav>
@@ -2736,6 +2872,34 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
     <p>Arrow keys also drive. Hold the brake at rest to reverse. Tap the handbrake to start a slide. G switches between automatic and manual. Look around the cockpit with the right stick.</p>
     <button class="controlPrimary" id="openDevices">Configure devices <span>›</span></button>
    </div>
+  </div>
+ </section>
+ <section id="graphicsPage" hidden aria-label="Graphics">
+  <div id="graphicsGrid">
+   <div id="presetPick" role="group" aria-label="Graphics quality">
+    <div class="rigOverline">Quality preset</div>
+    <button data-quality="auto"><span>Auto <em id="autoTier"></em></span><small>Choose for this device</small></button>
+    <button data-quality="balanced"><span>Balanced</span><small>Lower resolution with live reflections</small></button>
+    <button data-quality="high"><span>High</span><small>Sharper shadows and vehicle detail</small></button>
+    <button data-quality="ultra"><span>Ultra</span><small>Maximum detail for powerful hardware</small></button>
+   </div>
+   <div id="pictureTest">
+    <div id="graphicsFrame">
+     <canvas id="graphicsPreview" width="1" height="1" aria-hidden="true"></canvas>
+     <div id="graphicsScene" aria-live="polite"><small id="graphicsBadge">Preview</small><strong id="graphicsTier"></strong></div>
+    </div>
+    <dl id="graphicsStats">
+     <div><dt>Render size</dt><dd id="graphicsPixels"></dd></div>
+     <div><dt>Reflections</dt><dd id="graphicsReflection"></dd></div>
+     <div><dt>Shadows</dt><dd id="graphicsShadow"></dd></div>
+     <div><dt>Motion blur</dt><dd id="graphicsMotion"></dd></div>
+    </dl>
+   </div>
+   <button id="fastGraphics" role="switch" aria-checked="false" aria-labelledby="fastTitle" aria-describedby="fastNote">
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 25a13 13 0 1 1 22 0M8 18H6m4-6-1.5-1.5M16 10V8m8 10h2M16 18l7-7"/><circle cx="16" cy="18" r="2.1" fill="currentColor"/></svg>
+    <span><strong id="fastTitle">Performance mode</strong><small id="fastNote"></small></span>
+    <b aria-hidden="true"></b>
+   </button>
   </div>
  </section>
  <section id="bindingPage" hidden>
@@ -3305,7 +3469,7 @@ const $=id=>document.getElementById(id), canvas=typeof document==='undefined'?nu
 const compactGraphics=!!globalThis.coastCompact||typeof navigator!=='undefined'&&(
   /iPhone|iPod|iPad|Android/i.test(navigator.userAgent||'')||
   navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1||
-  typeof location!=='undefined'&&location.hash==='#compact'
+  typeof location!=='undefined'&&(location.hash==='#compact'||location.hash==='#performance')
 );
 const PI=Math.PI, TAU=2*PI, sin=Math.sin,cos=Math.cos, abs=Math.abs,sqrt=Math.sqrt,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t, mod=(x,m)=>((x%m)+m)%m, wrap=a=>mod(a+PI,TAU)-PI;
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], mul=(a,f)=>[a[0]*f,a[1]*f,a[2]*f],mad=(a,b,f)=>[a[0]+b[0]*f,a[1]+b[1]*f,a[2]+b[2]*f],len=a=>Math.hypot(...a),norm=a=>mul(a,1/(len(a)||1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],blend=(a,b,t)=>mad(a,sub(b,a),t);
@@ -10492,10 +10656,102 @@ vec3 litTrim(Upholstery m,vec3 pt,vec3 n,vec3 ray,vec3 direct,vec3 bounce,float 
 }
 `}
 
+// Rendering policy lives apart from the race options. Changing a display
+// preference must never change the starting grid or the simulation clock.
+const gfx=(()=>{
+ const presets=['auto','balanced','high','ultra'];
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem('coastRush.graphics'))}catch{}
+ const quality=presets.includes(saved?.quality)?saved.quality:'auto';
+ const fast=location.hash==='#performance'||saved?.fast===true;
+ return {quality,fast,presets,
+    get level(){return this.fast?0:this.quality==='auto'?(compactGraphics?1:2):presets.indexOf(this.quality)},
+    get name(){return ['Performance','Balanced','High','Ultra'][this.level]},
+    // Phone limits still apply if the driver selects a higher preset.
+    at(desktop,phone){return (compactGraphics?phone:desktop)[this.level]},
+    get shadows(){return this.at([768,1280,2048,3072],[640,1024,1536,2048])},
+    get environment(){return this.at([96,224,384,512],[80,192,256,320])},
+    get puddles(){return this.at([16,704,1024,1536],[16,640,768,960])},
+    get water(){return this.at([16,480,640,960],[16,448,512,640])},
+    get glass(){return this.at([.5,.75,1,1.5],[.5,.75,1,1])},
+    get horizon(){return [318,535,805,965][this.level]},
+    get nearby(){return [0,1,2,3][this.level]},
+    ratio(w,h){
+       const photo=mode==='photo';
+       const stillView=!cockpitTest&&(mode==='menu'||mode==='setup'&&!setupFromPause);
+       const budget=photo?this.at([1380000,2680000,4096000,8294400],[560000,1120000,1470000,1950000]):
+         this.at([995000,1840000,4050000,5900000],[356000,676000,935000,1370000]);
+       const density=compactGraphics?[1.23,1.65,2.05,2.5][this.level]:
+         photo?[1.25,2,3,3.5][this.level]:Math.min([1,1.5,2,2.5][this.level],
+          Math.max(devicePixelRatio||1,(stillView?[1,1.26,1.6,2]:[.85,1,1,1.4])[this.level]));
+       return Math.min(density,Math.sqrt(budget/(w*h)),renderLimit/w,renderLimit/h)
+    },
+    set(quality,fast){
+       if(!presets.includes(quality))return;
+       const before=this.level;
+       this.quality=quality;this.fast=!!fast;
+       try{localStorage.setItem('coastRush.graphics',JSON.stringify({quality,fast:this.fast}))}catch{}
+       if(!this.fast&&location.hash==='#performance'){
+          try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+       }
+       if(before!==this.level){
+          resetQualityTargets();
+          resetDetail();scale=1;resize()
+       }
+       dirty=true
+    }
+ }
+})();
+
+// Copy exactly one freshly rendered frame when opening this tab or
+// changing quality. The preview is the current car or paused race, with
+// no need to hold a second WebGL context or preserve the drawing buffer.
+let previewGraphics=false;
+function showGraphics(){
+ $('autoTier').textContent=compactGraphics?'Balanced':'High';
+ for(const b of document.querySelectorAll('[data-quality]')){
+    b.setAttribute('aria-pressed',String(!gfx.fast&&b.dataset.quality===gfx.quality))
+ }
+ $('fastGraphics').setAttribute('aria-checked',String(gfx.fast));
+ const saved=gfx.quality[0].toUpperCase()+gfx.quality.slice(1);
+ $('fastNote').textContent=gfx.fast?'Live reflections and racing blur are off. Switch off to restore '+saved+'.':
+    'Reduce resolution and disable costly effects on slower PCs and phones.';
+ $('graphicsTier').textContent=gfx.name;
+ $('graphicsReflection').textContent=['Sky only','Live','Live','Enhanced'][gfx.level];
+ $('graphicsShadow').textContent=mapSize+' px';
+ $('graphicsMotion').textContent=gfx.fast?'Off':['Off','Light','Strong'][settings.blur];
+ $('graphicsPixels').textContent=canvas.width+' × '+canvas.height;
+ $('graphicsBadge').textContent=mode==='pause'?'Paused race':mode==='setup'?'Race setup':'Preview';
+ $('blurLabel').textContent=gfx.fast?'Performance mode':'Motion blur';
+ for(const [i,b] of Array.from($('shutter').children).entries()){
+   b.disabled=gfx.fast;
+   b.setAttribute('aria-pressed',String(i===(gfx.fast?0:settings.blur)))
+ }
+ previewGraphics=true;dirty=true
+}
+function grabGraphics(){
+ if(!previewGraphics)return;
+ previewGraphics=false;
+ if(!$('controlsPanel').open||$('graphicsPage').hidden)return;
+ const screen=$('graphicsPreview'),s=Math.min(1,1152/Math.max(canvas.width,canvas.height));
+ screen.width=Math.max(1,Math.round(canvas.width*s));screen.height=Math.max(1,Math.round(canvas.height*s));
+ screen.getContext('2d',{alpha:false}).drawImage(canvas,0,0,screen.width,screen.height);
+ $('graphicsPixels').textContent=canvas.width+' × '+canvas.height
+}
+function installGraphics(){
+ const change=(quality,fast)=>{gfx.set(quality,fast);showGraphics();sound.cue('click')};
+ for(const b of document.querySelectorAll('[data-quality]'))b.onclick=()=>change(b.dataset.quality,false);
+ $('fastGraphics').onclick=()=>change(gfx.quality,!gfx.fast);
+ window.addEventListener('resize',()=>{
+    if($('controlsPanel').open&&!$('graphicsPage').hidden)previewGraphics=true
+ })
+}
+
 // Only a full-screen triangle reaches the browser's framebuffer. The
 // scene is sampled in its own buffer, before exposure and lens effects.
 const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'high-performance'});
 if(!gl){$('error').hidden=false; throw Error('WebGL 2 required')}
+const renderLimit=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
 // Every triangle has one material and one fitting. On Metal, taking
 // these flat attributes from its first corner avoids generating a new
 // index stream for every visible range of a mountain or a car.
@@ -16592,8 +16848,12 @@ for(let i=0;i<noisePix.data.length;i+=4){
 }
 if(typeof tyreMould==="function")tyreMould(noisePix);
 noiseCtx.putImageData(noisePix,0,0);texture(1,noiseCtx.canvas);
-const depthFbo=gl.createFramebuffer(),mapSize=compactGraphics?1024:2048,shadowTile=mapSize/4;
-const sunAtlas=gl.createTexture();
+const depthFbo=gl.createFramebuffer();
+let mapSize,shadowTile,sunAtlas;
+function sizeShadows(){
+if(sunAtlas)gl.deleteTexture(sunAtlas);
+mapSize=Math.min(gfx.shadows,Math.floor(renderLimit/6)*4);shadowTile=mapSize/4;
+sunAtlas=gl.createTexture();
 gl.activeTexture(gl.TEXTURE2);
 gl.bindTexture(gl.TEXTURE_2D,sunAtlas);
 gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,mapSize*1.5,mapSize);
@@ -16602,15 +16862,17 @@ gl.bindFramebuffer(gl.FRAMEBUFFER,depthFbo);
 gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),0);
 gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
 gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+gl.activeTexture(gl.TEXTURE0+16);gl.bindTexture(gl.TEXTURE_2D,sunAtlas);
+gl.activeTexture(gl.TEXTURE2)
+}
+sizeShadows();
 // Unit 16 views the same depth storage without comparison. Use a separate
 // sampler so no filtering or compare state changes between draw calls.
 const casterSampler=gl.createSampler();
 gl.samplerParameteri(casterSampler,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
 gl.samplerParameteri(casterSampler,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
 gl.samplerParameteri(casterSampler,gl.TEXTURE_COMPARE_MODE,gl.NONE);
-gl.activeTexture(gl.TEXTURE0+16);gl.bindTexture(gl.TEXTURE_2D,sunAtlas);
 gl.bindSampler(16,casterSampler);
-gl.activeTexture(gl.TEXTURE2);
 // Separate the energy of small light sources before reducing the image.
 // A bright projector should scatter into the neighbouring pixels even if
 // the average luminance of the lamp and its black bezel is near zero.
@@ -16994,21 +17256,29 @@ void main(){
  outc=vec4(col,1.);
 }
 `);
-const cubeSize=compactGraphics?192:384,cube=gl.createTexture(),probe=gl.createFramebuffer();
+const probe=gl.createFramebuffer(),floatCube=!!gl.getExtension('EXT_color_buffer_float');
+let cubeSize,cube,probeDepth;
+function sizeProbes(){
+if(cube)gl.deleteTexture(cube);
+if(probeDepth)gl.deleteRenderbuffer(probeDepth);
+cubeSize=gfx.environment;cube=gl.createTexture();
 gl.activeTexture(gl.TEXTURE4);
 gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);
-const floatCube=!!gl.getExtension('EXT_color_buffer_float');
-gl.texStorage2D(gl.TEXTURE_CUBE_MAP,compactGraphics?8:9,floatCube?gl.RGBA16F:gl.RGBA8,cubeSize,cubeSize);
+gl.texStorage2D(gl.TEXTURE_CUBE_MAP,1+Math.floor(Math.log2(cubeSize)),floatCube?gl.RGBA16F:gl.RGBA8,cubeSize,cubeSize);
 gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_CUBE_MAP,p,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
 gl.bindFramebuffer(gl.FRAMEBUFFER,probe);
+gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X,cube,0);
+probeDepth=addDepth(cubeSize,cubeSize);
+gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+}
 function addDepth(w,h){
  const buffer=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);
  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,buffer);return buffer
 }
-addDepth(cubeSize,cubeSize);
+sizeProbes();
 function target(w,h,unit,offscreen){
  const texture=gl.createTexture();
  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -17031,7 +17301,24 @@ function disposeTarget(t){
  if(t.fb){gl.deleteFramebuffer(t.fb);if(t.rb)gl.deleteRenderbuffer(t.rb)}gl.deleteTexture(t.texture)
 }
 gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-const mirror=compactGraphics?target(640,360,5,true):target(1024,576,5,true),sea=compactGraphics?target(448,252,4,true):target(640,360,4,true);
+let mirror,sea;
+function sizeReflections(){
+ disposeTarget(mirror);disposeTarget(sea);
+ mirror=target(gfx.puddles,gfx.puddles*9/16,5,true);
+ sea=target(gfx.water,gfx.water*9/16,4,true);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+}
+sizeReflections();
+// Only size-dependent resources are replaced. The track, GPU car
+// meshes, camera and the current race are left untouched.
+function resetQualityTargets(){
+ disposeTarget(scene);scene=null;disposeTarget(lightFilm);lightFilm=null;
+ disposeTarget(backGlass);backGlass=null;
+ disposeTarget(passingImage);passingImage=null;
+ disposeTarget(airRaw);disposeTarget(airFilm);airRaw=airFilm=null;
+ sizeShadows();sizeProbes();sizeReflections();
+ probeOrigin.fill(null);probeLag.fill(0);lastConfig='';priorLight=-1
+}
 // See whether the main view left a gap below the horizon. The occlusion
 // test shares the far depth used by the actual water pass. Its upper edge
 // extends a little beyond the water so a small turn gets a head start.
@@ -17095,7 +17382,7 @@ const waterCover=(()=>{
 })();
 
 let seaActive=false,backGlass;
-// The mirror atlas is 1152 × 160. Its left half is the cabin mirror,
+// At High the mirror atlas is 1152 × 160. Its left half is the cabin mirror,
 // followed by two independent convex side views. Only render a mirror
 // whose reflecting surface intersects the current driver's field of view.
 const wingMatrix=new Float32Array(18),wingGlass=new Float32Array(8);
@@ -20269,7 +20556,7 @@ function inView(planes,b,margin=0){
  }
  return true
 }
-// The nearest pair get full vehicle geometry. Hold a level past its
+// The closest rivals get full vehicle geometry. Hold a level past its
 // entry threshold so that small throttle changes cannot toggle it repeatedly.
 const rivalLevels=new WeakMap();
 function prepareRivals(cam,cars,models){
@@ -20277,8 +20564,8 @@ function prepareRivals(cam,cars,models){
  for(let i=1;i<cars.length;i++){
     const obj=cars[i],last=rivalLevels.get(obj.color)||0;
     const range=len(sub(cam.p,cam.loose&&obj.isSubject?cam.loose.free.center:obj.p));
-    const isClose=range<(last===2?24:21);
-    const visible=range<(last>=1?76:68);
+    const isClose=range<(last===2?3:0)+(gfx.level===3?32:21);
+    const visible=range<(last>=1?8:0)+[46,63,68,103][gfx.level];
     obj.distanceToEye=range;
     obj.quality=visible&&models.mid?1:0;
     if(isClose&&!obj.behind){
@@ -20287,7 +20574,7 @@ function prepareRivals(cam,cars,models){
     }
  }
  close.sort((a,b)=>a.priority-b.priority);
- for(let i=0;i<Math.min(close.length,mode==='photo'?4:2);i++)close[i].quality=2;
+ for(let i=0;i<Math.min(close.length,mode==='photo'?4:gfx.nearby);i++)close[i].quality=2;
  for(let i=1;i<cars.length;i++){
     const obj=cars[i];
     rivalLevels.set(obj.color,obj.quality);
@@ -20779,11 +21066,11 @@ function render(cam,cars,chunks,distant,models){
     const offset=dot(axis,center);
     lightBox.push([...axis,offset-h],[...mul(axis,-1),-offset-h])
  }
- for(let item of chunks)if(item.d<122&&inView(lightBox,item.bounds,3))draw(depth,item.mesh,identity,false,lightBox);
+ for(let item of chunks)if(item.d<(gfx.fast?79:122)&&inView(lightBox,item.bounds,3))draw(depth,item.mesh,identity,false,lightBox);
  // The second row is left to the streetlights. The first row is
  // available only with both dipped beams off, outside the tunnels.
  const cast=[];
- if(!fixtures.length){
+ if(gfx.level>=2&&!fixtures.length){
     for(let n=1;n<cars.length;n++)if(cars[n].distanceToEye<14)cast.push(cars[n]);
     if(cast.length>2){
        cast.sort((a,b)=>a.distanceToEye-b.distanceToEye);cast.length=2
@@ -20810,7 +21097,7 @@ function render(cam,cars,chunks,distant,models){
  if(cast.length)gl.uniform1f(depth.nearby,0);
  gl.viewport(mapSize,0,mapSize/2,mapSize/2);
  gl.uniform3fv(depth.anchor,mad(car.p,up,.8));
- gl.polygonOffset(1.02,1.1);draw(depth,models[car.type],car);
+ gl.polygonOffset(1.02,1.1);draw(depth,gfx.fast&&!cam.inside&&models.mid?models.mid[car.type]:models[car.type],car);
  if(fixtures.length)projectShadows(fixtures,chunks,cars,models);
  for(const p of [solid,coach]){
     gl.useProgram(p.id);
@@ -21011,15 +21298,27 @@ function render(cam,cars,chunks,distant,models){
    else if(pass===4)tyreWake.reflected(c,cars,backGlass.h,1.33)
  }
  // Dynamic cubemap centered on the driver's car, amortized across six frames.
- let tag=settings.track+':'+settings.time+':'+settings.weather+':'+mode+':'+lighting.beams;
- const count=mode==='photo'||tag!==lastConfig?6:(!cam.inside&&player.v>55&&scale>.85?2:1);lastConfig=tag;
+ let tag=settings.track+':'+settings.time+':'+settings.weather;
+ if(!gfx.fast)tag+=':'+mode+':'+lighting.beams;
+ const count=tag!==lastConfig?6:gfx.fast?0:mode==='photo'?6:
+   gfx.level===3?(!cam.inside&&player.v>42?3:2):!cam.inside&&player.v>55&&scale>.85?2:1;
+ lastConfig=tag;
+ if(count){
  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_CUBE_MAP,null);
  gl.bindFramebuffer(gl.FRAMEBUFFER,probe);gl.viewport(0,0,cubeSize,cubeSize);
  for(let i=0;i<count;i++){
    let j=probeFrame++%6;
    probeOrigin[j]=car.p;
    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+j,cube,0);
-   scenePass({p:mad(car.p,up,1.16),m:directions[j],lens:[1,1],time:cam.time},2)
+   const face={p:mad(car.p,up,1.16),m:directions[j],lens:[1,1],time:cam.time};
+   if(gfx.fast){
+      // A static sky probe follows the selected time and weather. Do
+      // not freeze nearby cars, buildings or bridges into the paint.
+      passID=2;
+      gl.disable(gl.DEPTH_TEST);setup(background,face);
+      gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.enable(gl.DEPTH_TEST)
+   }else scenePass(face,2);
    gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT])
  }
  for(let face=0;face<6;face++){
@@ -21027,7 +21326,8 @@ function render(cam,cars,chunks,distant,models){
     for(let k=0;k<3;k++)probeLag[3*face+k]=car.p[k]-old[k];
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
- if(wetness()>.01){
+ }
+ if(wetness()>.01&&!gfx.fast){
    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,null);
    gl.bindFramebuffer(gl.FRAMEBUFFER,mirror.fb);gl.viewport(0,0,mirror.w,mirror.h);
    const rows=wetRows(cam,reflection,chunks);
@@ -21036,7 +21336,15 @@ function render(cam,cars,chunks,distant,models){
    gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.generateMipmap(gl.TEXTURE_2D)
  }
- seaActive=settings.track!==6&&settings.track!==1&&!interior()&&(settings.track!==2||cam.p[1]<73);
+ // Keep the road's wet response without a second scene or frozen traffic.
+ if(gfx.fast&&wetness()>.01&&count){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,mirror.fb);
+    gl.clearBufferfv(gl.COLOR,0,[...mul(lighting.horizon,.55),1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);
+    gl.generateMipmap(gl.TEXTURE_2D)
+ }
+ seaActive=!gfx.fast&&settings.track!==6&&settings.track!==1&&!interior()&&(settings.track!==2||cam.p[1]<73);
  if(seaActive&&waterCover.refresh(cam)){
    const waterline=v=>[v[0],-v[1],v[2]];
    gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,null);
@@ -21049,13 +21357,13 @@ function render(cam,cars,chunks,distant,models){
    instrumentImages(cam,models[car.type]);
    // A small independent pass for the glass. Use the reflection unit
    // exclusively during opaque coachwork, before wet asphalt samples it.
-   if(!backGlass)backGlass=target(1152,160,5,true);
+   if(!backGlass)backGlass=target(1152*gfx.glass,160*gfx.glass,5,true);
    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);
    gl.bindFramebuffer(gl.FRAMEBUFFER,backGlass.fb);
    gl.clear(gl.DEPTH_BUFFER_BIT);
    for(const lens of mirrorPasses(cam)){
-      if(!lens.wing)gl.viewport(0,0,576,160);
-      else gl.viewport(288*(1+lens.wing),0,288,160);
+      if(!lens.wing)gl.viewport(0,0,backGlass.w/2,backGlass.h);
+      else gl.viewport(backGlass.w*(1+lens.wing)/4,0,backGlass.w/4,backGlass.h);
       scenePass(lens,4)
    }
    gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
@@ -21063,7 +21371,7 @@ function render(cam,cars,chunks,distant,models){
    gl.bindTexture(gl.TEXTURE_2D,backGlass.texture);gl.generateMipmap(gl.TEXTURE_2D);
    gl.bindTexture(gl.TEXTURE_2D,mirror.texture)
  }
- passingViews(cam,models,cars,center);
+ if(gfx.level>=2)passingViews(cam,models,cars,center);
  streamingWater.refresh(cam,models[car.type].wiper);
  let w=canvas.width,h=canvas.height;
  if(!scene||scene.w!==w||scene.h!==h){disposeTarget(scene);scene=makeFilm(w,h)}
@@ -21076,14 +21384,14 @@ function render(cam,cars,chunks,distant,models){
  scene.windshield=cam.inside&&hdr&&mode==='race'&&wetness()>.01&&flash<.075?{...cam,subject:player}:null;
  scatterFilm(w,h);
  meterLight(cam);
- const haze=airPass(cam,fixtures,center,w,h);
+ const haze=!gfx.fast&&airPass(cam,fixtures,center,w,h);
  gl.viewport(0,0,w,h);
  gl.useProgram(post.id);gl.bindVertexArray(null);gl.uniform1i(post.scene,6);gl.uniform1i(post.lightFilm,4);
  gl.uniform1f(post.detailGain,mode==='photo'?0:Math.min(.792,(1-scale)*2.65));
  gl.uniform1i(post.insideCab,+!!cam.inside);
  gl.uniform1i(post.airFilm,3);gl.uniform1i(post.airOn,+haze);gl.uniform1i(post.meterTex,5);
  heatHaze(cam,car);
- gl.uniform2fv(post.center,cam.shift||[0,0]);let exposure=[0,.010,.021][settings.blur]*(mode==='race'?clamp((player.v-12)/37):0);
+ gl.uniform2fv(post.center,cam.shift||[0,0]);let exposure=gfx.fast?0:[0,.010,.021][settings.blur]*(mode==='race'?clamp((player.v-12)/37):0);
  if(mode==='photo'){
    exposure=[0,.008,.017][still.shutter];
    const subject=photoSubject(),q=road(subject.s);
@@ -21091,7 +21399,7 @@ function render(cam,cars,chunks,distant,models){
    const v=cam.loose&&len(cam.loose.free.v)>.04?norm(cam.loose.free.v):mad(mul(q.f,cos(travel)),q.r,sin(travel));
    gl.uniform4f(post.panVelocity,dot(v,cam.r)*cam.lens[0]*.5,dot(v,cam.u)*cam.lens[1]*.5,dot(v,cam.f),1)
  }else gl.uniform4f(post.panVelocity,0,0,0,0);
- gl.uniform1f(post.portrait,cockpitTest||cam.tour?0:cam.portrait?.93:mode==='photo'?[0,1,1.93][still.focus]:mode==='setup'&&!setupFromPause?1:mode==='menu'?.58:mode==='count'?.58*clamp(lights-2):0);
+ gl.uniform1f(post.portrait,gfx.fast&&mode!=='photo'||cockpitTest||cam.tour?0:cam.portrait?.93:mode==='photo'?[0,1,1.93][still.focus]:mode==='setup'&&!setupFromPause?1:mode==='menu'?.58:mode==='count'?.58*clamp(lights-2):0);
  gl.uniform4f(post.grade,lighting.air[3],lighting.climate[2],(cam.loose?len(cam.loose.free.v):(mode==='photo'?photoSubject():player).v)*exposure/8,+hdr);
  const denom=dot(sun,cam.f),kx=(cam.shift||zero)[0],ky=(cam.shift||zero)[1];
  const sx=.5+.5*(kx+dot(sun,cam.r)*cam.lens[0]/Math.max(denom,.01)),sy=.5+.5*(ky+dot(sun,cam.u)*cam.lens[1]/Math.max(denom,.01));
@@ -22456,22 +22764,22 @@ function makeFilm(w,h){
     for(let a of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,a,gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER,resolve);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
-    const result={w,h,texture:tex,fb,rb,light,resolve};
+    const result={w,h,texture:tex,fb,rb,light,resolve,samples};
     const complete=ok&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     if(complete)return result;
     disposeTarget(result);
  };
- if(compactGraphics){
+ if(compactGraphics||gfx.level<2){
    // One colour and depth sample per pixel. Keep the resolved texture
    // separate: headlamp covers read it while the body is still drawing.
-   if(filmCap){
+   if(filmCap&&!gfx.fast){
      const single=film(gl.RGBA16F,0);
      if(single){hdr=true;return single}
    }
    return film(gl.RGBA8,0)||target(w,h,6,false)
  }
- if(halfMS&&w*h<=4340000){
+ if(halfMS&&w*h<=(gfx.level===3?6080000:4340000)){
    const main=film(gl.RGBA16F,4);
    if(main){hdr=true;return main}
  }
@@ -40134,7 +40442,11 @@ function mountCar(data,i){
  return model
 }
 let garageRecipe=null;
-function garageJobs(target=-1){
+function garageJobs(target=-1,first){
+ if(first===undefined&&compactGraphics&&typeof preparedCars==='function'&&/^https?:$/.test(location.protocol)){
+    const prepared=preparedCars(target);
+    if(prepared)return prepared
+ }
  const driverOnly=target>=0;
  if(typeof Worker==='undefined')return null;
  const workers=[],jobs=new Map();
@@ -40188,7 +40500,7 @@ function garageJobs(target=-1){
        });
        jobs.get(i).promise=promise
     }
-    for(let i=0;i<lanes;i++)request(driverOnly?target:i);
+    for(let i=0;i<lanes;i++)request(driverOnly?target:(first||0)+i);
     return {close,async next(i){
        if(failed)return null;
        const data=await jobs.get(i).promise;
@@ -40234,8 +40546,10 @@ function replaceDriverCar(i,data){
  }
  const imprint=driverRigs[i].imprint;
  if(data){
-    driverRigs[i]=data.rig;
-    CAR_FX[i].mirror=data.mirror;
+    if(data.rig){
+       driverRigs[i]=data.rig;
+       CAR_FX[i].mirror=data.mirror
+    }
     models[i]=mountCar(data.full,i)
  }else models[i]=coupe(i,false);
  driverRigs[i].imprint=imprint;
@@ -51029,7 +51343,10 @@ function refreshChoices(){
  const f=formats[settings.event],route=$('route').querySelectorAll('span');
  route[1].textContent=f.name.toUpperCase();route[2].textContent=f.summary.toUpperCase();
  $('eventInfo').textContent=f.help;
- for(let [i,b] of [...$('shutter').children].entries())b.setAttribute('aria-pressed',String(i===settings.blur));
+ $('blurLabel').textContent=gfx.fast?'Performance mode':'Motion blur';
+ for(let [i,b] of [...$('shutter').children].entries()){
+    b.disabled=gfx.fast;b.setAttribute('aria-pressed',String(i===(gfx.fast?0:settings.blur)))
+ }
  const pair=settings.event===5;
  $('rivalOptions').hidden=setupFromPause||!!f.solo;
  $('rivalOptions').firstElementChild.textContent=pair?'Your role':'Rivals';
@@ -58359,10 +58676,7 @@ function sizeScene(){
 }
 
 
-// Spend spare pixels on the stationary car on standard-density displays.
-const displayRatio=()=>compactGraphics?
- Math.min(1.65,Math.sqrt((mode==='photo'?1120000:676000)/(W*H))):
- mode==='photo'?Math.min(3,Math.sqrt(4096000/(W*H))):Math.min(Math.max(devicePixelRatio||1,!cockpitTest&&(mode==='menu'||mode==='setup'&&!setupFromPause)?1.6:1),2,Math.sqrt(4050000/(W*H)));
+const displayRatio=()=>gfx.ratio(W,H);
 function resize(){
  W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);
  ratio=displayRatio();
@@ -59401,7 +59715,7 @@ function paintView(dt,frame){
  const chunks=course.chunks.filter(item=>{
    let x=item.p[0]-cam.p[0],z=item.p[2]-cam.p[2];
    item.d=Math.hypot(x,z);
-   return item.d<805 && (item.d<(cam.inside?266:165)||x*cam.f[0]+z*cam.f[2]>-78)
+   return item.d<gfx.horizon && (item.d<(cam.inside?266:165)||x*cam.f[0]+z*cam.f[2]>-78)
  }).sort((a,b)=>a.d-b.d);
  const clothDt=sceneClock-(course.clothTime??sceneClock);course.clothTime=sceneClock;
  course.flags.update(clothDt,cam);drawBreakaways(course);paintSeats(course,cam,chunks);
@@ -59420,6 +59734,7 @@ function paintView(dt,frame){
     fx.restore()
  }
  if(mode==='race'||mode==='count')hud();
+ if(previewGraphics)grabGraphics();
  dirty=false
 }
 let prevFrame=performance.now(),sincePaint=0;
@@ -59455,7 +59770,15 @@ function frame(now){
  if(cockpitTest||active||dirty||(mode==='setup'&&(revTarget||revRPM>.15||sceneClock-afterfire<.15))||(mode==='menu'||mode==='setup')&&sincePaint>(wetness()?.033:.057)){paintScene(dt,displaySample());sincePaint=0}
  requestAnimationFrame(frame)
 }
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();focusLost();$('error').hidden=false});
+canvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();focusLost();
+ if(!crLoad.ready){crLoad.failure();return}
+ const warning=$('error'),restart=document.createElement('button');
+ warning.textContent='The graphics connection was lost. The game will reload when it recovers.';
+ restart.textContent='Restart in Performance mode';
+ restart.onclick=()=>{location.hash='performance';location.reload()};
+ warning.appendChild(restart);warning.hidden=false
+});
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
 // Percentages weight completed work. No timer advances the meter and
 // fast machines can skip straight past intermediate progress updates.
@@ -59471,6 +59794,9 @@ async function buildGrid(){
  async function prepareTrack(){
     makeStone();
     await landscape(9,'Building scenery');
+    // Begin after the browser has parsed the whole page. This gives
+    // delivery timing a chance to settle before choosing the source.
+    if(compactGraphics&&typeof preparedCars==='function'&&/^https?:$/.test(location.protocol))jobs=preparedCars(-1);
     canopyAtlas();
     await landscape(14,'Preparing buildings');
     makeVillaAtlas();
@@ -59497,7 +59823,7 @@ async function buildGrid(){
     await landscape(5,stage);
     if(compactGraphics){
        await prepareTrack();
-       jobs=garageJobs();
+       jobs=jobs||garageJobs(-1,0);
        await prepareGarage();
        jobs?.close();jobs=null;
        sound.prepareEngines(settings.car);
@@ -60290,8 +60616,10 @@ function makeDrivingControls(){
  const tag=(node,str)=>{if(node.textContent!==str)node.textContent=str};
  const arm=(node,v)=>node.setAttribute('aria-pressed',String(v));
  const message=(word,ms=4000)=>{notice.hidden=!word;tag(notice,word);noticeEnd=performance.now()+ms};
+ installGraphics();
  function updateNote(){
    if(page==='trackingPage')tag(note,'Head tracking uses head position and tilt. Eye movements are ignored.');
+   else if(page==='graphicsPage')tag(note,'Changes apply immediately. All presets use the same driving physics.');
    else if(page==='bindingPage')tag(note,'Each device saves its own settings. You can drive with several at once.');
    else tag(note,lib.devices.length?'D-pad moves through menus. A selects, B goes back and Start races.':'Press a button on your controller to wake it.');
  }
@@ -60301,6 +60629,7 @@ function makeDrivingControls(){
        arm(b,show);$(b.dataset.controls).hidden=!show
     }
     page=id;$(page).scrollTop=0;
+    if(page==='graphicsPage')showGraphics();
     cancel();updateNote();refresh();look.resume()
  }
  for(let b of panel.querySelectorAll('[data-controls]'))b.onclick=()=>selectPage(b.dataset.controls);
