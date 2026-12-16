@@ -1037,6 +1037,12 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
 #pitStatus.critical{color:#ff7959}
 body.seated #pitStatus{font-size:clamp(9px,1.38vmin,20px)}
 @media(max-width:510px){#pitStatus{font-size:9px;letter-spacing:.02em}}
+#fallFrames{position:absolute;top:calc(max(var(--edge),env(safe-area-inset-top)) + 4.72em);left:50%;transform:translateX(-50%);display:flex;padding:.28em;gap:.14em;white-space:nowrap;max-width:96vw;background:#050c1cdb;border:1px solid #ffffff32;border-radius:.54em;pointer-events:auto}
+#photoPage.clean #fallFrames,#fallFrames[hidden],#photoPage:has(#damageSheet:not([hidden])) #fallFrames{display:none}
+#photoPage #fallFrames button{height:2.74em;background:none;color:#d6e4ff;border:0;font:900 1em Arial;letter-spacing:.055em;border-radius:.32em}
+#photoPage #fallFrames button:hover{background:#23334b}
+#photoPage #fallFrames [aria-pressed=true]{color:var(--night);background:var(--yellow)}
+@media(max-width:540px),(max-height:475px){#photoPage #fallFrames button{font-size:clamp(9px,2.57vw,10px);padding:0 .75em;height:3.2em}#fallFrames{top:calc(max(var(--edge),env(safe-area-inset-top)) + 43px)}}
 #photoPage #shotCondition{padding:0 .95em}
 #photoPage #shotCondition[aria-expanded=true]{color:var(--yellow);border-color:var(--yellow)}
 #photoPage.clean #damageSheet,#damageSheet[hidden]{display:none}
@@ -1398,6 +1404,18 @@ body[data-mode=setup] #setupPage:not(.inspecting):is([data-step=event],[data-ste
 #garage .track small{color:var(--yellow)}
 #garage .track svg{grid-row:1;grid-column:2;color:var(--yellow);justify-self:end}
 #routeMini{grid-column:1/-1;grid-row:2;position:relative;width:100%;height:clamp(87px,19.5vh,292px);object-fit:contain;margin:.2em 0}
+#garage #railSwitch{display:flex;align-items:center;gap:.67em;width:100%;margin-top:.32em;border:1px solid var(--rule);border-radius:.23em;padding:.7em .9em;background:#122137cc;text-align:left;min-height:34px;color:#fff;letter-spacing:.008em;font-size:1.01em}
+#garage #railSwitch[hidden]{display:none}
+#garage #railSwitch:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+#garage #railSwitch:hover{border-color:#ffffff75}
+#railSwitch b{font-weight:800}
+#railSwitch i{width:1.18em;height:.97em;transform:skew(-22deg);border-left:.46em solid currentColor;border-right:.46em solid currentColor;color:#94a2ba;box-sizing:border-box}
+#railSwitch span{margin-left:auto;color:#c4cee0;font-size:.92em;font-weight:700}
+#railSwitch em{flex:none;width:2.42em;padding:.19em;border-radius:2em;background:#5b6679;box-sizing:border-box}
+#railSwitch em:after{content:"";display:block;width:1.01em;height:1.01em;border-radius:50%;background:white;transition:transform .15s ease}
+#railSwitch[aria-checked=true] em{background:#ffb342}
+#railSwitch[aria-checked=true] em:after{background:#171c25;transform:translateX(1.03em)}
+#railSwitch[aria-checked=true] i{color:#ffb342}
 #miniDetails{grid-column:1/-1;justify-self:center;font-style:normal;font-weight:900;letter-spacing:.05em;font-size:.96em}
 #conditionsRow{display:flex;gap:.55em}
 #conditionsRow .choice{display:flex;align-items:stretch;background:#14274291;border:1px solid var(--rule);border-radius:.22em;flex:1;min-width:0}
@@ -1450,6 +1468,10 @@ body[data-mode=setup] #setupPage:not(.inspecting):is([data-step=event],[data-ste
 #stageNext[hidden]+#enterRace{margin-left:auto}
 /* The map and pin share a fixed drawing space. */
 #routeFrame{grid-column:1/-1;grid-row:2;display:block;position:relative;justify-self:center;width:min(100%,36vh);aspect-ratio:336/186;margin:.34em 0}
+#garage .track.rails #routeFrame{max-width:calc(36vh - 3.94em)}
+@media(max-height:750px) and (min-aspect-ratio:19/20){#garage .track.rails #routeFrame{max-width:calc(31vh - 4.31em)}#garage #railSwitch{padding:.48em .65em;min-height:29px}}
+@media(max-height:465px) and (min-aspect-ratio:19/20){#garage .track.rails #routeFrame{max-width:19vh}#garage #railSwitch{font-size:.91em;min-height:26px;padding:.24em .5em}#garage #railCount{font-size:.84em}}
+@media(max-aspect-ratio:19/20){#garage .track.rails #routeFrame{max-width:23vh}#garage #railSwitch{min-height:36px;padding:.53em .77em}}
 #routeMini{position:absolute;inset:0;width:100%;height:100%;margin:0}
 #venuePin{position:absolute;width:1.04em;height:1.04em;border-radius:50%;border:2px solid white;box-shadow:0 0 0 .42em #56e1ff4d,0 0 .3em black;background:#17ceff;transform:translate(-50%,-50%);pointer-events:none}
 #setupPage.career #conditionsRow,#setupPage.career[data-step=track] #tourGoal,#setupPage.career[data-step=event] #blurOptions{display:none}
@@ -2313,6 +2335,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
     <div id="rivalOptions" hidden><small>Rivals</small><div id="tandemRole" role="group" aria-label="Your tandem role" hidden><button title="Stay 5–25 metres behind the lead car">Chase</button><button title="Set the pace for your partner">Lead</button></div><div id="rivalLevel" role="group" aria-label="Rival difficulty"><button title="Earlier braking and more room to pass">Club</button><button title="Close racing and tactical passes">Sport</button><button title="Late braking and decisive attacks">Pro</button></div></div>
     <div class="choice track">
      <button class="name" title="Route, records and targets"><small></small><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+     <button id="railSwitch" type="button" role="switch" aria-label="Breakaway rails" aria-checked="true" title="Steel with amber bands can break. A fall ends your run." hidden><i aria-hidden="true"></i><b>Breakaway rails</b><span id="railCount"></span><em aria-hidden="true"></em></button>
     </div>
     <div id="conditionsRow"></div>
     <div id="blurOptions"><small>Motion blur</small><div id="shutter" role="group" aria-label="Motion blur"><button>Off</button><button>Light</button><button>Strong</button></div></div>
@@ -2439,6 +2462,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 </section></div>
 <section class="layer" id="photoPage" aria-label="Photo mode">
  <div id="photoStage"></div>
+ <nav id="fallFrames" aria-label="Crash photos" hidden></nav>
  <header>
   <button id="exitPhoto" title="Return to pause (Esc)" aria-label="Return to pause"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button>
   <button id="shotCar" title="Next car (N) · Previous car (Shift + N)">
@@ -2665,8 +2689,8 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
     <div id="inputMeters"></div>
     <div id="liveButtons" class="rigOverline">Ready</div>
     <label id="railTest"><input id="breakaway" type="checkbox" autocomplete="off">
-     <span><strong>Breakaway rails <em>Beta</em></strong>
-      <small>Riviera free play · Next race<br>Some coastal rails can give way. A fall ends your run.</small>
+     <span><strong>Breakaway rails</strong>
+      <small>Free Play · Next race<br>Amber rails can break on Riviera, Redrock and Alpine. A fall ends your run.</small>
      </span>
     </label>
    </div>
@@ -8686,6 +8710,7 @@ function raceFlags(track,n,ds,boards){
     const site=sites.get(i);if(!site)return;
     const {horizontal:free,dark,side}=site;
     for(let sign of side?[side]:[-1,1]){
+       if(!bridge&&spanSide(i*line/25,10)===sign)continue;
        const p=J.at(sign*(bridge?8.598:9.082),0),axis=mul(J.r,sign);
        const at=(x,y)=>mad(mad(p,axis,x),up,y);
        const h=free?7.51:head(0),deck=bridge?1.17:0;
@@ -20329,7 +20354,7 @@ function groundFootprint(o,i,j){
  }
  const anchor=mad(mad(mad(o.p,n,.038-h),side,(l+t)*.5),along,(start+end)*.5);
  groundCenters[j]=anchor[0];groundCenters[j+4]=anchor[2];
- groundFrames.set(anchor,i);groundFrames[i+3]=(trialRails?clamp((g.x+11.2)*.52):1)/(1+d*(2.6+d));
+ groundFrames.set(anchor,i);groundFrames[i+3]=(trialRails?clamp((11.2-abs(g.x))*.52):1)/(1+d*(2.6+d));
  groundFrames.set(side,i+4);groundFrames[i+7]=-Math.max(.43,(t-l)*.486+width*.4);
  groundFrames.set(along,i+8);groundFrames[i+11]=groundFrames[i+15]=Math.max(.46,(end-start)*.5+width*.4);
 }
@@ -20423,7 +20448,7 @@ function bindRoadContacts(cars,inside){
    groundFrames[i+7]=dim[0];groundFrames[i+11]=dim[1];
    groundFrames.set(o.color,i+12);groundFrames[i+15]=dim[2];
    if(o.chassis){
-      if(o.chassis.tilt<.979||o.clearance>.106||trialRails&&o.chassis.road.x< -8.8)groundFootprint(o,i,j);
+      if(o.chassis.tilt<.979||o.clearance>.106||trialRails&&abs(o.chassis.road.x)>8.8)groundFootprint(o,i,j);
       for(let m=0;m<4;m++)if(o.ride.load[m]<.054)absentTyres|=1<<(i/4+m)
    }
  }
@@ -21395,6 +21420,32 @@ const tyreWake=(()=>{
        life[slot].wash=false;life[slot].l=stamp-q.time;effects.push(life[slot])
     }
  }
+ function basin(hit){
+    if(queue.length<48)queue.push({basin:hit})
+ }
+ // Dry canyon impacts displace a rolling ring of grit and a slowing,
+ // windborne dust cloud. The denser gravel reaches the ground first.
+ function basinPlume(hit){
+    const {x,z,time,amp,vx,vz}=hit;
+    for(let k=0;k<286&&effects.length<capacity;k++){
+       const slot=effects.length,i=slot*stride;
+       const a=debris()*TAU,dx=cos(a),dz=sin(a),seed=debris();
+       const powder=k<151,lag=debris(),born=lag*.083;
+       const width=.21+debris()*1.96;
+       const speed=(.26+.74*debris())*(powder?12.83:16.2)*amp;
+       const inherit=lag*(powder?.11:.35);
+       data[i]=x+dx*width+vx*born;data[i+1]=(hit.y||0)+.092+.31*seed;data[i+2]=z+dz*width+vz*born;
+       data[i+3]=time+born;
+       data[i+4]=dx*speed+vx*inherit;data[i+5]=1.47+amp*seed*(powder?6.13:8.63);
+       data[i+6]=dz*speed+vz*inherit;data[i+7]=powder?1.07+seed*.93:.38+seed*.514;
+       data[i+8]=airFlow.x*(powder?.647:.14);
+       data[i+9]=0;data[i+10]=airFlow.z*(powder?.647:.14);
+       data[i+11]=powder?3.51:1.385;data[i+12]=(powder?dust:grit)+.03+.94*seed;
+       data[i+13]=powder?.327+.699*debris():.017+.048*debris();
+       data[i+14]=(powder?.521:1.13)*(.52+.48*debris());data[i+15]=seed;
+       life[slot].wash=false;life[slot].l=stamp-time;effects.push(life[slot])
+    }
+ }
  function sea(wave){
     if(queue.length<48)queue.push({wave})
  }
@@ -21433,6 +21484,7 @@ const tyreWake=(()=>{
     hotTime=stamp;
     for(const q of queue){
        if(q.wave){foam(q.wave);continue}
+       if(q.basin){basinPlume(q.basin);continue}
        if(q.load!==undefined){splinter(q);continue}
        const {s,x,side,speed,rail,heat,count,time,end,dt,chips}=q;
        const basis=road(s),{f,r,u}=basis;
@@ -22173,6 +22225,7 @@ void main(){
     for(const frame of roots){
        for(let j=0;j<3;j++)sheet(frame,j)
     }
+    if(trialRails&&typeof captureFall==='function')captureFall()
  }
  const soil=[[.794,.731,.622],[.98,.631,.379],[.696,.672,.601],[.662,.623,.572],[.714,.673,.514],[.838,.774,.631],[.697,.637,.488]];
  // Reproject just the hot metal into the rear, door and wet surface
@@ -22224,7 +22277,16 @@ void main(){
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,countFX);
     gl.bindVertexArray(null)
  }
- return {advance,reset,draw,wash,sea,wall,floor,hub,between,hot,reflected,fracture,glass}
+ // Pin just the visible particles for a crash photo. The emitter queues,
+ // lifetime pool and random stream are left at the actual finish time.
+ function freeze(){
+    return {stamp,sheets,litUntil,hot:hot.slice(),wash:wash.slice(),data:data.slice(0,(effects.length+sheets)*stride)}
+ }
+ function recall(frame){
+    stamp=frame.stamp;sheets=frame.sheets;litUntil=frame.litUntil;
+    hot.set(frame.hot);wash.set(frame.wash);data.set(frame.data);dirty=true
+ }
+ return {advance,reset,draw,wash,sea,basin,wall,floor,hub,between,hot,reflected,fracture,glass,freeze,recall}
 })();
 
 // Render to a high precision color buffer if supported. Resolve the multi-sampled
@@ -45874,9 +45936,25 @@ function rivieraSpan(B,J,K,s,i){
 // Keep the normal course VAO. A hit updates only the affected
 // strips of interleaved vertices. Reflections, light-depth and colour
 // passes all see the same opening, with no extra draws while intact.
-function captureBeam(B,i,start,J,K){
+function captureBeam(B,i,start,J,K,side){
+ const off=B.n-start;
+ // Paired amber bands wrap both folds in the steel. Keep them attached
+ // to the strip while it folds, and omit them on the fixed-rail setting.
+ if(i%2===0){
+    const at=([x,h],z,k)=>J.at(side*(x-k),h,z+(h-.47)*.33);
+    for(let j=1;j<railProfile.length;j++){
+       const a=railProfile[j-1],b=railProfile[j];
+       const stripe=(l,r,k,c)=>B.quad(at(a,l,k),at(b,l,k),at(b,r,k),at(a,r,k),c,0);
+       stripe(.252,1.057,.003,0x24272b);
+       stripe(.327,.552,.005,0xffab1e);
+       stripe(.746,.971,.005,0xffab1e)
+    }
+ }
  const raw=B.data.slice(start,B.n);
- (B.beams??=[]).push({i,start,raw,J,K,mesh:null,phase:-1})
+ // Initially folded to a point in the ordinary course buffer. Activating
+ // the optional rule updates just the marker tail of each affected bay.
+ for(let j=start+off;j<B.n;j+=12)for(let h=0;h<3;h++)B.data[j+h]=raw[h];
+ (B.beams??=[]).push({i,start,raw,J,K,off,side,marked:false,mesh:null,phase:-1})
 }
 function drawBreakaways(built){
  if(!built.beams?.length||!trialRails&&!built.wasStruck)return;
@@ -45884,7 +45962,10 @@ function drawBreakaways(built){
  for(const strip of built.beams){
     const row=trialRails?.bays.get(strip.i);
     const active=row&&(row.bend||row.open);
-    if(!active&&strip.phase===-1)continue;
+    const mark=!!row&&strip.off<strip.raw.length;
+    if(!active&&strip.phase===-1&&strip.marked===mark)continue;
+    const marking=!active&&strip.phase===-1;
+    strip.marked=mark;
     const age=active?Math.max(0,elapsed-row.start):0;
     const u=active?clamp(age*(row.open?row.rate:16),0,3.25):-1;
     const loose=row?.scrap;
@@ -45898,7 +45979,7 @@ function drawBreakaways(built){
        const shape=row.open?(loose||hingePose(row,u)):null;
        const deflect=shape?.bend??(1-(1-t)**2+.146*sin(9*u)*Math.exp(-1.4*u));
        const pivot=shape?.pivot||strip.J;
-       const origin=shape?.origin||pivot.at(-8.419,.11);
+       const origin=shape?.origin||pivot.at(8.419*strip.side,.11);
        const arm=pivot.r,axis=pivot.f,vert=pivot.u;
        const n=shape?.r||arm,f=shape?.f||axis,upward=shape?.u||vert;
        const center=loose?mad(mad(loose.c,loose.f,-loose.mid),loose.u,-.31):origin;
@@ -45913,14 +45994,14 @@ function drawBreakaways(built){
           let dx=0,dy=0,dz=0;
           if(row.open){
              const bend=clamp(abs(z)*.2);
-             dx=-deflect*(.14*sin(bend*PI)+.05*sin(bend*5*PI))*clamp(y*3);
+             dx=strip.side*deflect*(.14*sin(bend*PI)+.05*sin(bend*5*PI))*clamp(y*3);
              dy=-deflect*(.183*bend+.092*sin(bend*10)*clamp(y*2));
              dz=-row.hand*deflect*clamp(y)*.28*bend
           }else{
              const s=clamp(z/trialRails.ds);
              const adjacent=trialRails.bays.get(strip.i+(s<.5?-1:1));
              const bend=.5*(row.bend+(adjacent?.bend||0))*deflect;
-             dx=-.175*bend*clamp(y*3);dy=-bend*.057*clamp(y*2)
+             dx=strip.side*.175*bend*clamp(y*3);dy=-bend*.057*clamp(y*2)
           }
           for(let j=0;j<3;j++){
              dst[h+j]=center[j]+n[j]*(x+dx)+upward[j]*(y+dy)+f[j]*(z+dz);
@@ -45928,12 +46009,17 @@ function drawBreakaways(built){
           }
        }
     }
+    if(!mark&&strip.off<stock.length){
+       dst=strip.dynamic??=stock.slice();dst.set(stock);
+       for(let j=strip.off;j<dst.length;j+=12)for(let h=0;h<3;h++)dst[j+h]=stock[h]
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER,strip.mesh.buf);
-    gl.bufferSubData(gl.ARRAY_BUFFER,strip.start*4,dst);
+    const start=marking?strip.off:0;
+    gl.bufferSubData(gl.ARRAY_BUFFER,(strip.start+start)*4,dst,start,dst.length-start);
     dirty=true
  }
  if(dirty)gl.bindBuffer(gl.ARRAY_BUFFER,null);
- built.wasStruck=!!trialRails&&(trialRails.strikes>0||trialRails.breaches>0)
+ built.wasStruck=!!trialRails
 }
 
 // Cubic B-spline routes keep the climbing hairpins and crests smooth.
@@ -46041,7 +46127,17 @@ function verge(B,i,J,K,s){
 // Distant landforms, stepped sedimentary walls and alpine slopes share the road's local basis.
 function highlands(track,far,n,ds,relief) {
  const desert=track===1,r=rng(13713+track),pick=a=>a[Math.floor(r()*a.length)];
- const bridge=s=>desert?(s>326&&s<551||s>1520&&s<1710||s>2510&&s<2750):(s>1130&&s<1380||s>3210&&s<3510);
+ const bridge=s=>mountainBridge(track,s);
+ if(desert){
+    // A genuine opaque valley floor under the arches. The chassis and
+    // debris meet the same y=0 surface as the visible sand and its shadows.
+    const vertex=(x,z)=>far.pt([x,0,z],up,[1,.93,.51],118,x,z);
+    for(let i=-4;i<9;i++)for(let j=-5;j<8;j++){
+       const x=i*220,z=j*220;
+       vertex(x,z);vertex(x,z+220);vertex(x+220,z);
+       vertex(x+220,z);vertex(x,z+220);vertex(x+220,z+220)
+    }
+ }
  function peak(B,x,y,z,width,height,detail=0) {
    if(!detail){relief.mountain(x,y,z,width,height,desert);return}
    // Keep the next cacti and formations in their original locations.
@@ -46365,9 +46461,15 @@ function highlands(track,far,n,ds,relief) {
          p[1]-=(1-curve)*Math.max(0,p[1]-target);
          row[j]=mad(p,J.r,z*sign*(2.346*rib+1.442*chip-.832*rift))
       }
-      return sandstoneRim(row,J,sign,s)
    }
-   return row
+   // Interpolate only the approaches. Across the breakable span the
+   // visual ground and the collision sheet use identical coordinates.
+   const t=bankMargin(s,sign,track);
+   if(t>0){
+      const bank=highBank(J,s,sign,desert);
+      for(let k=0;k<=(desert?9:10);k++)row[k]=t===1?bank[k]:blend(row[k],bank[k],t)
+   }
+   return desert?sandstoneRim(row,J,sign,s):row
  }
  // Winched cable cars spanning the pass
  function lift(B,J){
@@ -46784,6 +46886,7 @@ function highlands(track,far,n,ds,relief) {
      // inside spur. Talus and terrain materials use independent fields.
      for(let taps=0;taps<22;taps++)r();
      if(!desert)spur(B,start,end,sign);
+     if(spanSide(s,22,track)===sign)continue;
      rubble(B,start,end,i,k);
      // Grass placement has its own seed. Advance the legacy landscape
      // stream so the road landmarks and cactus positions remain stable.
@@ -47067,6 +47170,7 @@ function* buildCourseSteps(){
  let chunks=[],beams=[],far=new Batch(),relief=new Relief(),rand=rng(961);
  const pick=a=>a[Math.floor(rand()*a.length)];
  const n=Math.ceil(trackLen/40)*16,ds=trackLen/n;
+ const terrain=!duelEvent()&&breakawayRuns[settings.track]?new FallTerrain(breakawayRuns[settings.track]):null;
  const extra=settings.track>=3?newCircuit(settings.track,far,n,ds,relief):settings.track?highlands(settings.track,far,n,ds,relief):null;
  yield .21;
  const isBridge=extra?extra.bridge:coastBridge, isTunnel=s=>!extra&&coastTunnel(s);
@@ -47237,15 +47341,15 @@ function* buildCourseSteps(){
     strip(sign*7.55,.04,sign*8.55,-.025,0xbaad98,2);
     const start=B.n;
     trackEdge(B,old,cur,sign,i,bridge||tunnel,tunnel,edgeCap);
-    if(!bridge&&!tunnel&&coastSteel(s,sign))captureBeam(B,i,start,old,cur)
+    if(!bridge&&!tunnel&&coastSteel(s,sign))captureBeam(B,i,start,old,cur,sign)
   }
   if(!tunnel)flags.install(B,i,old,bridge);
   if(boards.has(i)){
     const {k,side}=boards.get(i);
-    trackBoard(B,road(s-.52),side,k,isBridge(s-.52))
+    if(spanSide(s,9)!==side)trackBoard(B,road(s-.52),side,k,isBridge(s-.52))
   }
   if(i%16===8&&settings.track===4)extra.street(B,i,old);
-  else if(i%16===8&&!tunnel&&settings.track<5){
+  else if(i%16===8&&!tunnel&&settings.track<5&&spanSide(s,10)!==1){
     const steel=0x606775;
     B.tube(old.at(8.99,-.24),old.at(8.99,5.88),.109,.069,steel,0,7);
     B.tube(old.at(8.99,5.87),old.at(8.36,6.53),.073,.062,steel,0,6);
@@ -47261,9 +47365,9 @@ function* buildCourseSteps(){
   else{
   if(bridge)rivieraSpan(B,old,cur,s,i);
   if(!bridge){
-    B.quad(old.at(-8.3,-.094),old.at(-12,-.5),cur.at(-12,-.5),cur.at(-8.3,-.094),0x9fb543,12);
+    const a=coastCliff(old,s),b=coastCliff(cur,mod(s1,trackLen));
+    B.quad(old.at(-8.3,-.094),a[0],b[0],cur.at(-8.3,-.094),0x9fb543,12);
     coastline.push([s,hill[9]]);
-    let a=coastCliff(old,s),b=coastCliff(cur,mod(s1,trackLen));
     for(let j=0;j<a.length-1;j++){
       let c=j===0?0x829542:j===1?0x9a854a:j%2?0xc8b791:0xbaa894;
       let start=B.n;
@@ -47356,9 +47460,10 @@ function* buildCourseSteps(){
        if(palms===0)shift=-2.41;
        else if(palms===1)shift=.67
     }
-    if(side>0||settings.track!==0||!coastWindow(s+shift,6))trackBoard(B,road(s+shift),side,-1,isBridge(s+shift))
+    if(spanSide(s+shift,6)!==side)trackBoard(B,road(s+shift),side,-1,isBridge(s+shift))
   }
   if(i%16===15){
+    terrain?.add(B);
     const bounds=B.bounds(),mesh=uploadScenery(B,true);
     chunks.push({s:s1-8*ds,p:point(s1-8*ds),bounds,mesh});
     if(B.beams)for(const strip of B.beams){strip.mesh=mesh;beams.push(strip)}
@@ -47366,9 +47471,10 @@ function* buildCourseSteps(){
   old=cur;
  }
  if(!extra)inlandSea(relief,coastline);
+ if(terrain){terrain.add(far);terrain.add(relief);terrain.finish()}
  const distant=uploadScenery(far);
  distant.relief=relief.upload();
- return {chunks,distant,flags,beams}
+ return {chunks,distant,flags,beams,terrain}
 }
 
 // The same seed also lays out the palm trees, marshals and braking
@@ -49601,10 +49707,10 @@ function finishEvent(){
  if(player.retired){
     // Terminate before any record, sector, medal or ghost can be saved.
     const q=player.retired,front=q.wheel<2;
-    $('eyebrow').textContent=q.off?'DNF  /  OFF COURSE':'DNF  /  WHEEL LOST';
+    $('eyebrow').textContent=q.off?'DNF  /  OFF COURSE  ·  '+railSiteNames[settings.track].toUpperCase():'DNF  /  WHEEL LOST';
     $('headline').textContent='RETIRED';
-    const labels=q.off?['SECTOR','AT EXIT','RUN TIME']:['FAILURE','AT IMPACT','RUN TIME'];
-    const values=[q.off?'COAST':(q.side<0?'LEFT ':'RIGHT ')+(front?'FRONT':'REAR'),Math.round(q.speed*3.6)+' km/h',fmt(Math.max(0,elapsed-q.age))];
+    const labels=q.off?['DROP','AT EXIT','RUN TIME']:['FAILURE','AT IMPACT','RUN TIME'];
+    const values=[q.off?(q.metres||0).toFixed(1)+' m':(q.side<0?'LEFT ':'RIGHT ')+(front?'FRONT':'REAR'),Math.round(q.speed*3.6)+' km/h',fmt(Math.max(0,elapsed-q.age))];
     for(let i=0;i<3;i++){
        const stat=$(['total','bestlap','record'][i]);
        stat.textContent=values[i];stat.previousElementSibling.textContent=labels[i]
@@ -50924,6 +51030,18 @@ function drawRoutePreview(canvas,trackId,options={}){
  trace(2.4);ink(edge,11,.35);
  trace(0);ink('#bedbff',10.6,.13);ink(edge,9.5);ink('#aab4b9',5.8);
  trace(-.48);ink(track,5.1);
+ // The route preview is a survey of the breakable steel. Keep the HUD
+ // map and the road itself free of any suggested steering or line.
+ if(options.spans){
+    g.beginPath();
+    for(const [a,b] of options.spans){
+       for(let k=0;k<=16;k++){
+          const p=here(mix(a,b,k/16)-start);
+          if(!k)g.moveTo(p.x,p.y);else g.lineTo(p.x,p.y)
+       }
+    }
+    ink('#4e280c',8.2);ink('#ffa62f',5.7)
+ }
  // Find short straights near thirds of a lap. A pair of chevrons
  // points along the actual race direction, independent of map bearing.
  const hilltops=(crowns[trackId]||[]).map(([s])=>here(s-start));
@@ -51334,6 +51452,10 @@ const paddock=(()=>{
     $('setupTitle').textContent=setupFromPause?'CONDITIONS':tour?'CAREER':'FREE PLAY';
     $('tourGoal').hidden=!tour||setupFromPause;
     const btn=document.querySelector('.choice.track .name');
+    const spans=!tour&&!setupFromPause&&!duelEvent()&&breakawayRuns[settings.track];
+    $('railSwitch').hidden=!spans;
+    btn.parentElement.classList.toggle('rails',!!spans);
+    $('railCount').textContent=spans?$('breakaway').checked?spans.length+' sections':'Off':'';
     btn.querySelector('small').textContent=tour?rankName(r.series)+'   /   '+amount(active-career.first(r.series))+' of '+(career.last(r.series)-career.first(r.series)+1):'Route & records';
     btn.setAttribute('aria-label',(tour?'Choose career round, ':duelEvent()?'Select strip, ':'Select circuit, ')+(duelEvent()?stripSites[settings.track][0]:TRACKS[settings.track].name));
     if(tour){
@@ -51357,7 +51479,7 @@ const paddock=(()=>{
        }else{
        const info=routeStats(settings.track);
        $('miniDetails').textContent=info.km.toFixed(2)+' km   ·   '+info.turns+' turns';
-       map=drawRoutePreview($('routeMini'),settings.track,{grid:false,fit:true});
+       map=drawRoutePreview($('routeMini'),settings.track,{grid:false,fit:true,spans:$('breakaway').checked&&spans});
        }
        $('specInfo').textContent=GARAGE[settings.car].info+'   /   '+(axleShare[settings.car]?'AWD':'RWD')+'   /   '+(stickShift(settings.car)?'H-pattern':'Paddles');
        $('specData').innerHTML=perf(settings.car,true);
@@ -51502,7 +51624,7 @@ const paddock=(()=>{
        $('profile').innerHTML=stat('Distance','402.3','m')+stat('Lanes',2)+stat('Grade',(100*stripSites[r.track][2]).toFixed(1),'%')+
           stat(drop<0?'Drop':'Rise',Math.abs(drop).toFixed(1),'m')
     }else{
-    drawRoutePreview($('routeBig'),r.track);
+    drawRoutePreview($('routeBig'),r.track,{spans:!tour&&$('breakaway').checked&&breakawayRuns[r.track]});
     $('profile').innerHTML=stat('Lap length',stats.km.toFixed(2),'km')+stat('Turns',stats.turns)+stat('Elevation',Math.round(stats.rise),'m')+
         (tour?stat('Terrain',terrain[r.track]):stat('Crests','<span style="font-size:.72em;color:#ffad48;vertical-align:.08em">◆</span> '+stats.crests));
     }
@@ -51520,7 +51642,9 @@ const paddock=(()=>{
        const aim=earned===3?'Gold earned.':earned?'Next medal   '+goalAt(r,earned+1):
           group?'':'Earn bronze to advance.';
        $('pickerNote').textContent=r.tip+(aim?' '+aim:'')
-    }else $('pickerNote').textContent=r.event===6?stripHelp():formats[r.event].help
+    }else $('pickerNote').textContent=r.event===6?stripHelp():
+       $('breakaway').checked&&breakawayRuns[r.track]?
+       'Amber bands mark '+breakawayRuns[r.track].length+' breakable sections. Deep falls end the run. Concrete stays solid.':formats[r.event].help
  }
  async function confirm(){
     if(busy||$('pickConfirm').disabled||!modal.open)return;
@@ -52299,6 +52423,44 @@ function touchHousing(q,n,depth,rest,friction){
  if(angular>limit)q.w=mul(q.w,limit/angular);
  return approach
 }
+// A released panel keeps its own side of the guardrail, even when the
+// car that knocked it off is already back on the racing surface.
+function looseBank(p,a,q,lane,x,step,rest,drag){
+ const side=Math.sign(x),across=abs(x);
+ const bay=railBay(a.s),gap=bay?.side===side&&bay.open;
+ const y=q.center[1]-lane.o[1];
+ const high=y>(q.wheel?1.38:q.metal?1.57:1.18);
+ const outside=q.outside===side||(across>9.4&&p.retired?.off&&side===p.retired.side);
+ if(gap||high&&bay?.side===side||outside){
+    if(across>8.26)q.outside=side;
+    if(!gap&&!high&&outside&&across<9.85&&y>-.61){
+       touchHousing(q,mul(lane.r,side),across-8.285,.331,.48)
+    }else if(across<7.86)q.outside=0;
+    const pt=roadProbe(a.s,q.center[0],q.center[2],{},true);
+    const surf=[pt.nx,pt.ny,pt.nz];
+    let hit=touchHousing(q,surf,(q.center[1]-pt.y)*pt.ny-.005,rest,drag);
+    if(across>17&&typeof course!=='undefined'&&course?.terrain){
+       // The far wall can be nearly vertical, so a height query alone
+       // cannot catch a spinning door or a wheel striking it side-on.
+       const limit=q.span??=q.wheel?.49:q.metal?1.75:a.pipe?.69:.62;
+       let best=null;
+       course.terrain.near(q.center,limit,(o,u,f,n,h)=>{
+          const v=sub(q.center,o),offset=sub(v,terrainFoot(v,u,f)),d=len(offset);
+          if(d>=limit||best&&best.d<=d)return;
+          const face=footDot(q.v,n)*step>h?-1:1;
+          const normal=face*h<0||d<.0001?mul(n,face):mul(offset,1/d);
+          best={normal,d,h:face*h<0?face*h:d}
+       });
+       if(best)hit=Math.max(hit,touchHousing(q,best.normal,best.h,rest,drag))
+    }
+    if(settings.track!==1&&q.center[1]<-.18){
+       q.v=mul(q.v,Math.exp(-step*3.27));q.w=mul(q.w,Math.exp(-step*4.81));
+       if(q.center[1]<-2.42){q.settled=true;q.v=[0,0,0];q.w=[0,0,0]}
+    }
+    return hit
+ }
+ return null
+}
 function tumbleHousing(p,a,id,dt){
  const q=a.free||freeHousing(p,a,id);
  if(q.settled)return;
@@ -52333,12 +52495,17 @@ function tumbleHousing(p,a,id,dt){
     a.s+=forward/clamp(1-bend(a.s)*(a.x||0),.685,1.35);
     lane=road(a.s);
     const info=sub(q.center,lane.o),x=footDot(info,lane.r);
-    if(abs(x)>(q.metal?6.382:7.26)){
-       const normal=mul(lane.r,x<0?1:-1);
-       touchHousing(q,normal,8.012-abs(x),.461,.49)
+    const sidewall=abs(x)>(q.metal?6.382:7.26);
+    const rest=q.wheel?.541:q.metal?.263:a.pipe?.397:a.lamp?.383:.461,drag=q.wheel?.89:a.pipe?.79:.61;
+    let touch=sidewall&&typeof trialRails!=='undefined'&&trialRails?looseBank(p,a,q,lane,x,step,rest,drag):null;
+    if(touch===null){
+       if(sidewall){
+          const normal=mul(lane.r,x<0?1:-1);
+          touchHousing(q,normal,8.012-abs(x),.461,.49)
+       }
+       const floor=footDot(info,lane.u)-(q.metal?.0061:.00337);
+       touch=touchHousing(q,lane.u,floor,rest,drag)
     }
-    const floor=footDot(info,lane.u)-(q.metal?.0061:.00337);
-    const touch=touchHousing(q,lane.u,floor,q.wheel?.541:q.metal?.263:a.pipe?.397:a.lamp?.383:.461,q.wheel?.89:a.pipe?.79:.61);
     if(touch>=0){
        knock=Math.max(knock,touch);
        if(q.down<=0&&a.age-q.last>.049){q.last=a.age;a.hops++}
@@ -53161,7 +53328,8 @@ function doorObstruction(p,a,t=a.angle,probe=false){
  const x=g.x+(tip[0]-b.c[0])*g.rx+(tip[2]-b.c[2])*g.rz;
  if(abs(x)>8&&height<1.1){
     const s=g.s+(tip[2]-b.c[2])*g.rx-(tip[0]-b.c[0])*g.rz;
-    const gone=x<0&&typeof trialRails!=='undefined'&&trialRails&&railBay(s)?.open;
+    const bay=typeof trialRails!=='undefined'&&trialRails&&railBay(s);
+    const gone=bay?.open&&bay.side===Math.sign(x);
     if(!gone)depth=Math.max(depth,abs(x)+.084-(settings.track===3?8.286:8.349))
  }
  if(typeof rivals==='undefined')return depth;
@@ -54095,6 +54263,7 @@ function looseCover(s,x){
     return -clamp((u-6.98)/.227)
  }
  if(u<=7.45)return 0;
+ if(trialRails&&u>8.55&&settings.track===2)return -1;
  if(settings.track===0){
     const where=mod(s,trackLen);
     if(coastBridge(where)||coastTunnel(where))return 0;
@@ -54446,22 +54615,75 @@ function updateGearbox(p,dt){
  const free=sh.neutral?1:p.clutch||0;
  rpm=ease(rpm,.13+.84*mix(band,p.gas,free),free?7:16,dt)
 }
-// Free play experiment. A run owns one set of anchors, shared by the
-// grid. Only the listed seaward steel windows are allowed to fail.
-// This uses the same station spacing and profiles as buildCourseSteps.
-const steelWindows=[[774,876],[2494,2622],[3120,3182]];
+// Surveyed lengths in metres. Each run has one material on one side.
+// Unlisted steel, concrete, bridge abutments, pits and tunnels stay fixed.
+// The course builder, setup map and contact solver read this same list.
+const breakawayRuns=[
+ [[632,722,-1],[774,876,-1],[1652,1796,-1],[2494,2622,-1],[2680,2784,-1],
+  [3120,3182,-1],[3678,3798,-1],[3860,3990,-1],[4060,4148,-1]],
+ [[654,770,1],[1750,1896,1],[2082,2216,-1],[2260,2364,-1],[3338,3452,-1],
+  [3636,3760,-1],[4302,4438,-1]],
+ [[344,446,1],[667,784,-1],[930,1040,-1],[1715,1838,-1],[2040,2174,-1],
+  [2452,2580,1],[2926,3058,-1],[4008,4256,-1]]
+];
+const railSiteNames=['Coast','Canyon','Alpine'];
 function coastWindow(s,margin=0){
- return steelWindows.some(([a,b])=>s>=a-margin&&s<=b+margin)
+ return breakawayRuns[0].some(([a,b])=>s>=a-margin&&s<=b+margin)
 }
 function coastBridge(s){return s>970&&s<1470}
 function coastTunnel(s){return s>1930&&s<2090}
+function mountainBridge(track,s){
+ return track===1?(s>326&&s<551||s>1520&&s<1710||s>2510&&s<2750):(s>1130&&s<1380||s>3210&&s<3510)
+}
+function fixedRoad(track,s){
+ return !track?coastBridge(s)||coastTunnel(s):track>2||mountainBridge(track,s)
+}
+function spanSide(s,margin=0,track=settings.track){
+ if(fixedRoad(track,s))return 0;
+ const list=breakawayRuns[track];
+ if(list)for(let i=0;i<list.length;i++){
+    const row=list[i];
+    if(s>=row[0]-margin&&s<=row[1]+margin)return row[2]
+ }
+ return 0
+}
 function coastSteel(s,side){
- return settings.track===0&&side===-1&&!duelEvent()&&coastWindow(s)&&!coastBridge(s)&&!coastTunnel(s)
+ return !duelEvent()&&spanSide(s)===side
+}
+function bankMargin(s,sign,track=settings.track){
+ let distance=1e5;
+ for(const [a,b,side] of breakawayRuns[track]||[])if(side===sign)distance=Math.min(distance,Math.max(a-s,s-b));
+ const t=clamp((78-distance)/36);
+ return t*t*(3-2*t)
+}
+// A short grass or gravel shelf remains drivable. Beyond its lip the
+// profile steps down into the ravine. Use the same rings for tire and
+// floor contacts as for the triangles rendered on the mountainside.
+function highBank(J,s,sign,desert){
+ const rib=sin(.141*s)+.43*cos(.341*s)+.22*cos(.793*s);
+ const band=.57*cos(.176*s)+.35*sin(.821*s);
+ const heights=desert?[0,0,.019,.087,.154,.198,.343,.38,.561,.798,1.1]:
+    [0,0,.027,.082,.166,.213,.343,.51,.665,.814,.978];
+ const widths=desert?[8.28,11.84,13.41,15.97,16.54,19.23,20.76,23.81,25.45,32.6,53]:
+    [8.28,11.76,13.74,15.67,17.08,20.51,22.83,27.1,31.7,37,49];
+ // Meet the outside of the paved apron at the elevation sampled by
+ // the tyres. A deep notch here can strand a driven axle on the lip.
+ const out=[J.at(8.28*sign,-.03),J.at(widths[1]*sign,desert?.023:.039)];
+ for(let i=2;i<=10;i++){
+    const t=heights[i],bed=sin(s*.191+1.43*i),j=cos(s*.298+.703*i);
+    const width=widths[i]+.388*rib+.275*band+.205*bed+t*(2.1*j+1.534*band);
+    const p=J.at(width*sign,0);
+    const variance=.18*band+.29*bed+.131*j;
+    p[1]=J.o[1]*(1-t)-.16-.38*t+variance*clamp(.174*i);
+    out.push(p)
+ }
+ return out
 }
 function coastCliff(J,t){
  const f=sin(.115*t)+.76*cos(.251*t)+.42*sin(t*.621);
  const g=cos(.25*t)+.37*sin(.776*t);
- const v=[J.at(-12,-.5),J.at(-13.3-.42*f,-.91+.26*g),J.at(-14.3-.85*f,-2.48-.61*g)];
+ const shelf=bankMargin(t,-1,0);
+ const v=[J.at(-12-.365*shelf,-.5+.371*shelf),J.at(-13.3-.42*f,-.91+.26*g),J.at(-14.3-.85*f,-2.48-.61*g)];
  // Thin beds of pale limestone weather back from ledges of harder
  // dolomite. Fold height depends on the coastline, not the camera.
  // Never smooth a slope across the edge of a shelf. Contact probes
@@ -54494,11 +54716,12 @@ function coastCliff(J,t){
 let trialRails=null;
 function resetBreakaways(){
  trialRails=null;
- if(settings.track!==0||duelEvent()||!$('breakaway')?.checked||
+ if(!breakawayRuns[settings.track]||duelEvent()||!$('breakaway')?.checked||
     typeof paddock!=='undefined'&&paddock.round>=0)return;
  const ds=line/25,n=Math.round(trackLen/ds),bays=new Map();
  for(let i=0;i<n;i++){
-    if(coastSteel(i*ds,-1))bays.set(i,{i,bend:0,open:false})
+    const side=spanSide(i*ds);
+    if(side)bays.set(i,{i,side,bend:0,open:false})
  }
  trialRails={n,ds,bays,strikes:0,breaches:0,scraps:[]}
 }
@@ -54510,8 +54733,10 @@ function railBay(s){
 // Relief collision uses the same vertices, split direction and
 // diagonal as the visible shoulder and rock face. Precompute the
 // projected barycentric basis once, only if a wheel reaches the bank.
-function coastTrials(q,i,ds){
- const a=coastCliff(q.a,mod(i*ds,trackLen)),b=coastCliff(q.b,mod((i+1)*ds,trackLen));
+function coastTrials(q,i,ds,sign=-1){
+ const land=settings.track!==0;
+ const edge=(J,s)=>land?highBank(J,s,sign,settings.track===1):coastCliff(J,s);
+ const a=edge(q.a,mod(i*ds,trackLen)),b=edge(q.b,mod((i+1)*ds,trackLen));
  const planes=[];
  function triangle(o,t,u){
     const v=sub(t,o),w=sub(u,o),det=v[0]*w[2]-v[2]*w[0];
@@ -54521,17 +54746,24 @@ function coastTrials(q,i,ds){
     if(n[1]<.025)return;
     planes.push({o,n,xx:w[2]/det,xz:-w[0]/det,zx:-v[2]/det,zz:v[0]/det})
  }
- const l=q.a.at(-8.3,-.094),r=q.b.at(-8.3,-.094);
- triangle(l,a[0],b[0]);triangle(b[0],r,l);
- for(let j=0;j<a.length-1;j++){
-    triangle(a[j],a[j+1],b[j]);triangle(b[j],a[j+1],b[j+1])
+ if(!land){
+    const l=q.a.at(-8.3,-.094),r=q.b.at(-8.3,-.094);
+    triangle(l,a[0],b[0]);triangle(b[0],r,l)
+ }
+ for(let j=0;j<(settings.track===1?9:a.length-1);j++){
+    if(land){
+       triangle(a[j],b[j],b[j+1]);triangle(a[j],b[j+1],a[j+1])
+    }else{
+       triangle(a[j],a[j+1],b[j]);triangle(b[j],a[j+1],b[j+1])
+    }
  }
  return planes
 }
 function bankProbe(d,q,i,ds,x,z){
  let high=-1000,normal=up;
- if(d.x> -34.4){
-    const planes=q.sea??=coastTrials(q,i,ds);
+ const sign=d.x<0?-1:1;
+ if(abs(d.x)<(settings.track===0?34.4:settings.track===1?37:53)){
+    const planes=sign<0?(q.sea??=coastTrials(q,i,ds,-1)):(q.east??=coastTrials(q,i,ds,1));
     for(const t of planes){
        const dx=x-t.o[0],dz=z-t.o[2];
        const v=dx*t.xx+dz*t.xz,w=dx*t.zx+dz*t.zz;
@@ -54540,6 +54772,7 @@ function bankProbe(d,q,i,ds,x,z){
        if(y>high){high=y;normal=t.n}
     }
  }
+ if(settings.track===1&&high<0){high=0;normal=up}
  d.y=high;d.nx=normal[0];d.ny=normal[1];d.nz=normal[2]
 }
 // Spend the normal component of kinetic energy at the contact, not
@@ -54549,7 +54782,11 @@ function railYield(p,b,q,n,site,closing){
  const trial=trialRails,bay=railBay(site.s);
  if(!bay||bay.open||closing<5.9)return null;
  const inv=impactMass(b,q,n),energy=.5*closing*closing/inv;
- const start=bay.bend,work=242-84*start;
+ // A folded beam pulls successive bolts in shear as the nose travels
+ // along it. Require normal load first so even a very fast brush slides.
+ const along=sqrt(Math.max(0,magSq(b.v)-vdot(b.v,n)**2));
+ const snag=clamp((along-17)/26)*clamp((closing-7.5)/6.3);
+ const start=bay.bend,work=(242-84*start)*(1-.526*snag);
  if(energy<20)return null;
  if(energy>=work){
     const joint=mod(Math.round(site.s/trial.ds),trial.n);
@@ -54566,7 +54803,12 @@ function railYield(p,b,q,n,site,closing){
           row.rate=clamp(5.5+remaining*.103,5.8,9.36);
           row.kink=clamp(remaining*.015,.13,.51)
        }
-       freeSteel(trial,remaining);
+       // The downstream end cannot pivot through a car travelling
+       // along the beam. A raking strike pulls the bolts on this end
+       // and carries the whole length outward in front of the bumper.
+       const run=vdot(b.v,rideSections().row(joint).f);
+       const sweep=abs(run)>Math.max(16,closing*.67)?{rows,run,closing,work}:null;
+       freeSteel(trial,remaining,sweep);
        trial.breaches++;p.breaches=(p.breaches||0)+1;
        return {impulse,severity:Math.min(closing,sqrt(work*2*inv))*.84}
     }
@@ -54587,16 +54829,16 @@ function railYield(p,b,q,n,site,closing){
 // gate in any test zone. Limit the distance outside a broken rail so
 // a car cannot travel behind it to the next gate and claim a split.
 function coastExit(p,b,dt){
- if(p.x>=-8.54&&!p.retired?.off){
+ if((abs(p.x)<=8.54||!b.coastEdge)&&!p.retired?.off){
     p.bankRun=0;p.bankTime=0;p.exitSpeed=0;return
  }
- if(!p.bankTime)p.exitSpeed=p.v;
+ if(!p.bankTime){p.exitSpeed=p.v;p.bankHeight=b.c[1]}
  p.bankTime=(p.bankTime||0)+dt;
  p.bankRun=(p.bankRun||0)+abs(p.along)*dt;
  const drop=b.road.y-b.c[1];
- if(drop>2.8||p.x< -16.2||p.bankRun>31||p.bankTime>7){
+ if(drop>2.8||abs(p.x)>16.2||p.bankRun>31||p.bankTime>7){
     if(!p.retired?.off){
-       p.retired={wheel:-1,off:true,station:p.s,side:-1,age:0,drop:0,speed:p.exitSpeed||p.v,reason:'Off course'};
+       p.retired={wheel:-1,off:true,station:p.s,side:Math.sign(p.x),age:0,drop:0,metres:0,speed:p.exitSpeed||p.v,reason:'Off course'};
        p.canRight=p.nitro=false;
        if(p===player)setMessage('OFF COURSE','',true,1.38)
     }
@@ -54608,22 +54850,23 @@ function coastExit(p,b,dt){
 // into a lightweight rigid body. The clear opening stays driveable.
 function hingePose(row,u){
  const pivot=rideSections().row(row.pivot);
- const origin=pivot.at(-8.419,.11);
+ const origin=pivot.at(8.419*row.side,.11);
  const r=pivot.r,f=pivot.f,v=pivot.u;
  const t=clamp(u);
  const bend=1-(1-t)**2+.146*sin(9*u)*Math.exp(-1.4*u);
- const yaw=-row.hand*bend*(1.196+row.kink*.77);
+ const yaw=row.side*row.hand*bend*(1.196+row.kink*.77);
  const roll=-.231*row.hand*bend;
  const ca=cos(yaw),sa=sin(yaw),co=cos(roll),so=sin(roll);
  const direction=mad(mul(f,ca),r,sa);
  return {r:mad(mul(r,ca),f,-sa),f:mad(mul(direction,co),v,so),
     u:mad(mul(v,co),direction,-so),origin,bend,pivot}
 }
-function freeSteel(trial,velocity){
+function freeSteel(trial,velocity,sweep=null){
  for(const row of trial.bays.values()){
     if(!row.open||row.scrap)continue;
     const anchor=row.pivot+(row.hand>0?-1:0);
-    if(!trial.bays.get(anchor)?.open)continue;
+    const pulled=sweep&&sweep.rows.includes(row)&&row.start===elapsed&&row.hand*sweep.run<0;
+    if(!pulled&&!trial.bays.get(anchor)?.open)continue;
     const parts=[row];
     const mate=trial.bays.get(row.pivot+(row.hand>0?
        (row.i===row.pivot?1:0):(row.i===row.pivot-1?-2:-1)));
@@ -54639,13 +54882,57 @@ function freeSteel(trial,velocity){
     // Take the outward component of the new strike plus the tip
     // velocity still present if these two impacts share a frame.
     const speed=clamp(2.46+.084*velocity,2.86,7.42);
-    const v=mad(mul(pivot.r,-speed),up,.73+.024*velocity);
+    const v=mad(mul(pivot.r,row.side*speed),up,.73+.024*velocity);
     linearAdd(v,pivot.f,row.hand*clamp((1-u)*3.12,.419,3.12));
     const b={c,v,r,u:vertical,f,spec:{inertia,inv:inertia.map(a=>1/a)},mass:length*.026,
        height,width,mid,length,bend,origin,pivot,s:(lo+.5*parts.length)*ds,t:0,sleep:0,frame:0};
-    angularSet(b,add(mul(up,-row.hand*(.94+.62*clamp(1-u))),mul(f,2.61+.046*velocity)));
+    let yaw=.94+.62*clamp(1-u),roll=2.61+.046*velocity;
+    if(pulled){
+       const across=clamp(sweep.closing+3.6+abs(sweep.run)*.082,13,42);
+       const along=sweep.run*.301;
+       yaw=Math.min(5.8,.128*across);roll=2.4+.072*across;
+       // Keep the kinetic energy in this torn bay within the work that
+       // the contact already removed from the vehicle, including spin.
+       const k=Math.min(1,sqrt(1.39*sweep.work/(b.mass*(across*across+along*along+6.25+inertia[1]*yaw*yaw+inertia[2]*roll*roll))));
+       b.v=mad(mad(mul(pivot.r,row.side*across*k),pivot.f,along*k),up,2.5*k);
+       b.pulled=true;yaw*=k;roll*=k
+    }
+    angularSet(b,add(mul(up,row.side*row.hand*yaw),mul(f,roll)));
     trial.scraps.push(b);
     for(const a of parts)a.scrap=b
+ }
+}
+// Resolve a secondary hit on a freed length separately from the energy
+// spent tearing it away. The narrow section can roll much faster than
+// the car, so dissipate very fast spin through twisting and air drag.
+function steelSpin(piece){
+ const omega=len(piece.w);
+ if(omega>19.44)angularSet(piece,mul(piece.w,(19.44+16.2*Math.tanh((omega-19.44)/16.2))/omega))
+}
+function strikeLooseSteel(p,b){
+ let boxes;
+ for(const piece of trialRails.scraps){
+    if(magSq(sub(piece.c,b.c))>33.64)continue;
+    boxes??=boxesOf(p,b);
+    const rail={c:piece.c,size:[.148,.34,piece.length*.5+.065],axes:[piece.r,piece.u,piece.f]};
+    for(let k=0;k<3;k++){
+       let contact=null;
+       for(const box of boxes)contact=overlapBoxes(rail,box,contact);
+       if(!contact)break;
+       const site=overlapPoint(contact),n=contact.n;
+       const arm=sub(site,piece.c),mount=sub(site,b.c);
+       const j=solveImpact(piece,arm,b,mount,n,.159,.128);
+       const depth=contact.depth+.00024,share=piece.mass/(b.mass+piece.mass);
+       linearAdd(piece.c,n,depth*(1-share));
+       linearAdd(b.c,n,-depth*share);
+       for(const box of boxes)linearAdd(box.c,n,-depth*share);
+       piece.sleep=0;piece.still=false;piece.frame++;
+       steelSpin(piece);
+       if(j>.29&&piece.t>(piece.lastKnock??-.17)+.16){
+          piece.lastKnock=piece.t;
+          if(p===player)sound.cue('clack',clamp(j*.293,.24,.73),{pan:clamp(vdot(arm,b.r),-1,1)})
+       }
+    }
  }
 }
 function looseSteel(dt){
@@ -54656,6 +54943,7 @@ function looseSteel(dt){
     b.v[1]-=gravity*dt;
     linearAdd(b.v,b.v,-.134*dt);linearAdd(b.L,b.L,-.379*dt);
     integrateBody(b,dt);
+    if(b.pulled)b.s=roadProbe(b.s,b.c[0],b.c[2],{}).s;
     let contacts=0,buried=0;
     const dy=.327*abs(b.u[1])+.113*abs(b.r[1]);
     for(let j of [-.482,.482,0]){
@@ -54675,6 +54963,7 @@ function looseSteel(dt){
        if(buried<.206&&magSq(b.v)<.18&&magSq(b.w)<1.83)b.sleep+=dt;
        else b.sleep=0
     }
+    steelSpin(b);
     if(b.c[1]< -4){b.c[1]=-10;b.still=true}
     if(b.sleep>.224||b.t>5&&contacts&&buried<.137&&magSq(b.v)<.81)b.still=true;
     if(b.t>12){b.still=true;if(buried>.45)b.c[1]=-10}
@@ -54762,7 +55051,13 @@ function roadProbe(s,x,z,d,edges=false){
  const slope=fy/(sqrt(1-fy*fy)*Math.max(.55,1-across*k));
  const ny=1/sqrt(1+slope*slope+sideSlope*sideSlope);
  d.nx=(slope*d.rz-sideSlope*d.rx)*ny;d.ny=ny;d.nz=(-slope*d.rx-sideSlope*d.rz)*ny;
- if(trialRails&&edges&&across< -8.55&&!coastBridge(mod(d.s,trackLen)))bankProbe(d,q,i,ds,x,z);
+ if(trialRails&&edges&&abs(across)>8.55){
+    if(spanSide(mod(d.s,trackLen),42)===Math.sign(across))bankProbe(d,q,i,ds,x,z);
+    else if(abs(across)>12){
+       // Past the end of a shoulder there is no invisible road in midair.
+       d.y=settings.track===1?0:-1000;d.nx=d.nz=0;d.ny=1
+    }
+ }
  return d
 }
 function basisVector(b,x,y,z){
@@ -55099,7 +55394,7 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const hold=Math.exp(-speedRef*dt/memory);
        const slipAngle=t.shearAngle=mix(incoming,t.shearAngle||0,hold);
        const patch=clamp((abs(t.road.x)-7.062)*1.95);
-       const grass=trialRails&&t.road.x< -8.55;
+       const grass=trialRails&&abs(t.road.x)>8.55;
        // Vertical impact loads can briefly exceed ten times the static
        // load. Extra pressure then adds little usable contact area.
        // Roll the available shear off smoothly above normal cornering.
@@ -55306,11 +55601,11 @@ function slidingBarrier(p,b,q,n,side,tangent,axis,j,base,vertical,report){
 // Discontinuous steel requires a finite surface on both sides. A
 // projection onto a continuous wall would pull an airborne car back
 // to the road as soon as the nose moved beyond the last open bay.
-function steelBox(row,i){
+function steelBox(row,i,bank=-1){
  const bend=row?.bend||0;
  if(row?.solid&&row.solid.bend===bend)return row.solid;
  const step=rideSections().section(i);
- const x=-8.4715-.127*bend;
+ const x=bank*(8.4715+.127*bend);
  const a=step.a.at(x,.45),b=step.b.at(x,.45);
  const f=norm(sub(b,a)),r=norm(cross(up,f)),u=cross(f,r);
  const solid={i,axes:[r,u,f],c:blend(a,b,.5),size:[.1225,.313,len(sub(b,a))*.5+.003],bend};
@@ -55318,15 +55613,17 @@ function steelBox(row,i){
  return solid
 }
 function finiteSteel(p,b,g,dt,report){
- if(g.x< -11.93||abs(b.c[1]-g.y-.452)>3.43)return false;
+ const bank=b.coastEdge;
+ if(abs(g.x)>11.93||abs(b.c[1]-g.y-.452)>3.43)return false;
  const trial=trialRails,ds=trial.ds;
  const i=mod(Math.floor(g.s/ds),trial.n);
  const boxes=boxesOf(p,b);
  const wall=[];
  for(let k=i-2;k<=i+2;k++){
-    const row=trial.bays.get(k);
+    let row=trial.bays.get(k);
+    if(row?.side!==bank)row=null;
     if(row?.open)continue;
-    wall.push(steelBox(row,k))
+    wall.push(steelBox(row,k,bank))
  }
  if(!wall.length)return false;
  let touch=report&&magSq(b.v)*dt*dt>.0025?sweptBoxes(boxes,wall,b.v,dt):null;
@@ -55366,7 +55663,7 @@ function finiteSteel(p,b,g,dt,report){
  const station=ds*piece.i;
  site.s=clamp(mod(site.s,trackLen),station+.0001,station+ds-.0001);
  const direct=clamp(closing/Math.max(1,sqrt(magSq(velocity))));
- const tear=report&&side<0&&abs(vertical)<.52?railYield(p,b,arm,n,site,closing):null;
+ const tear=report&&side===bank&&abs(vertical)<.52?railYield(p,b,arm,n,site,closing):null;
  const j=tear?tear.impulse:solveImpact(b,arm,null,null,n,.103+.079*direct,abs(vertical)>.54?.31:0);
  if(j>0&&abs(vertical)<=.54){
     const axis=norm(cross(up,n));
@@ -55510,8 +55807,10 @@ function railContact(p,b,dt,report=true){
     const s=mod(g.s,trackLen);
     // Retain finite contact while the body is airborne over the end of
     // a test section. Never switch back to a plane through its cabin.
-    b.coastEdge=g.x< -4.9&&(coastWindow(s,6)||b.coastEdge)&&
-       (!coastBridge(s)&&!coastTunnel(s)||p.x< -8.39);
+    const side=Math.sign(g.x);
+    const active=abs(g.x)>4.9&&(spanSide(s,6)===side||
+       b.coastEdge===side&&(!fixedRoad(settings.track,s)||abs(p.x)>8.39));
+    b.coastEdge=active?side:0;
     if(b.coastEdge)return finiteSteel(p,b,g,dt,report)
  }
  const x=abs(g.x);
@@ -55691,10 +55990,214 @@ function shellStrike(p,b,contact,hardest){
     if(p===player)hit(clamp(hardest*.081),{side,front,slide:p.v})
  }
 }
-function staticContacts(p,b,dt){
+// Course geometry doubles as an off-course contact mesh. Index only the
+// solid rock, valley sides and masonry close to reachable exits. Keep
+// the data in compact numeric blocks after the render buffers go to GL.
+class FallTerrain {
+ constructor(runs){
+    this.tiles=new Map();this.blocks=[];this.count=0;
+    this.active=new Set();
+    for(const [a,b,side] of runs){
+       for(let s=a;s<b+28;s+=28){
+          const p=road(Math.min(b,s)).at(86*side,0);
+          const x=Math.floor(p[0]/12),z=Math.floor(p[2]/12);
+          for(let i=-21;i<=21;i++)for(let j=-21;j<=21;j++)if(i*i+j*j<=453)this.active.add(4096*(x+i)+z+j)
+       }
+    }
+ }
+ add(batch){
+    const data=batch.data,index=batch.indices;
+    const n=index?index.length:batch.n/12;
+    const mask=this.active;
+    for(let j=0;j<n;j+=3){
+       const k=(index?index[j]:j)*12,m=data[k+9];
+       // Include the villas' stone plinths, facades and roofs. A car
+       // sliding into the water can come within metres of a quay.
+       if(m!==20&&m!==21&&m!==22&&m!==118&&m!==103&&m!==108&&m!==109&&m!==110&&m!==111&&m!==12&&m!==2&&
+          m!==17&&m!==18&&m!==26&&m!==27&&m!==106)continue;
+       const l=(index?index[j+1]:j+1)*12,h=(index?index[j+2]:j+2)*12;
+       const y=data[k+1],y1=data[l+1],y2=data[h+1];
+       if(Math.max(y,y1,y2)<=-.1||Math.min(y,y1,y2)>135||y===0&&y1===0&&y2===0)continue;
+       const x=data[k],z=data[k+2],x1=data[l],z1=data[l+2],x2=data[h],z2=data[h+2];
+       const x0=Math.floor(Math.min(x,x1,x2)/12),z0=Math.floor(Math.min(z,z1,z2)/12);
+       const x3=Math.floor(Math.max(x,x1,x2)/12),z3=Math.floor(Math.max(z,z1,z2)/12);
+       if(!mask.has(x0*4096+z0)&&!mask.has(x3*4096+z3))continue;
+       const a=x1-x,b=y1-y,c=z1-z,d=x2-x,e=y2-y,f=z2-z;
+       const u=b*f-c*e,v=c*d-a*f,w=a*e-b*d;
+       const area=u*u+v*v+w*w;
+       if(area<.0324)continue;
+       const q=this.count++,slot=q&4095;
+       if(!slot)this.blocks.push(new Float32Array(4096*12));
+       const t=this.blocks[q>>12],base=slot*12,inv=1/sqrt(area);
+       t[base]=x;t[base+1]=y;t[base+2]=z;
+       t[base+3]=a;t[base+4]=b;t[base+5]=c;
+       t[base+6]=d;t[base+7]=e;t[base+8]=f;
+       t[base+9]=u*inv;t[base+10]=v*inv;t[base+11]=w*inv;
+       for(let s=x0;s<=x3;s++)for(let r=z0;r<=z3;r++){
+          const i=s*4096+r;
+          let tile=this.tiles.get(i);
+          if(!tile)this.tiles.set(i,tile=[]);
+          tile.push(q)
+       }
+    }
+ }
+ finish(){
+    this.active=null;
+    this.seen=new Uint32Array(this.count);this.stamp=0;
+    for(const [i,a] of this.tiles)this.tiles.set(i,Uint32Array.from(a))
+ }
+ near(p,radius,visit){
+    const [x,y,z]=p,stamp=++this.stamp;
+    const x0=Math.floor((x-radius)/12),x1=Math.floor((x+radius)/12);
+    const z0=Math.floor((z-radius)/12),z1=Math.floor((z+radius)/12);
+    for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){
+       const a=this.tiles.get(i*4096+j);
+       if(!a)continue;
+       for(let k=0;k<a.length;k++){
+          const q=a[k];if(this.seen[q]===stamp)continue;
+          this.seen[q]=stamp;
+          const b=this.blocks[q>>12],h=12*(q&4095);
+          const xx=b[h],yy=b[h+1],zz=b[h+2];
+          const ax=b[h+3],ay=b[h+4],az=b[h+5],bx=b[h+6],by=b[h+7],bz=b[h+8];
+          if(x-radius>xx+Math.max(0,ax,bx)||x+radius<xx+Math.min(0,ax,bx)||
+             y-radius>yy+Math.max(0,ay,by)||y+radius<yy+Math.min(0,ay,by)||
+             z-radius>zz+Math.max(0,az,bz)||z+radius<zz+Math.min(0,az,bz))continue;
+          const n=[b[h+9],b[h+10],b[h+11]];
+          const h0=(x-xx)*n[0]+(y-yy)*n[1]+(z-zz)*n[2];
+          if(abs(h0)>radius)continue;
+          visit([xx,yy,zz],[ax,ay,az],[bx,by,bz],n,h0)
+       }
+    }
+ }
+ // Shorten the boom before it reaches a face. For nearly parallel
+ // passes, a second check follows the offset near plane of the lens.
+ sight(p,v){
+    let limit=1;
+    this.near(p,len(v)+.17,(o,a,b,n,d)=>{
+       const approach=vdot(n,v);
+       if(abs(approach)<1e-5)return;
+       const t=-d/approach;
+       if(t<0||t>1.157)return;
+       const w=mad(sub(p,o),v,t);
+       const u=vdot(cross(w,b),n),r=vdot(cross(a,w),n);
+       if(u<-.013||r<-.013||u+r>vdot(cross(a,b),n)+.013)return;
+       limit=Math.min(limit,Math.max(0,t-.183/abs(approach)))
+    });
+    return limit
+ }
+}
+// Closest point on a triangle, measured from its first vertex. Handle
+// the three open edges as well as the plane, including near-vertical rock.
+function terrainFoot(p,a,b){
+ const d1=vdot(a,p),d2=vdot(b,p);
+ if(d1<=0&&d2<=0)return zero;
+ const q=sub(p,a),d3=vdot(a,q),d4=vdot(b,q);
+ if(d3>=0&&d4<=d3)return a;
+ const v=d1*d4-d3*d2;
+ if(v<=0&&d1>=0&&d3<=0)return mul(a,d1/(d1-d3));
+ const r=sub(p,b),d5=vdot(a,r),d6=vdot(b,r);
+ if(d6>=0&&d5<=d6)return b;
+ const w=d5*d2-d1*d6;
+ if(w<=0&&d2>=0&&d6<=0)return mul(b,d2/(d2-d6));
+ const u=d3*d6-d5*d4;
+ if(u<=0&&d4>=d3&&d5>=d6)return blend(a,b,(d4-d3)/(d4-d3+d5-d6));
+ const scale=1/(u+v+w);
+ return mad(mul(a,w*scale),b,v*scale)
+}
+// Keep the centre of the cabin on the approach side of the mesh at
+// concave seams. A corner correcting away from one bank can otherwise
+// push the centre through the next triangle even at low road speed.
+function guardCabin(b,field,from){
+ const radius=.418;
+ for(let pass=0;pass<4;pass++){
+    const motion=sub(b.c,from);
+    let depth=.00003,norm=null;
+    field.near(b.c,radius+len(motion),(o,a,f,n,h)=>{
+       const before=h-vdot(motion,n),sign=before<0?-1:1;
+       const plane=h*sign;
+       if(plane>=radius)return;
+       const offset=sub(b.c,o),delta=sub(offset,terrainFoot(offset,a,f));
+       const d=len(delta);
+       if(plane<0){
+          const t=h/(h-before),cut=mad(offset,motion,-t);
+          if(len(sub(cut,terrainFoot(cut,a,f)))>.002&&d>=radius)return
+       }else if(d>=radius)return;
+       const axis=plane<=0||d<.00001?mul(n,sign):mul(delta,1/d);
+       const gap=radius-(plane<0?plane:d);
+       if(gap>depth){norm=axis;depth=gap}
+    });
+    if(!norm)break;
+    linearAdd(b.c,norm,depth+.00004);
+    const speed=vdot(b.v,norm);
+    if(speed<0)linearAdd(b.v,norm,-speed)
+ }
+}
+function impactLand(p,b,field,dt,from){
+ // The short bank and flat canyon floor already run in the wheel and
+ // underbody solver. Here a rounded envelope catches the far shore.
+ const nodes=[],hits=[null,null,null,null];
+ for(const side of [-1,1]){
+    for(const z of [-1.91,-.96,0,.96,1.91]){
+       const end=abs(z)>1.4,w=end?.621:.679;
+       nodes.push({r:massArm(b,side*w,.515,z),size:end?.456:.489,slot:+(z<0)*2+(side>0)})
+    }
+    for(const z of [-.69,.424])nodes.push({r:massArm(b,.414*side,.94,z),size:.42,slot:+(z<0)*2+(side>0)})
+ }
+ field.near(b.c,3.34,(o,a,f,n,h)=>{
+    const offset=sub(b.c,o);
+    // Orient the surface toward the approaching mass, even if the
+    // leading skin crossed the triangle between two 120 Hz samples.
+    const facing=vdot(sub(from,o),n)<0?-1:1;
+    const face=mul(n,facing);
+    for(const probe of nodes){
+       const {size,r,slot}=probe;
+       const d=h*facing+vdot(r,face);
+       if(d>size||d< -size-.48)continue;
+       const point=add(offset,r),axis=sub(point,terrainFoot(point,a,f));
+       const distance=len(axis);
+       if(distance>size&&d>0||distance>size+.411)continue;
+       if(d<0&&distance*distance-d*d>size*size)continue;
+       const normal=d<=0||distance<.0001?face:mul(axis,1/distance);
+       const depth=size-(d<0?d:distance);
+       if(depth<=(hits[slot]?.depth||0))continue;
+       const arm=mad(r,normal,-size);
+       hits[slot]={arm,n:normal,depth,closing:-vdot(worldVelocity(b,arm),normal)}
+    }
+ });
+ let deepest=null,hardest=null;
+ for(const hit of hits)if(hit){
+    if(!deepest||hit.depth>deepest.depth)deepest=hit;
+    if(!hardest||hit.closing>hardest.closing)hardest=hit
+ }
+ if(!deepest){guardCabin(b,field,from);return}
+ for(let k=0;k<4;k++)for(let j=0;j<4;j++){
+    const h=hits[k&1?3-j:j];
+    if(h)solveImpact(b,h.arm,null,null,h.n,k?0:.161,.51)
+ }
+ linearAdd(b.c,deepest.n,Math.min(.412,deepest.depth+.00008));
+ guardCabin(b,field,from);
+ b.shellOnGround=true;b.strike=Math.max(b.strike,hardest.closing);
+ if(hardest.closing>2.84&&!b.shock){
+    b.rockHits=(b.rockHits||0)+1;
+    shellStrike(p,b,hardest,hardest.closing);
+    const site=add(b.c,hardest.arm),amp=clamp(hardest.closing*.044,.32,1.1);
+    if(p===player||abs(gap(p.s,player.s))<64){
+       tyreWake.basin?.({x:site[0],y:site[1],z:site[2],vx:b.v[0],vz:b.v[2],amp,time:elapsed});
+       if(p===player)sound.cue('buckle',amp)
+    }
+ }
+ if(p.retired?.off&&!p.retired.wave){
+    b.stopped=magSq(b.v)<4?(b.stopped||0)+dt:0;
+    if(b.stopped>.41)p.retired.landed??=p.retired.age
+ }
+}
+function staticContacts(p,b,dt,from){
  railContact(p,b,dt);
+ if(trialRails?.scraps.length)strikeLooseSteel(p,b);
  if(settings.track===0&&b.c[1]-b.road.y>2.2)soffitContact(p,b);
- floorContact(p,b,dt)
+ floorContact(p,b,dt);
+ if(trialRails&&p.retired?.off&&abs(b.road.x)>17&&typeof course!=='undefined'&&course?.terrain)
+    impactLand(p,b,course.terrain,dt,from||mad(b.c,b.v,-dt))
 }
 
 // Three overlapping boxes give the lower tub, inset bumper corners and
@@ -56072,9 +56575,9 @@ function stepChassis(p,vehicle,wet,nitro,dt){
  engineForce(p,b,vehicle,wet,nitro,dt);
  tireLoads(p,b,vehicle,wet,nitro,dt);
  airLoads(p,b,dt);
- const ref=originOf(b);
+ const ref=originOf(b),beforeFall=p.retired?.off?b.c.slice():null;
  b.refX=ref[0];b.refZ=ref[2];integrateBody(b,dt);
- staticContacts(p,b,dt);
+ staticContacts(p,b,dt,beforeFall);
  // Static tyre friction at rest on a grade. Keep the parked bearing
  // where the driver left it, even after a spin or a reverse manoeuvre.
  const stationary=!p.gas||p.dragRun&&!p.dragRun.release;
@@ -56139,7 +56642,7 @@ function reversePedal(p,gas,brake,dt){
 // station, damage, clock and fuel. Never reorient a running car. Wait
 // for traffic to clear and move inwards only by the required clearance.
 function mayRight(p){
- return !!(p.body&&!p.retired&&!p.dragRun&&(!trialRails||p.x> -8.38)&&p.body.tilt<.53&&p.v<3.2&&p.body.tip>.48&&
+ return !!(p.body&&!p.retired&&!p.dragRun&&(!trialRails||abs(p.x)<8.38)&&p.body.tilt<.53&&p.v<3.2&&p.body.tip>.48&&
     !p.flight&&magSq(p.body.w)<4.5)
 }
 // Two overturned cars can come to rest side by side. Reserve each
@@ -56231,6 +56734,26 @@ function idleWreck(p,dt){
  stepChassis(p,raceTrim(p.type),roadWet(p),false,dt);
  if(state.off){
     const b=p.body;
+    // Track the largest fall from the lip to the centre of the chassis.
+    // Submersion contributes no extra distance to the result.
+    state.metres=Math.max(state.metres,(p.bankHeight??b.c[1])-Math.max(0,b.c[1]));
+    if(settings.track===1){
+       // The canyon has a dry bed at sea level. Leave the wheels,
+       // suspension and floor in the ordinary rigid contact solver.
+       if(!state.landed&&b.c[1]<2.7&&(b.shellOnGround||b.touch)){
+          state.landed=state.age;
+          const amp=clamp((b.strike||0)*.021+.53,.71,1.47);
+          if(p===player||abs(gap(p.s,player.s))<84){
+             tyreWake.basin?.({x:b.c[0],z:b.c[2],vx:b.v[0],vz:b.v[2],amp,time:elapsed});
+             if(p===player){
+                sound.cue('land',amp,{tilt:b.pitch,wet:0});
+                sound.cue('buckle',amp);shake=.091
+             }
+          }
+       }
+       if(p!==player&&(state.age>6.2||state.landed&&state.age>state.landed+1.53))p.done=true;
+       return
+    }
     if(!state.wave&&b.c[1]<2.9){
        let y=Infinity,site=b.c;
        for(const h of roadHulls[p.type]){
@@ -56248,6 +56771,7 @@ function idleWreck(p,dt){
        }
     }
     if(state.wave){
+       state.landed=0;
        linearAdd(b.v,b.v,-dt*6.1);linearAdd(b.L,b.L,-dt*8.6);angularVelocity(b)
     }
     if(b.c[1]< -2.74){
@@ -56465,6 +56989,81 @@ function stillTools(){
  $('shotFault').title=n===1?'Inspect damage (D)':'Cycle damaged parts (D)';
  dirty=true
 }
+// Retain a handful of poses and particle buffers from the actual fall,
+// once per moment. No pixel captures, extra GPU renders or saved replays.
+const fallFrames=new WeakMap();
+function captureFall(){
+ const p=player,b=p.body,q=p.retired;
+ if(!b||typeof structuredClone!=='function')return;
+ if(!(q?.off||b.coastEdge&&(p.breaches||abs(p.x)>8.85)))return;
+ const s=fallFrames.get(p)||{frames:[]};
+ if(s.start==null||!q?.off&&elapsed-s.start>1.6){
+    s.frames=[];s.start=elapsed;s.impact=s.wave=0;
+    fallFrames.set(p,s)
+ }
+ let label='';
+ if(!s.frames.length){
+    if(p.breaches&&elapsed-s.start<.038)return;
+    label=p.breaches?'Breach':'Edge'
+ }
+ else if(q?.off){
+    if(q.wave)s.wave||=elapsed;
+    if(b.rockHits||q.landed)s.impact||=elapsed;
+    if(s.wave&&elapsed-s.wave>.087)label='Splash';
+    else if(s.impact&&elapsed-s.impact>.067)label='Impact';
+    else if(!s.impact&&!s.wave&&q.age>.444)label='Midair'
+ }
+ if(!label||s.frames.some(f=>f.label===label))return;
+ const rail={...trialRails,bays:new Map(),scraps:[]};
+ for(const [id,bay] of trialRails.bays){
+    const scrap=bay.scrap;
+    rail.bays.set(id,{...bay,scrap:scrap&&{...scrap,origin:scrap.origin.slice(),
+       c:scrap.c.slice(),r:scrap.r.slice(),u:scrap.u.slice(),f:scrap.f.slice()}})
+ }
+ const field=rivals.filter(r=>!r.done&&abs(gap(p.s,r.s))<140);
+ // Clone dynamic values only. Course geometry and renderer resources
+ // stay shared and the snapshot never points back to the live player.
+ let scene;
+ try{scene=structuredClone({player:p,rivals:field})}catch{return}
+ for(const [index,source] of [p,...field].entries()){
+    const film=roadFilm.get(source.ride);
+    if(film)roadFilm.set((index?scene.rivals[index-1]:scene.player).ride,structuredClone(film))
+ }
+ s.frames.push({...scene,label,elapsed,rail,fx:tyreWake.freeze(),effects:new Array(effects.length)})
+}
+function useFallFrame(view){
+ player=view.player;rivals=view.rivals;elapsed=view.elapsed;trialRails=view.rail;
+ effects=view.effects;tyreWake.recall(view.fx);
+ dirty=true
+}
+function selectFallFrame(n){
+ const all=still.sequence;
+ if(!all?.length)return;
+ still.at=mod(n,all.length);
+ const item=all[still.at];
+ useFallFrame(item);
+ still.which=0;still.field=[player,...rivals];
+ still.loose=null;setFrame(0);
+ const side=Math.sign(player.x)||1;
+ still.angle=side*(item.label==='Breach'?1.89:2.29);
+ still.tilt=item.label==='Breach'?.382:item.label==='Splash'?.201:.323;
+ still.zoom=item.label==='Breach'?.703:.81;
+ for(const [i,button] of [...$('fallFrames').children].entries())button.setAttribute('aria-pressed',String(still.at===i));
+ stillTools()
+}
+function showFallFrames(){
+ const frames=still.afterRace&&player.retired?.off?fallFrames.get(player)?.frames:null;
+ const panel=$('fallFrames');panel.hidden=!frames?.length;panel.replaceChildren();
+ if(!frames?.length)return;
+ still.finish={player,rivals,elapsed,rail:trialRails,effects,fx:tyreWake.freeze()};
+ still.sequence=frames;
+ for(const [i,f] of frames.entries()){
+    const button=document.createElement('button');
+    button.textContent=f.label;button.title='Crash photo '+(i+1)+' of '+frames.length+' ( ,  /  . )';
+    button.onclick=()=>selectFallFrame(i);panel.appendChild(button)
+ }
+ selectFallFrame(0)
+}
 function openPhoto(){
  if(mode==='race'||mode==='count')togglePause();
  still.afterRace=mode==='results';
@@ -56479,13 +57078,17 @@ function openPhoto(){
  still.field=[player,...rivals.filter(p=>!p.done&&range(p)<72).sort((a,b)=>range(a)-range(b))];
  still.which=0;
  still.shutter=settings.blur;still.focus=1;setFrame(0);stillTools();
- show('photo');
+ show('photo');showFallFrames();
  if(still.afterRace&&player.retired&&!player.retired.off)pressFrame(player.retired.wheel+7)
 }
 function closePhoto(play){
  if(mode!=='photo')return;
  still.loose=null;still.hands?.clear();still.field=null;still.which=0;
  conditionSheet(false);
+ if(still.finish){
+    useFallFrame(still.finish);
+    still.finish=still.sequence=null;$('fallFrames').hidden=true;$('fallFrames').replaceChildren()
+ }
  if(still.afterRace){still.afterRace=false;show('results');return}
  show('pause');if(play)togglePause()
 }
@@ -56551,6 +57154,7 @@ function photoCamera(){
  });
  const offset=loose?loose.lamina?Math.max(2.38,3.31*Math.hypot(...loose.free.shape.size)):loose.lamp?1.744:1.16:still.preset>=8?3.51:detail?2.24:wheel?4.65:6.82;
  const reach=offset*cos(still.tilt),lift=offset*sin(still.tilt);
+ const beyond=trialRails&&(loose?.free?.outside||p.retired?.off||p.body?.coastEdge&&abs(p.x)>10.13);
  function vantage(angle){
     const azimuth=angle-(loose?0:p.angle);
     const v=mad(mul(track.f,-cos(azimuth)),track.r,sin(azimuth));
@@ -56562,6 +57166,10 @@ function photoCamera(){
        const at=station+dot(sub(pt,track.o),track.f);
        const q=road(at),off=sub(pt,q.o);
        const minY=abs(dot(off,q.r))>8.07?(detail?1.084:1.46):loose?.029+.173*t:.193;
+       if(beyond&&abs(dot(off,q.r))>10.35){
+          h=Math.max(h,(.65-pt[1])/Math.max(.11,t*track.u[1]));
+          continue
+       }
        h=Math.max(h,(minY-dot(off,q.u))/Math.max(.085,dot(q.u,track.u)*t));
        for(const box of boxes){
           const d=sub(pt,box.o),z=dot(d,box.f);
@@ -56585,12 +57193,17 @@ function photoCamera(){
  }
  const autofit=still.findAngle&&loose;
  still.findAngle=false;
- const h=Math.min(view.h,interior()?5.26:10.8),eye=mad(view.eye,track.u,h);
+ const h=Math.min(view.h,interior()?5.26:10.8);
+ let eye=mad(view.eye,track.u,h);
+ if(beyond&&course?.terrain){
+    const boom=shoreBoom(course.terrain,focus,sub(eye,focus));
+    if(len(boom)>.12)eye=add(focus,boom)
+ }
  const f=norm(sub(focus,eye)),right=norm(cross(up,f));
  const r=mad(mul(right,cos(still.roll)),cross(f,right),sin(still.roll)),u=cross(f,r);
  // Solve the projected bounds of this specific housing at its current
  // angle. Keep clear of the bottom controls, especially in portrait.
- const base=Math.min(1.13*W,1.49*H)*Math.hypot(reach,h)/6.82;
+ const base=Math.min(1.13*W,1.49*H)*(beyond?len(sub(eye,focus)):Math.hypot(reach,h))/6.82;
  if(autofit){
     const body=loose.free,d=body.shape.points,dist=len(sub(focus,eye));
     const top=H*.353,bottom=H*.313,across=W*.371;
@@ -56633,6 +57246,7 @@ function photoKey(e,down){
  else if(k==='Escape'||k==='KeyX')closePhoto(false);
  else if(k==='KeyP'||k==='Enter'||k==='Space')closePhoto(true);
  else if(k==='KeyC')setFrame(still.preset+1);
+ else if(still.sequence&&(k==='Comma'||k==='Period'))selectFallFrame(still.at+(k==='Comma'?-1:1));
  else if(k==='KeyN')nextSubject(e.shiftKey?-1:1);
  else if(k==='KeyD')inspectFault();
  else if(k==='KeyJ')nextTornSkin(e.shiftKey?-1:1);
@@ -57269,6 +57883,20 @@ function setTrackMap(value,remember=true){
 }
 setTrackMap(getVal('trackMap')!=='off',false);
 mapChoice.onchange=()=>setTrackMap(mapChoice.checked);
+// The grid shares a fixed set of openings until restart. Options changed
+// in the pause menu take effect on the next grid, never under a car.
+function setBreakaway(value,remember=true){
+ $('breakaway').checked=value;
+ $('railSwitch').setAttribute('aria-checked',String(value));
+ if(remember){
+    save('breakaway',value?'on':'off');
+    if(mode==='setup')refreshChoices();
+    sound.cue('click')
+ }
+}
+setBreakaway(getVal('breakaway')!=='off',false);
+$('breakaway').onchange=e=>setBreakaway(e.target.checked);
+$('railSwitch').onclick=()=>setBreakaway(!$('breakaway').checked);
 function circuitInk(){
  const art=document.createElement('canvas');
  art.width=art.height=mapCanvas.width;
@@ -57512,7 +58140,7 @@ function togglePause(){
  sound.cue('click')
 }
 function results(){
- $('takePhoto').textContent=player.retired&&!player.retired.off?'Inspect wreck · X':'Photo mode · X';
+ $('takePhoto').textContent=player.retired?.off&&fallFrames.has(player)?'Crash photos · X':player.retired&&!player.retired.off?'Inspect wreck · X':'Photo mode · X';
  show('results');clearInput();$('conditions').hidden=true;
  finishEvent();$('pauseHelp').hidden=true;$('stats').hidden=false;$('restart').hidden=true;
  $('continue').firstElementChild.textContent='RACE AGAIN';paddock.finish();prizeUI.bind()
@@ -57870,7 +58498,7 @@ function simulate(dt){
     p.draft=0;idleWreck(p,dt);driveBots(dt,true);
     boostFx=ease(boostFx,0,8,dt);
     updateGearbox(p,dt);updateRide(p,dt,wet);followDriver(p,dt);followChassis(p,dt);
-    if(p.retired.off?(p.retired.submerged?p.retired.age>p.retired.splash+1.24:p.retired.age>6.8):p.retired.age>=8.25||p.retired.age>=2.36&&p.v<1&&!p.flight)results();
+    if(p.retired.off?(p.retired.submerged?p.retired.age>p.retired.splash+1.24:p.retired.landed?p.retired.age>p.retired.landed+2.19:p.retired.age>6.8):p.retired.age>=8.25||p.retired.age>=2.36&&p.v<1&&!p.flight)results();
     return
  }
  if(p.dragRun)stripGas(p,dt,device);
@@ -58012,6 +58640,55 @@ function eyeCamera(car){
  return {p:eye,r,u,f,lens:[lens/aspect,lens],m:basis(r,u,f),time:t,inside:true,looking:len(drift)>.014||abs(yaw)>.241||abs(motion[1])>.014||abs(motion[2])>.02}
 }
 
+// A chase camera following a long fall can reach the opposite cliff
+// before the car. Find a clear boom against the same terrain that moved
+// the chassis. Prefer the initial bearing, raising the eye before turning.
+const bankCamera=new WeakMap();
+function shoreBoom(field,origin,boom,body=null,time=0){
+ const last=body&&bankCamera.get(body);
+ if(last&&time===last.time)return last.arm;
+ const frame=last&&time>last.time&&time-last.time<.19?time-last.time:0;
+ const range=len(boom),flat=Math.hypot(boom[0],boom[2]);
+ const pitch=Math.atan2(boom[1],flat),pan=Math.atan2(boom[0],boom[2]);
+ const hit=field.sight(origin,boom);
+ let best=mul(boom,hit),score=hit;
+ if(hit<.998){
+    const test=(spin,angle,penalty)=>{
+       const lift=range*sin(angle),reach=range*cos(angle);
+       if(lift+origin[1]<.58)return 0;
+       const arm=[reach*sin(pan+spin),lift,reach*cos(pan+spin)];
+       const open=field.sight(origin,arm);
+       const value=open-penalty;
+       if(value>score){best=mul(arm,open);score=value}
+       return open
+    };
+    for(const spin of [0,.59,-.59,1.22,-1.22,2.08,-2.08,PI]){
+       for(let k=0;k<8;k++){
+          const angle=Math.min(1.51,pitch+.144*k);
+          if(!k&&!spin)continue;
+          if(test(spin,angle,.019*k+.106*abs(spin))>=.998||angle>=1.51)break
+       }
+       if(score>.86)break
+    }
+    // A rock shelf can be above the car. Try a view across the valley
+    // before retracting the boom inside the cabin.
+    if(score<.585)for(const spin of [0,.58,-.58,1.28,-1.28,2.16,-2.16,PI]){
+       for(const angle of [.28,0,-.26,-.57,-.91,-1.26]){
+          if(test(spin,angle,.08+.099*abs(spin)+.057*abs(angle-pitch))>=.998)break
+       }
+       if(score>.76)break
+    }
+ }
+ if(frame){
+    // Move through safe space toward the ideal angle. Pull in quickly
+    // near a wall, then ease back out without snapping to full travel.
+    const damp=blend(last.arm,best,1-Math.exp(-frame*10.74));
+    const safe=field.sight(origin,damp),limit=Math.min(3.42,range*.61);
+    if(len(damp)*safe>limit)best=mul(damp,safe)
+ }
+ if(body)bankCamera.set(body,{time,arm:best});
+ return best
+}
 function camera(subject){
  if(inCar())return eyeCamera(subject||pose(player));
  let p=player,track=road(p.s),aspect=W/H;
@@ -58044,8 +58721,8 @@ function camera(subject){
     // into a barrier. Rise past the guard and keep the car in frame.
     const station=mod(a.s,trackLen);
     const open=trialRails&&b.coastEdge;
-    const reach=open?clamp((-a.x-6.7)/4.6):0;
-    const drop=open?clamp(Math.max((-a.x-8.8)/10,-b.height*.35)):0;
+    const reach=open?clamp((abs(a.x)-6.7)/4.6):0;
+    const drop=open?clamp(Math.max((abs(a.x)-8.8)/10,-b.height*.35)):0;
     const bore=settings.track===0&&station>1907&&station<2116;
     const edge=bore?clamp(Math.min(station-1907,2116-station)/11.4):0;
     const block=Math.sign(x)*Math.max(0,abs(x)-8.96+.994*edge)*(1-reach);
@@ -58060,18 +58737,22 @@ function camera(subject){
        hx-=site.rx*trim;hz-=site.rz*trim;
        boreLimit=site.y+5.184+(1.-edge)*9.32
     }
-    const distance=Math.hypot(hx,hz);
+    let distance=Math.hypot(hx,hz);
     const extra=clamp((back-distance)/Math.max(1,back-2.1));
     const pivot=add(c,mul(b.u,-.06));
     let dy=height-b.spec.height+.06-view.height-distance*view.rise+extra*1.94;
     if(drop>0){
        dy+=drop*(2.44+clamp(-b.v[1]*.158,0,3.61));
-       if(x> -18)dy=Math.max(dy,a.y-pivot[1]+1.29);
+       if(abs(x)<18)dy=Math.max(dy,a.y-pivot[1]+1.29);
        dy=Math.max(dy,4.06-pivot[1])
     }
     if(bore){
        const stop=boreLimit-pivot[1];
        if(dy>stop-.374)dy=stop-.374*Math.exp(-(dy-stop+.374)/.374)
+    }
+    if(drop>.24&&course?.terrain){
+       [hx,dy,hz]=shoreBoom(course.terrain,pivot,[hx,Math.min(dy,11.38),hz],p.body,time);
+       distance=Math.hypot(hx,hz)
     }
     let eye=[pivot[0]+hx,pivot[1]+dy,pivot[2]+hz];
     const pan=Math.atan2(-hx,-hz);
