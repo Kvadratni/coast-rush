@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 81</title>
+<title>Coast Rush · 82</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -18285,6 +18285,17 @@ uniform vec4 grade,solar,weather;
 uniform mat4 previousView[8];
 uniform vec3 movingCenter[8],exposureRay;
 uniform int movingBodies;
+float vehicleDistance(vec3 pt,int id){
+    // Alpha stores signed inverse depth. The free fourth row of each
+    // transfer matrix carries its chassis axis in view space. Match the
+    // closest point on the centreline, so a nose beside a door does not
+    // borrow that door's motion. This also follows a sideways slide.
+    vec3 axis=vec3(previousView[id][0].w,previousView[id][1].w,previousView[id][2].w);
+    vec3 v=pt-movingCenter[id];
+    float s=clamp(dot(v,axis),-1.54,1.54);
+    v-=axis*s;
+    return dot(v,v);
+}
 vec2 sceneFlow(vec2 uvOffset,float alpha){
     vec3 ray=vec3(uvOffset*exposureRay.xy,1.);
     float iz=.125*abs(alpha);
@@ -18294,11 +18305,10 @@ vec2 sceneFlow(vec2 uvOffset,float alpha){
        // competing silhouette by distance to the current chassis centres.
        if(movingBodies<2)return vec2(0.);
        vec3 pt=ray/iz;
-       vec3 near=pt-movingCenter[0];
-       float best=min(7.42,dot(near,near));
+       float best=min(2.98,vehicleDistance(pt,0));
        for(int i=1;i<8;i++){
           if(i>=movingBodies)break;
-          vec3 d=pt-movingCenter[i];float r2=dot(d,d);
+          float r2=vehicleDistance(pt,i);
           if(r2<best){best=r2;id=i;}
        }
        if(id==0)return vec2(0.);
@@ -18440,20 +18450,34 @@ void main(){
       // proportional to inverse depth and changes sign in the front view.
       flow=(off*panVelocity.z-panVelocity.xy)*min(3.,base.a)*grade.z;
    }else flow=sceneFlow(uv-(.5+center*.5),base.a);
+   bool photograph=panVelocity.w>.5;
    float d=length(flow);
-   flow*=min(1.,(panVelocity.w>.5?.132:.071)/max(.0001,d));
-   if(d>.0008){
+   float guard=1.;
+   float limit=.132;
+   if(!photograph){
+      // Ease the centre of vision into the longer shutter at the edge.
+      // Projected motion still comes from the two views and the depth.
+      // A fast yaw should not smear away the exit from a corner.
+      vec2 aim=(off-vec2(.0,.039))*vec2(2.66,2.84);
+      float edge=smoothstep(.15,1.18,length(aim));
+      guard=base.a<0.?.53+.214*edge:.47+.648*edge;
+      limit=base.a<0.?.012+.014*edge:.0068+.073*edge;
+      float run=d*guard/limit;
+      guard*=inversesqrt(1.+run*run);
+   }else guard=min(1.,limit/max(.0001,d));
+   flow*=guard;
+   if(photograph?d>.0008:d*guard>.00039){
      // Keep the sample spacing reasonably constant in pixels. Stagger
      // neighbouring pixels within each exposure interval. A subpixel
      // translation retains a sharp core, a fast post becomes a streak.
      vec2 dimension=vec2(textureSize(scene,0));
      float run=length(flow*dimension);
-     bool stillPhoto=panVelocity.w>.5;
-     int samples=stillPhoto?25:run<4.?3:run<8.?5:run<14.?7:run<23.?10:run<39.?14:run<61.?17:21;
+     bool stillPhoto=photograph;
+     int samples=stillPhoto?25:run<3.1?3:run<6.1?5:run<10.?7:run<17.?9:run<27.?12:run<42.?15:run<70.?18:22;
      float pitch=run/float(samples);
      float phase=fract(52.982119*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
-     float jitter=phase*smoothstep(.917,2.86,pitch);
-     float centre=mix(.846,.212,smoothstep(2.,24.,run));
+     float jitter=phase*smoothstep(.858,2.64,pitch);
+     float centre=stillPhoto?mix(.846,.212,smoothstep(2.,24.,run)):mix(.758,.131,smoothstep(1.42,12.,run));
      float stop=stillPhoto&&portrait>.0?clamp((1.-smoothstep(.19,1.03,base.a))*portrait*2.63,.0,3.36):0.;
      // Sample the next mip only on very fast scenery. Hold the depth
      // gate around vehicles and prevent taps crossing to the distant road.
@@ -18466,12 +18490,31 @@ void main(){
        vec4 tap=textureLod(scene,uv+flow*k,stop);
        float amount=(1.-abs(k)*1.12)*smoothstep(.0001,.008,base.a<0.?-tap.a:tap.a);
        if(!stillPhoto){
-          float delta=abs(tap.a-base.a);
-          amount*=1.-smoothstep(.22,.61,delta/max(.036,abs(base.a)));
+          // Both sides of a motion tap must belong to the same layer.
+          // Compare depth as a ratio. A close fence, a distant building
+          // and a passing car should not drag color across each other.
+          float range=max(abs(tap.a),abs(base.a));
+          float dz=abs(tap.a-base.a)/max(.006,range);
+          float gate=base.a<0.?smoothstep(.064,.173,dz):smoothstep(.134,.382,dz);
+          float path=1.-4.*k*k;
+          amount*=(1.-gate)*(.741+.33*path);
+          // Very bright spark cores and bare lamps already have an
+          // optical halo. Keep their full energy at the hit, temper
+          // the far tail to avoid a detached bright copy.
+          float hot=max(tap.r,max(tap.g,tap.b));
+          float sheen=smoothstep(1.1,3.1,hot);
+          amount*=1.-sheen*(1.-path)*.814;
        }
        accum+=tap.rgb*amount;weight+=amount;
      }
-     col=accum/weight;
+     vec3 integrated=accum/weight;
+     if(!stillPhoto){
+        float hottest=max(col.r,max(col.g,col.b));
+        float keep=smoothstep(.987,3.62,hottest);
+        float focus=smoothstep(.56,2.87,run);
+        integrated=mix(col,integrated,focus*(1.-.562*keep));
+     }
+     col=integrated;
 
    }
  }
@@ -22327,14 +22370,20 @@ const shutterHistory={
       // independent of culling, LOD, overtakes and finish order.
       for(let i=0;i<cars.length&&this.count<8;i++){
         const obj=cars[i];
-        if(obj.behind||obj.d>124)continue;
+        if(i&&(obj.behind||obj.d>124))continue;
         const old=i?p.cars.find(x=>x.color===obj.color):obj;
         if(!old||i&&len(sub(old.p,obj.p))>(obj.speed+24)*dt+.31)continue;
         const pos=mad(sub(obj.p,cam.p),obj.u,.64),z=dot(cam.f,pos);
         if(i&&z<.12)continue;
         const j=this.count++;
         this.centers.set([dot(cam.r,pos),dot(cam.u,pos),z],3*j);
-        if(j>0)viewTransfer(this.matrices,j,cam,prev,obj,old)
+        if(j>0)viewTransfer(this.matrices,j,cam,prev,obj,old);
+        // The projection uses only xyz. Pack the current longitudinal
+        // direction into the unused row without any extra uniforms.
+        const k=j*16;
+        this.matrices[k+3]=dot(cam.r,obj.f);
+        this.matrices[k+7]=dot(cam.u,obj.f);
+        this.matrices[k+11]=dot(cam.f,obj.f)
       }
     }
     this.gain=scale/dt
@@ -23481,6 +23530,17 @@ function heatHaze(cam,obj){
 // One stream of airborne material in world coordinates. The simulation
 // deposits particles along the tyre path. The GPU evaluates their flight
 // from the time of release, so moving the photo camera never moves a wake.
+// Hot rubber starts at the loaded patch. Resolve longitudinal slip from
+// the wheel's rim speed and lateral work from the steered contact frame.
+// The result is purely visual. There is no change to the grip calculation.
+function smokingTread(trace,flaring,load,along,across,rim){
+ if(load<.055)return 0;
+ const shear=Math.hypot(across,rim-along);
+ const work=clamp((shear-1.15)/15.9);
+ const pressure=clamp(load,0,1.96);
+ const heat=Math.max(trace*(.37+.68*work),flaring*(.72+.23*work));
+ return clamp(heat*Math.sqrt(pressure)*(.742+.291*Math.min(1.4,pressure)),0,1.28)
+}
 const tyreWake=(()=>{
  const capacity=2304,stride=16,center=[0,0],shutter=[0,.00287,.00456];
  const data=new Float32Array(capacity*stride),life=Array.from({length:capacity},()=>({l:0}));
@@ -23698,7 +23758,13 @@ const tyreWake=(()=>{
  function impacts(){
     let peak=radiance*Math.exp(-Math.max(0,stamp-hotTime)*23);
     hotTime=stamp;
+    // At a render between physics steps an impact can still be in
+    // the future. Retain it until the first picture after contact.
+    let later=0;
     for(const q of queue){
+       if(q.spot&&q.load===undefined&&q.time>stamp+.000001){
+          queue[later++]=q;continue
+       }
        if(q.wave){foam(q.wave);continue}
        if(q.basin){basinPlume(q.basin);continue}
        if(q.load!==undefined){splinter(q);continue}
@@ -23730,17 +23796,17 @@ const tyreWake=(()=>{
              data[i+8+k]=0
           }
           data[i+3]=time-age;
-          data[i+7]=flake?.265+.254*seed:(.167+debris()*.38)*(.79+.29*hard)*(1.-.35*wet);
+          data[i+7]=flake?.265+.254*seed:(.104+debris()**1.43*.237)*(.842+.309*hard)*(1.-.43*wet);
           data[i+11]=flake?1.87:1.42+2.8*wide;
           data[i+12]=flake?chip:spark+h*.25;
-          data[i+13]=flake?.009+.037*debris()**2:.0039+.008*debris()**1.67;
-          data[i+14]=flake?.99:(.47+.65*hard)*(.7+.51*debris());
+          data[i+13]=flake?.009+.037*debris()**2:.00432+.00743*debris()**1.37;
+          data[i+14]=flake?.99:(.577+.709*hard)*(.714+.581*debris());
           data[i+15]=seed;
           if(!flake)data[i+9]=vy;
           life[slot].wash=false;life[slot].l=stamp-time+age;effects.push(life[slot])
        }
     }
-    queue.length=0;
+    queue.length=later;
     hot[3]=radiance=peak<.013?0:peak
  }
  function reset(){
@@ -23755,8 +23821,8 @@ layout(location=0) in vec4 atBirth;
 layout(location=1) in vec4 impulse;
 layout(location=2) in vec4 drift;
 layout(location=3) in vec4 props;
-uniform mat3 view;
-uniform vec3 eye,velocity,sun,fill,beam,soil,bodyPaint;
+uniform mat3 view,carAxes;
+uniform vec3 eye,velocity,sun,fill,beam,soil,bodyPaint,carCentre;
 uniform vec2 lens,offset;
 uniform vec3 timeLens,weather;
 uniform float echo;
@@ -23766,6 +23832,7 @@ ${workingBeam}
 flat out vec4 tone;
 flat out vec3 state;
 out vec3 st;
+out vec3 shellPoint;
 // Forward light cones illuminate the spray of a car up ahead. The
 // outward falloff of the tail lights gives the nearby mist a warm edge.
 vec3 scatter(vec3 p,bool water){
@@ -23817,6 +23884,7 @@ void shoulder(){
  vec3 tint=vec3(.89,.977,1.05)*light+vec3(.065,.083,.105)*weather.y;
  tone=vec4(tint,props.z);
  state=vec3(props.x,props.w,props.y);
+ shellPoint=vec3(4.);
  st=vec3(uv,0.);
 }
 void main(){
@@ -23928,7 +23996,13 @@ void main(){
        float peak=max(max(color.r,color.g),color.b);
        color*=mix(.745,1.,lift)/(1.+.42*max(0.,peak-.803));
        color=mix(color,vec3(dot(color,vec3(.269,.591,.14))),.135*sunGlow);
-       alpha*=1.-.51*smoothstep(.245,.61,age)*(1.-smoothstep(2.7,6.3,depth));
+       // Large, slow clouds stay visible off the nose. Fade them in
+       // the narrow cone through which the driver is looking ahead.
+       vec2 through=q.xy*lens/depth;
+       float central=1.-smoothstep(.177,.642,length(through*vec2(1.,1.634)));
+       float inView=central*(1.-smoothstep(5.5,27.,depth));
+       alpha*=1.-(.281+.474*inView)*smoothstep(.103,.432,age)*(1.-smoothstep(3.2,12.3,depth));
+       alpha*=1.-.315*inView*smoothstep(.184,.71,age);
     }
     if(wet){
        color+=tint*(beam*(.21+1.82*sunGlow)+.059*fill);
@@ -23949,13 +24023,19 @@ void main(){
     float width=max(radius,.57*depth*timeLens.z);
     float sweep=min(.153,roll*timeLens.y*(.419+.43*seed));
     if(type==4){
-       // A slender incandescent centre cools to a dark red tip. The
-       // projected velocity of each chip determines the streak direction.
-       float hot=1.-smoothstep(.06,.91,t);
-       sweep=clamp(roll*(.00348+timeLens.y*.63)*(.53+.79*seed),.006,.22);
-       color=mix(vec3(2.94,.159,.004),vec3(7.2,3.18,.69),hot*hot);
-       color*=.63+.59*seed+.18*cos(94.*age+seed*24.);
-       alpha*=(1.-smoothstep(.52,1.,t))*(echo>0.?echo:1.);
+       // Expose the actual path leading to the particle. A newborn
+       // spark has no trail and even a bright one cannot run ahead
+       // of its collision. Energy fades faster in fine, light filings.
+       float filament=smoothstep(.0039,.011,radius);
+       float hot=1.-smoothstep(.146,.813+.18*filament,t);
+       float shutter=min(age,.00087+1.63*timeLens.y);
+       sweep=min(.153,roll*.5*shutter*(.839+.293*seed));
+       width=max(.57*depth*timeLens.z,radius*(.91+.206*hot));
+       q.xy-=tangent*sweep;
+       color=mix(vec3(2.51,.123,.006),vec3(8.39,3.52,.724),hot*hot);
+       color*=.75+.42*seed+.08*cos(94.*age+seed*24.);
+       alpha*=(1.-smoothstep(.392,.981,t))*(echo>0.?echo:1.);
+       alpha*=1./(1.+.012*sweep/max(.002,width));
     }else if(type==3){
        color=vec3(.865,.948,1.)*(illumination*(1.32+.83*seed+sunGlow)+carsLight*1.69+vec3(.14)*weather.y);
        sweep*=.76;
@@ -23992,12 +24072,12 @@ void main(){
     }
     alpha*=min(1.,1.3*radius/width)*smoothstep(.31,type==3?.946:1.55,depth);
     size=vec2(width+sweep,width);
-    if(type==4)size=vec2(2.9*width+sweep,3.45*width);
+    if(type==4)size=vec2(1.63*width+sweep,3.05*width);
     if(type==3)size=vec2(1.35*width+1.38*sweep,3.21*width);
  }
  // Cull nearly transparent, fully dispersed clouds before their large
  // billboards reach the rasterizer.
- if(shard&&timeLens.x<atBirth.w)alpha=0.;
+ if((shard||type==4)&&timeLens.x<atBirth.w)alpha=0.;
  if(alpha<(wet?.011:.0021)){gl_Position=vec4(0.,0.,2.,1.);return;}
  vec2 span=corner*size;
  vec2 movement=span.x*tangent+span.y*vec2(-tangent.y,tangent.x);
@@ -24005,14 +24085,19 @@ void main(){
  if(vapor||jet||type==3)height+=dot(vec2(view[0].y,view[1].y),movement);
  float fade=1.-smoothstep(45.,81.,q.z);
  tone=vec4(color,alpha*fade*exp(-weather.x*depth));
- state=vec3(shard?6.5:float(type),seed,age);
+ state=vec3(shard?6.5:steam?1.42:float(type),seed,age);
  st=vec3(corner,height/max(.089,.47*radius));
+ // Evaluate the plume in a body-local frame. The expanded parcel can
+ // sweep behind a flank but should not start inside a fender or cross
+ // a lamp lens as an opaque rectangle.
+ shellPoint=type==1&&!steam?(p-carCentre+view[0]*movement.x+view[1]*movement.y)*carAxes:vec3(4.);
  gl_Position=vec4(q.xy*lens+offset*q.z,1.00014*q.z-.24002,q.z);
 }`,`
 uniform sampler2D grain;
 flat in vec4 tone;
 flat in vec3 state;
 in vec3 st;
+in vec3 shellPoint;
 out vec4 outc;
 void main(){
  vec2 p=st.xy;
@@ -24049,6 +24134,26 @@ void main(){
     density*=max(.029,.723+.552*w.x+.619*edge.y+.476*fine.x);
     density*=smoothstep(.0,.43,1.-r2)*smoothstep(.079,.989,st.z);
     c*=.91+.091*edge.x+.13*w.y+.045*st.y;
+    if(state.x==1.){
+       // A curl has a dense body, a darker underside and a thin edge
+       // that catches transmitted light. Advect its ribs in the same
+       // moving coordinates as the parent parcel.
+       float height=clamp(st.z*.413,.0,1.);
+       float tuft=clamp(.526+1.172*edge.y+.792*w.y,.0,1.);
+       float porous=clamp(.5+edge.x+w.x*.53-.418*fine.y,.0,1.);
+       float bright=smoothstep(.12,.664,tuft)*(1.-smoothstep(.61,1.,density));
+       float depthFade=smoothstep(.04,.29,state.z);
+       // Round the corners of the vehicle envelope and retain the
+       // low plume that touches the road below the bumper.
+       vec3 d=abs(shellPoint-vec3(0.,.514,.0))-vec3(.856,.358,2.002);
+       float outer=length(max(d,vec3(0.)));
+       float clearance=smoothstep(.105,.535,outer);
+       float base=1.-smoothstep(.095,.422,shellPoint.y);
+       density*=.205+.795*mix(clearance,1.,.526*base);
+       c*=mix(.721,1.024,height)+.192*bright+.153*edge.y;
+       c*=.753+.247*clearance;
+       density*=mix(.953,.698+.686*tuft-.171*porous,depthFade);
+    }
     a*=density;
  }else if(state.x==3.){
     // One coarse droplet breaks into a short train of smaller beads.
@@ -24086,10 +24191,13 @@ void main(){
        a*=1.-smoothstep(.446,.914,max(flake,r2));
     }else a*=section*section;
     if(state.x==4.){
-       float tip=1.-smoothstep(.31,.994,abs(p.x));
-       float core=1.-smoothstep(.039,.384,abs(p.y));
-       a*=.159+tip*core*(.769+.511*p.x);
-       c.gb*=.647+.451*core;
+       float line=abs(p.y);
+       float core=1.-smoothstep(.049,.353,line);
+       float body=smoothstep(-.968,.127,p.x)*(1.-smoothstep(.594,.998,p.x));
+       float blaze=1.-smoothstep(.036,.284,length(vec2(p.x-.594,p.y*1.67)));
+       a=tone.a*(.126*section*section+.923*core*body+.613*blaze);
+       c.gb*=.572+.48*core+.47*blaze;
+       c.b*=.56+.38*body+.81*blaze;
     }
  }
  // Premultiplied light with additive incandescent cores. The target's
@@ -24198,7 +24306,7 @@ void main(){
           // A faster core follows the rotating tread. Slower puffs fall
           // out of the wake and keep the line of the previous slide.
           const s=frame.s-age*speed;
-          const hot=frame.heat,core=z>.49,lean=frame.shear;
+          const hot=frame.heat,core=z>.569-.104*frame.roll,lean=frame.shear;
           const swirl=sin(.692*s+side)+.47*sin(1.916*s-side*1.473);
           const turn=clamp(abs(lean)*2.3);
           const peel=clamp(lean*2.85,-1,1);
@@ -24207,7 +24315,7 @@ void main(){
           parcel=(core?1.24:.81)*(1+.244*swirl)*(.74+.37*load);
           // The near plume leaves the trailing edge, then bends
           // across the wake as the tilted tread sheds its load.
-          height=core?.123:.078;
+          height=core?.068+.059*frame.roll:.058;
           offset=side*(.046+.094*rand())-.082*peel;
           behind=-.096-.109*rand();
           if(core){
@@ -24230,16 +24338,30 @@ void main(){
           // Some smoke is pulled into the low pressure zone behind
           // the diffuser. Its rolling vortices fill the wake between
           // the two tyre tracks, particularly at high road speed.
-          if(!frame.front&&seed<.365&&amount>.14){
+          if(!frame.front&&seed<.254&&amount>.14){
              const returnFlow=clamp(amount*1.49)*(1.-.29*turn);
              offset-=side*.194;
-             lateral=mix(lateral,-4.63-9.1*seed,returnFlow);
+             lateral=mix(lateral,-3.478-8.24*seed,returnFlow);
              along=mix(along,.491+.169*seed,returnFlow);
              sideDrift*=.716;
              radius+=.118*returnFlow;
              upward*=.736;
-             parcel*=.856
+             parcel*=.716
           }
+          // A sliding locked wheel lays a broad, low veil. Smoke from
+          // a spinning tread climbs the back of the contact in a curl.
+          upward*=.627+.416*frame.roll;
+          along*=.713+.282*frame.roll;
+          behind-=.058*Math.min(1,frame.roll);
+          offset+=side*(load-1)*.038;
+          // Carry each trailing roll outward then back under the wake.
+          // The wake on the unloaded side entrains less hot material.
+          const turnRoll=side*lean*.84,reach=clamp(.276+.62*frame.roll);
+          const swirlLift=clamp(.575+.296*swirl+.264*turnRoll);
+          lateral+=(.34+1.31*swirlLift)*reach;
+          upward+=(1.12-.35*load)*swirlLift*reach;
+          parcel*=.76+.214*load;
+          if(!core)duration*=.792+.151*Math.min(1,frame.roll)
        }else if(kind===dust){
           // A compact burst of sand and a lower cloud of fine dust.
           // The latter gets entrained behind the car. Saturated turf
@@ -24505,13 +24627,19 @@ void main(){
                (front?.368:.494)*energy*(own?1:clamp((29-car.d)/17)))
           }else if(launching||own||src.tandem||car.rotating){
              const trace=tire?.burn??clamp((slip-.276)*1.55)*clamp((speed-5)/16)*(.54+.46*load)*(front?.49:1);
-             const heat=water?0:Math.max(trace,.86*flare);
-             h.heat+=(heat-h.heat)*(1-Math.exp(-dt*(heat>h.heat?32:water?41:10.1)));
-             const burn=water?0:Math.max(.78*heat,h.heat);
-             if(burn>.039){
-                const vapor=sqrt(burn)*(own?1:.41+.403*quality);
+             const across=dot(course,r)*speed;
+             const along=tire?dot(course,tire.f)*speed:speed;
+             const rim=car.ride?.rpm?car.ride.rpm[j]*wheelRadius:along;
+             const heat=water?0:smokingTread(trace,flare,tire?.load??1,along,across,rim);
+             // A brief pressure dip does not erase the heat already in
+             // the tread. The output itself still follows current load.
+             h.heat+=(heat-h.heat)*(1-Math.exp(-dt*(heat>h.heat?23:water?41:8.1)));
+             const burn=water?0:Math.max(.63*heat,h.heat)*clamp(.51+.554*(tire?.load??1),.39,1.19);
+             if(burn>.044){
+                const vapor=Math.pow(burn,.641)*(own?1:.41+.403*quality);
                 frame.heat=burn;frame.load=load;frame.front=front;
-                release(smoke,h,frame,(23+speed*1.88+51*flare)*vapor,(.397+.093*flare)*vapor);
+                frame.roll=clamp(abs(rim)/Math.max(6,speed),0,1.63);
+                release(smoke,h,frame,(19+speed*1.85+54*flare)*vapor,(.386+.114*flare)*vapor);
                 if(burn>.4)release(crumb,h,frame,(11+speed*.51)*burn,.86*burn)
              }
           }
@@ -24565,6 +24693,9 @@ void main(){
     const base=road(player.s),velocity=mad(mul(base.f,cos(player.travel)),base.r,sin(player.travel));
     gl.uniform3fv(g.velocity,player.body?.v||mul(velocity,player.v));
     gl.uniformMatrix3fv(g.view,false,cam.m);
+    const car=cars[0];
+    gl.uniformMatrix3fv(g.carAxes,false,car.m);
+    gl.uniform3fv(g.carCentre,car.p);
     gl.uniform2fv(g.lens,cam.lens);gl.uniform2fv(g.offset,cam.shift||center);
     gl.uniform3fv(g.eye,cam.p);gl.uniform3fv(g.sun,lighting.sun);
     gl.uniform3fv(g.fill,lighting.fill);gl.uniform3fv(g.beam,lighting.direct);
