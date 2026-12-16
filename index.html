@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 86</title>
+<title>Coast Rush · 87</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -665,6 +665,7 @@ body:is([data-mode=race],[data-mode=count]) #options .icon{transition-property:b
 #boot:not([data-run]) :is(#bootStatus,#bootMeter,#bootRail){display:none}
 #bootPreview{grid-column:1/-1;max-width:41em;line-height:1.4;font-weight:600;font-size:clamp(14px,2.3vmin,21px)}
 #bootPreview strong{display:block;color:var(--yellow);margin-bottom:.34em;font-size:1.12em}
+#bootRecovery{color:#fff;font-size:clamp(11px,2.5vmin,15px);font-weight:750;line-height:1.26;max-width:31em;margin-bottom:.6em;text-shadow:0 2px 5px #02081b}
 #bootStatus,#bootStation{font-size:clamp(10px,1.55vmin,16px);font-weight:800;letter-spacing:.16em;text-transform:uppercase}
 #bootStatus{color:var(--yellow);display:flex;gap:10px;align-items:center}
 #bootMeter{font:italic 1000 clamp(26px,4.65vmin,60px)/1 Arial,Helvetica,sans-serif;letter-spacing:-.035em;display:flex;align-items:baseline;gap:.46em;margin-top:.22em;text-transform:uppercase}
@@ -1048,6 +1049,39 @@ body.lookTest #screen>:not(#game,#fx,#controlsPanel,#error){visibility:hidden!im
 #graphicsGrid small{display:block;color:var(--ice);font:600 .89em/1.31 Arial;margin-top:.32em;letter-spacing:0}
 #pictureTest{display:grid;grid-template-rows:minmax(11em,1fr) auto;gap:.9em;min-width:0}
 #graphicsFrame{overflow:hidden;position:relative;background:#091426;border-radius:.55em;isolation:isolate}
+/* Hardware readout inside the existing mobile preview. */
+#phoneCheck{position:absolute;right:.8em;bottom:.76em;display:flex;align-items:center;justify-content:center;gap:.45em;border-radius:.42em;border:1px solid #b9dbff55;padding:.63em .81em;background:#08152ddd;color:white;font:bold 1em/1 Arial;min-height:3.1em}
+#phoneCheck svg{width:1.43em;stroke:var(--teal)}
+#phoneCheck[aria-expanded=true]{border-color:var(--yellow);background:#fedd1e;color:var(--night)}
+#phoneCheck[aria-expanded=true] svg{display:none}
+#phoneData{container-type:size;position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:.91em;padding:.95em 1.1em;background:linear-gradient(110deg,#080f21fa,#0d2847ed);font-variant-numeric:tabular-nums}
+#phoneData dl{display:grid;grid-template-columns:1fr 1fr 1.5fr;margin:0;gap:.5em;align-items:start}
+#phoneData dt{color:var(--ice);font:bold .84em/1.15 Arial;text-transform:uppercase;letter-spacing:.052em}
+#phoneData dd{margin:.25em 0 0;font:900 1.51em/1.05 Arial;letter-spacing:-.04em;color:#fff;white-space:nowrap}
+#phoneData #phoneRate{color:var(--teal)}
+#phoneDrive{margin-right:6.5em;min-height:2.35em;display:flex;align-items:center;color:#e2edff;font:700 .92em/1.18 Arial}
+#rateGraph{display:none}
+@container (min-height:140px){
+ #rateGraph:not([hidden]){display:block;width:100%;height:clamp(28px,28cqh,90px)}
+}
+#phoneCheck[hidden],#phoneData[hidden],#graphicsScene[hidden],#resolutionLock[hidden]{display:none}
+@media(max-height:540px) and (min-width:641px){
+ #phoneCheck{font-size:.92em;right:.62em;bottom:.62em;min-height:2.82em}
+ #phoneData{padding:.55em .91em;gap:.48em}
+ #phoneData dd{font-size:1.31em}
+}
+@media(max-width:450px){
+ #phoneCheck{font-size:.95em}
+ #phoneData{gap:.65em;padding:.75em .91em}
+ #phoneData dd{font-size:1.25em}
+}
+@media(max-width:370px){
+ #phoneCheck[aria-expanded=false] svg{display:none}
+ #phoneCheck{padding:.48em .69em}
+ #phoneDrive{margin-right:5.6em}
+ #phoneData dt{font-size:.74em}
+ #phoneData dd{font-size:1.16em}
+}
 #graphicsPreview{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:66% 50%;z-index:-1}
 #graphicsScene{position:absolute;inset:0;padding:1.2em 1.32em;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(transparent 29%,#050e2080 70%,#040b1beb);box-shadow:inset 0 0 0 1px #bddaff24;border-radius:inherit}
 #graphicsScene #graphicsBadge{font:900 .78em/1 Arial;letter-spacing:.16em;color:var(--yellow);text-transform:uppercase}
@@ -2354,6 +2388,7 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 <div id="bootFooter">
   <div id="bootPreview"><strong>Open Coast Rush in a browser</strong>Racing needs JavaScript and WebGL 2. If this is a file preview on iPhone, open the game’s web link in Safari.</div>
   <div>
+   <div id="bootRecovery" role="status" hidden></div>
    <div id="bootStatus" role="status"><span id="bootSignal" aria-hidden="true"><i></i><i></i><i></i></span><span id="bootLabel">Starting up</span></div>
    <div id="bootMeter"><strong>Loading</strong><span id="bootValue">1%</span></div>
   </div>
@@ -2371,9 +2406,44 @@ const crLoad=(()=>{
  el('bootPreview').remove();
  boot.dataset.run='1';
  let failed=false,done=false;
+ // A Safari content-process restart may reload a tab without pagehide.
+ // Keep only a coarse loading checkpoint for this tab. A clean reload
+ // clears it. An interrupted recent load can retry with smaller targets
+ // without changing preferences or persisting a device identifier.
+ const pocket=/iPhone|iPod|iPad|Android/i.test(navigator.userAgent||'')||
+      navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ const key='coastRush.start87';
+ let recovering=false,checkpoint=-1,relay=null;
+ function cleared(){if(pocket)try{sessionStorage.removeItem(key)}catch{}}
+ function record(n){
+    if(!pocket||checkpoint===Math.floor(n/5))return;
+    checkpoint=Math.floor(n/5);
+    try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),n}))}catch{}
+ }
+ if(pocket){
+    try{
+       const last=JSON.parse(sessionStorage.getItem(key));
+       if(last&&Number.isInteger(last.n)&&last.n>0&&last.n<=100&&
+             Date.now()-last.at>=0&&Date.now()-last.at<180000&&location.hash!=='#performance'){
+          recovering=true;
+          el('bootRecovery').hidden=false;
+          el('bootRecovery').textContent='Previous load reached '+last.n+'% · Retrying in Performance mode'
+       }
+    }catch{}
+    record(1);
+    addEventListener('pagehide',cleared);
+    if(typeof MessageChannel!=='undefined'){
+       try{
+          const line=new MessageChannel(),tasks=[];
+          line.port1.onmessage=()=>tasks.shift()?.();
+          relay={run(fn){tasks.push(fn);line.port2.postMessage(0)},
+             close(){line.port1.close();line.port2.close()}}
+       }catch{}
+    }
+ }
  const retry=el('bootFast');
  function offerPerformance(){
-    if(!done&&location.hash!=='#performance'&&el('error')?.hidden!==false)retry.hidden=false
+    if(!done&&!recovering&&location.hash!=='#performance'&&el('error')?.hidden!==false)retry.hidden=false
  }
  retry.onclick=()=>{
     if(done)return;
@@ -2382,7 +2452,7 @@ const crLoad=(()=>{
  setTimeout(offerPerformance,7300);
  function progress(n,stage){
     if(failed||done)return;
-    n=Math.round(n);
+    n=Math.round(n);record(n);
     if(label.textContent!==stage)label.textContent=stage;
     el('bootBar').style.transform='scaleX('+(n/100)+')';
     el('bootRail').setAttribute('aria-valuenow',n);
@@ -2414,6 +2484,10 @@ const crLoad=(()=>{
  // Give the browser a paint opportunity before each batch. An inactive
  // tab may not receive animation frames, so don't depend on them alone.
  function nextPaint(){
+    // An inactive WebKit tab can throttle every timer to a full second.
+    // Yield to a posted message in that case. Visible loads still give
+    // the browser an animation frame before starting the next batch.
+    if(relay&&document.hidden)return new Promise(resolve=>relay.run(resolve));
     return new Promise(resolve=>{
        let id,timer;
        const resume=()=>{clearTimeout(timer);cancelAnimationFrame(id);resolve()};
@@ -2427,6 +2501,7 @@ const crLoad=(()=>{
     progress(100,'Ready');await nextPaint();
     if(failed)return;
     done=true;
+    cleared();removeEventListener('pagehide',cleared);relay?.close();
     window.removeEventListener('error',failure);document.removeEventListener('cr-radio',onSong);
     el('screen').inert=false;
     boot.inert=true;boot.classList.add('out');
@@ -2435,7 +2510,7 @@ const crLoad=(()=>{
     boot.ontransitionend=e=>{if(e.target===boot){boot.ontransitionend=null;hide()}};
     setTimeout(hide,275)
  }
- return {step,progress,complete,failure,get ready(){return done}}
+ return {step,progress,complete,failure,recovering,pocket,get ready(){return done}}
 })();
 </script>
 <main id="screen" inert>
@@ -2973,6 +3048,23 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
     <div id="graphicsFrame">
      <canvas id="graphicsPreview" width="1" height="1" aria-hidden="true"></canvas>
      <div id="graphicsScene" aria-live="polite"><small id="graphicsBadge">Preview</small><strong id="graphicsTier"></strong></div>
+     <div id="phoneData" hidden>
+      <dl>
+       <div><dt>Load</dt><dd id="phoneLoad">—</dd></div>
+       <div><dt>Race FPS</dt><dd id="phoneRate">—</dd></div>
+       <div><dt>Race size</dt><dd id="phoneDraw">—</dd></div>
+      </dl>
+      <svg id="rateGraph" viewBox="0 0 312 52" role="img" hidden>
+       <defs><linearGradient id="fpsTint" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#52edbf" stop-opacity=".37"/><stop offset="1" stop-color="#52edbf" stop-opacity=".02"/></linearGradient></defs>
+       <path d="M29 8H309M29 28H309M29 48H309" fill="none" stroke="#7991b761" stroke-dasharray="3 4"/>
+       <path id="rateFill" fill="url(#fpsTint)"/><path id="rateStroke" fill="none" stroke="#63efbc" stroke-width="1.75" stroke-linejoin="round"/>
+       <g text-anchor="end" fill="#b6c7df" font-size="10" font-weight="700"><text x="23" y="11" id="rateTop">60</text><text x="23" y="31" id="rateMid">30</text></g>
+      </svg>
+      <span id="phoneDrive"></span>
+     </div>
+     <button id="phoneCheck" aria-controls="phoneData" aria-expanded="false" hidden>
+      <svg viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M1 10H5L8 3L12 15L15 8H19"/></svg><span id="phoneText">Phone stats</span>
+     </button>
      <button id="resolutionLock" role="switch" aria-checked="false" aria-label="Lock full preset resolution" aria-describedby="graphicsPixels">
       <span>Resolution</span><strong id="lockMode">Adaptive</strong><b aria-hidden="true"></b>
      </button>
@@ -11480,7 +11572,8 @@ const gfx=(()=>{
  let saved;
  try{saved=JSON.parse(localStorage.getItem('coastRush.graphics'))}catch{}
  const quality=presets.includes(saved?.quality)?saved.quality:'auto';
- const fast=location.hash==='#performance'||saved?.fast===true;
+ const fast=location.hash==='#performance'||saved?.fast===true||
+   (typeof crLoad!=='undefined'&&!!crLoad.recovering);
  // Remember the choice separately for each preset. A one-tap switch
  // to Performance must not overwrite Ultra's resolution or vice versa.
  const locks={};
@@ -11537,11 +11630,80 @@ const gfx=(()=>{
  }
 })();
 
+// Local diagnostics for a real phone. Use the browser's display clock,
+// never the clamped simulation delta. No samples leave this page.
+const phoneStats=(()=>{
+ if(typeof crLoad==='undefined'||!crLoad.pocket)return null;
+ const history=new Float32Array(360);
+ let count=0,at=0,time=0,prev=null,track=-1,quality='',preset=-1,car=-1,
+    size='',loaded=null,driver=null;
+ function tick(now,active){
+    if(!active||document.hidden){prev=null;return}
+    if(player.shift!==driver||settings.track!==track||gfx.level!==preset||settings.car!==car){
+       track=settings.track;car=settings.car;quality=gfx.name;preset=gfx.level;
+       driver=player.shift;count=at=time=0;prev=null
+    }
+    if(prev!==null&&now>prev){
+       if(count===history.length)time-=history[at];else count++;
+       history[at]=now-prev;time+=history[at];at=(at+1)%history.length
+    }
+    prev=now;
+    size=(scene?.w||canvas.width)+' × '+(scene?.h||canvas.height)
+ }
+ function historyPlot(ready){
+    const svg=$('rateGraph');
+    if(!ready){svg.setAttribute('hidden','');return}
+    svg.removeAttribute('hidden');
+    // Bucket consecutive frame intervals, preserving elapsed time on
+    // the horizontal axis. Slowdowns occupy their real share of a lap.
+    const samples=[];
+    let sum=0,end=0,amount=0,peak=0;
+    for(let k=0;k<count;k++){
+       sum+=history[(at+history.length-count+k)%history.length];amount++;
+       if(sum<63&&k+1<count)continue;
+       const fps=1000*amount/sum;
+       peak=Math.max(peak,fps);
+       samples.push([end+=sum,fps]);sum=amount=0
+    }
+    const top=peak>150?240:peak>76?120:60;
+    const y=fps=>(48-40*Math.min(fps/top,1)).toFixed(2);
+    let d='M29 '+y(samples[0][1]);
+    for(const [elapsed,fps] of samples)d+='V'+y(fps)+'H'+(29+elapsed/time*280).toFixed(2);
+    $('rateStroke').setAttribute('d',d);
+    $('rateFill').setAttribute('d',d+'V48H29Z');
+    $('rateTop').textContent=top;$('rateMid').textContent=top/2;
+    svg.setAttribute('aria-label','Race frame rate over the last '+(time/1000).toFixed(1)+' seconds. Scale up to '+top+' frames per second.')
+ }
+ function show(want){
+    $('phoneCheck').setAttribute('aria-expanded',String(want));
+    $('phoneText').textContent=want?'Close':'Phone stats';
+    $('phoneData').hidden=!want;
+    $('resolutionLock').hidden=want;
+    $('graphicsScene').hidden=want;
+    if(!want)return;
+    const ready=time>=1900&&count>3;historyPlot(ready);
+    $('phoneLoad').textContent=loaded===null?'—':(loaded/1000).toFixed(2)+' s';
+    $('phoneRate').textContent=ready?(count*1000/time).toFixed(1):'—';
+    $('phoneDraw').textContent=ready?size:'—';
+    $('phoneDrive').textContent=ready?TRACKS[track].name+' · '+quality+' · '+(time/1000).toFixed(1)+' s':
+       'Drive for 2 s to measure a race.'
+ }
+ function install(){
+    const toggle=$('phoneCheck');
+    toggle.hidden=false;
+    toggle.onclick=()=>{show($('phoneData').hidden);sound.cue('click')};
+    document.addEventListener('visibilitychange',()=>{prev=null});
+    document.addEventListener('cr-ready',()=>{loaded=performance.now()},{once:true})
+ }
+ return {tick,install,show}
+})();
+
 // Copy exactly one freshly rendered frame when opening this tab or
 // changing quality. The preview is the current car or paused race, with
 // no need to hold a second WebGL context or preserve the drawing buffer.
 let previewGraphics=false;
 function showGraphics(){
+ phoneStats?.show(false);
  $('autoTier').textContent=compactGraphics?'Balanced':'High';
  for(const b of document.querySelectorAll('[data-quality]')){
     b.setAttribute('aria-pressed',String(!gfx.fast&&b.dataset.quality===gfx.quality))
@@ -11576,6 +11738,7 @@ function grabGraphics(){
  $('graphicsPixels').textContent=canvas.width+' × '+canvas.height
 }
 function installGraphics(){
+ phoneStats?.install();
  const change=(quality,fast)=>{gfx.set(quality,fast);showGraphics();sound.cue('click')};
  for(const b of document.querySelectorAll('[data-quality]'))b.onclick=()=>change(b.dataset.quality,false);
  $('fastGraphics').onclick=()=>change(gfx.quality,!gfx.fast);
@@ -12799,7 +12962,8 @@ function pressedMetal(source,o,p){
     const vao=gl.createVertexArray(),buf=gl.createBuffer();
     gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,source.buf);
     for(let k=0;k<4;k++)gl.enableVertexAttribArray(k);
-    if(source.compact){
+    if(source.slim)readFinish();
+    else if(source.compact){
        gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
        gl.vertexAttribPointer(1,3,gl.BYTE,true,24,12);
        gl.vertexAttribPointer(2,3,gl.UNSIGNED_BYTE,true,24,15);
@@ -47765,24 +47929,55 @@ function garageWorker(){
     self.postMessage({i,full,mid:mid[i],low,rig:driverRigs[i],mirror:CAR_FX[i].mirror},buffers)
  }
 }
+// Only the phone renderer receives this layout. Position, material,
+// UV and the values encoded in UV keep every bit. Normals and linear
+// colour keep sign and HDR range. Half-float avoids the clipping that
+// would turn a lens or a wheel into an ordinary painted surface.
+// Consumed transfers never share storage with the tear stock.
+function compactFinish(v){
+ if(!compactGraphics||typeof Float16Array==='undefined')return v;
+ const short=new Float16Array(v.buffer,v.byteOffset,v.length*2);
+ let out=0;
+ for(let k=0;k<v.length;k+=12,out+=9){
+    v[out]=v[k];v[out+1]=v[k+1];v[out+2]=v[k+2];
+    let j=out*2+6;
+    for(let m=3;m<=8;m++)short[j++]=v[k+m];
+    v[out+6]=v[k+9];v[out+7]=v[k+10];v[out+8]=v[k+11]
+ }
+ return v.subarray(0,out)
+}
+function readFinish(){
+ gl.vertexAttribPointer(0,3,gl.FLOAT,false,36,0);
+ gl.vertexAttribPointer(1,3,gl.HALF_FLOAT,false,36,12);
+ gl.vertexAttribPointer(2,3,gl.HALF_FLOAT,false,36,18);
+ gl.vertexAttribPointer(3,3,gl.FLOAT,false,36,24)
+}
 function mountCar(data,i){
  const {vertices,indices,count,panes,projectors,driverRange}=data;
  const field=data.field?uploadField(data.field):null;
  const vao=gl.createVertexArray(),buf=gl.createBuffer();
  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
- gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+ const upload=data.slim?vertices:compactFinish(vertices),slim=!!data.slim||upload!==vertices;
+ gl.bufferData(gl.ARRAY_BUFFER,upload,gl.STATIC_DRAW);
  const elements=gl.createBuffer();
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);
  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
- for(let k=0;k<4;k++){gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,3,gl.FLOAT,false,48,12*k)}
+ for(let k=0;k<4;k++)gl.enableVertexAttribArray(k);
+ if(slim)readFinish();
+ else for(let k=0;k<4;k++)gl.vertexAttribPointer(k,3,gl.FLOAT,false,48,12*k);
  const marksBuffer=data.skin?mountPressings(data.skin):null;
- const model={vao,buf,elements,marksBuffer,points:vertices.length/12,count,panes,projectors,driverRange,field,stock:data.stock,parked:data.parked,bends:null,stride:indices.BYTES_PER_ELEMENT};
+ const model={vao,buf,elements,slim,marksBuffer,points:vertices.length/(data.slim?9:12),count,panes,projectors,driverRange,field,stock:data.stock,parked:data.parked,bends:null,stride:indices.BYTES_PER_ELEMENT};
+ // Only the local site's independent, single-use upload arrays may be
+ // released here. Driver bones, damage stock and glass rows stay live.
+ if(data.consumable)for(const a of [vertices,indices,data.skin,data.field]){
+    if(a?.buffer.transferToFixedLength)a.buffer.transferToFixedLength(0)
+ }
  if(data.wiper)model.wiper=installWipers(data.wiper,i);
  if(data.centerView)model.centerView={...model,count:data.centerView.count};
  return model
 }
 let garageRecipe=null;
-function garageJobs(target=-1,first){
+function garageJobs(target=-1,first,single=false){
  if(first===undefined&&compactGraphics&&typeof preparedCars==='function'&&/^https?:$/.test(location.protocol)){
     const prepared=preparedCars(target);
     if(prepared)return prepared
@@ -47829,14 +48024,14 @@ function garageJobs(target=-1,first){
        // Recycle only between completed transfers. WebKit can retain
        // temporary arrays until the worker exits, including construction
        // data for cars which only contributed a distant silhouette.
-       if(!driverOnly&&compactGraphics&&i&&(i%2===0||i===settings.car+1)){
+       if(!single&&!driverOnly&&compactGraphics&&i&&(i%2===0||i===settings.car+1)){
           workers[0].terminate();
           try{openLane(0)}catch{stop();return}
        }
        const promise=new Promise(resolve=>{
           const timer=setTimeout(stop,15000);
           jobs.set(i,{timer,resolve});
-          workers[i%lanes].postMessage({i,omitFull:!driverOnly&&compactGraphics&&i!==settings.car,driverOnly})
+          workers[i%lanes].postMessage({i,omitFull:single||!driverOnly&&compactGraphics&&i!==settings.car,driverOnly})
        });
        jobs.get(i).promise=promise
     }
@@ -47845,7 +48040,7 @@ function garageJobs(target=-1,first){
        if(failed)return null;
        const data=await jobs.get(i).promise;
        jobs.delete(i);
-       if(!driverOnly)request(i+lanes);
+       if(!driverOnly&&!single)request(i+lanes);
        return data
     }}
  }catch{stop();return null}
@@ -47870,19 +48065,71 @@ function mountDash(rig){
 // driver's car needs every dashboard, reflection and sightline index.
 // Keep the other cars at race detail with their own glass and body
 // volumes. Release the old high detail mesh before making another one.
+// This queue is only used on the small-device LAN build. It is scoped
+// to a grid. A late response cannot install a previous grid's mesh.
+let trafficLoad=null;
+function freeVehicleMesh(mesh){
+ for(const part of [mesh,mesh.wiper])if(part){
+    const dent=typeof pressedBuffers!=='undefined'&&pressedBuffers.get(part.vao);
+    if(dent){
+       gl.deleteVertexArray(dent.vao);gl.deleteBuffer(dent.buf);
+       metalBytes-=dent.size;pressedBuffers.delete(part.vao)
+    }
+    gl.deleteVertexArray(part.vao);
+    gl.deleteBuffer(part.buf);
+    if(part.elements)gl.deleteBuffer(part.elements);
+    if(part.marksBuffer)gl.deleteBuffer(part.marksBuffer)
+ }
+ if(mesh.field)gl.deleteTexture(mesh.field)
+}
+function stageTraffic(cars){
+ if(!models?.traffic)return;
+ if(trafficLoad){trafficLoad.close();trafficLoad=null}
+ const list=[...new Set(cars.map(c=>c.type))];
+ for(let k=0;k<models.mid.length;k++){
+    const mesh=models.mid[k];
+    if(mesh===models.low[k]||list.includes(k))continue;
+    models.mid[k]=models.low[k];
+    if(models[k]===mesh)models[k]=models.low[k];
+    freeVehicleMesh(mesh)
+ }
+ if(!list.length)return;
+ const stream=typeof preparedCars==='function'?preparedCars(-2):null;
+ let local=null;
+ const token=trafficLoad={close(){stream?.close();local?.close()}};
+ async function closer(){
+    for(const i of list){
+       if(token!==trafficLoad||gl.isContextLost())return;
+       if(models.mid[i]!==models.low[i])continue;
+       let car=stream&&await stream.next(i);
+       if(token!==trafficLoad||gl.isContextLost())return;
+       if(!car?.mid){
+          // A missing local file never stalls the countdown. Run the
+          // existing geometry worker and keep the distance model live.
+          local=garageJobs(-1,i,true);
+          car=local&&await local.next(i);
+          local?.close();local=null
+       }
+       if(token!==trafficLoad||gl.isContextLost())return;
+       if(!car?.mid)continue;
+       models.mid[i]=mountCar(car.mid,i);
+       if(models.driver!==i)models[i]=models.mid[i];
+       dirty=true;
+       if(!document.hidden)await new Promise(r=>setTimeout(r,1))
+    }
+ }
+ closer().catch(error=>console.warn('Traffic detail unavailable',error.message)).finally(()=>{
+    token.close();
+    if(trafficLoad===token)trafficLoad=null
+ })
+}
 function replaceDriverCar(i,data){
  const prior=models.driver;
  if(prior!==undefined){
     const mesh=models[prior];
     models[prior]=models.mid[prior];
     models.driver=undefined;
-    for(const part of [mesh,mesh.wiper])if(part){
-       gl.deleteVertexArray(part.vao);
-       gl.deleteBuffer(part.buf);
-       gl.deleteBuffer(part.elements);
-       if(part.marksBuffer)gl.deleteBuffer(part.marksBuffer)
-    }
-    if(mesh.field)gl.deleteTexture(mesh.field)
+    freeVehicleMesh(mesh)
  }
  const imprint=driverRigs[i].imprint;
  if(data){
@@ -47928,16 +48175,17 @@ async function makeModels(progress,jobs){
     if(car){
        driverRigs[i]=car.rig;
        CAR_FX[i].mirror=car.mirror;
-       models.mid[i]=mountCar(car.mid,i);
-       models[i]=car.full?mountCar(car.full,i):models.mid[i];
-       models.low[i]=mountCar(car.low,i)
+       models.low[i]=mountCar(car.low,i);
+       if(car.traffic)models.traffic=true;
+       models.mid[i]=car.mid?mountCar(car.mid,i):models.low[i];
+       models[i]=car.full?mountCar(car.full,i):models.mid[i]
     }else{
        models[i]=coupe(i,false,models.mid,compactGraphics&&i!==settings.car)||models.mid[i];
        models.low[i]=coupe(i,true)
     }
     if(compactGraphics&&models[i]!==models.mid[i])models.driver=i;
     mountDash(driverRigs[i]);
-    await progress((i+1)/CAR_FX.length,i)
+    await progress((i+1)/CAR_FX.length,i,car?.traffic&&!car.full)
  }
  spareBody=null;
  return models
@@ -69339,6 +69587,9 @@ function shiftKey(step){
 }
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0')+'.'+String(Math.floor(t*1000)%1000).padStart(3,'0');
 function show(next){
+ if(compactGraphics&&models?.traffic){
+    if(next==='menu'||next==='setup'&&mode!=='pause')stageTraffic([])
+ }
  if(next!=='menu')keyEditor.dismiss();
  prizeUI.close();standingsUI.sync(next);
  if(mode==='setup'){cancelRev();setInspect(false)}
@@ -69461,7 +69712,9 @@ function reset(){
 }
 function start(){
  sound.start();radio.start();setupFromPause=false;gridSeed=crypto.getRandomValues(new Uint32Array(1))[0];reset();show('count');sound.ignite(settings.car);
- if(duelEvent()){stageStrip();return}
+ if(duelEvent())stageStrip();
+ if(compactGraphics&&models?.traffic)stageTraffic(rivals);
+ if(duelEvent())return
  setMessage('3',settings.event===5?(settings.role?'LEAD  ·  SET THE PACE':'CHASE  ·  STAY 5–25 M BACK'):controls.ready?'PRESS THE THROTTLE':touchUI.matches?'HOLD GAS':'HOLD '+raceKeys.hint('ArrowUp').toUpperCase()+' TO ACCELERATE');sound.cue('count')
 }
 function menu(){paddock.restore();reset();resetDetail();show('menu');if(scale!==1){scale=1;sizeScene()}}
@@ -70318,6 +70571,7 @@ function paintView(dt,frame){
 }
 let prevFrame=performance.now(),sincePaint=0;
 function frame(now){
+ phoneStats?.tick(now,mode==='race'&&!studio.busy);
  let dt=clamp((now-prevFrame)*.001,0,.093);prevFrame=now;
  if(studio.busy){requestAnimationFrame(frame);return}
  controls.poll(now,dt);
@@ -70386,6 +70640,7 @@ async function buildGrid(){
     for(;;){
        const part=batches.next();
        if(part.done){course=part.value;break}
+       if(compactGraphics&&part.value>.71)jobs?.prime?.();
        if(performance.now()-tick<24)continue;
        await landscape(19+24*part.value,track);
        tick=performance.now()
@@ -70393,9 +70648,17 @@ async function buildGrid(){
     await landscape(43,'Building garage')
  }
  async function prepareGarage(){
-    models=await makeModels((fraction,i)=>{
+    let last=0,start=performance.now();
+    models=await makeModels((fraction,i,small)=>{
        garage=51*fraction;
-       return crLoad.step(scenery+garage,scenery<43?stage:GARAGE[i].name)
+       const label=scenery<43?stage:GARAGE[i].name;
+       // Several already-decoded distant cars fit in a small part of a
+       // frame. Keep each large upload in its own progress step.
+       if(small&&i+1<CAR_FX.length&&i-last<3&&performance.now()-start<7){
+          crLoad.progress(scenery+garage,label);return
+       }
+       last=i+1;
+       return crLoad.step(scenery+garage,label).then(()=>{start=performance.now()})
     },jobs)
  }
  try{
