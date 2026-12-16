@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 67.1</title>
+<title>Coast Rush · 67.2</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -3947,6 +3947,45 @@ const shutLines=[
  [1.239,2.154,.624,.454,.654,.459,-.486,.821,.306,.861,.483,.496,2.036,.229,.836,-1.91]
 ];
 const frontMotors=[false,false,true,true,true,false,true,false,true,false];
+
+// A short pressure pipe has two beaded ends. Dimensions in the body
+// frame are shared by the mesh builder, remaining hinge and free hull.
+// End zero stays on its rubber isolator after the far clip lets go.
+function chargeRoute(type){
+ const fore=frontMotors[type],s=fore?1:-1;
+ const d=shutLines[type],back=d[0],span=d[1]-back;
+ const vee=type===2,flat=type===3,v8=type===4;
+ let a,b,c,e,r=.031;
+ if(fore){
+    const h=Math.min(d[4]-.051,d[5]+.014)-(flat?.131:v8?.019:.016);
+    const z=back+span*.391;
+    const x=v8?.314:vee?.253:flat?.294:.13;
+    const y=h+(flat?.022:-.027);
+    const t=z+(flat?.147:v8?.231:vee?.19:.119);
+    a=[x,y,t];
+    b=[x+.021,h+(flat?.173:.121),t+.018];
+    c=[v8?.288:.342,h+(flat?.139:.092),t+(v8?.356:.353)];
+    e=[v8?.211:.256,h-.089,back+span*.763];
+    r=flat?.027:v8?.035:vee?.03:.034;
+ }else if(type===7){
+    a=[.27,.858,-1.609];b=[.28,.955,-1.63];c=[.207,.96,-1.91];e=[.221,.81,-1.968];r=.024
+ }else if(type===5){
+    a=[.307,.718,-1.236];b=[.354,.783,-1.244];c=[.359,.803,-1.612];e=[.288,.698,-1.679];r=.026
+ }else{
+    const gt=type===0,y=gt?.864:.792,z=gt?-1.63:-1.549;
+    a=[.124,y-.063,z];b=[.146,y+.082,z-.076];
+    c=[.177,y+.074,-1.934];e=[.248,y-.077,-1.975];r=type===9?.027:.03
+ }
+ const path=Array.from({length:21},(_,i)=>{
+    const t=i/20,h=1-t;
+    return add(add(mul(a,h*h*h),mul(b,3*h*h*t)),add(mul(c,3*h*t*t),mul(e,t*t*t)))
+ });
+ const pivot=mad(a,norm(sub(b,a)),-.003);
+ const arm=sub(e,a);
+ return {path,r,pivot,axis:norm([ -arm[2],0,arm[0] ]),s}
+}
+
+
 function mountPressings(array){
  const marks=gl.createBuffer();
  gl.bindBuffer(gl.ARRAY_BUFFER,marks);
@@ -10525,6 +10564,9 @@ uniform mat3 unsprung;
 uniform vec3 wingPose;
 uniform vec4 powertrain,supercharger,accessories;
 uniform float driveSoft;
+uniform vec4 coreDent;
+uniform mat3x4 pipeSeat;
+uniform float pipePhase;
 uniform mat3x4 joints[27];
 uniform float nearby;
 uniform vec4 crush;
@@ -10543,6 +10585,7 @@ bool settledMetal(){return dot(fixedN,fixedN)>.01;}
 uniform int liftedMask,missingMask,splitMask;
 uniform mat4 pressingPose[12];
 int pressingIndex(){
+ if(mat.y==-135.&&pipePhase>2.5)return -1;
  if(pressing<.5)return 0;
  int mark=int(pressing);
  if((splitMask&(1<<(mark>>6)))!=0)return -1;
@@ -10910,6 +10953,28 @@ mat3 partBasis(){
 // No vertex in a casting ever samples a local sheet-metal dent.
 uniform mat3x4 motorSeat,coolerSeat;
 uniform vec2 rackSeats;
+// Curved crush on the thin aluminium louvres. Different rows can pinch
+// and kink inside the elliptical contact patch. The end tanks and their
+// locating feet still use only the rigid cooler-seat transform.
+vec3 buckleCore(vec3 v,bool normalOnly){
+ if(coreDent.z<=.0||mat.z<.5)return v;
+ float f=coreDent.z,tilt=coreDent.w;
+ vec2 p=pos.xy-coreDent.xy;
+ float halfWidth=.176+.222*f,halfHeight=.087+.112*f;
+ vec2 q=vec2(p.x+tilt*p.y,p.y-.165*tilt*p.x)/vec2(halfWidth,halfHeight);
+ float spot=max(0.,1.-dot(q,q));
+ float depth=f*(.048+.015*f)*spot*spot;
+ vec2 gradient=4.*f*(.048+.015*f)*spot*q/vec2(halfWidth,halfHeight);
+ gradient=vec2(gradient.x-.165*tilt*gradient.y,gradient.y+tilt*gradient.x);
+ if(normalOnly){
+    v.xy-=v.z*gradient;
+    return v*inversesqrt(max(dot(v,v),.000001));
+ }
+ float rib=sin(pos.x*126.+p.y*56.)*.47+sin(pos.x*48.-p.y*83.)*.53;
+ v.z-=depth*(.92+.12*rib);
+ v.y+=depth*(.082*rib-.26*q.y);
+ return v;
+}
 vec3 mountedPart(vec3 v,bool normalOnly){
  bool driven=body>.5;
  float t=mat.y;
@@ -10943,7 +11008,8 @@ vec3 mountedPart(vec3 v,bool normalOnly){
  bool loaded=any(greaterThan(railLoad,vec4(0.)));
  float point=normalOnly?0.:1.;
  vec3 anchor=v;
- if(t<=-129.){
+ if(t<=-129.&&t>=-134.){
+    if(t==-129.)anchor=v=buckleCore(v,normalOnly);
     if(t==-129.||t==-132.){
        if(loaded)anchor=vec4(v,point)*coolerSeat;
     }else{
@@ -10968,6 +11034,10 @@ vec3 mountedPart(vec3 v,bool normalOnly){
  return mix(anchor,v,weight);
 }
 vec3 wheel(vec3 v,bool normalOnly){
+ if(mat.y==-135.){
+    if(pipePhase>.5)v=vec4(v,normalOnly?0.:1.)*pipeSeat;
+    return pipePhase>1.5?v:mountedPart(v,normalOnly);
+ }
  if(mat.y<=-79.5&&((mat.y<=-124.&&mat.y>=-134.&&mat.x>=177.&&mat.x<=189.)||
       (mat.y==-88.&&mat.z>1.5)||(mat.y<=-110.&&mat.y>=-117.)))return mountedPart(v,normalOnly);
  if(wingPose.x>0.&&mat.y<=-103.&&mat.y>=-105.){
@@ -11724,6 +11794,14 @@ void main(){
     if(code==11)albedo*=.04;
  }
  if(mat.y==-112.&&body>.5)uv.y=driveSoft;
+ if(mat.y==-129.&&coreDent.z>.0){
+    // Crush discolours and scuffs individual fin rows. Keep the
+    // contact in rest space as the cooling pack tips back on its feet.
+    vec2 s=pos.xy-coreDent.xy;
+    s.x+=s.y*coreDent.w;
+    s/=vec2(.176+.222*coreDent.z,.087+.112*coreDent.z);
+    uv.y=mat.z*coreDent.z*max(0.,1.-dot(s,s));
+ }else if(mat.y==-129.)uv.y=0.;
  if(mat.y==-124.&&body>.5&&mat.x>=177.&&mat.x<=189.){
     float rr=length(pos.xz-vec2(0.,mat.z));
     albedo=mix(albedo,vec3(.274,.287,.299),driveSoft*smoothstep(.038,.071,rr));
@@ -16060,6 +16138,15 @@ void main(){
        spec=.276+.204*edge;coat=.289;
     }
     if(code==189){spec=.416;coat=.452;}
+    if(uv.x==-129.&&uv.y>.004){
+       float gouge=smoothstep(.13,.88,uv.y+.17*grain);
+       float scrape=smoothstep(.21,.694,grain+.48*fract((sheet.y+.23*sheet.x)*65.));
+       float wet=smoothstep(.3,.88,uv.y+.24*mottling);
+       base=mix(base,vec3(.48,.47,.43),gouge*scrape*.73);
+       base*=mix(vec3(1.),vec3(.35,.469,.415),wet*(.87-.61*scrape));
+       spec+=.22*wet+.39*scrape*gouge;
+       coat+=.124*wet;
+    }
     c=base*room*rough+env*(spec*(.444+.217*rough));
     c+=source*(spec*.216*blur+coat*.663*glare);
  }else if(reveal>=16&&reveal<48&&code!=45){
@@ -18139,7 +18226,7 @@ function compartment(type,tag){
           pillar(axis,Z,[[-.113,.082,0x8d6746,metal],[-.062,.102,0x966945,metal],[-.033,.071,gun,metal],[.01,.058,silver,plated],[.026,.096,zinc,metal],[.064,.107,zinc,metal],[.097,.077,zinc,metal],[.129,.048]],17);
           line(arc(mad(axis,Z,.118),mad(axis,Z,.306),C(.36,.041,.77),C(.22,-.076,.834)),.039,zinc,metal,12,[3,8],gun);
           line(arc(bend.at(-1),C(-.289,.029,.716),C(-.293,.014,.763),here(-.279,-.011,.493)),.043,steel,metal,11,[3,9],silver,-133);
-          line(arc(here(.347,-.063,.327),here(.349,.066,.361),here(.285,.108,.409),here(.167,-.047,.32)),.036,type===6?0x42628a:red,painted,11,[2,9])
+          // The top charge pipe and its two separate spigots are built below.
        }else if(!v8)line(arc(bend.at(-1),C(-.041,-.063,.772),C(.039,-.013,.673),here(0,.006,.446)),.045,coal,rubber,11,[1,11],silver,-133);
        else line(arc(bend.at(-1),C(-.272,-.077,.681),C(-.278,-.261,.719),C(-.211,-.25,.584)),.041,vinyl,polymer,10,[2,11],silver,-133);
        moving(motorStart,-128);
@@ -18182,7 +18269,7 @@ function compartment(type,tag){
           line(arc(lineA,C(s*.253,.046,.798),C(s*.093,-.046,.841),here(s*.174,-.111,.512)),.024,coal,rubber,10,[1,10],silver,-132)
        }
        placard(P(-.113,-.018),.124,.061,red);
-       moving(cooler,-129);
+       moving(cooler,-129,1);
        if(!v8){
           // Triangulated rear brace, with clevises on the body towers.
           for(let s of [-1,1]){
@@ -18658,6 +18745,7 @@ function compartment(type,tag){
        box(P(j,.5,-.009),.013,height-.019,.019,vinyl,polymer);
        for(let t of [.116,.471,.884])bolt(P(j,t,.002),Z,.0053,steel)
     }
+    moving(coreStart,-129,1);
     for(let s of [-1,1]){
        const end=(x,t,d)=>P(x*s,t,d);
        const clip=end(.875,.52,-.029);
@@ -19272,6 +19360,66 @@ function compartment(type,tag){
     }
  }
 
+ if(!liner&&id===(frontMotors[type]?1:12)){
+    // Slip-fit pressure line. The stub ends stay on the engine when
+    // the upper tube pulls free. Roll the lip back inside each bore so
+    // a close camera sees real depth, two retaining beads and a clamp.
+    const {r,path}=chargeRoute(type);
+    const part=b.n;
+    const tint=type===8?0xb3281a:type===6?0x285ca5:type===3?0x254983:
+       type===5?0x9d2218:type===9?0xac2c1c:type===4?0x414750:0x343942;
+    hose(path,r,tint,painted,14);
+    // Stainless double crimp retaining each short, reinforced sleeve.
+    for(const j of [4,16]){
+       const d=norm(sub(path[j+1],path[j-1])),P=t=>mad(path[j],d,t);
+       rod(P(-.015),P(.015),r+.0024,coal,rubber,14);
+       rod(P(-.011),P(.011),r+.0035,silver,plated,14);
+       for(let k of [-.0075,.0075])rod(P(k-.0007),P(k+.0007),r+.0041,gun,metal,14);
+       const n=norm(cross(d,abs(d[1])>.9?Z:up)),v=cross(d,n);
+       const lug=mad(path[j],v,v[1]<0?-r-.003:r+.003);
+       rod(mad(lug,n,-.009),mad(lug,n,.01),.0052,zinc,metal,8);
+       bolt(mad(lug,n,.009),n,.005,gold)
+    }
+    for(let end of [0,1]){
+       const j=end?path.length-1:0,p=path[j],d=norm(sub(p,path[j+(end?-1:1)]));
+       const P=t=>mad(p,d,t);
+       const across=norm(cross(d,abs(d[1])>.927?Z:up));
+       const high=cross(d,across);
+       const ring=(at,rx,n=16)=>Array.from({length:n},(_,k)=>{
+          const u=k*TAU/n;return mad(mad(P(at),across,rx*cos(u)),high,rx*sin(u))
+       });
+       const collar=(a,h,rx,k,m)=>rod(P(a),P(h),rx,k,m,16,rx,false);
+       collar(-.026,.012,r+.0019,coal,rubber);
+       collar(-.018,-.007,r+.0041,zinc,plated);
+       collar(-.0173,-.016,r+.0046,gun,metal);
+       collar(-.009,-.0079,r+.0046,gun,metal);
+       const nut=mad(P(-.012),high,r+.004);
+       rod(mad(nut,across,-.008),mad(nut,across,.009),.0049,zinc,plated,8);
+       bolt(mad(nut,across,.007),across,.0043,silver);
+       const rim=ring(.012,r+.0019),outer=ring(.015,r+.0003);
+       const inner=ring(.015,r*.72),wall=ring(-.024,r*.71);
+       seam(rim,outer,steel,metal);seam(outer,inner,zinc,plated);
+       seam(inner,wall,black,rubber);face(wall,shadow,polymer)
+    }
+    moving(part,-135);
+    const fixed=b.n;
+    for(let j of [0,path.length-1]){
+       const p=path[j],v=norm(sub(p,path[j?j-1:1]));
+       const P=h=>mad(p,v,h);
+       rod(P(.011),P(.087),r*.686,gun,metal,13,r*.76);
+       rod(P(.014),P(.023),r*.899,silver,plated,16);
+       rod(P(.023),P(.029),r*.92,coal,rubber,16);
+       rod(P(.029),P(.051),r+.004,steel,metal,12);
+       rod(P(.051),P(.061),r+.006,gun,metal,12);
+       rod(P(.0095),P(.011),r*.616,shadow,polymer,15);
+       for(let a of [-1,1]){
+          const n=norm(cross(v,abs(v[1])>.93?Z:up));
+          const w=mad(P(.032),n,a*(r+.002));
+          bolt(w,mul(v,-1),.0055,silver)
+       }
+    }
+    moving(fixed,-128)
+ }
  return b
 }
 // Keep ribs, plates and their backing on the same bending grid. A long
@@ -19280,7 +19428,8 @@ function flexCompartment(b,tag,type){
  const id=tag&15;
  if(id===4||id>=7&&id<=10)return;
  const dense=(id===2||id===3||id===11)&&tag<32;
- const step=dense?[.067,.084,.09]:[.174,.153,.162];
+ const grid=dense?[.067,.084,.09]:[.174,.153,.162];
+ const finGrid=[.029,.027,.098];let step=grid;
  const a=b.data;
  let data=new Float32Array(a.length),n=0;
  function ensure(size){
@@ -19325,7 +19474,9 @@ function flexCompartment(b,tag,type){
  }
  for(let i=0;i<b.n;i+=36){
     let wide=false;
-    if(a[i+10]>-123.5)for(let j=i;j<i+3;j++){
+    const crushable=a[i+10]===-129&&a[i+11]>.5;
+    step=crushable?finGrid:grid;
+    if(crushable||a[i+10]>-123.5)for(let j=i;j<i+3;j++){
        if(Math.max(a[j],a[j+12],a[j+24])-Math.min(a[j],a[j+12],a[j+24])>step[j-i]*.82){wide=true;break}
     }
     if(wide)slice([a.subarray(i,i+12),a.subarray(i+12,i+24),a.subarray(i+24,i+36)],0);
@@ -19688,53 +19839,38 @@ function carInLight(program,body){
  }
 }
 
-// Rail loads change on a strike. Solve each mount just once and share
-// the orthogonal frame across the colour, reflection and shadow passes.
-// xyz are rows of the rotation, w is the translation about the cradle.
-const engineSeats=new WeakMap();
-function fitMount(frame,type){
- const fore=frontMotors[type],index=fore?0:2,end=fore?1:-1;
- let m=engineSeats.get(frame);
- const a=frame[index],b=frame[index+1],direct=frame[fore?6:7];
- if(m&&m.type===type&&m.a===a&&m.b===b&&m.direct===direct)return m;
- if(!m){
-    m={motor:new Float32Array(12),cooler:new Float32Array(12)};
-    engineSeats.set(frame,m)
- }
- m.type=type;m.a=a;m.b=b;m.direct=direct;
- const seat=(out,y,z,dx,dy,dz,rx,ry,rz)=>{
-    const ca=cos(rx),sa=sin(rx),cb=cos(ry),sb=sin(ry),cc=cos(rz),sc=sin(rz);
-    const row=(i,x0,y0,z0,t)=>{
-       out[i]=x0;out[i+1]=y0;out[i+2]=z0;out[i+3]=t-y*y0-z*z0
-    };
-    row(0,cc*cb,cc*sb*sa-sc*ca,cc*sb*ca+sc*sa,dx);
-    row(4,sc*cb,sc*sb*sa+cc*ca,sc*sb*ca-cc*sa,y+dy);
-    row(8,-sb,cb*sa,cb*ca,z+dz)
- };
- // The rails take up the stroke first. One collapsed rail yaws the
- // cradle. Symmetric compression pushes it down and towards the cabin.
- const k=clamp((.39*(a+b)+.22*direct-.21)/.79);
- const h=k*k*(3-2*k),skew=(b-a)*clamp(k*2.7);
- const short=type===4||type===7,sealed=type===0||type===1||type===9;
- const run=sealed?.028:short?.048:type===5?.056:.078;
- const dims=shutLines[type],span=dims[1]-dims[0],deck=rearDeck[type];
- const z=fore?dims[0]+.391*span:sealed?(type===0?-1.101:-.998):(deck[0]+deck[1])*.5;
- const y=fore?.556:.681;
- seat(m.motor,y,z,-.024*skew,-(sealed?.022:.035)*h,-end*run*h,
-      end*h*(short?.026:.049),end*skew*.092,-skew*.041);
- // Independent lower rubber saddles and frangible upper brackets.
- // Leave enough space behind the radiator for the drive pulleys.
- const q=.37*(a+b)+.26*direct;
- const tilt=b-a;
- seat(m.cooler,.486,dims[12]-.034,-.024*tilt,-.033*q,-(type===8?.112:fore?.151:.197)*q,
-      -.102*q,.107*tilt,-.047*tilt);
- return m
-}
 function bindCradle(program,type){
  const aft=frontMotors[type]?1.813:type===5?1.87:2.053;
  const depth=frontMotors[type]?.278:type===5?.184:type===7?.071:.056;
  const front=frontMotors[type]?type===8?.116:.166:.223;
  gl.uniform4f(program.bayDepth,shutLines[type][12],front,aft,depth)
+}
+const pipeTransform=new Float32Array(12);
+function bindBay(p,pose,parts){
+ const pipe=parts?.pipe,dent=parts?.coreDent;
+ if(!pipe&&!dent&&!p.bayActive)return;
+ p.bayActive=!!(pipe||dent);
+ gl.uniform4fv(p.coreDent,dent||intactParts);
+ const phase=pipe?.gone?3:pipe?.free?2:pipe?.angle>0?1:0;
+ gl.uniform1f(p.pipePhase,phase);
+ if(phase===1||phase===2){
+    const a=pipeTransform;
+    if(phase===2){
+       // A free part is in world coordinates. Express it in the current
+       // body frame once so the depth and reflection passes agree.
+       const origin=sub(pipe.p,pose.p),axes=[pose.r,pose.u,pose.f];
+       for(let j=0;j<3;j++){
+          for(let k=0;k<3;k++)a[4*j+k]=footDot(axes[j],pipe.frame[k]);
+          a[4*j+3]=footDot(axes[j],origin)
+       }
+    }else{
+       const [o,x,y,z]=pipeBasis(pipe);
+       for(let j=0;j<3;j++){
+          const i=4*j;a[i]=x[j];a[i+1]=y[j];a[i+2]=z[j];a[i+3]=o[j]
+       }
+    }
+    gl.uniformMatrix3x4fv(p.pipeSeat,false,a)
+ }
 }
 function installSeats(program,frame,type){
  if(!frame||!program.motorSeat)return;
@@ -19807,6 +19943,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  else if(pose.lift)gl.uniform4fv(p.wheelLift,pose.lift);
  gl.uniform1f(p.body,pose.dents?1:pose.ride?.25:0);
  const corners=pose.dents||pose.wear,bits=pose.parts;
+ bindBay(p,pose,bits);
  const loose=bits?.shell;
  if(cuts||p.lastCut){
     gl.uniform1i(p.splitMask,cuts?.mask||0);p.lastCut=!!cuts
@@ -20151,7 +20288,8 @@ function bindLooseContacts(cars,cam){
  };
  for(const car of cars){
     if(!car.parts)continue;
-    const {caps,lights,shell}=car.parts;
+    const {caps,lights,shell,pipe}=car.parts;
+    if(pipe?.free&&!pipe.gone)store(car,pipe,0);
     if(shell)for(const q of shell.nodes)if(q?.free)store(car,q,0);
     for(let i=0;i<2;i++)if(caps[i])store(car,caps[i],i);
     if(lights)for(let i=0;i<4;i++)if(lights[i])store(car,lights[i],i+2)
@@ -21054,6 +21192,7 @@ const tyreWake=(()=>{
  // last one 120 Hz step and be gone before the next rendered frame.
  const queue=[],contacts=new Map(),hot=new Float32Array(4);
  let debris=rng(1219),radiance=0,hotTime=-1,litUntil=-1;
+ let vents=new WeakMap(),steam=rng(67102);
  function clearImpacts(){
     queue.length=0;contacts.clear();debris=rng(1219);
     hot.fill(0);radiance=0;hotTime=litUntil=-1
@@ -21235,6 +21374,7 @@ const tyreWake=(()=>{
  function reset(){
     clearImpacts();
     stamp=-1;sheets=0;roots.length=0;rand=rng(547);wash.fill(0);
+    vents=new WeakMap();steam=rng(67102);
     for(let t of tracks){t.stamp=-1;t.budget.fill(0)}
  }
  function init(){
@@ -21308,7 +21448,7 @@ void main(){
  float t=clamp(age/impulse.w,0.,1.),seed=props.w;
  int type=int(props.x);
  bool shard=type==6&&fract(props.x)>.01;
- bool vapor=type<3,wet=type==0,jet=type==8;
+ bool vapor=type<3,wet=type==0,jet=type==8,steam=type==1&&props.x>1.89;
  // Linear drag relative to the air, plus gravity on the large drops,
  // fragments and sparks. Fine droplets are entrained by the wake.
  float drag=drift.w;
@@ -21318,7 +21458,7 @@ void main(){
  vec3 v=mix(drift.xyz,impulse.xyz,damping);
  // Vertical speed relative to the bank is stored below the material ID.
  // World-space vertical velocity includes climbing or descending the road.
- float loft=fract(props.x)*12.5*flight+drift.y*(age-flight);
+ float loft=(steam?1.67:fract(props.x)*12.5)*flight+drift.y*(age-flight);
  if(vapor){
     float eddy=age*(1.-damping);
     // Roll off the trailing tyre and shear apart in the slipstream.
@@ -21386,7 +21526,7 @@ void main(){
           +vec3(.05,.069,.085)*weather.y;
     alpha*=(1.-smoothstep(.02,.96,t))*smoothstep(0.,.009,age)*smoothstep(.29,1.09,depth);
  }else if(vapor){
-    float disperse=(wet?2.006:type==1?1.63:1.26)*(.79+.47*seed);
+    float disperse=(steam?.693:wet?2.006:type==1?1.63:1.26)*(.79+.47*seed);
     radius+=age*disperse;
     // Bound screen coverage when following a car through its wake.
     if(wet){
@@ -21406,6 +21546,10 @@ void main(){
        color*=.771+.183*smoothstep(.0,.47,loft);
        // Fine drops scatter distant headlamps over a much larger area.
        alpha*=.967-.207*weather.y*smoothstep(.04,.23,age);
+    }
+    if(steam){
+       color+=vec3(.3,.353,.383)*fill+beam*(.076+.48*sunGlow);
+       alpha*=smoothstep(.81,1.94,depth);
     }
     float dissolve=1.-smoothstep(.026,.967,t);
     alpha*=dissolve*smoothstep(.0,.011,age)*(wet?smoothstep(1.09,2.84,depth):smoothstep(1.01,3.83,depth));
@@ -21781,6 +21925,43 @@ void main(){
        wash[j]=mix(wash[j],level,1-Math.exp(-dt*(level>wash[j]?16.7:3.58)))
     }
  }
+ // A perforated condenser releases a brief jet at the dent. A warm
+ // cooling system continues to vent a lighter trail. Reuse the smoke
+ // texture and sort order, with a smaller radius and independent RNG.
+ function vent(car,dt,own){
+    const q=car.parts,d=q.coreDent,m=q.mechanical;
+    if(!d||!m||car.d>41||q.vent==null||effects.length>=capacity-286)return;
+    const t=Math.max(0,stamp-q.vent);
+    const pressure=clamp((d[2]-.377)*1.65)*(.96*Math.exp(-t*.83)+.22*Math.exp(-t*.23)+.283*m.temp);
+    if(pressure<.061)return;
+    const cfg=shutLines[car.type],seat=fitMount(q.frame,car.type).cooler;
+    const z=cfg[12]+.009;
+    const point=[0,4,8].map(j=>seat[j]*d[0]+seat[j+1]*d[1]+seat[j+2]*z+seat[j+3]);
+    const origin=add(car.p,bodyAxis([car.r,car.u,car.f],point));
+    let history=vents.get(d);
+    if(!history||stamp-history.t>.18){
+       history={p:origin,t:stamp,rate:0};vents.set(d,history)
+    }
+    const quota=history.rate+dt*clamp(pressure,0,1)*(own?51:32);
+    const count=Math.min(5,Math.floor(quota));history.rate=quota-Math.floor(quota);
+    const wind=windAt(origin),v=car.chassis?.v||mul(car.f,car.speed||0);
+    for(let j=0;j<count;j++){
+       const slot=effects.length,i=slot*stride,seed=steam(),u=(j+.41)/count;
+       const age=dt*(1-u);
+       const kick=.62+.96*pressure,side=(steam()-.461)*1.04+1.34*d[3];
+       const jet=mad(mad(mul(car.f,kick*(.78+seed)),car.r,side*kick),car.u,1.52+1.04*seed);
+       for(let k=0;k<3;k++){
+          data[i+k]=mix(history.p[k],origin[k],u);
+          data[i+4+k]=v[k]*.97+jet[k];
+          data[i+8+k]=wind[k]*.776
+       }
+       data[i+3]=stamp-age;data[i+7]=.351+.458*steam();data[i+11]=3.9;
+       data[i+12]=1.94;data[i+13]=.052+.053*seed;
+       data[i+14]=(.247+.196*steam())*(.673+.399*pressure)*(own&&inCar()?.21:1);
+       data[i+15]=seed;life[slot].wash=false;life[slot].l=age;effects.push(life[slot])
+    }
+    history.p=origin;history.t=stamp
+ }
  function advance(cars,when=elapsed){
     if(mode!=='race'||when===stamp)return;
     const prev=stamp;
@@ -21792,6 +21973,7 @@ void main(){
     const wet=wetness();
     for(let car of cars){
        const own=car===cars[0],loose=car.contacts?.some(c=>c.cover&&c.load>.055);
+       if(car.parts?.vent!=null)vent(car,dt,own);
        if((!own&&(car.d>73||(!wet&&!loose&&!car.tandem&&!car.rotating)))||car.speed<3)continue;
        const src=own?player:rivals.find(o=>o.color===car.color);
        if(!src||src.flight)continue;
@@ -52054,6 +52236,7 @@ function looseParts(p,dt){
  const parts=p.parts;
  if(!parts)return;
  if(parts.shell)movePressings(p,parts.shell,dt);
+ if(parts.pipe)movePipe(p,parts.pipe,dt);
  if(parts.windowAge)for(let j=0;j<4;j++){
     if(parts.windows[j*4+2]>0&&parts.windowAge[j]<1)parts.windowAge[j]=Math.min(1,parts.windowAge[j]+dt)
  }
@@ -52889,6 +53072,7 @@ function chassisLoad(p,c,impact){
  const motorLoad=e*(near?(aft?1.19:1):.174)*centre+(near?(aft?.188:.118):.029)*d;
  const coolingLoad=e*(nose?(front?1:.737):front?.074:aft?.914:.817)+(!front&&rim>=2?.466:.113)*d;
  const shaft=e*(nose?.19+.54*share:(aft?.611:.728)-.315*share)+w*(rim>1?.48*(1-share):.46*share);
+ bayStrike(p,c,motorLoad,coolingLoad);
  m.motor=feed(m.motor,stress(motorLoad,11.72,20.8));
  m.cooling=feed(m.cooling,stress(coolingLoad,8.76,17.17));
  m.gear=feed(m.gear,stress(shaft,11.24,20.96));
@@ -52941,6 +53125,160 @@ function wheelFailure(p,i,force){
     setMessage('WHEEL LOST',panelLabels[i+7].toUpperCase(),true,2.42)
  }
 }
+
+// Rail loads change on a strike. Solve each mount just once and share
+// the orthogonal frame across the colour, reflection and shadow passes.
+// xyz are rows of the rotation, w is the translation about the cradle.
+const engineSeats=new WeakMap();
+function fitMount(frame,type){
+ const fore=frontMotors[type],index=fore?0:2,end=fore?1:-1;
+ let m=engineSeats.get(frame);
+ const a=frame[index],b=frame[index+1],direct=frame[fore?6:7];
+ if(m&&m.type===type&&m.a===a&&m.b===b&&m.direct===direct)return m;
+ if(!m){
+    m={motor:new Float32Array(12),cooler:new Float32Array(12)};
+    engineSeats.set(frame,m)
+ }
+ m.type=type;m.a=a;m.b=b;m.direct=direct;
+ const seat=(out,y,z,dx,dy,dz,rx,ry,rz)=>{
+    const ca=cos(rx),sa=sin(rx),cb=cos(ry),sb=sin(ry),cc=cos(rz),sc=sin(rz);
+    const row=(i,x0,y0,z0,t)=>{
+       out[i]=x0;out[i+1]=y0;out[i+2]=z0;out[i+3]=t-y*y0-z*z0
+    };
+    row(0,cc*cb,cc*sb*sa-sc*ca,cc*sb*ca+sc*sa,dx);
+    row(4,sc*cb,sc*sb*sa+cc*ca,sc*sb*ca-cc*sa,y+dy);
+    row(8,-sb,cb*sa,cb*ca,z+dz)
+ };
+ // The rails take up the stroke first. One collapsed rail yaws the
+ // cradle. Symmetric compression pushes it down and towards the cabin.
+ const k=clamp((.39*(a+b)+.22*direct-.21)/.79);
+ const h=k*k*(3-2*k),skew=(b-a)*clamp(k*2.7);
+ const short=type===4||type===7,sealed=type===0||type===1||type===9;
+ const run=sealed?.028:short?.048:type===5?.056:.078;
+ const dims=shutLines[type],span=dims[1]-dims[0],deck=rearDeck[type];
+ const z=fore?dims[0]+.391*span:sealed?(type===0?-1.101:-.998):(deck[0]+deck[1])*.5;
+ const y=fore?.556:.681;
+ seat(m.motor,y,z,-.024*skew,-(sealed?.022:.035)*h,-end*run*h,
+      end*h*(short?.026:.049),end*skew*.092,-skew*.041);
+ // Independent lower rubber saddles and frangible upper brackets.
+ // Leave enough space behind the radiator for the drive pulleys.
+ const q=.37*(a+b)+.26*direct;
+ const tilt=b-a;
+ seat(m.cooler,.486,dims[12]-.034,-.024*tilt,-.033*q,-(type===8?.112:fore?.151:.197)*q,
+      -.102*q,.107*tilt,-.047*tilt);
+ return m
+}
+
+// A fin pack can deform long before a hose is ripped loose. Preserve
+// the strongest indentation and the scene clock of the escaping vapour.
+function bayStrike(p,c,drive,cooling){
+ const q=p.parts,front=frontMotors[p.type],load=c.endLoad;
+ if(!q?.frame)return;
+ if(c.isFront&&load>9.1){
+    const strain=clamp((load-9.1)/21.6)*(1-.219*c.across);
+    const dent=q.coreDent??=new Float32Array(4);
+    if(strain>dent[2]){
+       const x=c.sign*(.045+.404*c.across);
+       const height=shutLines[p.type];
+       const y=mix(height[13],height[10],clamp(.604+.166*c.sign-.217*c.across,.23,.82));
+       dent.set([x,y,strain,c.sign*(.17+.23*c.across)]);
+       if(strain>.412&&q.vent==null)q.vent=typeof elapsed==='number'?elapsed:0
+    }
+ }
+ if(c.isFront!==front||drive<10.6||p.type===7&&c.axial<.27)return;
+ let a=q.pipe;
+ const now=typeof elapsed==='number'?elapsed:0;
+ if(!a){
+    if(drive<19.2||cooling<12.2)return;
+    const spec=chargeRoute(p.type);
+    const flex=clamp((drive-19.2)/14.8);
+    a=q.pipe={pipe:true,id:0,side:1,age:0,loose:0,open:0,angle:0,rate:0,spec,
+      hit:drive,clock:now,stress:Math.max(0,(drive-20)/16.4),lift:.426+.577*flex,
+      s:p.s,x:p.x,mount:zero,axis:spec.axis,m:new Float32Array(16),hops:0};
+ }else if(!a.free&&!a.gone){
+    // Don't turn one sustained scrape into dozens of independent blows.
+    if(now-a.clock>.196&&a.loose>.046){
+       a.stress+=clamp((drive-9.7)/9)*.891;
+       a.rate+=Math.min(5.9,drive*.224);
+       a.lift=Math.min(1.21,a.lift+.18)
+    }else a.stress=Math.max(a.stress,(drive-20)/16.4);
+    a.hit=Math.max(a.hit,drive);
+    a.clock=now
+ }
+}
+function pipeBasis(a){
+ const k=a.spec.axis,c=cos(a.angle),s=sin(a.angle);
+ const axes=[X,up,Z].map(v=>mad(mad(mul(v,c),cross(k,v),s),k,(1-c)*footDot(k,v)));
+ const o=a.spec.pivot;
+ return [sub(o,bodyAxis(axes,o)),...axes]
+}
+function throwPipe(p,a){
+ const {path,r,s:direction}=a.spec;
+ const [o,x,y,z]=wreckPose(p),world=[x,y,z],local=pipeBasis(a);
+ // Bake the cradle offset and angular velocity into the loose piece
+ // on the transfer tick. Its support hull runs along the actual bend.
+ const seat=fitMount(p.parts.frame,p.type).motor;
+ const at=([x,y,z],point=0)=>[0,4,8].map(j=>seat[j]*x+seat[j+1]*y+seat[j+2]*z+point*seat[j+3]);
+ const axes=local.slice(1).map(v=>bodyAxis(world,at(v)));
+ const t=add(o,bodyAxis(world,at(local[0],1)));
+ const centre=mul(path.reduce((u,v)=>add(u,v),[0,0,0]),1/path.length);
+ const center=add(t,bodyAxis(axes,centre));
+ const points=[],size=[0,0,0];
+ for(let i=0;i<path.length;i+=2){
+    const v=sub(path[i],centre);
+    for(let j=0;j<3;j++){
+       size[j]=Math.max(size[j],abs(v[j])+r);
+       for(let d of [-1,1]){const w=v.slice();w[j]+=d*(r+.003);points.push(...w)}
+    }
+ }
+ const shape={center:centre,points,size,inertia:size.map((n,j)=>2.71/Math.max(.004,size[(j+1)%3]**2+size[(j+2)%3]**2))};
+ const lane=road(p.s);
+ const vel=p.body?.v||mad(mul(lane.f,p.v||0),lane.r,p.vx||0);
+ let v=add(vel,cross(p.body?.w||zero,sub(center,p.body?.c||o)));
+ const kick=clamp(a.hit/44,.34,1);
+ // The ruptured pipe rebounds away from the open compartment and
+ // retains the vehicle's actual linear and angular velocity.
+ v=mad(mad(mad(v,y,1.96+kick*1.64),x,2.26+kick*1.54),z,direction*(1.14+kick*.82));
+ const w=mad(mad(add(p.body?.w||zero,mul(y,4.1)),x,-direction*(6.2+kick*6.1)),z,4.51);
+ const rel=sub(center,lane.o);
+ a.free={shape,frame:axes,center,v,w,down:0,last:-1,settled:false};
+ a.p=t;a.turn=0;a.frame=axes;a.age=0;a.s=p.s+footDot(rel,lane.f);
+ a.x=footDot(rel,lane.r);a.h=footDot(rel,lane.u);
+ capFrame(a);pressSound(p,a,'clack',.45)
+}
+function movePipe(p,a,dt){
+ if(a.gone)return;
+ a.age+=dt;
+ if(a.free){
+    if(a.age>5.6||abs(a.s-p.s)>97){a.gone=true;return}
+    tumbleHousing(p,a,0,dt);return
+ }
+ const sh=p.parts.shell,key=frontMotors[p.type]?1:12;
+ const cover=sh?.nodes[key],gone=!!(sh?.gone&(1<<key));
+ // No escape through closed bodywork. Release the broken coupling
+ // only as the lid clears it. With the lid gone the wind can load it.
+ const room=gone||cover?.free?1:clamp(((cover?.angle||0)-.074)/.777);
+ if(room<=.012){a.angle=a.rate=0;return}
+ if(!a.loose){
+    a.rate=3.11+.096*a.hit;pressSound(p,a,'clack',.337);
+    pressSound(p,a,'vent',.44*clamp(a.hit/32))
+ }
+ a.loose+=dt;
+ const air=clamp(abs(p.v||0)/68),osc=sin(a.loose*16.02)*.042*air;
+ const g=p.body?.tilt??1;
+ const stop=room*1.352;
+ const target=Math.min(stop,a.lift+osc+.174*air+.06*(1-g));
+ a.rate+=dt*(116*(target-a.angle)-7.4*a.rate-1.91*g*cos(a.angle)+2.9*(p.landing?.shake||0));
+ a.angle=clamp(a.angle+dt*a.rate,0,stop);
+ if(a.angle>=stop&&a.rate>0)a.rate*=-.18;
+ a.open=Math.max(a.open,a.angle);
+ a.stress+=dt*air*air*(.033+.286*sin(a.angle));
+ // The remaining bead takes time to peel off the retaining lip.
+ // Only very large impulses strip it in the first swing.
+ const release=.358+.672*clamp((44-a.hit)/7.1);
+ if(a.stress>=1&&a.loose>release&&a.angle>.53&&room>.93&&(gone||cover?.free))throwPipe(p,a)
+}
+
 
 // Rubber stays in world space. New wheel stamps append to a fixed GPU
 // buffer. A full buffer wraps around without reallocating or copying the lap.
@@ -55637,9 +55975,28 @@ function subjectFaults(){
     const k=doorPart(j)?faults.indexOf(j+1):-1;
     if(k<0)faults.push(j+15);else faults[k]=j+15
  }
- return faults.concat(worn)
+ return faults.concat(worn,bayFaults(subject))
+}
+function bayFaults(p){
+ const q=p.parts,open=q?.shell?.open||0,out=[];
+ if(q?.pipe&&open&(1<<(frontMotors[p.type]?1:12)))out.push(46);
+ if(q?.coreDent&&open&4)out.push(47);
+ return out
+}
+function inspectBay(id){
+ const p=photoSubject(),engine=id===46,front=!engine||frontMotors[p.type];
+ setFrame(front?9:10,1);still.bay=id;
+ const pipe=p.parts.pipe;
+ still.angle=engine?(front?1.997:.902):2.887;
+ still.tilt=engine?.819:.218;
+ still.zoom=(engine?2.79:3.689)*clamp(W/H*1.12,.64,1.);
+ still.findAngle=true;
+ $('frameChoice').previousElementSibling.textContent=engine?'Engine bay':'Cooling';
+ $('frameChoice').textContent=engine?(pipe.free?'Pipe lost':pipe.loose?'Loose pipe':'Fitting'):'Radiator';
+ conditionSheet(false);dirty=true
 }
 function partAtFrame(p){
+ if(still.bay===46)return p.parts?.pipe?.gone?null:p.parts?.pipe;
  if(still.pressId)return p.parts?.shell?.nodes[still.pressId];
  const j=still.side>0?1:0;
  const part=still.preset===5?p.parts?.lights?.[j]:still.preset===6?p.parts?.caps?.[j]:still.preset===7?p.parts?.lights?.[j+2]:null;
@@ -55653,6 +56010,7 @@ function looseView(p){
  const item=partAtFrame(p);
  if(!item?.free)return false;
  still.loose=item;
+ if(item.pipe)$('frameChoice').textContent='Pipe';
  const frame=item.free.frame,roadFrame=road(item.s);
  const axis=item.lamina?(item.id===1||item.id===12&&p.type!==3?[0,1,0]:isRim(item.id)||item.id===5||item.id===6?[item.side,0,0]:[0,0,item.id===4||item.id===11?-1:1]):
     still.preset===6?driverRigs[p.type].wings[+(still.side>0)].axis:[0,0,still.preset===7?-1:1];
@@ -55670,7 +56028,7 @@ function looseView(p){
  return true
 }
 function setFrame(k,side){
- still.rip=null;
+ still.rip=null;still.bay=0;
  still.pressId=0;
  still.loose=null;
  $('frameChoice').previousElementSibling.textContent='Angle';
@@ -55710,9 +56068,9 @@ function inspectFault(){
  if(!faults.length&&!currentSplits().length)return;
  if(!still.rip&&!still.loose&&looseView(photoSubject()))return;
  for(const id of currentSplits())faults.push(27+id);
- const current=still.rip?27+still.rip.key:still.pressId?15+still.pressId:still.preset>=12?still.preset+2:still.preset>=5?(still.preset-5)*2+(still.side===1?1:0):-1;
+ const current=still.bay|| (still.rip?27+still.rip.key:still.pressId?15+still.pressId:still.preset>=12?still.preset+2:still.preset>=5?(still.preset-5)*2+(still.side===1?1:0):-1);
  const i=faults[(faults.indexOf(current)+1)%faults.length];
- if(i>27)inspectSplit(i-27);else if(i>15)pressFrame(i-15);else if(i>=14)setFrame(i-2);else setFrame(5+(i>>1),i%2?1:-1)
+ if(i>=46)inspectBay(i);else if(i>27)inspectSplit(i-27);else if(i>15)pressFrame(i-15);else if(i>=14)setFrame(i-2);else setFrame(5+(i>>1),i%2?1:-1)
 }
 function flipFrame(){
  if(doorPart(still.pressId)&&!still.loose&&looseBody(photoSubject().parts?.shell,still.pressId)){
@@ -55722,6 +56080,7 @@ function flipFrame(){
     still.angle=still.side*(cos(still.angle)>.37?1.72+.31*t:Math.max(.24,t-.467));
     still.findAngle=true;dirty=true;return
  }
+ if(still.bay&&!still.loose){still.angle=-still.angle;still.side*=-1;still.findAngle=true;dirty=true;return}
  if(still.rip||still.loose||still.pressId){still.angle+=PI;still.findAngle=true;dirty=true;return}
  still.angle=-still.angle;still.side*=-1;still.findAngle=false;
  still.x*=-1;still.roll*=-1;
@@ -55770,7 +56129,7 @@ function closePhoto(play){
 function resetFrame(){
  if(still.rip){inspectSplit(still.rip.key);return}
  if(still.loose&&looseView(photoSubject()))return;
- if(still.pressId)pressFrame(still.pressId);else setFrame(still.preset,still.side)
+ if(still.bay)inspectBay(still.bay);else if(still.pressId)pressFrame(still.pressId);else setFrame(still.preset,still.side)
 }
 function photoCamera(){
  const p=photoSubject(),loose=still.loose,station=loose?.s??p.s,track=road(station);
@@ -55785,6 +56144,13 @@ function photoCamera(){
     const pt=info.site;
     focus=a?add(a.p,bodyAxis(a.frame,sub(pt,a.mount))):local(...pt);
  }else if(loose)focus=loose.free.center;
+ else if(still.bay===46){
+    const a=p.parts.pipe.spec.pivot;
+    focus=local(a[0]*.48,a[1]+.066,a[2]+(frontMotors[p.type]?.056:-.045))
+ }else if(still.bay===47){
+    const h=p.parts.coreDent;
+    focus=local(.41*h[0],h[1],shutLines[p.type][12]-.082)
+ }
  else if(still.pressId){
     const id=still.pressId,item=partAtFrame(p);
     focus=local(...crashHulls[p.type][id-1].mount);
@@ -56020,6 +56386,18 @@ function conditionSheet(open){
  addRow(sheet,'h3','Powertrain');
  scale('Engine',1-(m?.motor||0));scale('Cooling',1-(m?.cooling||0));
  scale('Gearbox',1-(m?.gear||0));
+ const tube=p.parts?.pipe,core=p.parts?.coreDent;
+ if(tube||core){
+    const visible=bayFaults(p);
+    const inspectPart=(row,id,title)=>{
+       if(!visible.includes(id))return;
+       const b=addRow(row,'button','›');b.className='inspectSheet';
+       b.ariaLabel=b.title='Inspect '+title;
+       b.onclick=()=>{inspectBay(id);if(id===46&&tube?.free&&!tube.gone)looseView(p)}
+    };
+    if(tube)inspectPart(label('Pressure pipe',tube.free?'Detached':tube.loose?'Loose':'Clip broken',tube.free?1:.46),46,'pressure pipe');
+    if(core)inspectPart(label('Radiator',p.parts.vent!=null?'Leaking':'Bent',core[2]),47,'radiator');
+ }
  label('Heat',m?.temp>.48?'Overheating':m?.temp>.18?'Hot':'Normal',m?.temp>.18?m.temp*1.2:0);
  addRow(sheet,'h3','Suspension');
  for(let j=0;j<4;j++){
@@ -57033,7 +57411,7 @@ function samplePose(p,frame){
 const partHistory=new WeakMap();
 function storeParts(parts){
  if(!parts)return;
- for(const list of [parts.caps,parts.lights,parts.shell?.nodes])if(list)for(const piece of list){
+ for(const list of [parts.caps,parts.lights,parts.shell?.nodes,parts.pipe?[parts.pipe]:null])if(list)for(const piece of list){
     if(!piece||piece.free?.settled)continue;
     let q=partHistory.get(piece);
     if(!q){q={};partHistory.set(piece,q)}
@@ -57049,7 +57427,7 @@ function storeParts(parts){
 function displayParts(parts,chassis,r,u,f,frame){
  if(!parts)return;
  const sh=parts.shell;
- if(!sh?.open&&!parts.caps?.some(Boolean)&&!parts.lights?.some(Boolean))return parts;
+ if(!sh?.open&&!parts.pipe&&!parts.caps?.some(Boolean)&&!parts.lights?.some(Boolean))return parts;
  const t=frame?.t??1;
  function place(a,m){
     if(!a)return null;
@@ -57072,6 +57450,7 @@ function displayParts(parts,chassis,r,u,f,frame){
        orientLink(out,chassis,r,u,f);
        return out
     }
+    if(a.pipe)return q?.angle!=null?{...a,angle:mix(q.angle,a.angle,t)}:a;
     if(!a.id)return a;
     const out={...a,m,angle:q?.angle!=null?mix(q.angle,a.angle,t):a.angle};
     setSwing(out,chassis,r,u,f);
@@ -57079,6 +57458,7 @@ function displayParts(parts,chassis,r,u,f,frame){
  }
  const cables=pair=>pair?.map(o=>o?place(o,new Float32Array(16)):null);
  const copy={...parts,caps:cables(parts.caps),lights:cables(parts.lights)};
+ if(parts.pipe)copy.pipe=place(parts.pipe,new Float32Array(16));
  if(sh?.open){
     // The shader reads the entire palette at once. Every sampled panel
     // must write into its own slice of this same buffer.
