@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 80</title>
+<title>Coast Rush · 81</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -10469,6 +10469,23 @@ vec3 dialCoat(int kind,vec3 pos,vec3 normal,vec3 ray,vec3 ink,vec2 face){
    vec3 layer=image.rgb+outside*(1.-image.a)*.678;
    float edge=1.-smoothstep(.78,1.03,max(abs(face.x),abs(face.y)));
    vec3 glare=vec3(.814,.926,1.)*fresnel*layer/(1.+layer*.869);
+   if(textureSize(envMap,0).x>=384){
+      // The reflection on the front of the instrument lens is in
+      // focus. A softer one sits a few mm behind it. Moving the eye
+      // changes the separation. Keep the two atlas halves isolated.
+      vec3 slice=ray*vehicleAxes;
+      vec2 shift=vec2(dot(slice,right),dot(slice,up));
+      vec2 delta=.00254*shift/size*vec2(.5,1.)*inversesqrt(max(.2,2.31-dot(shift,shift)));
+      float origin=stack?.5:0.;
+      vec4 back=textureLod(dialFilm,clamp(coord+delta,vec2(origin+.006,.012),vec2(origin+.494,.988)),1.659);
+      vec3 inner=back.rgb+outside*(1.-back.a)*.617;
+      vec3 cool=vec3(.494,.74,.799);
+      vec3 returnLight=.9*layer+cool*.367*inner;
+      vec3 ringLight=outside/(1.+outside)*(.013+.094*glancing);
+      glare=vec3(.865,.936,1.)*(fresnel+.054)*returnLight/(1.+returnLight*.87);
+      float lip=smoothstep(.886,.964,max(abs(face.x),abs(face.y)));
+      glare+=lip*ringLight;
+   }
    float bright=smoothstep(.071,.633,max(max(ink.r,ink.g),ink.b));
    return ink*(.988+.012*edge)+glare*(1.-.781*bright);
 }
@@ -10570,6 +10587,104 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
         vec3(.807,.888,1.)*glare*(1.-night)*(.68-.19*clouds);
 }`
 })();
+
+// Copy the two existing hand and forearm matrices, with the exact same
+// row convention as the skinning shader. This is read-only. It also
+// follows a hand as it leaves the rim to change gear.
+const greenhouse=(()=>{
+ const points=new Float32Array(24);
+ function joint(out,slot,matrix,k,v){
+    let i=slot*4,base=12*k;
+    for(let j=0;j<3;j++,base+=4){
+       out[i+j]=v[0]*matrix[base]+v[1]*matrix[base+1]+v[2]*matrix[base+2]+matrix[base+3]
+    }
+ }
+ function sample(car){
+    const rig=driverRigs[car.type],m=car.joints;
+    if(!m||!rig||rig.arms?.length!==2)return null;
+    for(let i=0;i<2;i++){
+       const arm=rig.arms[i],index=3*i,k=4*index;
+       joint(points,index,m,6+i,arm.hand);
+       joint(points,index+1,m,12+i,arm.wrist);
+       joint(points,index+2,m,3+2*i,arm.elbow);
+       // Put the first soft blocker in the palm, away from the
+       // steering centreline. The last is centred inside the sleeve.
+       for(let j=k;j<k+3;j++){
+          points[j+8]=mix(points[j+4],points[j+8],.489);
+          points[j]=mix(points[j],points[j+4],.273)
+       }
+       points[k+3]=.048;points[k+7]=.039;points[k+11]=.05
+    }
+    const hand=rig.arms[0].hand,hub=rig.hub;
+    return {points,hub,radius:Math.hypot(hand[0]-hub[0],hand[1]-hub[1],hand[2]-hub[2])}
+ }
+ function upload(program,car){
+    const group=gfx.level>=2&&!compactGraphics&&sample(car);
+    if(group){
+       const {hub,radius}=group;
+       gl.uniform4fv(program['sleeveShape[0]'],points);
+       gl.uniform4f(program.columnCenter,hub[0],hub[1],hub[2],radius)
+    }else gl.uniform4f(program.columnCenter,0,0,0,0)
+ }
+ return {sample,upload}
+})();
+const canopyLightGLSL=`
+#ifdef UPHOLSTERY
+uniform vec4 columnCenter;
+uniform vec4 sleeveShape[6];
+// Soft occlusion from the driver, local to the receiving point. Each
+// opening has finite angular size. The transmitted light therefore
+// rolls off over a much larger area than a beam from a passing headlamp.
+float gloveMask(vec3 p,vec3 d,float scatter){
+   if(columnCenter.w<=.0)return 1.;
+   vec3 fromWheel=p-columnCenter.xyz;
+   if(dot(fromWheel,fromWheel)>.713)return 1.;
+   int tag=int(abs(uv.x)+.5);
+   bool forearm=tag>=82&&tag<=87;
+   float cover=0.;
+   for(int i=0;i<6;i++){
+      if(forearm&&(i<3?(tag==82||tag==83||tag==86):(tag==84||tag==85||tag==87)))continue;
+      vec3 delta=sleeveShape[i].xyz-p;
+      float along=dot(d,delta);
+      if(along<=0.)continue;
+      float radius=sleeveShape[i].w;
+      float width=radius+.004+along*scatter;
+      float section=1.-max(.0,dot(delta,delta)-along*along)/(width*width);
+      float occlusion=clamp(section*1.265,.0,1.);
+      float falloff=radius/width;
+      cover=max(cover,occlusion*falloff*(1.26-.26*falloff)*smoothstep(.003,.039,along));
+   }
+   // A ray crossing the wheel plane sees either the hub or the thin
+   // rim. Use their individual projected widths. The grip cannot be
+   // shadowed by its own idealized outline.
+   vec3 axis=vec3(0.,-.296098,.955158);
+   float t=dot(fromWheel,axis),slope=dot(d,axis);
+   if(t*slope<.0&&abs(slope)>.055&&abs(t)>.026&&tag!=80){
+      float w=-t/slope;
+      float r=length(fromWheel+d*w);
+      float cone=w*scatter;
+      float rim=1.-smoothstep(.01,.026+.85*cone,abs(r-columnCenter.w));
+      float hub=1.-smoothstep(.057,.084+cone,r);
+      float weight=rim*(.021/(.021+cone))+hub*(.073/(.073+cone));
+      cover=max(cover,weight*smoothstep(.026,.058,abs(t)));
+   }
+   return 1.-.922*min(1.,cover);
+}
+// The existing cubemap is updated from the moving car. A broad lobe
+// samples light beyond each window, so a building on only one side of
+// the car can change both the color and intensity of incident light.
+vec3 portalIrradiance(vec3 p,vec3 normal,vec3 delta,vec3 sky,float spread,float weight){
+   float d2=dot(delta,delta);
+   vec3 dir=delta*inversesqrt(max(d2,.0001));
+   float receive=clamp(.768*(dot(normal,dir)+.32),0.,1.);
+   if(receive<.0001)return vec3(0.);
+   vec3 tinted=skyEnv(model*dir,5.84);
+   vec3 transmitted=mix(.99*sky,tinted*(.84+.76*(1.-night)*(1.-.58*abs(evening)))+.113*sky,.577);
+   float shade=gloveMask(p,dir,spread);
+   return transmitted*receive*weight/(.412+d2)*shade;
+}
+#endif
+`;
 
 // Tileable, uncompressed material maps. Generate once on a worker while
 // the garage is building. RG is tangent slope, B is small-scale height,
@@ -10699,6 +10814,7 @@ function prepareTrim(){
 
 function trimGLSL(){return `
 uniform highp sampler2DArray trimTex;
+${canopyLightGLSL}
 #ifdef UPHOLSTERY
 uniform int cabinCount;
 uniform vec4 cabinSource[4],cabinRadiance[4];
@@ -10874,6 +10990,19 @@ vec3 dashBounce(vec3 p,vec3 nn,float ao){
  light+=screenEdge.z*(.34+.57*max(.0,nn.y));
  float k=(.119+.881*glass)*(.218+.782*ao);
  vec3 sky=mix(skyFill,vec3(dot(skyFill,vec3(.278,.581,.141))),.33);
+ #ifdef UPHOLSTERY
+ if(columnCenter.w>.0){
+    vec3 frontSource=portalIrradiance(p,nn,w,sky,.392,.661);
+    vec3 leftSource=portalIrradiance(p,nn,a,sky,.336,.368);
+    vec3 rightSource=portalIrradiance(p,nn,b,sky,.336,.368);
+    // Tangent contact at the fingers and wrist. This diffuse term
+    // remains in shadow, including on the side away from the key.
+    float nearShade=gloveMask(p,nn,.649);
+    vec3 access=frontSource+leftSource+rightSource;
+    if(screenEdge.z>.5)access+=sky*(.34+.57*max(.0,nn.y))*nearShade;
+    return (sky*.108+1.073*access)*k*(1.-.789*tunnel)*(.596+.404*nearShade);
+ }
+ #endif
  return sky*(.127+.868*light)*k*(1.-.795*tunnel);
 }
 
@@ -10901,6 +11030,54 @@ vec3 litTrim(Upholstery m,vec3 pt,vec3 n,vec3 ray,vec3 direct,vec3 bounce,float 
  vec3 edge=source*reach*(gloss+.138*rim);
  edge+=(.012+.036*rim)*veil*(.377+.623*high);
  vec3 scatter=bounce*(.045+.094*rim);
+ #ifdef UPHOLSTERY
+ if(columnCenter.w>.0){
+    float reflected=reach>.003?gloveMask(pt,r,twill?.139:suede?.307:.193):1.;
+    float sheen=clamp(.251+2.06*m.polish+.317*m.relief,.013,.933);
+    // Thread direction follows the moving material. A polished grain
+    // has less diffuse response and a narrower window highlight.
+    edge*=reflected*(.722+.728*sheen);
+    float dry=1.-sheen;
+    float tuft=specLobe(max(dot(rr,sun),0.),6.+37.*sheen);
+    vec3 fibreTint=mix(vec3(1.),sqrt(clamp(c,.0,1.)),suede?.631:twill?.378:.21);
+    scatter+=fibreTint*bounce*(.037+.127*rim*dry)*(.468+1.16*sheen);
+    shine+=direct*light*(.182*sheen*tuft);
+    c*=1.041-.125*sheen;
+    if(suede||code==147||code==149){
+       // Broad nap on the sleeve, satin grain across the palm and
+       // polished piping around the knuckles. Align the nap with the
+       // cloth in the rest pose so flexing the elbow cannot move it.
+       vec2 woven=vec2(trimRest.x-.57*trimRest.z,trimRest.y+.62*trimRest.z);
+       vec2 tex=texture(trimTex,vec3(woven*vec2(4.7,1.36),1.)).ba-.5;
+       vec2 weave=woven*vec2(734.,637.);
+       float pixel=max(length(dFdx(weave)),length(dFdy(weave)));
+       float thread=(1.-smoothstep(.205,.628,pixel))*sin(weave.x*6.283)*cos(weave.y*6.283);
+       float tilt=dot(nn,vec3(-.153,.759,-.633));
+       float brushed=clamp(.5+.711*tilt+.72*tex.y+.237*m.polish,.0,1.);
+       float nap=clamp(.33+.66*brushed+1.41*tex.x+.23*thread,.03,1.29);
+       float piping=code==149?1.:0.;
+       vec3 fibres=(.367+.817*nap)*mix(vec3(1.),fibreTint,.722);
+       vec3 soft=(bounce*.88+veil*.155)*(suede?.087:.041);
+       scatter+=fibres*soft*(.16+rim*1.84);
+       c*=1.+.201*tex.y+.123*tex.x+.108*thread;
+       edge*=.714+.456*brushed+.61*piping;
+       shine*=.821+.546*sheen+.54*piping;
+    }
+    if(grip||code==158||code==143){
+       // Leather grain and the oil left on the hand grips both vary
+       // on a much larger scale than the individual pores.
+       vec2 uvCoat=grip?vec2((-80.-uv.x)*2.5,uv.y-4.):trimRest.xz+trimRest.y*vec2(.29,-.88);
+       vec2 lay=texture(trimTex,vec3(uvCoat*vec2(1.777,.793),1.)).ba-.5;
+       float fray=clamp(.397+.774*lay.y+.886*lay.x+.643*m.polish,.024,.876);
+       float polished=grip?smoothstep(.31,.844,abs(cos(6.283*uvCoat.x))):.172;
+       float spread=.569+.853*fray+.482*polished;
+       c*=.81+.283*fray+.066*dry;
+       edge*=spread;
+       shine*=.623+1.03*fray;
+       scatter+=veil*(.017+.057*rim)*(1.09-.47*polished)*fray;
+    }
+ }
+ #endif
  if(suede){
     // Short fibres bend towards the nearest opening. Their soft sheen
     // changes sign as the head looks across the pile.
@@ -14105,7 +14282,7 @@ uniform vec4 dashSpan;
 // The driver's reflected eye ray meets the rolled pad at a different
 // point as the head turns. Refine the flat estimate against the measured
 // height twice, keeping the vents and the instrument hood in perspective.
-vec3 dashReflection(vec3 r,float angle,inout float veil){
+vec3 dashReflection(vec3 incident,vec3 r,float angle,inout float veil){
    vec3 rd=r*model,p=(world-loc)*model;
    if(rd.y>-.121)return vec3(0.);
    vec2 inv=vec2(dashSpan.x,dashSpan.w);
@@ -14146,6 +14323,27 @@ vec3 dashReflection(vec3 r,float angle,inout float veil){
    float reflection=bound*(.092+fresnel*.368);
    float albedo=min(.37,pad.g);
    vec3 tone=vec3(.891,.943,1.)*albedo;
+   if(textureSize(envMap,0).x>=384){
+      // Second return from the outer face of the laminate. Carry a
+      // second ray through about 4 mm of glass, then intersect the same
+      // dashboard plane. It travels sideways with the driver's eye.
+      vec3 i=incident*model;
+      vec3 tangent=.5*(rd+i);
+      float across=dot(tangent,tangent);
+      float scale=.0084*inversesqrt(max(.01,2.31-across));
+      vec2 gap=inv*(tangent.xz-rd.xz*(tangent.y/rd.y))*scale;
+      vec4 layer=textureLod(registrations,st+gap,1.86);
+      float bounced=min(.368,layer.g)*smoothstep(.079,.291,layer.r);
+      float peak=specLobe(max(0.,dot(up,-rd)),8.);
+      float planeF=.037+.29*fresnel;
+      vec3 inside=skyEnv(model*reflect(rd,up),4.62);
+      vec3 indirect=(inside/(vec3(1.)+inside))*(1.-.774*tunnel);
+      vec3 second=vec3(.674,.831,.797)*bounced;
+      tone=mix(tone,second,.328);
+      illum+=indirect*(.349+.55*peak);
+      veil+=bound*(.008+.093*planeF);
+      reflection*=1.343;
+   }
    veil+=.294*reflection;
    return illum*tone*reflection;
 }
@@ -14287,8 +14485,20 @@ vec4 fromInside(vec3 ray,vec3 n){
    c=(.078*skyFill+vec3(.009,.023,.029))*veil+echo*.016*(.18+skyFill);
    alpha=veil;
    if(front){
-      c+=dashReflection(r,abs(dot(n,ray)),alpha);
+      c+=dashReflection(ray,r,abs(dot(n,ray)),alpha);
       c+=solarDust(ray,(world-loc)*model,world-loc);
+   }else if(textureSize(envMap,0).x>=384){
+      // Only an opening across the cabin can be visible in the door
+      // glass. Leave the intervening pillars and headliner in shade.
+      vec3 pt=(world-loc)*model;
+      vec3 d=r*model;
+      float opposite=windowPath(pt+d*.082,d,.062);
+      float scatter=clamp(.5*log2(1.+1450.*footprint),1.92,3.87);
+      vec3 scene=skyEnv(r,scatter);
+      vec3 tinted=scene/(1.+scene*.69);
+      float k=(.072+.186*edge)*opposite;
+      c+=tinted*vec3(.756,.887,.969)*k;
+      alpha+=k*.676;
    }
    if(moisture>.02){
       vec3 waterTrace=vec3(1.,0.,0.);
@@ -15548,6 +15758,9 @@ void main(){
           float through=smoothstep(.04,.412,ld.z+.306*abs(ld.x));
           if(own>.0&&passID==0){
              through=windowPath(pt,ld,.071);
+             #ifdef UPHOLSTERY
+               if(through>.01)through*=gloveMask(pt,ld,.072);
+             #endif
           }
           float fall=min(1.,39./(d2+1.));
           float lampGain=tunnelRack>.5?.381*tunnel:1.-tunnel;
@@ -15572,6 +15785,7 @@ void main(){
           float grazing=max(.0,dot(nn,l));
           float cut=smoothstep(screenLine.x-.315,screenLine.x+.057,trimPoint.y);
           float opening=through*contact*(.279+.721*cut);
+          if(opening>.005)opening*=gloveMask(trimPoint,l,edge);
           vec3 tint=cabinRadiance[j].rgb*opening;
           lighting+=tint*(.064+.778*grazing*response);
           float hit=max(.0,dot(l,reflected));
@@ -15676,11 +15890,80 @@ void main(){
           vec3 apertureLight=skyFill*(.106+.172*rim+.796*strip+.211*band+.247*arc);
           vec3 broadSource=skyEnv(reflectRay,3.98);
           c*=brushed;
-          lighting=.412*lighting+apertureLight+broadSource*(.058+.276*strip)+vec3(.038);
-          emission+=skyFill*(.009+.024*window+.049*rim+.11*strip+.059*arc+.053*band);
-          emission+=direct*(.03+.329*specLobe(sunImage,39.))*diffuse;
+          #ifdef UPHOLSTERY
+          if(columnCenter.w>.0){
+             // Draw the actual two window edges in brushed trim. The
+             // broad axis of the anisotropic lobe runs across its grain.
+             vec3 brushedAxis=vec3(.0,.955158,.296098);
+             vec3 tangent=brushedAxis-nn*dot(brushedAxis,nn);
+             tangent*=inversesqrt(max(.162,dot(tangent,tangent)));
+             vec3 sideA=normalize(rd+.123*tangent),sideB=normalize(rd-.123*tangent);
+             float image=windowPath(trimPoint,rd,.059);
+             float edges=windowPath(trimPoint,sideA,.107)+windowPath(trimPoint,sideB,.107);
+             float returnLight=.49*image+.255*edges;
+             float filterLight=gloveMask(trimPoint,rd,.11);
+             vec3 environment=.454*skyEnv(reflectRay,2.96);
+             environment+=.273*(skyEnv(model*sideA,3.24)+skyEnv(model*sideB,3.24));
+             vec3 polishImage=mix(environment,skyFill,.237)*(1.-.71*tunnel);
+             float rail=returnLight*filterLight;
+             float glare=.113+.46*rim+.94*rail;
+             lighting=.619*lighting+.518*windowFill*filterLight+glare*polishImage+vec3(.026);
+             emission+=polishImage*rail*(.229+.28*rim);
+             emission+=filterLight*(arc+.653*band)*(.031+.103*rim)*(.28*lamps+skyFill);
+             vec3 longSun=reflectRay+model*tangent*grain.y*.029;
+             float phase=dot(longSun-sun,model*tangent);
+             vec3 acrossSun=longSun-sun-phase*(model*tangent);
+             float stripSun=1./sq(1.+63.*dot(acrossSun,acrossSun)+9.*phase*phase);
+             emission+=direct*(.018+.686*stripSun)*diffuse;
+          }else
+          #endif
+          {
+             lighting=.412*lighting+apertureLight+broadSource*(.058+.276*strip)+vec3(.038);
+             emission+=skyFill*(.009+.024*window+.049*rim+.11*strip+.059*arc+.053*band);
+             emission+=direct*(.03+.329*specLobe(sunImage,39.))*diffuse;
+          }
        }
     }
+    #ifdef UPHOLSTERY
+    if(columnCenter.w>.0&&(code==47||code==6||code==48)){
+       // Polished edges on instruments, shift paddles, control caps
+       // and the turned rings around the air vents. Reflected light
+       // from outside reaches them only through an actual opening.
+       vec3 dir=reflectRay*model;
+       bool wood=code==48;
+       float gloss=wood?.267:code==6?.94:mix(.52,.867,smoothstep(.31,.87,value));
+       float contact=gloveMask(trimPoint,dir,.055);
+       float glass=windowPath(trimPoint,dir,.043);
+       float rough=wood?2.36:3.73-2.41*gloss;
+       vec3 source=skyEnv(reflectRay,rough);
+       vec3 white=source/(1.+.445*source);
+       vec3 window=white*glass*(1.-.546*tunnel);
+       // An open window can be a small bright strip reflected by a
+       // narrow bevel. Control the peak instead of flooding dark faces.
+       vec3 h=windowFill+.374*skyFill*(1.-.784*tunnel);
+       vec3 room=h*(.073+.234*rim)+vec3(.021,.018,.017)*lamps;
+       float skyShape=windowPath(trimPoint,normalize(dir+vec3(.02,.078,-.024)),.11);
+       float lip=abs(skyShape-glass);
+       float gleam=specLobe(sunImage,44.)+.92*specLobe(sunImage,105.);
+       vec3 s=room+window*(.461+.789*rim)+white*lip*.316;
+       float facing=clamp(dot(nn,vec3(.391,.58,-.716))+.28,0.,1.);
+       float brightness=.67+.521*facing;
+       vec3 tint=mix(vec3(.883,.923,1.),sqrt(clamp(c,.0,1.)),wood?.169:.587);
+       vec3 ambientSteel=.171*skyFill*(1.-.822*tunnel)+.283*windowFill;
+       float lipGlow=specLobe(dot(nn,vec3(0.,.391,-.92)),1.34)*(.086+.165*rim);
+       emission+=(s*gloss*contact+ambientSteel*lipGlow)*tint*brightness;
+       emission+=direct*tint*gloss*diffuse*(.022+1.18*gleam);
+       lighting*=wood?.907:.761-.15*rim;
+       if(lamps>.03){
+          // Preserve a narrow highlight from the overhead lights even
+          // in a tunnel, where the outdoor probe sees very little.
+          vec3 l=normalize(lampWorld[0]-world);
+          float peak=specLobe(max(.0,dot(l,reflectRay)),35.);
+          float warm=(.081+.813*peak)*windowPath(trimPoint,l*model,.097);
+          emission+=vec3(1.,.775,.483)*lamps*contact*gloss*(warm+.069*rim);
+       }
+    }
+    #endif
     if(code==155){
        // Translucent white ink and coloured filters over the rockers.
        float v=abs(dot(ray,n));
@@ -15700,7 +15983,22 @@ void main(){
        float u=abs(fract(phase)-.5);
        float thread=mix(.64,1.-smoothstep(.286,.39,u),sharp);
        c*=.184+.86*thread;
-       emission+=thread*skyFill*(.024+.068*sharp*(.5+.5*cos(phase*6.283)));
+       float fibre=cos(phase*6.283);
+       emission+=thread*skyFill*(.024+.068*sharp*(.5+.5*fibre));
+       #ifdef UPHOLSTERY
+       if(columnCenter.w>.0){
+          // Recesses either side of a raised length of thread. Cross
+          // the weave along the dash and soften into a distant seam.
+          float tip=smoothstep(.212,.377,u);
+          float groove=1.-smoothstep(.018,.131,abs(u-.399));
+          float twist=.5+.5*sin(phase*18.85+here.z*1800.);
+          float threadCone=1.-abs(fibre);
+          c*=1.-.61*sharp*groove;
+          lighting*=1.-.39*sharp*tip;
+          emission+=windowFill*thread*(.104+.172*sharp*(threadCone+.47*twist));
+          emission+=direct*thread*diffuse*(.047+.235*twist*sharp);
+       }
+       #endif
     }
     if(code==153){
        emission+=albedo*(.432+.467*lamps);
@@ -22687,6 +22985,7 @@ function render(cam,cars,chunks,distant,models){
         if(cast.length)gl.uniform3fv(p['sideOrigin[0]'],centers);
         if(fixtures.length)configureLighting(p,fixtures);
         cabinLamps.upload(p,car,cars,lighting.air[3]);
+        greenhouse.upload(p,car);
         setGauges(p);
         draw(p,shell,obj,false,null,null,parts.lining);
         gl.useProgram(coach.id);
@@ -29497,7 +29796,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     const project=kind===98?stackPoint:point;
     const normal=project([0,0,0],0,0,-1);
     const circle=kind===96||kind===97||(kind===98||kind===95)&&t5;
-    const n=circle?36:24;
+    const n=compactGraphics?(circle?36:24):(circle?64:40);
     const profile=circle?
       [[-.001,.006],[.001,.001],[.002,-.002],[.004,-.004],[.006,-.003],[.008,0],[.009,.008],[.01,.042]]:
       [[-.001,.004],[.001,.001],[.002,-.001],[.004,-.002],[.007,-.001],[.009,.002],[.011,.018],[.012,.068]];
@@ -29507,6 +29806,13 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        return profile.map(([e,d])=>project(a,(w+e)*l,(h+e)*k,d))
     });
     mesh(shape,(i,j)=>j<2?rubber:j===2||j===4?gunmetal:j===3?circle||classic?alloy:gunmetal:thinBlack,[1,2,3,4,5,6]);
+    if(!compactGraphics){
+       // A fine separate metal face on the turned edge of the dial.
+       // The finish of the deeper return beside it stays dark.
+       const lip=shape.map(row=>[0,.22,.54,.89,1].map((t,i)=>
+          mad(blend(row[2],row[3],t),normal,[.00018,.00056,.00065,.00041,.00009][i])));
+       mesh(lip,(i,j)=>j===0?rubber:j===2?alloy:j===1?[race?0x6a7680:0xc2c6c9,47]:thinBlack,[1,2,3]);
+    }
     const center=project(a,0,0,profile[0][1]);
     const dx=project([0,0,0],1,0),dy=project([0,0,0],0,1);
     const emit=p=>{
@@ -29527,7 +29833,25 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        [1.109,-.009-.018*over],[1.141,-.006-.015*over],[1.173,.021],[1.182,.084],[1.271,.148]]
        .map(([k,d])=>point(binnacle,k*u*shW,k*v*shH,d))
  });
- mesh(cowl,(i,j)=>j<=1?rubber:j===3?classic?alloy:gunmetal:j===4?thinBlack:[blackPad,0],[1,2,3,4,5]);
+ mesh(cowl,(i,j)=>j<=1?rubber:j===3?classic?alloy:gunmetal:j===4?thinBlack:[blackPad,compactGraphics?0:race?146:158],[1,2,3,4,5]);
+ if(!compactGraphics){
+    // Welt sewn into the rolled edge of the instrument hood. Follow
+    // the actual loft, including its two corners, to avoid a floating
+    // strip at the shoulders. Suppress the line where it turns under.
+    const crown=cowl.slice(0,17).map((row,i)=>{
+       const x=row[5],y=row[6];
+       const upCowl=norm(sub(mad(x,depth,-dot(sub(x,binnacle),depth)),binnacle));
+       return [[.021,-.00011],[.068,.00061],[.098,.00127],[.132,.00116],
+               [.165,.00059],[.194,-.00013]].map(([s,h])=>mad(blend(x,y,s),upCowl,h))
+    });
+    mesh(crown,(i,j)=>j===2?[classic?0xba9271:race?shine(accent,.536):0x68717b,157]:
+        j===0||j===4?[0x07090c,0]:[shine(blackPad,1.206),158],[1,2,3,4]);
+    // The dark seal belongs on the inside face. It casts a fine
+    // shadow at the step in the returned aluminium lip.
+    const seal=cowl.map(row=>[.017,.082,.138].map((t,j)=>
+       mad(blend(row[2],row[3],t),toward,j===1?.00092:.00023)));
+    mesh(seal,(i,j)=>[j?0x0b0e12:0x191f25,0],[1]);
+ }
  if(t5){
     // Oversize central tachometer and two physically recessed auxiliary
     // dials. The black splash rings stop the adjacent glass crossing.
