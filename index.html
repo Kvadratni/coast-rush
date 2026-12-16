@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 79</title>
+<title>Coast Rush · 80</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -11281,6 +11281,60 @@ function installedPaving(B,J,K,side,i,ds,region){
  }
 }
 
+// A course-space measure of ponding on the road. The GPU adds the last
+// few cm of cracks and aggregate. Wheels use the same larger areas of
+// pooled water as the reflection pass. Repeat an integral number of
+// cycles so that the pit straight has no seam at lap zero.
+function filmBasin(s,x,length=trackLen){
+ const travel=(s/length)*TAU;
+ const runoff=travel*Math.round(length/41);
+ const grain=travel*Math.round(length/13);
+ const shoulder=clamp((abs(x)-3.6)*.307);
+ const chan=sin(runoff+.194*x+1.43*sin(.56*x));
+ const band=sin(grain-.65*x+.41*chan);
+ const pooled=.61*chan+.39*band;
+ return clamp(.376+.72*pooled+.238*shoulder)
+}
+const filmBasinGLSL=`
+float filmBasin(vec2 path){
+   float travel=path.y*routeSpan.y*6.283185307;
+   float runoff=travel*round(routeSpan.x/41.);
+   float grain=travel*round(routeSpan.x/13.);
+   float shoulder=clamp((abs(path.x)-3.6)*.307,0.,1.);
+   float chan=sin(runoff+.194*path.x+1.43*sin(.56*path.x));
+   float band=sin(grain-.65*path.x+.41*chan);
+   float pooled=.61*chan+.39*band;
+   return clamp(.376+.72*pooled+.238*shoulder,0.,1.);
+}
+`;
+// Displaced volume and the fraction thrown upwards are separate. A
+// locked tyre still pushes a sheet outwards. A spinning tread lifts a
+// curtain from the rear contact, even at the same ground speed.
+function sprayState(s,x,wet,roll,load,speed,front){
+ const pond=filmBasin(s,x),film=wet*(.64+.67*pond);
+ const rim=clamp(roll,0,1.42);
+ const cross=clamp(.57+.43*load,.44,1.32);
+ const spread=sqrt(film)*(.945+.13*cross)*(.957+.107*(1.-rim));
+ const entrain=clamp((speed-10.5)/32.8)*(.19+.81*rim);
+ const lift=.213+.787*rim;
+ const atom=clamp(.25+.87*entrain,.11,1.16);
+ const displacement=(front?.82:1)*(.71+.29*cross)*film;
+ return {pond,film,spread,lift,atom,entrain,displacement}
+}
+// Positions of the light clusters in world space. Mount[3] is the
+// extent of a luminous group. Axis[3] is the distance from the
+// centreline to the middle of the group on one side of the vehicle.
+function writeStopLamps(car,mount,axis,i){
+ const spec=CAR_FX[car.type],bulbs=spec.lights;
+ const rear=spec.lz??-2.327;
+ for(let k=0;k<3;k++){
+    mount[i+k]=car.p[k]+car.f[k]*rear+car.u[k]*spec.ly;
+    axis[i+k]=car.r[k]
+ }
+ mount[i+3]=.5*(bulbs[bulbs.length-1]-bulbs[0]);
+ axis[i+3]=.5*(bulbs[bulbs.length-1]+bulbs[0])
+}
+
 // Only a full-screen triangle reaches the browser's framebuffer. The
 // scene is sampled in its own buffer, before exposure and lens effects.
 const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'high-performance'});
@@ -12968,6 +13022,8 @@ uniform sampler2D graniteMap,sandMap,meadow;
 #ifndef CAR
 uniform highp sampler2DArray pavement;
 uniform vec2 routeSpan;
+uniform vec4 stopRows[8],stopAxis[8];
+${filmBasinGLSL}
 #endif
 in vec2 uv;
 #ifdef CANOPY
@@ -15707,7 +15763,7 @@ void main(){
 
 #ifndef CAR
  bool asphalt=code==1||code==29||code==30;
- float lensTail=0.,poleLight=0.;
+ float lensTail=0.,redScatter=0.,poleLight=0.;
  if(asphalt&&(passID==0||passID==4)&&dist<140.){
    // Position beams and red spill in each visible car's own reference frame.
    float spill=0.,pool=0.;
@@ -15718,29 +15774,45 @@ void main(){
      vec3 dir=heading[i].xyz;
      float along=dot(v,dir);
      float failed=rearMask(heading[i].w);
-     float side=bulbOffset(failed,v.x*dir.z-v.z*dir.x);
-     if(along< -1.55&&along> -9.){
-        float d=-along-2.34;
-        float blur=.61+.13*max(0.,d);
-        float f=smoothstep(-.69,.13,d)*exp(-max(0.,d)*.76-sq((side-.73)/blur));
+     if(along< -1.44&&along> -16.&&failed<2.5){
+        vec4 anchor=stopRows[i],lampAxis=stopAxis[i];
+        vec3 toLens=anchor.xyz-world;
+        float d=dot(dir,toLens);
+        float span=lampAxis.w;
+        float height=dot(n,toLens);
+        float lateral=dot(-toLens,lampAxis.xyz);
+        float side=bulbOffset(failed,lateral);
+        float blur=.375+anchor.w+.171*max(0.,d);
+        float f=smoothstep(-.54,.17,d)*exp(-max(0.,d)*.64-sq((side-span)/blur));
         float damp=region==0.&&uv.y>1930.&&uv.y<2090.?0.:wet;
-        spill+=f*(.059*lamps+fleet[i].w*.21)*(.64+.94*damp)*(1.-.47*damp);
-        if(damp>.01&&passID==0&&along< -2.24){
-           // A horizontal line of emitters near each corner. Project
-           // their light through the observer's reflection plane. Off
-           // axis the two glints follow the eye rather than the bumper.
-           vec3 axis=normalize(cross(n,dir));
-           vec3 toLens=-v-2.265*dir+n*.77;
-           vec3 rayUp=reflect(ray,n);
-           float dz=max(.025,dot(dir,rayUp));
-           float range=max(.0,dot(toLens,dir));
-           float width=.179+.039*range;
-           float x=bulbOffset(failed,dot(rayUp,axis)*range/dz-dot(toLens,axis));
-           float y=dot(n,toLens)-dot(n,rayUp)*range/dz;
-           float hot=exp(-sq((x-.724)/width)-sq(y/(.326+.234*range)));
-           lensTail+=hot*(.419*lamps+.801*fleet[i].w)*smoothstep(.065,.38,dz)/(1.+.139*range*range);
+        float current=fleet[i].w;
+        float visible=smoothstep(-.1,.22,height)/(1.+2.41*sq(max(0.,height-.84)));
+        spill+=visible*f*(.048*lamps+current*.223)*(.68+.84*damp)*(1.-.421*damp);
+        if(damp>.01&&passID==0&&d>.0){
+           // Trace the reflection ray through the lamp plane. The
+           // projected height varies with ride, pitch, roll and load.
+           // One lobe resolves individual emitters, the other scatters
+           // over a wider patch of pebbles. The road mixes them below.
+           vec3 reflected=reflect(ray,n);
+           float dz=dot(dir,reflected);
+           float lengthToLamp=d/max(.068,dz);
+           vec3 gap=reflected*lengthToLamp-toLens;
+           float xx=bulbOffset(failed,dot(gap,lampAxis.xyz))-span;
+           float yy=dot(gap,n);
+           float footprint=anchor.w;
+           float cell=abs(abs(xx)-footprint);
+           float radial=max(abs(xx)-footprint*.83,0.);
+           float line=.071+.025*lengthToLamp;
+           float tall=.155+.115*lengthToLamp;
+           float streak=exp(-sq(min(radial+.029,cell)/line)-sq(yy/tall));
+           float body=exp(-sq(radial/(line*2.28))-sq(yy/(.269+.214*lengthToLamp)));
+           float fade=smoothstep(.041,.29,dz)*smoothstep(.0,.27,d)*(1.-smoothstep(8.,13.,d));
+           float flux=(.352*lamps+1.26*current)*fade*visible;
+           lensTail+=streak*flux/(1.+.089*lengthToLamp*lengthToLamp);
+           redScatter+=body*flux/(1.+.056*lengthToLamp*lengthToLamp);
         }
      }
+
      if(along>1.88&&lamps>.01&&frontMask(heading[i].w)>.5){
        float broken=frontMask(heading[i].w)-1.;
        float lat=bulbOffset(broken,v.x*dir.z-v.z*dir.x);
@@ -16141,9 +16213,13 @@ void main(){
      float low=.59*tar+.37*cracks+.24*(baseCoat.r-.5)+.176*(binder.a-.5);
      float fill=low+(.33+.67*fine)*(.13*worn+.087*grit-.124*grade)+.079*apron+.067*rim
          +.052*shoulder-.168*pressure-.049*path-.036*coat+.217*(wet-.953)+drain;
+     // A moving tire scoops out of these same broad hollows. Keep
+     // textured dry islands visible through the water between drains.
+     float hollow=filmBasin(p);
+     fill+=.341*(hollow-.501);
      float sheet=smoothstep(-.266-.168*travel,.156+.199*travel,fill);
      float puddle=smoothstep(.037-.169*travel,.147+.16*travel,fill-.113*(chips.r-.275)*fine);
-     float glaze=mix(.29*sheet+.71*puddle,.47,.292*travel);
+     float glaze=mix(.29*sheet+.71*puddle,.264+.417*hollow,.25*travel);
      float rough=1.-glaze;
      vec3 q=(world-mirrorEye)*mirrorView;
      vec2 st=.5+.5*(q.xy*lens/max(q.z,.04)+offset);
@@ -16164,8 +16240,27 @@ void main(){
      }
      float grazing=pow(1.-a,3.);
      float lod=.318+2.643*rough-.383*grazing;
-     vec3 refl=textureLod(mirrorMap,clamp(st+shift,.003,.997),max(.11,lod)).rgb;
-     float strength=(.112+.279*glaze+(.266+.33*glaze)*grazing);
+     vec2 hit=st+shift;
+     vec3 refl=textureLod(mirrorMap,clamp(hit,.003,.997),max(.11,lod)).rgb;
+     // A rough wet patch spreads reflected energy along the viewing
+     // plane. Project its axis through the same tilted lens used for
+     // the mirror, keeping it banked with the camber during a slide.
+     if(textureSize(mirrorMap,0).x>=1024){
+        vec3 nn=n*mirrorView;
+        vec2 axis=(nn.xy-q.xy*(nn.z/max(q.z,.04)))*lens;
+        axis*=inversesqrt(max(.0001,dot(axis,axis)));
+        float radius=(.00178+.0156*rough)*(.693+.5*grazing);
+        vec2 reach=axis*radius;
+        float m=max(lod+.384,1.043);
+        vec3 a0=textureLod(mirrorMap,clamp(hit-reach,.003,.997),m).rgb;
+        vec3 b0=textureLod(mirrorMap,clamp(hit+reach,.003,.997),m).rgb;
+        vec3 a1=textureLod(mirrorMap,clamp(hit-2.19*reach,.003,.997),m+.754).rgb;
+        vec3 b1=textureLod(mirrorMap,clamp(hit+2.19*reach,.003,.997),m+.754).rgb;
+        vec3 mean=.371*(a0*a0+b0*b0)+.129*(a1*a1+b1*b1);
+        refl=sqrt(mix(refl*refl,mean,.136+.52*rough+.094*travel));
+     }
+     float strength=(.081+.318*glaze+(.229+.374*glaze)*grazing);
+     strength*=mix(.657+.206*grazing,1.073,smoothstep(.11,.68,sheet));
      float gain=clamp(1.+rough*(.668*grit+.785*grade+.26*worn)*(1.-.49*travel)+.114*ring.y,.41,1.49);
      float peak=max(refl.r,max(refl.g,refl.b));
      vec3 gleam=refl*strength*gain*(1.+.447*lamps*smoothstep(.42,.937,peak));
@@ -16173,8 +16268,12 @@ void main(){
      c=c*lighting*(1.-.317*glaze-.205*grazing)+wet*(gleam+spark+.079*head*lampSpectrum());
      float glint=clamp(.502+.926*grit+.412*chop.x+1.864*grade+.443*worn+.35*ring.y,.018,1.42);
      glint=mix(glint,.427,.66*travel);
-     emission+=vec3(1.,.691,.368)*poleLight*glint*.784;
-     emission+=vec3(1.,.023,.006)*lensTail*wet*glint*(.65+.35*sheet);
+     float brokenPool=mix(.284+.684*glint,.713+.347*glint,glaze);
+     emission+=vec3(1.,.691,.368)*poleLight*brokenPool*(.548+.461*glaze);
+     float stillWater=clamp(.17+.84*glaze-.37*rough*(.56+chop.y),.0,1.);
+     float stopImage=mix(redScatter*.601,.323*redScatter+1.23*lensTail,stillWater);
+     float fragments=mix(.186+1.36*glint,.728+.5*glint,stillWater);
+     emission+=vec3(1.,.032,.009)*stopImage*wet*fragments*(.56+.47*sheet);
      c+=beam*shine;
      lighting=vec3(1.);shine=0.;
    }
@@ -17571,22 +17670,45 @@ void main(){
  float peak=smoothstep(24.,295.,world.y);
  float fair=(1.-smoothstep(.0014,.0031,mist))*(1.-night);
  float density=mix(1.,.87-.31*peak,fair);
+ float columnTint=1.;
  float fog=1.-exp(-max(0.,dist-6.)*density*(mist+mix(.00000075,.00000032,fair)*dist));
- if(code>=20&&code<=22){
+ bool crag=code>=20&&code<=22;
+ // The trees, towers and the ground at their feet share one fog column.
+ if(crag||(water>.1&&dist>72.&&world.y>2.)){
    float high=clamp((world.y-24.)*.003,0.,1.);
    // Wind-driven rain and a broken low ceiling hide part of the
    // rock face, letting the crests stand free above it. Heavy fog
    // keeps the same extinction over the entire range.
    float ridge=.483+.887*high;
    if(water>.1){
-      vec2 veil=vapor((world.xz-skyMotion.xy*.513)*.005);
-      float level=world.y-(166.+168.*veil.x+86.*veil.y);
-      ridge*=1.-.713*bell(level*.013);
+      // Filter the long column of air under the storm separately
+      // from the part of a cliff above the wet valley. A constant
+      // horizon color turns tall, distant headlands into white walls.
+      vec2 basinP=world.xz-skyMotion.xy*.575;
+      vec2 veil=vapor(basinP*.0052);
+      vec2 curl=vapor(basinP*.0167+veil.xy*1.74+world.y*vec2(.001,.004));
+      float height=world.y-eye.y;
+      float slope=smoothstep(.02,.29,ray.y);
+      float distanceGate=smoothstep(72.,468.,dist);
+      float drift=veil.x+.47*veil.y+.24*curl.x;
+      float level=world.y-(124.+154.*drift+31.*curl.y);
+      float deck=bell(level*(.0138+.0058*curl.x));
+      float cloud=smoothstep(-.33,.236,drift)*deck;
+      float elevation=smoothstep(2.,173.,height-23.*curl.y);
+      float lift=.37*elevation+.63*slope;
+      ridge*=1.-.587*cloud;
+      // The thin upper veil leaves the stone visible. Low drifting
+      // scud takes the color of the shaded cloud base just above it.
+      float coast=distanceGate*(1.-.834*night)*smoothstep(.0,.74,water)*smoothstep(2.,15.,world.y);
+      float clear=.109+.413*lift-.234*cloud+.153*curl.x;
+      fog*=1.-clamp(clear,.032,.523)*coast;
+      columnTint=1.-coast*clamp(.098+.392*lift+.104*drift-.137*cloud,.0,.501);
    }
    ridge*=1.-smoothstep(.003,.011,mist);
-   fog*=1.-(.079+.18*high)*mix(1.,ridge,clouds);
+   float distant=crag?1.:smoothstep(72.,168.,dist)*smoothstep(2.,16.,world.y);
+   fog*=1.-distant*(.079+.18*high)*mix(1.,ridge,clouds);
  }
- vec3 haze=horizon;
+ vec3 haze=horizon*columnTint;
  float offSun=1.-max(0.,dot(ray,sun));
  haze*=1.-vec3(.178,.135,.069)*fair*offSun*(.5+.5*peak)*(1.-abs(evening));
  float airlight=pow(max(0.,dot(ray,sun)),7.)*(1.-clouds)*(1.-night);
@@ -21788,6 +21910,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const positions=new Float32Array(32),forward=new Float32Array(32);
+const brakeCenter=new Float32Array(32),brakeLateral=new Float32Array(32);
 // Recompute side planes for each lens shift, also for the reflected scene
 // and each cube face. Test the far corner of the box along each normal.
 function viewPlanes(c){
@@ -22119,9 +22242,9 @@ function wetRows(cam,ref,chunks){
        y0=high;z0=near
     }
  }
- // Allow the full ripple displacement and both taps of the coarsest
+ // Allow the ripples, the long reflection filter and both taps of the coarsest
  // trilinear footprint through level 4. Round out to whole mip blocks.
- return Math.min(mirror.h,16*Math.ceil((mirror.h*(.56+.5*top*lens[1])+24)/16))
+ return Math.min(mirror.h,16*Math.ceil((mirror.h*((mirror.w>=1024?.584:.56)+.5*top*lens[1])+24)/16))
 }
 // Allocate the projection target only for near traffic. On Ultra each
 // slot has its own receiver and source, sharing the main shadow maps.
@@ -22359,12 +22482,16 @@ function render(cam,cars,chunks,distant,models){
    if(obj.wetHull||obj.d>118||countLights>=8||(!lighting.air[3]&&!obj.brake))continue;
    const i=4*countLights++;
    positions.set(obj.p,i);positions[i+3]=+obj.brake||0;
+   writeStopLamps(obj,brakeCenter,brakeLateral,i);
    forward.set(obj.f,i);// Only the player has the two separately shadowed projectors.
    // The drag opponent also owns a dents array.
    forward[i+3]=obj===car?8*missingRear(obj):1+lightingMask(obj);
  }
  gl.uniform1i(solid.lightsOnRoad,countLights);
- if(countLights){gl.uniform4fv(solid['fleet[0]'],positions);gl.uniform4fv(solid['heading[0]'],forward)}
+ if(countLights){
+    gl.uniform4fv(solid['fleet[0]'],positions);gl.uniform4fv(solid['heading[0]'],forward);
+    gl.uniform4fv(solid['stopRows[0]'],brakeCenter);gl.uniform4fv(solid['stopAxis[0]'],brakeLateral)
+ }
  gl.useProgram(coach.id);
  gl.uniform1f(coach.lowBeam,lighting.beams);
  if(fixtures.length)configureLighting(coach,fixtures);
@@ -23060,6 +23187,7 @@ const tyreWake=(()=>{
  const data=new Float32Array(capacity*stride),life=Array.from({length:capacity},()=>({l:0}));
  const tracks=Array.from({length:32},()=>({p:[0,0,0],budget:new Float32Array(9),stamp:-1}));
  const fleet=new Float32Array(32),heading=new Float32Array(32);
+ const rearMount=new Float32Array(32),rearAxis=new Float32Array(32);
  const spray=0,smoke=1,dust=2,drop=3,spark=4,grit=5,chip=6,crumb=7,fan=8;
  // A short sheet of water still attached to the tread has no lifetime.
  // Keep these contacts separate from the budget of free-flying particles.
@@ -23334,7 +23462,7 @@ uniform vec2 lens,offset;
 uniform vec3 timeLens,weather;
 uniform float echo;
 uniform int cars;
-uniform vec4 lights[8],axes[8];
+uniform vec4 lights[8],axes[8],cluster[8],across[8];
 ${workingBeam}
 flat out vec4 tone;
 flat out vec3 state;
@@ -23348,7 +23476,6 @@ vec3 scatter(vec3 p,bool water){
     if(i>=cars)break;
     vec3 d=p-lights[i].xyz,f=axes[i].xyz;
     float a=dot(d,f);
-    float lateral=bulbOffset(rearMask(axes[i].w),d.x*f.z-d.z*f.x);
     float h=d.y-f.y*a-.62;
     if(a>1.8&&a<26.){
        float w=.43+.148*(a-2.);
@@ -23360,12 +23487,19 @@ vec3 scatter(vec3 p,bool water){
        float forward=max(0.,dot(f,towardEye));
        float gain=water?.358+.843*forward*forward:.78;
        light+=vec3(.935,1.012,1.093)*weather.y*spot*spot*(1.-a/26.)*gain*bulbSpread(frontMask(axes[i].w),a);
-    }else if(a<-1.75&&a>-8.){
-       float r=-2.28-a,t=(water?.54:.41)+.24*max(0.,r);
-       vec2 b=vec2(lateral-.75,h-.07)/t;
-       float halo=1./(1.+dot(b,b)+(water?.39:.47)*r*r);
-       float red=(water?1.24:.85)*lights[i].a+(water?.406:.37)*weather.y;
-       light+=vec3(1.,.093,.032)*halo*red*(1.-.774*min(1.,fill.g));
+    }else if(a<-1.6&&a>-10.&&rearMask(axes[i].w)<2.5){
+       vec4 axle=cluster[i],right=across[i];
+       vec3 delta=p-axle.xyz;
+       float depth=-dot(delta,f);
+       float off=bulbOffset(rearMask(axes[i].w),dot(delta,right.xyz))-right.w;
+       float dy=dot(delta,cross(f,right.xyz));
+       float r=max(0.,depth);
+       float width=(water?.423:.37)+.232*r;
+       vec2 q=vec2(max(0.,abs(off)-axle.w*.769),dy*.931)/width;
+       float halo=smoothstep(-.48,.12,depth)/(1.+dot(q,q)+(water?.358:.556)*r*r);
+       float top=smoothstep(-.11,.524,dy);
+       float red=(water?1.72:.95)*lights[i].a+(water?.471:.358)*weather.y;
+       light+=vec3(1.,.093,.032)*halo*red*(1.-.723*min(1.,fill.g))*(1.-.41*top);
     }
  }
  return water?light/(1.+.519*max(light.r,light.b)):light;
@@ -24049,18 +24183,21 @@ void main(){
              // Finer droplets are carried much farther in the low pressure
              // behind a fast car. At racing distances they share a larger
              // volume per sample as the individual jets become subpixel.
-             frame.trail=front?0:clamp((speed-14)/25)*wet;
+             const waterState=sprayState(frame.s,tire?.x??(src.x+side*.915),water,roll,load,speed,front);
+             const charge=waterState.displacement/Math.max(.01,water);
+             frame.trail=front?0:clamp(waterState.entrain)*water*(.66+.34*charge);
              frame.volume=own?0:.18+.82*clamp((car.d-7)/17);
-             frame.cloud=frame.trail*frame.volume*(1.03+.99*(1-quality));
-             frame.rotation=.45+.55*roll;
-             frame.squeeze=clamp(.93+.07*load+.59*side*shear,.52,1.49);
-             const energy=Math.max(.69*flare*water,power*clamp((.74+.26*load+.17*slip)*frame.squeeze,.32,1.38));
-             const density=rear*quality;
+             frame.cloud=frame.trail*frame.volume*(1.03+.99*(1-quality))*waterState.atom;
+             frame.rotation=waterState.lift;
+             frame.squeeze=clamp((.93+.07*load+.59*side*shear)*waterState.spread,.43,1.58);
+             const energy=Math.max(.69*flare*water,power*clamp((.779+.221*load+.14*slip)*(.62+.38*frame.squeeze)*charge,.253,1.41));
+             const density=rear*quality*(.879+.138*charge);
              if(own||car.d<25){
                 frame.opacity=energy*(own?1:clamp((25-car.d)/11));
                 roots.push(frame)
              }
-             release(spray,h,frame,(25+speed*2.31)*density,(front?.241:own?.369:.378)*energy);
+             const cloud=.34+.66*waterState.atom;
+             release(spray,h,frame,(25+speed*2.31)*density*(.793+.216*cloud),(front?.241:own?.369:.419)*energy*cloud);
              // The broad mist stays visible at a distance. Save the
              // detailed discharge and glints for the nearest wheels.
              if(own||car.d<48)release(drop,h,frame,(94+speed*(own?11.05:2.37))*density,
@@ -24113,15 +24250,17 @@ void main(){
     }
     let count=0;
     for(let obj of cars){
-       if(obj.d>79||count>=8||(!obj.brake&&lighting.air[3]<.08))continue;
+       if(obj.wetHull||obj.d>79||count>=8||(!obj.brake&&lighting.air[3]<.08))continue;
        const i=4*count++;
        fleet.set(obj.p,i);fleet[i+3]=+obj.brake||0;
-       heading.set(obj.f,i);heading[i+3]=lightingMask(obj)
+       heading.set(obj.f,i);heading[i+3]=lightingMask(obj);
+       writeStopLamps(obj,rearMount,rearAxis,i)
     }
     gl.uniform1i(g.cars,count);
     if(count){
        gl.uniform4fv(g['lights[0]'],fleet);
-       gl.uniform4fv(g['axes[0]'],heading)
+       gl.uniform4fv(g['axes[0]'],heading);
+       gl.uniform4fv(g['cluster[0]'],rearMount);gl.uniform4fv(g['across[0]'],rearAxis)
     }
     const e=mode==='photo'?still.shutter:settings.blur;
     const base=road(player.s),velocity=mad(mul(base.f,cos(player.travel)),base.r,sin(player.travel));
@@ -55976,13 +56115,15 @@ vec3 seed3(uint k){
 // Each lens lights a short volume. Relative positions are calculated
 // from the actual forward axis so a slide swings the beams across the rain.
 uniform vec4 nearbyAxis[3],motors[3];
+uniform vec4 forwardLamps[4],rearLamps[4],lensAxis[4];
 uniform float ownFailure;
 ${workingBeam}
 uniform int visibleCars;
-float dipped(vec3 d,float failed){
-   float z=max(0.,d.z-1.99);
-   float side=bulbOffset(frontMask(failed),d.x)-.723;
-   float hi=d.y-.61+.062*z;
+float dipped(vec3 d,float failed,int id){
+   vec4 lamp=forwardLamps[id];
+   float z=max(0.,d.z-lamp.z);
+   float side=bulbOffset(frontMask(failed),d.x)-lamp.x;
+   float hi=d.y-lamp.y+.062*z;
    float spread=.227+.076*z;
    float cone=bell(hi/spread)*bell(side/(.316+.225*z));
    return cone*bulbSpread(frontMask(failed),d.z)*smoothstep(.055,1.01,z)*(1.-smoothstep(9.,29.,z));
@@ -55995,16 +56136,22 @@ vec3 streetPool(vec3 p){
    vec3 direct=vec3(1.73,1.37,.843);
    return direct*(fall+.92*bell(d2*.44));
 }
-vec3 headlights(vec3 d,vec3 f,float stop,float failed){
+vec3 headlights(vec3 point,vec3 motor,vec3 f,float stop,float failed,int id){
+    vec3 d=point-motor;
     float z=dot(d,f);
-    float x=dot(d.xz,vec2(f.z,-f.x));
-    vec3 local=vec3(x,d.y-z*f.y,z);
-    if(z>1.765)return vec3(1.36,1.726,2.09)*dipped(local,failed);
-    if(z>-1.84)return vec3(0.);
-    vec3 diff=vec3((bulbOffset(rearMask(failed),x)-.711)*1.67,(local.y-.724)*1.86,(z+2.17)*.61);
-    float r2=dot(diff,diff);
-    float influence=bell(1.7*r2);
-    return vec3(2.34,.032,.004)*(.622+1.35*stop)*influence;
+    if(z>1.765){
+       vec3 across=lensAxis[id].xyz,above=cross(f,across);
+       vec3 local=vec3(dot(d,across),dot(d,above),z);
+       return mix(vec3(1.36,1.726,2.09),vec3(1.97,1.646,1.03),forwardLamps[id].w)*dipped(local,failed,id);
+    }
+    if(z>-1.84||rearMask(failed)>2.5)return vec3(0.);
+    vec4 cluster=rearLamps[id],side=lensAxis[id];
+    vec3 axis=point-cluster.xyz;
+    float dx=bulbOffset(rearMask(failed),dot(axis,side.xyz))-side.w;
+    float dy=dot(axis,cross(f,side.xyz)),depth=-dot(axis,f);
+    vec3 diff=vec3(max(.0,abs(dx)-.747*cluster.w)*1.82,dy*2.06,depth*.642);
+    float influence=bell(1.67*dot(diff,diff))*smoothstep(-.39,.04,depth);
+    return vec3(2.28,.056,.019)*(.592+1.59*stop)*influence;
 }
 void main(){
    uint id=uint(gl_InstanceID);
@@ -56048,10 +56195,10 @@ void main(){
    // Cool daylight reflected by the water, picked up by a low beam or
    // the two closest street lamps. The exposure falls off with distance.
    vec3 pool=streetPool(point-lamps[0])+streetPool(point-lamps[1]);
-   vec3 self=hull.z>0.?vec3(1.481,1.784,2.14)*dipped(hull,ownFailure):headlights(point-carAt,basis[2],stop,ownFailure);
+   vec3 self=headlights(point,carAt,basis[2],stop,ownFailure,0);
    for(int j=0;j<3;j++){
       if(j>=visibleCars)break;
-      pool+=headlights(point-motors[j].xyz,nearbyAxis[j].xyz,motors[j].w,nearbyAxis[j].w);
+      pool+=headlights(point,motors[j].xyz,nearbyAxis[j].xyz,motors[j].w,nearbyAxis[j].w,j+1);
    }
    vec3 shade=ambient+climate.y*(self+pool);
    shade+=climate.z*vec3(.562,.73,.92);
@@ -56076,6 +56223,7 @@ void main(){
    ink=vec4(tint.rgb*a,a);
 }`);
 const lightedRain=new Float32Array(12),rainHeading=new Float32Array(12);
+const rainHead=new Float32Array(16),rainBack=new Float32Array(16),rainSide=new Float32Array(16);
 function drawShower(c,cab,lights,cars=[]){
  const wet=lighting.climate[3];
  if(wet<.01)return;
@@ -56097,16 +56245,21 @@ function drawShower(c,cab,lights,cars=[]){
  gl.uniform3f(p.spray,airFlow.x,airFlow.z,c.time);
  gl.uniform1f(p.shutter,span);
  gl.uniform3fv(p.ambient,blend([.798,.942,1.087],[.314,.392,.538],night));
+ writeStopLamps(cab,rainBack,rainSide,0);rainHead.set(beamProfiles[cab.type],0);
  let n=0;
  for(let i=1;i<cars.length&&n<3;i++){
     const other=cars[i];
-    if(other.d>38)continue;
+    if(other.wetHull||other.d>38)continue;
+    writeStopLamps(other,rainBack,rainSide,4*n+4);rainHead.set(beamProfiles[other.type],4*n+4);
     lightedRain.set(other.p,4*n);
     lightedRain[4*n+3]=other.brake||0;
     rainHeading.set(other.f,4*n);rainHeading[4*n+3]=lightingMask(other);n++;
  }
  gl.uniform1f(p.stop,cab.brake||0);
  gl.uniform1i(p.visibleCars,n);
+ gl.uniform4fv(p['forwardLamps[0]'],rainHead);
+ gl.uniform4fv(p['rearLamps[0]'],rainBack);
+ gl.uniform4fv(p['lensAxis[0]'],rainSide);
  if(n){
     gl.uniform4fv(p['motors[0]'],lightedRain);
     gl.uniform4fv(p['nearbyAxis[0]'],rainHeading)
@@ -58932,7 +59085,8 @@ const tirePrints=(()=>{
     c.burn=wet?0:clamp((.31+.69*w.hot)*work+.26*w.hot*w.hot);
     // A rolling tyre also leaves a temporary, less reflective path on a
     // flooded lane. Stop the water film at tunnel portals, wheel by wheel.
-    const sweep=wet?clamp((.32+.37*clamp(p.v/49)+.18*load+.21*imprint)*speed):0;
+    const pond=wet?filmBasin(c.s,c.x):0;
+    const sweep=wet?clamp((.32+.37*clamp(p.v/49)+.18*load+.21*imprint)*speed*(.684+.583*pond)):0;
     let dose=wet?sweep*(front?.68:1):clamp(imprint*pressure*(.84+.36*w.hot));
     if(!wet&&spin)dose=Math.max(dose,clamp(pressure*drag*.83));
     if(w.tail&&w.tail.wet!==wet){w.tail=null;w.dose=0}
@@ -58953,7 +59107,7 @@ const tirePrints=(()=>{
        return
     }
     if(distance>11){w.tail=null;return}
-    const half=(front?.108:.158)*(.89+.11*load)*(wet?1.48:1);
+    const half=(front?.108:.158)*(.89+.11*load)*(wet?1.287+.437*pond:1);
     const lanes=p.type===5?1:p.type===3?2:3;
     // Recover the wheel's arc around the body between low-rate frames.
     // This keeps the inside wheel continuous during a fast 360 degree spin.
@@ -59001,7 +59155,9 @@ const tirePrints=(()=>{
        const {s:station,x,center:pt}=patch,where=mod(station,trackLen);
        if(abs(x)>7.78||abs(looseCover(station,x))>.46||(wet&&settings.track===0&&where>1930&&where<2090)){sides[j]=null;continue}
        const cx=pt[0],cz=pt[2],a=sides[j];
-       let b={cx,cz,s:station,x,time:elapsed,wet:+wet,locked:0,hot:wet?0:dose*.65,dose,arc:0};
+       const pond=wet?filmBasin(station,x):0;
+       let b={cx,cz,s:station,x,time:elapsed,wet:+wet,locked:0,hot:wet?0:dose*.65,
+              dose:wet?clamp(dose*(.69+.47*pond)):dose,arc:0};
        if(!a||a.wet!==b.wet||elapsed-a.time>.21||abs(station-a.s)>8){
           b.dose=0;sides[j]=b;continue
        }
@@ -59009,7 +59165,7 @@ const tirePrints=(()=>{
        if(d2<1.18&&elapsed-a.time<.12)continue;
        if(d2<.003||d2>64){sides[j]=null;continue}
        const length=sqrt(d2),ux=dz/length,uz=-dx/length;
-       const width=wet?.218+.026*ai.braking:.152;
+       const width=wet?.186+.073*pond+.026*ai.braking:.152;
        if(a.dx===undefined)edge(a,ux,uz,0,width,false);
        b.arc=a.arc+length;
        if(!edge(b,ux,uz,0,width,false,a,length)){sides[j]=null;continue}
