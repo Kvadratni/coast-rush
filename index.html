@@ -11851,6 +11851,7 @@ void main(){
     if(code==11)albedo*=.04;
  }
  if(mat.y==-112.&&body>.5)uv.y=driveSoft;
+ if(mat.y==-135.&&pipePhase>1.5)uv.x=-136.;
  if(mat.y==-129.&&coreDent.z>.0){
     // Crush discolours and scuffs individual fin rows. Keep the
     // contact in rest space as the cooling pack tips back on its feet.
@@ -16103,7 +16104,9 @@ void main(){
  // newly visible recess with a depth gradient, including reflected light
  // from the ground underneath the car. Direct light uses the moving shadow.
  if(code>=177&&code<=189){
-    vec3 sheet=here-panelShift;
+    bool pipePart=uv.x< -134.5&&uv.x> -136.5;
+    bool freePipe=pipePart&&uv.x< -135.5;
+    vec3 sheet=pipePart?trimRest:here-panelShift;
     vec3 localN=n*model;
     vec3 R=reflect(ray,n);
     vec2 cell=sheet.xz+vec2(.16372,.82731)*sheet.y;
@@ -16122,6 +16125,12 @@ void main(){
     }
     if((reveal&15)==12)escape*=(.382+.618*releaseSky.w)*(.46+.63*smoothstep(.5,.981,sheet.y));
     if(reveal>=32)escape=.918;
+    // Once the tube leaves the compartment it receives open sky and
+    // ground bounce. Neither should move under a turning parent car.
+    if(freePipe){
+       escape=1.;
+       sky=.39+.66*up-.18*down;
+    }
     float day=daylight*(1.-.78*tunnel);
     float grain=texture(noiseTex,cell*1.86).r-.5;
     float mottling=texture(noiseTex,cell*.145).r-.5;
@@ -16195,6 +16204,32 @@ void main(){
        spec=.276+.204*edge;coat=.289;
     }
     if(code==189){spec=.416;coat=.452;}
+    if(pipePart){
+       // Wrapped fabric under a translucent silicone top layer, with
+       // smoother bands where a clip compressed the outer skin.
+       if(code==189){
+          float turn=uv.y*174.;
+          float detail=1.-smoothstep(.14,.56,fwidth(turn));
+          float wraps=cos(6.283185*turn+.55*grain)*detail;
+          float grip=1.-smoothstep(.019,.043,min(abs(uv.y-.19),abs(uv.y-.762)));
+          float rub=smoothstep(.61,.79,mottling+.35*grain+.287)*(.64+.36*wraps);
+          base=mix(base,vec3(.203,.165,.163),.42*rub);
+          base*=1.-.17*grip;
+          rough=1.+.092*grain+.038*wraps-.137*grip;
+          spec=.307+.39*edge*edge+.058*wraps;
+          coat=.463+.107*grip;
+       }
+       if(freePipe){
+          room+=day*(vec3(.153,.14,.118)+vec3(.104,.126,.16)*up);
+          env+=tint*(.063+.178*roof+.135*edge*edge)*(.16+.84*day);
+       }
+       if(code==182||code==178){
+          float horizon=1.-smoothstep(.044,.241,abs(R.y-.09));
+          env+=tint*(.124+.316*horizon+.26*abs(R.y))*(.06+.94*day);
+          rough*=.989+.073*grain;
+          spec*=1.21;
+       }
+    }
     if(uv.x==-129.&&uv.y>.004){
        float gouge=smoothstep(.13,.88,uv.y+.17*grain);
        float scrape=smoothstep(.21,.694,grain+.48*fract((sheet.y+.23*sheet.x)*65.));
@@ -19425,7 +19460,9 @@ function compartment(type,tag){
     const part=b.n;
     const tint=type===8?0xb3281a:type===6?0x285ca5:type===3?0x254983:
        type===5?0x9d2218:type===9?0xac2c1c:type===4?0x414750:0x343942;
-    hose(path,r,tint,painted,14);
+    hose(path,r,tint,painted,24);
+    // Preserve the axial coordinate through the shared rigid transform.
+    for(let j=part;j<b.n;j+=12)b.data[j+10]=-135;
     // Stainless double crimp retaining each short, reinforced sleeve.
     for(const j of [4,16]){
        const d=norm(sub(path[j+1],path[j-1])),P=t=>mad(path[j],d,t);
@@ -19435,7 +19472,15 @@ function compartment(type,tag){
        const n=norm(cross(d,abs(d[1])>.9?Z:up)),v=cross(d,n);
        const lug=mad(path[j],v,v[1]<0?-r-.003:r+.003);
        rod(mad(lug,n,-.009),mad(lug,n,.01),.0052,zinc,metal,8);
-       bolt(mad(lug,n,.009),n,.005,gold)
+       bolt(mad(lug,n,.009),n,.005,gold);
+       // Rolled slots in the clamp and the thread visible beyond its nut.
+       for(let k=0;k<5;k++){
+          const t=.21+k*.147,dt=.037;
+          const hoop=(w,l)=>mad(mad(P(l),n,cos(w)*(r+.00374)),v,sin(w)*(r+.00374));
+          q(hoop(t,-.005),hoop(t+dt,-.005),hoop(t+dt+.032,.005),hoop(t+.032,.005),gun,metal)
+       }
+       rod(mad(lug,n,-.017),mad(lug,n,-.007),.00281,steel,metal,8);
+       for(let k=0;k<4;k++)rod(mad(lug,n,-.016+k*.0016),mad(lug,n,-.0153+k*.0016),.0032,silver,plated,9)
     }
     for(let end of [0,1]){
        const j=end?path.length-1:0,p=path[j],d=norm(sub(p,path[j+(end?-1:1)]));
@@ -19456,7 +19501,9 @@ function compartment(type,tag){
        const rim=ring(.012,r+.0019),outer=ring(.015,r+.0003);
        const inner=ring(.015,r*.72),wall=ring(-.024,r*.71);
        seam(rim,outer,steel,metal);seam(outer,inner,zinc,plated);
-       seam(inner,wall,black,rubber);face(wall,shadow,polymer)
+       const bevel=ring(.012,r*.672),liner=ring(.003,r*.674);
+       seam(inner,bevel,gun,metal);
+       seam(bevel,liner,vinyl,rubber);seam(liner,wall,black,rubber);face(wall,shadow,polymer)
     }
     moving(part,-135);
     const fixed=b.n;
@@ -52062,6 +52109,17 @@ function sever(p,item,extra=0){
  item.vs=Math.max(-4,p.v+vz*ca-vx*sa-extra*.142);
  item.vy=(p.flight?.vy??p.v*lane.f[1])+vy-.26+extra*.061;
  item.spin=h.rate+(h.lamp?1:-h.side)*(4.2+abs(vz)*2.4+extra*.37);
+ if(p.body){
+    const b=p.body,arm=sub(item.p,b.c);
+    // The constraint is at the wiring plug. Subtract rotation about
+    // that plug to recover the velocity at the housing's own origin.
+    const rot=mul(item.axis,h.rate);
+    const offset=[0,4,8].reduce((q,k,j)=>mad(q,[item.m[k],item.m[k+1],item.m[k+2]],h.offset[j]),zero);
+    let velocity=add(worldVelocity(b,arm),bodyAxis([b.r,b.u,b.f],h.play));
+    velocity=sub(velocity,cross(rot,offset));
+    velocity=mad(mad(mad(velocity,b.r,h.side*(.31+extra*.085)),b.f,-extra*.142),b.u,-.26+extra*.061);
+    item.velocity=velocity;item.angular=mad(b.w,item.axis,item.spin)
+ }
  item.age=0;item.link=null;
  unitCue(p,h,'rip',.61+.39*clamp(extra/13))
 }
@@ -52194,21 +52252,23 @@ function freeHousing(p,a,id){
  a.s+=footDot(offset,lane.f);
  const speed=add(mul(lane.r,a.vx),mul(lane.f,a.vs));
  speed[1]=a.vy;
- const w=mul(a.axis,a.spin);
- return a.free={shape,frame,center,v:add(speed,cross(w,axis)),w,down:0,last:-1,settled:false}
+ const w=a.angular||mul(a.axis,a.spin);
+ return a.free={shape,frame,center,v:add(a.velocity||speed,cross(w,axis)),w,down:0,last:-1,settled:false}
 }
 // Project a rotated body onto a contact plane. Use nearby vertices at
 // the low edge for torque to avoid choosing a random end of a flat rim.
 function supportToe(shape,frame,n){
  const d=shape.points,x=footDot(frame[0],n),y=footDot(frame[1],n),z=footDot(frame[2],n);
+ const radii=shape.sleeve;
  let low=1e4,sum=0,s=0,t=0,u=0;
  for(let k=0;k<d.length;k+=3){
-    const h=x*d[k]+y*d[k+1]+z*d[k+2];
+    const h=x*d[k]+y*d[k+1]+z*d[k+2]-(radii?radii[k/3]:0);
     if(h<low)low=h
  }
  for(let k=0;k<d.length;k+=3){
-    const v=low+.0024-(x*d[k]+y*d[k+1]+z*d[k+2]);
-    if(v>0){s+=d[k]*v;t+=d[k+1]*v;u+=d[k+2]*v;sum+=v}
+    const radius=radii?radii[k/3]:0;
+    const v=low+.0024+radius-(x*d[k]+y*d[k+1]+z*d[k+2]);
+    if(v>0){s+=(d[k]-x*radius)*v;t+=(d[k+1]-y*radius)*v;u+=(d[k+2]-z*radius)*v;sum+=v}
  }
  return {h:low,r:bodyAxis(frame,[s/sum,t/sum,u/sum])}
 }
@@ -52254,16 +52314,20 @@ function tumbleHousing(p,a,id,dt){
        }
     }
     const speed=len(q.v);
+    const drift=typeof windAt==='function'&&q.down===0?windAt(q.center):zero;
     q.center=mad(q.center,q.v,step);
     q.center[1]-=4.905*step*step;
     q.v[1]-=9.81*step;
     if(q.metal){
        const flat=a.id===1?1:a.id===5||a.id===6?0:2,n=q.frame[flat];
-       const push=footDot(q.v,n);
+       const push=footDot(sub(q.v,drift),n);
        const broad=q.wheel?.00191:a.id===1?.0228:.0148;
        q.v=mad(q.v,n,-step*push*abs(push)*broad);
        q.v=mul(q.v,Math.exp(-step*(.031+speed*(q.wheel?.0018:.0055))))
-    }else q.v=mul(q.v,Math.exp(-step*(.12+speed*(a.lamp?.0111:.0163))));
+    }else{
+       const rel=sub(q.v,drift);
+       q.v=mad(drift,rel,Math.exp(-step*(.12+len(rel)*(a.pipe?.0216:a.lamp?.0111:.0163))))
+    }
     q.w=mul(q.w,Math.exp(-step*(q.wheel?.093:.351+.014*speed)));
     const forward=footDot(sub(q.center,lane.o),lane.f);
     a.s+=forward/clamp(1-bend(a.s)*(a.x||0),.685,1.35);
@@ -52274,7 +52338,7 @@ function tumbleHousing(p,a,id,dt){
        touchHousing(q,normal,8.012-abs(x),.461,.49)
     }
     const floor=footDot(info,lane.u)-(q.metal?.0061:.00337);
-    const touch=touchHousing(q,lane.u,floor,q.wheel?.541:q.metal?.263:a.lamp?.383:.461,q.wheel?.89:.61);
+    const touch=touchHousing(q,lane.u,floor,q.wheel?.541:q.metal?.263:a.pipe?.397:a.lamp?.383:.461,q.wheel?.89:a.pipe?.79:.61);
     if(touch>=0){
        knock=Math.max(knock,touch);
        if(q.down<=0&&a.age-q.last>.049){q.last=a.age;a.hops++}
@@ -52303,28 +52367,45 @@ function tumbleHousing(p,a,id,dt){
  a.vx=footDot(q.v,lane.r);a.vs=footDot(q.v,lane.f);a.vy=q.v[1];
  a.turn=0;a.spin=len(q.w);capFrame(a)
 }
+// Sample the actual acceleration of the attachment, including yaw, pitch
+// and roll at its own offset from the centre of mass. A falling car and
+// its fittings share gravity until the tires or body touch the ground.
+function attachmentLoad(p,a,pin,dt){
+ const b=p.body;
+ const [o,r,u,f]=wreckPose(p);
+ const center=add(o,bodyAxis([r,u,f],pin));
+ const wind=typeof windAt==='function'?windAt(center):zero;
+ const velocity=b?worldVelocity(b,sub(center,b.c)):mad(mul(f,p.v||0),r,p.vx||0);
+ const previous=a.anchorVelocity;
+ a.anchorVelocity=velocity;
+ const g=p.flight&&!b?zero:[0,-9.81,0];
+ let gravity=previous&&dt>0?mad(g,sub(previous,velocity),1/dt):g;
+ if(!b)gravity=mad(gravity,r,-(p.yawRate||0)*(p.v||0));
+ const rel=sub(wind,velocity);
+ const project=v=>[footDot(v,r),footDot(v,u),footDot(v,f)];
+ const force=project(gravity);
+ const peak=len(force);
+ if(peak>150)for(let j=0;j<3;j++)force[j]*=150/peak;
+ return {force,flow:project(rel)}
+}
 function swingPart(p,item,dt){
  const h=item.link,{side,play:v,delta:d,axis:k,lamp}=h;
  h.time+=dt;
  const lane=road(p.s);
- const speed=Math.max(0,p.v),wave=h.phase+=speed*dt*.064;
- const load=clamp((p.v-h.priorV)/dt,-20,14);
- const accel=clamp(load*.45+(p.longG??load/15)*8.25,-16,13);
- const roll=p.ride?.roll||p.roll||0;
- const turn=p.flight?0:clamp((p.yawRate??speed*bend(p.s))*speed,-21,21);
- const ride=p.ride;
- const deck=ride?.heave||0,dy=(deck-h.lastY)/dt,shock=clamp((dy-h.lastVy)/dt,-17,21);
- h.priorV=p.v;h.lastY=deck;h.lastVy=dy;
- const slap=p.landing?clamp(p.landing.power)*Math.exp(-p.landing.age*15):0;
- const gravity=p.flight?0:9.81;
- const drag=.00633*speed*speed;
- const gust=sin(wave*3+h.time*7.31)+.44*sin(h.time*24.7+wave);
- const flutter=sin(wave*4.69+h.time*9.13);
- const forward=clamp(-accel-lane.f[1]*gravity,-16,16);
+ const {force,flow}=attachmentLoad(p,h,h.fixed,dt);
+ const deck=p.ride?.heave||0,speed=len(flow);
+ const sideSlip=flow[0],turn=-force[0],forward=force[2];
+ const slap=clamp((-force[1]-18)/66);
+ const drag=.00633*speed;
+ // The weather system drives crosswind. High-frequency flutter comes
+ // from vortex shedding, and dies away in still air.
+ const wave=h.phase+=speed*dt*.497;
+ const gust=clamp(speed*.027)*(sin(wave*1.47)+.47*cos(wave*2.19));
+ const flutter=clamp(speed*.021)*sin(wave*1.312);
  // Rotate the object around its own bent connector. A mirror tends
  // to roll onto its inner edge. A lamp tips face down at low speed.
  const target=(lamp?.814-.324*h.wide:1.48)+(lamp?-.019*h.dir*forward:.015*turn*side)+.131*gust*clamp(speed*.04);
- const twist=(target-item.turn)*(lamp?52:42)-(lamp?6.4:4.63)*h.rate+1.79*gust+flutter*drag*.18;
+ const twist=(target-item.turn)*(lamp?52:42)-(lamp?6.4:4.63)*h.rate+1.79*gust+flutter*speed*drag*.18;
  h.rate=clamp(h.rate+twist*dt,-10,10);item.turn+=h.rate*dt;
  const co=cos(item.turn),si=sin(item.turn),a=h.offset;
  const rotated=mad(mad(mul(a,co),cross(k,a),si),k,(k[0]*a[0]+k[1]*a[1]+k[2]*a[2])*(1-co));
@@ -52332,9 +52413,9 @@ function swingPart(p,item,dt){
  // A free particle at the plug, pulled by air and by the car's
  // acceleration. A slack cable cannot push on the bracket.
  const loss=Math.exp(-dt*(1.08+.012*speed));
- v[0]+=dt*(-turn-gravity*(p.body?.r[1]??roll)+drag*(lamp?.12*gust:.083*gust+.16*side));
- v[1]+=dt*(-gravity*(p.body?.u[1]??1)-shock-26*slap+flutter*drag*.143);
- v[2]+=dt*(forward-drag*(lamp?.32:.935)+drag*.103*gust);
+ v[0]+=dt*(force[0]+drag*(sideSlip+speed*(lamp?.12*gust:.083*gust+.16*side)));
+ v[1]+=dt*(force[1]+drag*(flow[1]+flutter*speed*.143));
+ v[2]+=dt*(forward+drag*(flow[2]*(lamp?.32:.935)+speed*.103*gust));
  for(let i=0;i<3;i++){v[i]*=loss;d[i]+=v[i]*dt}
  const out=lamp?2:0,other=2-out,sgn=lamp?h.dir:side;
  if(lamp)sweptHousing(item,co,si);
@@ -52384,7 +52465,7 @@ function swingPart(p,item,dt){
  }
  // Fatigue grows at the pins under load. Hard landings, a taut pull
  // or a second hit can finish an already frayed harness.
- h.remaining-=dt*(.092+.000102*speed*speed+.0028*abs(turn)+.003*abs(accel)+.041*len(v)+.473*slap)
+ h.remaining-=dt*(.027+.065*clamp(speed*.1)+.000102*speed*speed+.0028*abs(turn)+.003*abs(forward)+.041*len(v)+.473*slap)
                  +.0062*stress+.0048*knock;
  if(h.remaining<=0)sever(p,item);
  else if(h.open>0)h.open+=dt;
@@ -53133,14 +53214,10 @@ function doorObstruction(p,a,t=a.angle,probe=false){
 // as the driver changes direction. No strength is lost just by waiting.
 function swingDoor(p,a,dt,air){
  const b=p.body,side=a.side;
- const t=a.angle,wide=sin(t),tilt=b?.r[1]||0;
- const forward=b?.forward??p.v??0;
- const across=b?.side||0;
- const lateral=clamp((p.bodyRate||0)*forward,-22,22);
- const load=clamp((p.longG||0)*15,-18,18);
- const weight=-.341*(side*(lateral+9.81*tilt)*cos(t)+
-                          (load+9.81*(b?.f[1]||0))*wide);
- const incident=forward*wide+side*across*cos(t);
+ const t=a.angle,wide=sin(t);
+ const {force,flow}=attachmentLoad(p,a,a.hinge,dt);
+ const weight=.341*(side*force[0]*cos(t)+force[2]*wide);
+ const incident=-flow[2]*wide-side*flow[0]*cos(t);
  const wind=-.00246*incident*abs(incident);
  const check=t>1.08?13.8*(t-1.08):0;
  a.guard=Math.max(0,a.guard-dt);
@@ -53212,12 +53289,16 @@ function movePressings(p,sh,dt){
     else{
        const lid=i===12,limit=hood?1.34:lid?1.19:wing?.793:1.09;
        const lift=sin(a.angle),before=a.angle;
-       const weight=p.body?.tilt??1;
-       // The leading edge of an unlatched bonnet catches the flow.
-       const torque=lid?1.35+air*(4.46+3.957*lift)-weight*1.89*cos(a.angle):
-          hood?air*(5.27+12.24*lift)-weight*3.76*cos(a.angle):3.51*weight+air*(6.12+7.9*lift);
-       const impulse=p.landing?.shake||0;
-       a.rate+=(torque+.27*sin(9.8*a.age+i)*air+impulse*1.1-1.76*a.rate)*dt;
+       const {force,flow}=attachmentLoad(p,a,a.hinge,dt);
+       const wind=-flow[2],pressure=clamp(wind*abs(wind)/2475,-2.5,2.5);
+       // Bonnet and deck hinges are on opposite ends. An upward road
+       // impulse can slam a lid shut, while free fall unloads it.
+       const weight=(force[1]*cos(a.angle)+(lid?1:-1)*force[2]*lift)/9.81;
+       const torque=lid?1.35+pressure*(4.46+3.957*lift)+weight*1.89:
+          hood?pressure*(5.27+12.24*lift)+weight*3.76:
+          -3.51*weight+pressure*(6.12+7.9*lift)+.127*force[0]*a.side;
+       const edge=flow[1]*abs(wind)*.00176;
+       a.rate+=(torque+edge-1.76*a.rate)*dt;
        a.angle=clamp(before+a.rate*dt,.033,limit);
        if(a.angle>=limit&&a.rate>0||a.angle<=.033&&a.rate<0){
           const speed=abs(a.rate);
@@ -53227,7 +53308,8 @@ function movePressings(p,sh,dt){
        }
        a.opened=Math.max(a.opened,a.angle);
        const work=abs(a.angle-before);
-       a.strain+=.021*work+dt*air*(hood?.347:lid?.381:.757)*(.13+lift);
+       a.strain+=.021*work+dt*abs(pressure)*(hood?.347:lid?.381:.757)*(.13+lift);
+       a.strain+=dt*lift*.016*Math.max(0,len(force)-27);
        // A loose wing can be forced off by the rising rear lid.
        if(wing&&sh.nodes[12]?.angle>.34&&!sh.nodes[12].free)a.strain+=dt*2.48;
     }
@@ -53384,7 +53466,9 @@ function bayStrike(p,c,drive,cooling){
     if(drive<19.2||cooling<12.2)return;
     const spec=chargeRoute(p.type);
     const flex=clamp((drive-19.2)/14.8);
+    const centre=mul(spec.path.reduce((u,v)=>add(u,v),zero),1/spec.path.length);
     a=q.pipe={pipe:true,id:0,side:1,age:0,loose:0,open:0,angle:0,rate:0,spec,
+      centre,sway:0,twist:0,bias:-c.sign*(.105+.895*c.across),
       hit:drive,clock:now,stress:Math.max(0,(drive-20)/16.4),lift:.426+.577*flex,
       s:p.s,x:p.x,mount:zero,axis:spec.axis,m:new Float32Array(16),hops:0};
  }else if(!a.free&&!a.gone){
@@ -53392,6 +53476,8 @@ function bayStrike(p,c,drive,cooling){
     if(now-a.clock>.196&&a.loose>.046){
        a.stress+=clamp((drive-9.7)/9)*.891;
        a.rate+=Math.min(5.9,drive*.224);
+       a.bias=-c.sign*(.105+.895*c.across);
+       a.sway+=a.bias*a.spec.s*Math.min(4.9,drive*.195);
        a.lift=Math.min(1.21,a.lift+.18)
     }else a.stress=Math.max(a.stress,(drive-20)/16.4);
     a.hit=Math.max(a.hit,drive);
@@ -53400,7 +53486,10 @@ function bayStrike(p,c,drive,cooling){
 }
 function pipeBasis(a){
  const k=a.spec.axis,c=cos(a.angle),s=sin(a.angle);
- const axes=[X,up,Z].map(v=>mad(mad(mul(v,c),cross(k,v),s),k,(1-c)*footDot(k,v)));
+ const yaw=a.twist||0,cy=cos(yaw),sy=sin(yaw);
+ // The coupler can swing out of plane. Compose two rotations about
+ // the rubber seat so neither the tube nor its clamps can stretch.
+ const axes=[[cy,0,-sy],up,[sy,0,cy]].map(v=>mad(mad(mul(v,c),cross(k,v),s),k,(1-c)*footDot(k,v)));
  const o=a.spec.pivot;
  return [sub(o,bodyAxis(axes,o)),...axes]
 }
@@ -53413,25 +53502,32 @@ function throwPipe(p,a){
  const at=([x,y,z],point=0)=>[0,4,8].map(j=>seat[j]*x+seat[j+1]*y+seat[j+2]*z+point*seat[j+3]);
  const axes=local.slice(1).map(v=>bodyAxis(world,at(v)));
  const t=add(o,bodyAxis(world,at(local[0],1)));
- const centre=mul(path.reduce((u,v)=>add(u,v),[0,0,0]),1/path.length);
+ const centre=a.centre;
  const center=add(t,bodyAxis(axes,centre));
- const points=[],size=[0,0,0];
- for(let i=0;i<path.length;i+=2){
+ // Sweep a circle along the real elbow. Analytic radial support avoids
+ // the rocking introduced by a handful of points on a rotating tube.
+ const points=[],size=[0,0,0],sleeve=[];
+ for(let i=0;i<path.length;i++){
     const v=sub(path[i],centre);
-    for(let j=0;j<3;j++){
-       size[j]=Math.max(size[j],abs(v[j])+r);
-       for(let d of [-1,1]){const w=v.slice();w[j]+=d*(r+.003);points.push(...w)}
-    }
+    const width=r+(i<2||i>path.length-3?.0046:i===4||i===16?.0041:0);
+    for(let j=0;j<3;j++)size[j]=Math.max(size[j],abs(v[j])+width);
+    sleeve.push(width);points.push(...v)
  }
- const shape={center:centre,points,size,inertia:size.map((n,j)=>2.71/Math.max(.004,size[(j+1)%3]**2+size[(j+2)%3]**2))};
+ const shape={center:centre,points,size,sleeve,inertia:size.map((n,j)=>2.71/Math.max(.004,size[(j+1)%3]**2+size[(j+2)%3]**2))};
  const lane=road(p.s);
  const vel=p.body?.v||mad(mul(lane.f,p.v||0),lane.r,p.vx||0);
  let v=add(vel,cross(p.body?.w||zero,sub(center,p.body?.c||o)));
  const kick=clamp(a.hit/44,.34,1);
- // The ruptured pipe rebounds away from the open compartment and
- // retains the vehicle's actual linear and angular velocity.
- v=mad(mad(mad(v,y,1.96+kick*1.64),x,2.26+kick*1.54),z,direction*(1.14+kick*.82));
- const w=mad(mad(add(p.body?.w||zero,mul(y,4.1)),x,-direction*(6.2+kick*6.1)),z,4.51);
+ // Carry the instantaneous hinge velocities through release. The last
+ // compressed rubber bead adds a short recoil away from the torn stub.
+ const pin=add(o,bodyAxis(world,at(a.spec.pivot,1)));
+ const k=bodyAxis(world,at(a.spec.axis));
+ const spin=mad(mul(k,a.rate),axes[1],a.sway);
+ v=add(v,cross(spin,sub(center,pin)));
+ const side=clamp(a.bias*1.45+direction*a.twist+.21,-1,1);
+ const escape=norm(mad(mad(mul(y,.95),x,side),z,direction*.6));
+ v=mad(v,escape,2.69+1.92*kick);
+ const w=mad(mad(add(p.body?.w||zero,spin),k,3.64+2.41*kick),axes[2],side*4.27);
  const rel=sub(center,lane.o);
  a.free={shape,frame:axes,center,v,w,down:0,last:-1,settled:false};
  a.p=t;a.turn=0;a.frame=axes;a.age=0;a.s=p.s+footDot(rel,lane.f);
@@ -53450,21 +53546,42 @@ function movePipe(p,a,dt){
  // No escape through closed bodywork. Release the broken coupling
  // only as the lid clears it. With the lid gone the wind can load it.
  const room=gone||cover?.free?1:clamp(((cover?.angle||0)-.074)/.777);
- if(room<=.012){a.angle=a.rate=0;return}
+ const {force,flow}=attachmentLoad(p,a,a.spec.pivot,dt);
+ if(room<=.012){a.angle=a.rate=a.twist=a.sway=0;return}
  if(!a.loose){
-    a.rate=3.11+.096*a.hit;pressSound(p,a,'clack',.337);
+    a.rate=3.11+.096*a.hit;
+    a.sway=a.spec.s*a.bias*2.46;
+    pressSound(p,a,'clack',.337);
     pressSound(p,a,'vent',.44*clamp(a.hit/32))
  }
  a.loose+=dt;
- const air=clamp(abs(p.v||0)/68),osc=sin(a.loose*16.02)*.042*air;
- const g=p.body?.tilt??1;
+ const basis=pipeBasis(a).slice(1);
+ const arm=bodyAxis(basis,sub(a.centre,a.spec.pivot));
+ const across=cross(basis[1],arm),rise=cross(a.spec.axis,arm);
+ const lever=1/Math.max(.016,footDot(arm,arm)+.018);
+ const exposed=room*(.23+.77*sin(a.angle));
+ const speed=len(flow),air=clamp(speed/68,0,1.45);
+ const drag=.00301*exposed*speed;
+ const load=mad(force,flow,drag);
+ // Anchor acceleration, wind drag and gravity apply a moment about
+ // the pin. Return springs act at the coupling, never in world space.
+ const pull=footDot(load,rise)*lever,side=footDot(load,across)*lever;
+ const impulse=Math.max(0,len(force)-19);
  const stop=room*1.352;
- const target=Math.min(stop,a.lift+osc+.174*air+.06*(1-g));
- a.rate+=dt*(116*(target-a.angle)-7.4*a.rate-1.91*g*cos(a.angle)+2.9*(p.landing?.shake||0));
+ const target=Math.min(stop,a.lift+.093+.107*air*air);
+ const sweep=room*(.041+.427*sin(a.angle));
+ a.rate+=dt*(135*(target-a.angle)-8.11*a.rate+pull);
+ a.sway+=dt*(109*(a.bias*a.spec.s*.084-a.twist)-6.75*a.sway+side);
  a.angle=clamp(a.angle+dt*a.rate,0,stop);
- if(a.angle>=stop&&a.rate>0)a.rate*=-.18;
+ a.twist=clamp(a.twist+dt*a.sway,-sweep,sweep);
+ if(a.angle>=stop&&a.rate>0||a.angle<=0&&a.rate<0){
+    a.stress+=.0084*Math.max(0,abs(a.rate)-3.8);
+    a.rate*=-.197
+ }
+ if(abs(a.twist)>=sweep&&a.twist*a.sway>0)a.sway*=-.211;
  a.open=Math.max(a.open,a.angle);
- a.stress+=dt*air*air*(.033+.286*sin(a.angle));
+ a.stress+=dt*(air*air*(.033+.286*sin(a.angle))+
+               exposed*(.014*impulse+.037*Math.max(0,abs(a.sway)-1.76)));
  // The remaining bead takes time to peel off the retaining lip.
  // Only very large impulses strip it in the first swing.
  const release=.358+.672*clamp((44-a.hit)/7.1);
@@ -56253,15 +56370,20 @@ function looseView(p){
  still.loose=item;
  if(item.pipe)$('frameChoice').textContent='Pipe';
  const frame=item.free.frame,roadFrame=road(item.s);
- const axis=item.lamina?(item.id===1||item.id===12&&p.type!==3?[0,1,0]:isRim(item.id)||item.id===5||item.id===6?[item.side,0,0]:[0,0,item.id===4||item.id===11?-1:1]):
+ // See the bend in profile, away from an end-on view of the hose.
+ const bendAxis=()=>{
+    const path=item.spec.path,root=path[0];
+    return norm(cross(sub(path.at(-1),root),sub(path[path.length>>1],root)))
+ };
+ const axis=item.pipe?bendAxis():item.lamina?(item.id===1||item.id===12&&p.type!==3?[0,1,0]:isRim(item.id)||item.id===5||item.id===6?[item.side,0,0]:[0,0,item.id===4||item.id===11?-1:1]):
     still.preset===6?driverRigs[p.type].wings[+(still.side>0)].axis:[0,0,still.preset===7?-1:1];
  const line=bodyAxis(frame,axis),high=dot(line,roadFrame.u);
- const face=high<-.42?mul(line,-1):line;
+ const face=high<(item.pipe?0:-.42)?mul(line,-1):line;
  const yaw=Math.atan2(dot(face,roadFrame.r),-dot(face,roadFrame.f));
  const size=2*Math.hypot(...item.free.shape.size);
  still.zoom=clamp(5.63/size,4.82,10.4);
- still.angle=yaw+.36*still.side;
- still.tilt=clamp(abs(high)*.67+.194,.214,.876);
+ still.angle=yaw+(item.pipe?.23:.36)*still.side;
+ still.tilt=item.pipe?clamp(Math.asin(clamp(abs(high)))+.184,.319,1.192):clamp(abs(high)*.67+.194,.214,.876);
  still.x=still.y=still.roll=0;still.findAngle=true;
  const low=supportToe(item.free.shape,frame,roadFrame.u).h+item.h;
  $('frameChoice').previousElementSibling.textContent=item.free.settled?'On road':low<.022?'Sliding':'Airborne';
@@ -56475,9 +56597,10 @@ function photoCamera(){
     let z=10.4;
     for(let k=0;k<d.length;k+=3){
        const point=bodyAxis(body.frame,[d[k],d[k+1],d[k+2]]);
-       const depth=dist+dot(f,point),x=abs(dot(r,point)),y=dot(u,point);
+       const tube=body.shape.sleeve?.[k/3]||0;
+       const depth=dist+dot(f,point)-tube,x=abs(dot(r,point))+tube,y=dot(u,point);
        if(depth<.032)continue;
-       z=Math.min(z,across*depth/(base*Math.max(x,.0001)),(y<0?bottom:top)*depth/(base*Math.max(.0001,abs(y))))
+       z=Math.min(z,across*depth/(base*Math.max(x,.0001)),(y<0?bottom:top)*depth/(base*Math.max(.0001,abs(y)+tube)))
     }
     still.zoom=clamp(z,.58,10.4)
  }
@@ -57666,7 +57789,7 @@ function storeParts(parts){
        q.center=a.center.slice();q.r=a.frame[0].slice();q.f=a.frame[2].slice()
     }else if(piece.link){
        q.local=piece.link.local.slice();q.turn=piece.turn
-    }else q.angle=piece.angle
+    }else{q.angle=piece.angle;if(piece.pipe)q.twist=piece.twist}
  }
 }
 function displayParts(parts,chassis,r,u,f,frame){
@@ -57695,7 +57818,7 @@ function displayParts(parts,chassis,r,u,f,frame){
        orientLink(out,chassis,r,u,f);
        return out
     }
-    if(a.pipe)return q?.angle!=null?{...a,angle:mix(q.angle,a.angle,t)}:a;
+    if(a.pipe)return q?.angle!=null?{...a,angle:mix(q.angle,a.angle,t),twist:mix(q.twist,a.twist,t)}:a;
     if(!a.id)return a;
     const out={...a,m,angle:q?.angle!=null?mix(q.angle,a.angle,t):a.angle};
     setSwing(out,chassis,r,u,f);
