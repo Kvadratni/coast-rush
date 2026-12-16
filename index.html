@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 76</title>
+<title>Coast Rush · 77</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -10968,6 +10968,252 @@ function installGraphics(){
  })
 }
 
+// Construction history in road coordinates. No extra meshes, UV seams,
+// scenery random calls or collision changes. Red is signed distance to an
+// end cut (clamped outside its margin). GB are the two sides of the mat.
+// Values also fit the 9-bit colour stream used on a phone.
+function pavingPlan(region,n,ds){
+ const seed=rng(730519+region*1731),rows=Array.from({length:n+1},()=>[0,.5,.5]);
+ const add=(s,l,left,right)=>{
+    const a=Math.round(s/ds),b=Math.round((s+l)/ds);
+    const drift=(seed()-.5)*.26;
+    for(let i=Math.max(0,a-3);i<=Math.min(n,b+3);i++){
+       const t=clamp((i-a)/(b-a)),w=t*drift;
+       rows[i]=[clamp(.5+Math.min(i-a,b-i)*.25),clamp(.5+(left+w)/16),clamp(.5+(right+w)/16)]
+    }
+ };
+ // Uniform steel deck sections are repaired one slab at a time.
+ const first=[
+   [117,61,-6.47,-1.97],[168,79,-5.87,-.94],[98,54,1.59,6.89],
+   [133,37,-4.42,.08],[147,42,-7.32,-2.57],[108,128,-5.66,4.17],
+   [152,47,1.59,6.64]
+ ][region];
+ if(first)add(...first);
+ for(let s=315+seed()*54;s<n*ds-158;){
+    const r=seed(),side=seed()<.5?-1:1;
+    const half=r<.18?7.7:r<.68?2.17+seed()*1.15:.73+seed()*1.37;
+    const mid=half>7?0:side*mix(.91,7.25-half,seed());
+    let len=8+seed()**1.41*(region==5?108:78);
+    if(region==3)len=ds*4*(1+Math.floor(seed()*4));
+    add(s,len,mid-half,mid+half);
+    s+=len+46+124*seed()
+ }
+ return rows
+}
+// Weathering is painted in material space at start-up. R follows winding
+// bead trails from a crack sealer. G holds larger aggregate and rubber
+// marbles. B,A store torn plant matter and the fine dust around the stones.
+function patchDetail(){
+ const n=detailRes,ctx=surface(n,n),r=rng(271894),data=new Uint8Array(n*n*4);
+ function extract(channel){
+    const a=ctx.getImageData(0,0,n,n).data;
+    for(let p=0;p<n*n;p++)data[p*4+channel]=a[p*4+3];
+    ctx.clearRect(0,0,n,n)
+ }
+ ctx.fillStyle=ctx.strokeStyle='#fff';ctx.lineCap='round';ctx.lineJoin='round';
+ function seal(x,y,heading,count,width,main){
+    ctx.beginPath();ctx.lineWidth=width;ctx.moveTo(x,y);
+    let angle=heading;
+    const branches=[];
+    for(let i=0;i<count;i++){
+       angle+=(r()-.5)*1.1+(heading-angle)*.24;
+       let step=1.4+r()*7;
+       x+=cos(angle)*step;y+=sin(angle)*step;
+       ctx.lineTo(x,y);
+       if(main&&i>3&&r()<.127)branches.push([x,y,angle+(r()<.5?-1:1)*(.67+.96*r()),3+7*r(),width*.61,false]);
+    }
+    ctx.globalAlpha=.81+.19*r();ctx.stroke();
+    for(const a of branches)seal(...a)
+ }
+ for(let i=0;i<11;i++)seal((.17+r()*.66)*n,(.18+r()*.64)*n,(r()<.5?PI:0)+(r()-.5)*3.6,10+r()*29,1.25+1.49*r(),true);
+ extract(0);
+ function chip(x,y,size,leaf=false){
+    ctx.beginPath();const sides=leaf?12:6,theta=r()*TAU,t=.37+.58*r();
+    for(let j=0;j<sides;j++){
+       const a=j/sides*TAU,s=(leaf&&j%2===0?.46:.72+.5*r())*size;
+       const u=s*cos(a),v=s*sin(a)*t;
+       ctx.lineTo(x+cos(theta)*u-sin(theta)*v,y+sin(theta)*u+cos(theta)*v)
+    }
+    ctx.closePath();ctx.globalAlpha=.63+.37*r();ctx.fill()
+ }
+ for(let i=0;i<483;i++){
+    const a=r()*n,b=r()*n;
+    for(let j=0;j<2+9*r();j++)chip(mod(a+32*(r()-.5),n),mod(b+45*(r()-.5),n),.33+2.18*r()**2)
+ }
+ extract(1);
+ for(let i=0;i<230;i++){
+    const a=r()*n,b=r()*n;
+    for(let j=0;j<2+6*r();j++)chip(mod(a+53*(r()-.5),n),mod(b+61*(r()-.5),n),2+6*r(),true)
+ }
+ extract(2);
+ for(let i=0;i<6870;i++){
+    ctx.globalAlpha=.17+.78*r();
+    ctx.fillRect(r()*n,r()*n,.46+2*r(),.58+1.64*r())
+ }
+ extract(3);
+ return data
+}
+
+// Both variants share the same repair boundaries, drainage and pit paint.
+// Reuse the lower layers for the small GPU variant. The desktop sampler
+// adds tar seams, edge material and loose debris at two different scales.
+const pavingFinish=`
+   vec2 boundaries=(albedo.gb-.5)*16.;
+   float sideCut=max(boundaries.x-p.x,p.x-boundaries.y);
+   float transverse=(.5-albedo.r)*10.;
+   float outer=max(sideCut,transverse);
+   float fx=sideCut>transverse?footprint.x:footprint.y;
+   float err=.068*cracks+.032*worn+.014*grit;
+   outer+=err;
+   float outerAA=.018+min(1.72,.63*fx);
+   float mat=1.-smoothstep(-outerAA,outerAA,outer);
+   float roadSeal=roadBand(outer,.028,fx);
+   float rag=roadBand(outer-.047-worn*.036,.063,fx)*smoothstep(.32,.79,.36+binder.g*.43+.51*grit);
+   float toeSlope=roadBand(outer+.072,.083,fx)-roadBand(outer-.042,.051,fx);
+   vec2 liftSlope=sideCut>transverse?vec2(sign(p.x-.5*(boundaries.x+boundaries.y)),0.):vec2(0.,-sign(dFdy(albedo.r)*dFdy(p.y)+dFdx(albedo.r)*dFdx(p.y)));
+   vec2 sealSlope=.044*toeSlope*liftSlope;
+   ${compactGraphics?`
+   vec4 scars=vec4(works.r*.66,mill.b,works.g,mill.r);
+   vec4 rock=vec4(mill.r,mill.b,works.b,works.r);`:`
+   vec4 scars=texture(pavement,vec3(roadTurn(p,vec2(.089,.013),vec2(-.021,.069))+.014*drift,18.));
+   vec4 rock=texture(pavement,vec3(roadTurn(p,vec2(-.138,.057),vec2(.041,.143))+.003*drift,18.));`}
+   float sealant=scars.r*smoothstep(.19,.54,.63*binder.a+.37*baseCoat.r+.144*tar);
+   float chipEdge=clamp(1.37*rock.g+.78*scars.g+.197*rock.a,0.,1.);
+   float resurfaced=region==3.?.57:region==1.?.84:region==6.?.53:1.;
+   // A new dark asphalt mat has a finer grain and warmer exposed stones.
+   // The outside edge is rougher, with a thin rubberised seam.
+   vec3 fresh=.807*c*vec3(.944,.987,1.039)-.139*grade+.016*(mill.a-.28)+.029*chipEdge;
+   c=mix(c,max(vec3(.037),fresh),mat*resurfaced);
+   c*=1.-resurfaced*(.38*roadSeal+.203*rag);
+   sealant*=1.-.92*mat;
+   sealant*=region==3.?.16:region==2.?1.:region==5.?.22:.74;
+   c*=1.-.462*sealant;
+   float drain=0.;
+   // The edge rill shaded by the kerb feeds the matching iron grates.
+   float drainInterval=(region==3.?.25:region==2.?.5:region==1.?1.:.5)*repeatLength;
+   float toDrain=(fract(p.y/drainInterval+sign(p.x)*.154)-.5)*drainInterval;
+   float outflow=1.-smoothstep(.0,4.81,abs(toDrain+.58*(7.-x)));
+   float gutter=smoothstep(5.79,7.44,x+.29*tar);
+   drain+=gutter*(.146-.422*outflow)+.123*roadSeal-.106*mat-.16*sealant;
+   float gradeRun=abs(n.y);
+   drain-=smoothstep(.00008,.006,1.-gradeRun)*.148;
+   if(region==3.)drain-=gutter*.23;
+   drain-=.112*(1.-smoothstep(.02,1.63,x));
+   // Local mineral and tyre debris, always in road space. Distinct
+   // silhouettes fade to an aggregate colour through hardware mips.
+   float edgeMix=.55*tar+.44*(baseCoat.r-.5)+.283*(binder.a-.5);
+   float edgeDebris=smoothstep(4.13,6.93,x+edgeMix)*(1.-.76*path);
+   if(region==1.){
+      float windrow=texture(terrain,roadTurn(p,vec2(.041,.052),vec2(-.056,.118))).r-.5;
+      float tongue=verge+1.94*edgeMix+2.12*windrow+.24*grit-.21*mill.g;
+      tongue+=.76*smoothstep(.179,.664,binder.r-.17*tar)+.238*rock.a;
+      float sand=smoothstep(4.54,7.96,tongue)*(1.-.82*path-.46*pressure);
+      float gritLine=smoothstep(5.74,7.39,tongue+.32*scars.a+.47*rock.a);
+      float powder=clamp(.63*sand+.32*gritLine+.58*chipEdge*edgeDebris,0.,1.);
+      vec3 ochre=vec3(.642,.435,.269)*(.84+.53*grade+.311*windrow+.29*chipEdge+.27*(binder.g-.5));
+      c=mix(c,ochre,powder*(.94-.21*wet));
+      c*=1.-.28*rock.g*edgeDebris;
+      drain-=powder*.142;
+   }else if(region==3.){
+      float pitch=repeatLength/4.;
+      float deck=(fract(p.y/pitch-.3)-.5)*pitch+.012*p.x;
+      float f=footprint.y+footprint.x*.012;
+      float width=(fract(p.x/4.46+.5)-.5)*4.46;
+      float transverse=roadBand(deck,.027,f),crosswise=roadBand(width,.017,footprint.x);
+      vec2 panelID=vec2(floor(p.x/4.46+.5),floor((p.y+.012*p.x)/pitch-.3));
+      float pen=textureLod(noiseTex,(panelID+vec2(28.5,16.5))/256.,0.).g-.5;
+      vec3 poured=vec3(.311,.326,.342)*(.97+.247*pen+.096*(baseCoat.r-.5)+.091*mill.a+.291*grade+.073*grit);
+      c=mix(c,poured*(1.-.58*pressure-.036*path-.188*mat),.421+.165*(1.-mat));
+      c*=1.-.41*transverse-.264*crosswise;
+      c+=.031*roadBand(deck+.054,.033,f);
+      sealSlope+=vec2(.046*crosswise*sign(width),.089*transverse*sign(deck));
+      drain+=.106*crosswise+.124*transverse;
+      c*=1.-.165*edgeDebris*smoothstep(.24,.85,binder.r+.63*tar);
+   }else if(region==5.){
+      // Scuffed painted pit apron on the garage side. The line merges
+      // before the first turn. No chevrons on the drag strip or the grid.
+      if(stripOrigin< -1000.&&p.y>62.&&p.y<344.){
+         float apronWidth=2.08*smoothstep(71.,108.,p.y)*(1.-smoothstep(222.,332.,p.y));
+         float end=smoothstep(.0,.19,apronWidth);
+         float offset=p.x-6.79+apronWidth;
+         float visible=roadBand(offset-.5*apronWidth,.5*apronWidth+.001,footprint.x)*end;
+         float hatch=roadBand(mod(p.y-.76*p.x,3.75)-1.875,.21,footprint.y+.76*footprint.x);
+         float paint=clamp(.84+.61*grade-.293*mill.b-.27*works.g-.34*rock.g-.32*pressure,.12,1.);
+         c=mix(c,vec3(.062,.429,.326)*(.94+.48*grade+.072*tar),visible*paint*.902);
+         c=mix(c,vec3(.846,.864,.811),paint*max(.87*visible*hatch,end*roadBand(offset,.096,footprint.x)));
+         drain-=.07*visible;
+      }
+      float debris=clamp(edgeDebris+.31*stress*(1.-path),0.,1.);
+      c*=1.-debris*(.829*chipEdge+.102*scars.a);
+   }else{
+      float salts=edgeDebris*(.45*rock.a+.72*chipEdge);
+      c*=1.+salts*(region==2.?.482:.197)-.19*edgeDebris*scars.g;
+      if(region==4.||region==6.){
+         float litter=clamp(rock.b+.681*scars.b,0.,1.)*smoothstep(4.12,7.,x+2.31*edgeMix);
+         vec3 leaf=region==4.?mix(vec3(.387,.153,.049),vec3(.822,.478,.119),binder.r):vec3(.936,.702,.741);
+         c=mix(c,leaf*(.84+.42*grit),.953*litter*(1.-.79*path));
+         c*=1.-.31*edgeDebris*smoothstep(.073,.52,edgeMix+.41*scars.a);
+      }
+   }
+`;
+
+
+// A shallow cast wedge with a recessed reflector on each approach.
+// The actual projecting faces pick up the local lamp pool as cars pass.
+// Low enough to fit beneath the tyre contact footprint. The wedge and
+// debris use the enclosing section's mesh rather than separate draws.
+function installedPaving(B,J,K,side,i,ds,region){
+ if(compactGraphics)return;
+ const post=(i+(side<0?2:0))&7;
+ const at=(x,y,u)=>blend(J.at(x,y),K.at(x,y),u);
+ const pt=(x,y,z)=>at(side*x,y,.5+z/ds);
+ if((region===3||region===0||region===6||region===2)&&post===2){
+    const slate=region===3?0x626669:0x89847c;
+    const a=.095,b=.071,h=.043;
+    const P=(s,t,k)=>pt(6.641+s*(a-.016*k),.004+h*k,t*(.122-.056*k));
+    B.quad(P(-1,-1,1),P(-1,1,1),P(1,1,1),P(1,-1,1),slate,0,0,0,1,1,J.u);
+    for(let j of [-1,1]){
+       B.quad(P(j,1,1),P(j,-1,1),P(j,-1,0),P(j,1,0),0x48433e);
+       B.quad(P(1,j,1),P(-1,j,1),P(-1,j,0),P(1,j,0),0x282728);
+       const glass=(k,t)=>pt(6.641+k*b,.013+.028*t,j*(.118-.036*t));
+       B.quad(glass(-1,0),glass(1,0),glass(1,1),glass(-1,1),region===3?0xc2eee2:0xffb136,203)
+    }
+ }
+ if(region===5||region>=7)return;
+ const surface=(x,z,rise=0)=>pt(x,.04-.065*(x-7.55)+rise,z);
+ // Steel stays on the longer quay trench. Castings sit on top of the
+ // same slotted strip used in the small-device material.
+ if(region===3&&((i&3)===0)){
+    for(let k of [-1,1]){
+       const y=.023;
+       const P=(x,t,h)=>surface(x,k*.723+t,h);
+       B.quad(P(7.699,-.047,0),P(7.699,.047,0),P(8.229,.047,0),P(8.229,-.047,0),0x292827);
+       B.quad(P(7.68,-.035,y),P(7.68,.035,y),P(8.246,.035,y),P(8.246,-.035,y),0x827970,0,0,0,1,1,J.u);
+       for(let t of [-1,1])B.quad(P(7.68,t*.035,y),P(8.246,t*.035,y),P(8.252,t*.048,-.004),P(7.675,t*.048,-.004),0x302d28)
+    }
+ }
+ if(!(region===1||region===2||region===4))return;
+ const stone=rng((side<0?59711:172413)+i*65537+region*15711);
+ if(stone()>(region===1?.43:.164))return;
+ const colors=region===1?[0x95522e,0xb15e38,0x73472f,0xbc8054]:region===4?[0x613a14,0xad681f,0x6d4223,0xa9431b]:[0x837f73,0x6a6357,0x55585a,0xa69f8c];
+ const z0=stone()-.5;
+ const count=region===1?2+Math.floor(6*stone()):2+Math.floor(3*stone());
+ for(let j=0;j<count;j++){
+    const x=7.59+.83*stone(),z=z0+(stone()-.5)*1.37;
+    const size=.018+.101*stone()**2,length=size*(.58+.62*stone());
+    const rise=region===4?.022:.027+size*.54;
+    const top=surface(x-.11*size,z-.22*length,rise),tone=colors[Math.floor(stone()*colors.length)];
+    const feet=[];
+    for(let k=0;k<5;k++){
+       let a=k*TAU/5+stone()*.52;
+       feet.push(surface(x+size*cos(a),z+length*sin(a),-.004))
+    }
+    for(let k=0;k<5;k++)B.tri(top,feet[k],feet[(k+1)%5],tone);
+    const P=(u,v)=>surface(x+u*size,z+v*length,.002);
+    B.quad(P(-1,-.59),P(-.81,.7),P(1,.71),P(.86,-.91),region===1?0x6e4e39:0x454133)
+ }
+}
+
 // Only a full-screen triangle reaches the browser's framebuffer. The
 // scene is sampled in its own buffer, before exposure and lens effects.
 const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,powerPreference:'high-performance'});
@@ -15487,11 +15733,16 @@ void main(){
      float chip=clamp(weather*(.77*grit+.48*torn+.23*scratch.b+.59*chipped+.61*block+.39*scrub),0.,.94);
      // At a grazing angle one pixel can cover several block ends.
      // Converge to the average pigment instead of flashing red and white.
-     float red=c.g<.42?1.:0.;
+     float group=region==2.?2.:region==3.?2.:region==4.?4.:1.;
+     float cycle=slab*group;
+     float red=step(.5,fract(p.y/(2.*cycle)));
+     end=abs(fract(p.y/cycle+.5)-.5)*cycle;
      float stripe=smoothstep(0.,max(.001,.694*px.y),end)*(1.-smoothstep(.72,1.68,px.y/slab));
-     vec3 pigment=region==1.?vec3(.758,.227,.144):region==3.?vec3(.796,.117,.113):
-                  region==4.?vec3(.758,.171,.109):vec3(.773,.162,.126);
-     vec3 color=mix(vec3(.866,.844,.793),pigment,mix(.5,red,stripe));
+     vec3 pigment=region==1.?vec3(.246,.213,.184):region==3.?vec3(.046,.477,.502):
+                  region==2.?vec3(.251,.311,.371):region==5.?vec3(.081,.296,.676):
+                  region==4.?vec3(.602,.352,.121):vec3(.773,.162,.126);
+     vec3 chalk=region==1.?vec3(.892,.651,.245):region==4.?vec3(.772,.718,.591):vec3(.866,.844,.793);
+     vec3 color=mix(chalk,pigment,mix(.5,red,stripe));
      color=mix(color,vec3(.598,.569,.516)+.57*(stone.r-.285),chip);
      // Small tread flutes across the rise. Panel bevels catch a thin
      // line of sun, with dirt and damp cement below the nosing.
@@ -15521,7 +15772,8 @@ void main(){
      float stroke=dash?min(border,min(mod(p.y,4.*slab),2.*slab-mod(p.y,4.*slab))):border;
      if(region==6.&&dash)stroke=.087-x;
      float ragged=1.-smoothstep(.002,.011,stroke+.016*(loss.r-.5)+.007*(stone.r-.36)+.005*bead);
-     float fade=dash?.139:.086;
+     float fade=(dash?.139:.086)*(region==1.?1.27:region==3.?.87:1.);
+     if(region==1.)fade+=.226*smoothstep(.38,.74,coat.a+.431*(loss.r-.5));
      float exposedInk=.943*grit+.38*scratch.b+.36*scratch.r+.854*ragged+.142*rubber.g;
      float chip=clamp(exposedInk*textureAA*weather+fade+.44*scrub,.0,.83);
      vec3 under=roadTint()*(.278+.56*(stone.r-.28));
@@ -15652,6 +15904,7 @@ void main(){
    vec3 laid=c*vec3(.849,.881,.928)-.213*grade+.046*(fines.r-.287);
    c=mix(c,laid,coat);
    c*=1.-.246*rim-.389*repair*(1.-coat);
+   ${pavingFinish}
    // Flush expansion joints across the elevated Harbor deck. The
    // adjacent steel strips and rubber core merge gradually at a distance.
    if(region==3.){
@@ -15663,6 +15916,10 @@ void main(){
      c=mix(c,vec3(.273,.279,.283)*(.927+.55*grit-.28*key),plate);
      c+=vec3(.071,.067,.056)*voidBand;
      c*=1.-.67*rubber;
+     float radial=length(vec2((fract(p.x*2.5+.5)-.5)*.4,abs(jointY)-.08));
+     float lock=roadBand(radial,.023,max(foot,footprint.x));
+     c*=1.-.53*lock;
+     c+=.133*roadBand(radial,.011,max(foot,footprint.x));
    }
    // Scuffed launch bays sit under the actual positions on the grid.
    // They stay painted on the road during solo laps.
@@ -15701,12 +15958,13 @@ void main(){
    }
    vec2 relief=((chips.gb-.5)*.298+(fines.gb-.5)*.209)*(1.-.53*pressure);
    relief+=(binder.gb-.5)*.037+(baseCoat.gb-.5)*.017;
+   relief=relief*(1.-.178*mat-.243*sealant)+sealSlope;
    vec3 stoneN=roadRelief(n,relief*(1.-.51*wet));
    lighting+=beam*shadowing*(max(0.,dot(stoneN,sun))-diffuse);
    c*=mix(vec3(1.,.98,.939),vec3(.51,.57,.66),wet);
    float a=max(0.,-dot(ray,n));
    float gloss=pow(max(0.,dot(sun,reflect(ray,normalize(mix(n,stoneN,.236))))),mix(13.,87.,wet));
-   shine=gloss*(.273+.83*wet+.249*sheen+.071*repair)*(1.-clouds)*shadowing;
+   shine=gloss*(.273+.83*wet+.249*sheen+.071*repair+.115*sealant+.057*mat)*(1.-clouds)*shadowing;
    c+=vec3(.106,.119,.135)*pow(1.-a,4.)*(.20+.80*shadowing)*(.941+.218*sweep-.22*pressure);
    if(tube||lamps>0.||tunnel>.001){
      float along=mod(p.y,repeatLength)-repeatLength*.5;
@@ -15776,7 +16034,7 @@ void main(){
      float fine=1.-travel;
      float low=.59*tar+.37*cracks+.24*(baseCoat.r-.5)+.176*(binder.a-.5);
      float fill=low+(.33+.67*fine)*(.13*worn+.087*grit-.124*grade)+.079*apron+.067*rim
-         +.052*shoulder-.168*pressure-.049*path-.036*coat+.217*(wet-.953);
+         +.052*shoulder-.168*pressure-.049*path-.036*coat+.217*(wet-.953)+drain;
      float sheet=smoothstep(-.266-.168*travel,.156+.199*travel,fill);
      float puddle=smoothstep(.037-.169*travel,.147+.16*travel,fill-.113*(chips.r-.275)*fine);
      float glaze=mix(.29*sheet+.71*puddle,.47,.292*travel);
@@ -15940,7 +16198,8 @@ void main(){
      if(region==4.)c*=vec3(.86,.861,.804);
      // Cast-iron grates are flush with the concrete. Fade the slots
      // into a solid tone when the spacing falls below a pixel.
-     float along=(fract(uv.y/(4.*slab)+sign(uv.x)*.154)-.5)*(4.*slab);
+     float interval=(region==3.?2.:region==1.?8.:4.)*slab;
+     float along=(fract(uv.y/interval+sign(uv.x)*.154)-.5)*interval;
      vec2 local=abs(vec2(x-.351,along));
      vec2 frame=local-vec2(.203,.332);
      float box=length(max(frame,0.))+min(max(frame.x,frame.y),0.)-.02;
@@ -15958,6 +16217,22 @@ void main(){
      float bolt=length(local-vec2(.194,.318));
      iron+=vec3(.143,.131,.088)*roadBand(bolt,.011,narrow);
      c=mix(c,iron,edge*(1.-smoothstep(.13,.411,px.y)));
+     if(region==3.){
+       // Runoff channel in the raised quay. Recessed spans occupy
+       // whole five-metre lengths between the larger access covers.
+       float slot=abs(x-.416)-.244;
+       float aa=.006+.53*px.x;
+       float slats=roadBand((fract(uv.y*50./slab)-.5)*slab/50.,.027,px.y);
+       float rib=roadBand(abs(x-.416)-.117,.017,px.x);
+       float dark=1.-smoothstep(-aa,aa,slot);
+       float groove=roadBand(slot,.031,px.x);
+       float foot=roadBand(abs(seam)-.109,.038,px.y);
+       float web=max(foot,max(mix(slats,.46,smoothstep(.05,.23,px.y)),rib));
+       vec3 grille=vec3(.048,.052,.061)+vec3(.279,.269,.252)*web*weather;
+       grille+=.077*roadBand(slot-.008,.014,px.x);
+       c=mix(c,grille,dark*(1.-.85*edge));
+       c*=1.-.45*groove;
+     }
    }
 
 
@@ -17062,6 +17337,14 @@ void main(){
 
 #else
  bool apron=(code==2||code==108||code==110||code==111)&&abs(uv.x)>=7.&&abs(uv.x)<8.56;
+ if(code==203){
+    // Porcelain road stud with a glass bead recessed into the sloping face.
+    float rim=max(abs(uv.x-.5),abs(uv.y-.5));
+    float lens=1.-smoothstep(.308,.517,rim);
+    float aimed=smoothstep(.093,.798,abs(dot(n,ray)));
+    float response=aimed*lens*(.09+head*1.76+lamps*.218);
+    c=mix(c*.63,c,lens)+albedo*response;
+ }
  bool timingLine=code==0&&abs(normal.y)>.925;
  if((asphalt||timingLine||apron)&&dist<150.&&(passID==0||passID==4||passID==2)){
     float direct=lit*beam.g;
@@ -24430,7 +24713,7 @@ function roadMaterials(image,size){
        for(let c=0;c<4;c++)raw[k++]=(raw[a+c]+raw[a+c+4]+raw[b+c]+raw[b+c+4]+2)>>2
     }
  }
- gl.texImage3D(target,0,gl.RGBA8,sizeOut,sizeOut,compactGraphics?16:18,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ gl.texImage3D(target,0,gl.RGBA8,sizeOut,sizeOut,compactGraphics?16:19,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
  gl.texSubImage3D(target,0,0,0,0,sizeOut,sizeOut,4,gl.RGBA,gl.UNSIGNED_BYTE,raw.subarray(0,16*sizeOut*sizeOut));
  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  if(anisotropy)gl.texParameterf(target,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
@@ -24499,6 +24782,7 @@ function setMaps(img){
  if(detail){
     gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,textures[10]);
     detailUpload(7,barkDetail());elevationDetail();
+    if(!compactGraphics)detailUpload(18,patchDetail());
     if(crownDetail)leafMaterials(crownDetail);
     else gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
  }
@@ -50030,6 +50314,7 @@ function* buildCourseSteps(){
  let chunks=[],beams=[],far=new Batch(),relief=new Relief(),rand=rng(961);
  const pick=a=>a[Math.floor(rand()*a.length)];
  const n=Math.ceil(trackLen/40)*16,ds=trackLen/n;
+ const mats=pavingPlan(settings.track,n,ds);
  const terrain=!duelEvent()&&breakawayRuns[settings.track]?new FallTerrain(breakawayRuns[settings.track]):null;
  const extra=settings.track>=3?newCircuit(settings.track,far,n,ds,relief):settings.track?highlands(settings.track,far,n,ds,relief):null;
  yield .21;
@@ -50162,8 +50447,9 @@ function* buildCourseSteps(){
   }
   let strip=(x,y,x2,y2,c,m=0)=>{
     let a=old.at(x,y), b=old.at(x2,y2), d=cur.at(x2,y2), e=cur.at(x,y);
-    B.pt(a,old.u,c,m,x,s);B.pt(b,old.u,c,m,x2,s);B.pt(d,cur.u,c,m,x2,s1);
-    B.pt(d,cur.u,c,m,x2,s1);B.pt(e,cur.u,c,m,x,s1);B.pt(a,old.u,c,m,x,s)
+    const open=m===1?mats[i]:c,close=m===1?mats[i+1]:c;
+    B.pt(a,old.u,open,m,x,s);B.pt(b,old.u,open,m,x2,s);B.pt(d,cur.u,close,m,x2,s1);
+    B.pt(d,cur.u,close,m,x2,s1);B.pt(e,cur.u,close,m,x,s1);B.pt(a,old.u,open,m,x,s)
   };
   strip(-7.5,0,7.5,0,0x414250,1);
   if(duelEvent())stripRoad(B,s,ds,strip);
@@ -50197,6 +50483,7 @@ function* buildCourseSteps(){
   }else if(!duelEvent()&&settings.track!==5&&i%4<2)for(let x of [-2.31,2.31])strip(x-.068,.014,x+.068,.014,0xf7f3e3,29);
   for(let sign of [-1,1]){
     strip(sign*6.83,.016,sign*6.99,.016,0xfffbea,29);
+    if(!duelEvent())installedPaving(B,old,cur,sign,i,ds,settings.track);
     if(settings.track>=5){extra.edge(B,i,old,cur,sign,strip);continue}
     strip(sign*7.02,.014,sign*7.56,.046,i%2?0xeb2820:0xfff5e8,30);
     strip(sign*7.55,.04,sign*8.55,-.025,0xbaad98,2);
