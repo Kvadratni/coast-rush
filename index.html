@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 73.1</title>
+<title>Coast Rush · 74</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -50594,22 +50594,36 @@ function raceDriver(a,dt){
     const reach=!evade&&v>20&&a.wild&&abs(x)<5.81?Math.max(bold,a.pass?.64*a.wild:0):0;
     const maxSide=Math.min(v*.227,(evade?6.18:attack?5.05:3.64)+1.11*reach);
     const wish=clamp((target-x)*(evade?2.48:1.82+.56*reach),-maxSide,maxSide);
-    const prior=a.vx+.062*(v*a.bodyRate-current*v*v);
+    // Project lateral motion from the change in travel direction.
+    // A turning chassis can swing more quickly than its contact
+    // patches change direction during oversteer.
+    const road=driftEvent()||duelEvent()?0:clamp((v-15)/9);
+    const slipRate=a.betaRate||0;
+    const sweep=a.bodyRate-.56*road*clamp(slipRate,-.57,.57);
+    const prior=a.vx+mix(.062,.084,road)*(v*sweep-current*v*v);
     const correction=clamp((wish-prior)*(evade?5.53:4.49),evade?-13:-10,evade?13:10);
     const effort=clamp((lateral+correction)/limit,-1,1);
     const yaw=effort*limit/Math.max(5,v);
     const turn=Math.atan(wheelbase*yaw/Math.max(5,v));
-    const pneumatic=(.0355*Math.atanh(effort*.953)+.015*effort**3)/rated.steer;
-    const counter=clamp((abs(a.felt)-.032)*9);
+    const pneumatic=(mix(.0355,.0321,road)*Math.atanh(effort*.953)+mix(.015,.0121,road)*effort**3)/rated.steer;
+    // Leave a little room for the rear tyres to take a set before
+    // asking for opposite lock. The driver still has to catch the slide.
+    const rolling=road*.011;
+    const counter=clamp((abs(a.felt)-.032-rolling)*9);
     const skid=a.felt;
-    const line=turn+pneumatic+.052*(yaw-a.feltYaw);
+    const line=turn+pneumatic+(.052+road*.013)*(yaw-a.feltYaw)+.02*road*clamp(slipRate,-.4,.4);
     rack=line-counter*skid*.965;
     const aim=Math.max(3.4,v*.51);
     const face=wrap(clamp(Math.atan2(target-x,aim),-.83,.83)-a.angle);
     const parking=Math.atan(wheelbase*(k+2*Math.sin(clamp(face,-1.56,1.56))/aim));
     rack=mix(rack,parking,clamp((17-v)/10));
     if(offCourse||abs(a.angle)>.73&&v<13)rack=clamp(face,-.7,.7);
-    const reserve=clamp(1-(.71-.449*bold)*abs(effort)**2);
+    // On corner exit, use more of the available throttle as the
+    // tyres settle. A front drive axle already shares its lateral
+    // capacity with propulsion. Leave it more room for steering.
+    const opening=a.pass&&!evade?0.064:0;
+    const pulling=road*(opening+0.085*(1-axleShare[a.type]*1.8))*clamp(1-(abs(skid)-.02)*15);
+    const reserve=clamp(1-(.71-.449*bold-pulling)*abs(effort)**2);
     const pressure=abs(a.angle)>.71;
     const room=7.13-abs(x);
     // Leave room for a driver pointing back into the road to pull
@@ -50630,7 +50644,13 @@ function raceDriver(a,dt){
     const ceiling=Math.max(0,peak)*clamp((a.thrust??13)/(14.05*rated.power));
     const brakeForce=brakeCapacity(a.type,v,wet)*(1-(damage?.brake||0));
     let force=Math.min(error*4.1,(a.nitro?peak:ceiling)*reserve);
-    if(v>12&&abs(skid)>(turning?.1:.068)||a.rotation)force=Math.min(force,-drag);
+    if(road){
+       // Read the growth of the slip as well as its magnitude. Feed
+       // the pedal off progressively as the back steps out.
+       const angle=Math.max(0,abs(skid)+.062*Math.sign(skid)*clamp(slipRate,-.31,.31));
+       const release=tyreRamp((angle-(.068+(turning?0.028:0)))/0.047);
+       if(release>0)force=Math.min(force,mix(Math.max(0,force),-drag,release))
+    }else if(v>12&&abs(skid)>(turning?.1:.068))force=Math.min(force,-drag);
     if(offCourse||a.rotation&&v>5)force=-brakeForce;
     if(a.wait>1.4&&!a.reversing&&abs(a.angle)>.78&&a.x*sin(a.angle)<0)force=3;
     throttle=clamp((force+drag)/Math.max(.21,peak+drag));
@@ -52908,16 +52928,16 @@ function installCourse(fresh){
 // Refresh these measurements with node lab63.cjs specs63.qa --write
 const testSheet=[
  [
-   [259.0403,3.4468,1.561,28.3268],
-   [278.9745,3.2067,1.5137,29.0163],
-   [255.1869,3.3808,1.6201,28.5753],
-   [249.1803,4.1916,1.7286,27.9942],
-   [260.161,3.2883,1.5991,28.7614],
-   [262.1834,3.0041,1.5403,26.0509],
-   [258.0997,4.0746,1.669,27.9078],
-   [250.7495,4.7143,1.708,27.7987],
-   [254.209,3.9117,1.6724,28.4062],
-   [262.7777,3.0717,1.5354,26.9233]
+   [259.0403,3.4468,1.6451,28.3298],
+   [278.9745,3.2067,1.5558,29.0188],
+   [255.1869,3.3808,1.7336,28.5795],
+   [249.1803,4.1916,1.7823,27.998],
+   [260.161,3.2883,1.7031,28.7663],
+   [262.1834,3.0041,1.5806,26.0535],
+   [258.0997,4.0746,1.7331,27.9112],
+   [250.7495,4.7143,1.8704,27.801],
+   [254.209,3.9117,1.7812,28.4105],
+   [262.7777,3.0717,1.5503,26.9255]
  ],
  [
    [259.0122,3.3971,1.4825,28.334],
@@ -52956,16 +52976,16 @@ const testSheet=[
    [262.7607,3.0184,1.5988,26.8607]
  ],
  [
-   [258.9108,3.5391,1.3248,34.4386],
-   [278.8049,3.4908,1.283,35.284],
-   [255.0593,3.8704,1.3782,34.741],
-   [249.1528,4.1933,1.4539,34.0399],
-   [260.0398,3.944,1.3641,34.9673],
-   [261.9968,3.7276,1.2977,31.8198],
-   [258.0714,4.0764,1.4107,33.9397],
-   [250.6591,4.7154,1.4492,33.8062],
-   [254.0915,3.9859,1.4092,34.5409],
-   [262.7323,3.0702,1.2989,32.7331]
+   [258.9108,3.5391,1.3569,34.4414],
+   [278.8049,3.4908,1.3091,35.2864],
+   [255.0593,3.8704,1.4476,34.7449],
+   [249.1528,4.1933,1.4665,34.0432],
+   [260.0398,3.944,1.4311,34.9717],
+   [261.9968,3.7276,1.324,31.6991],
+   [258.0714,4.0764,1.4296,33.9433],
+   [250.6591,4.7154,1.5187,33.8084],
+   [254.0915,3.9859,1.4934,34.5449],
+   [262.7323,3.0702,1.3086,32.7351]
  ],
  [
    [258.8782,3.5184,1.2477,34.4474],
@@ -53004,16 +53024,16 @@ const testSheet=[
    [262.6879,3.0232,1.3501,32.6547]
  ],
  [
-   [258.857,3.7859,1.2644,36.282],
-   [278.735,3.8123,1.2242,37.1747],
-   [255.0076,4.1574,1.3168,36.6],
-   [249.1421,4.1939,1.3896,35.8645],
-   [259.9908,4.2762,1.3045,36.8381],
-   [261.9222,4.0554,1.2367,34.0515],
-   [258.0602,4.077,1.3494,35.7595],
-   [250.6235,4.7156,1.3834,35.6188],
-   [254.0425,4.2019,1.346,36.3908],
-   [262.7143,3.071,1.2388,34.4844]
+   [258.857,3.7859,1.2925,36.2847],
+   [278.735,3.8123,1.2473,37.1771],
+   [255.0076,4.1574,1.3786,36.6038],
+   [249.1421,4.1939,1.4001,35.8677],
+   [259.9908,4.2762,1.3647,36.8424],
+   [261.9222,4.0554,1.26,33.5365],
+   [258.0602,4.077,1.3655,35.7631],
+   [250.6235,4.7156,1.4354,35.621],
+   [254.0425,4.2019,1.4207,36.3947],
+   [262.7143,3.071,1.2474,34.4864]
  ],
  [
    [258.849,3.7881,1.1887,36.2913],
@@ -56600,7 +56620,10 @@ function steeringRequest(p,dt){
  // previous hand and lever positions affect this extra travel.
  const push=clamp((abs(cmd)-.74)/.26);
  const sweep=driftKit()?clamp(-(p.leverSign||0)*cmd*4):0;
- const scale=Math.min(rackFor(p.type).lock,travel+.14*lock*sweep*push*push);
+ // Give a fully held key or the last part of the stick a little
+ // more authority. A physical steering wheel uses its own angle.
+ const shoulder=drift||duelEvent()?0:0.014*clamp((p.v-9)/14)*(1-lock);
+ const scale=Math.min(rackFor(p.type).lock,travel+(.14*lock*sweep+shoulder)*push*push);
  const progressive=mix(drift?.69:.84,.31,lock);
  const request=scale*cmd*(progressive+(1-progressive)*abs(cmd));
  const h=p.ride;
@@ -57472,6 +57495,34 @@ function wheelGeometry(b,j){
  t.normalSpeed=vdot(worldVelocity(b,arm),n);
  return t
 }
+// Road-car balance. The anti-roll split moves roll stiffness from
+// front to rear. More rear stiffness transfers load to the outside
+// rear tyre sooner, increasing the cost of its load sensitivity.
+// Rear lateral reserve, deflection (rad), roll split, sensitivity
+// to fore/aft load transfer, and loss beyond the peak (fraction).
+const roadCompounds=[
+  [1.022,.056,.338,.035,.155], // Veloce GT
+  [.991,.055,.291,.049,.149], // Strada X
+  [1.018,.056,.297,.028,.163], // Falcon RS
+  [1.006,.056,.187,.052,.147], // Kestrel R4
+  [.987,.052,.313,.028,.148], // Marauder V8
+  [1.001,.058,.302,.047,.151], // Apex LM
+  [1.030,.054,.232,.024,.153], // Tempest T5
+  [1.006,.056,.320,.043,.161], // Solstice S6
+  [1.016,.049,.300,.030,.162], // Sora XR
+  [.995,.054,.125,.023,.161]  // Strada R
+].map(([peak,flex,bar,transfer,drop])=>({peak,flex,bar,transfer,drop}));
+function roadCompound(id){
+ return driftEvent()||duelEvent()?null:roadCompounds[id]
+}
+// Parking, queue manoeuvres and low-speed recovery use the original
+// tyre response. Blend into the road package over the last part of
+// parking lock. No wheel angle or heading is prescribed by this blend.
+function roadBlend(speed){return tyreRamp((speed-8)/8)}
+function tyreRamp(x){
+ x=clamp(x);return x*x*(3-2*x)
+}
+
 // One unsprung mass for each corner. Travel toward the wing is positive.
 // Solve the tyre and damper in series, in three 360 Hz steps per driving
 // tick. Photos, mirrors and shadows read these states without advancing them.
@@ -57479,6 +57530,7 @@ function wheelGeometry(b,j){
 function springLoads(p,b,dt){
  let total=0,contacts=0,closest=100;
  const spec=b.spec,damage=p.parts?.mechanical;
+ const split=(roadCompound(p.type)?.bar||0)*roadBlend(p.v);
  for(let j=0;j<4;j++){
     const t=wheelGeometry(b,j);
     t.lastHub=t.hub??0
@@ -57502,7 +57554,7 @@ function springLoads(p,b,dt){
     // stepping either. A turn to the left must mirror one to the right.
     const g1=1/(1-k/kt);
     const spring=k*g1;
-    const bar=spec.spring*(.22*spec.anti);
+    const bar=spec.spring*(.22*spec.anti)*(t.front?1-split:1+split);
     const anti=bar*g1/(1-(k+2*bar)/kt);
     const damper=spec.damping*g1*g1*(1-.45*fault);
     const closing=clamp(-t.normalSpeed,-12,12);
@@ -57610,6 +57662,23 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
  const frontSum=b.wheels[0].load+b.wheels[1].load;
  const rearSum=b.wheels[2].load+b.wheels[3].load;
  const total=b.totalLoad;
+ // Retain the forgiving low-speed carcass at manoeuvring speed.
+ // Rear suspension geometry supports more cornering force as the
+ // car squats. Pitching forward on lift or braking takes it away.
+ // Derive pitch load transfer from all four measured contact loads.
+ const compound=roadCompound(id);
+ const moving=compound?roadBlend(v):0;
+ const tyre=moving?compound:null;
+ const pace=tyre?tyreRamp((v-10)/29):0;
+ const transfer=tyre?clamp((rearSum-total*(1-spec.front))/(.064*Math.max(total,1)),-1,1):0;
+ const squat=clamp(transfer);
+ // Water reduces overall grip. Keep a small part of the loaded
+ // rear tyre's lateral reserve when drive torque is also high.
+ const reserve=tyre?mix(1.153,tyre.peak,pace)+transfer*tyre.transfer+wet*(.006+.027*squat):1.189;
+ const rearLimit=drifting?1.157:mix(1.189,reserve,moving);
+ const rearFlex=(tyre?mix(.038,mix(.044,tyre.flex,pace),moving):.038)/spec.bite;
+ const frontFlex=mix(.056,.066,moving)/vehicle.steer;
+ const service=mix(.92,.73,moving);
  const throttle=b.drive+(p.dragRun?.impulse||0);
  const axleDemand=share?mix(share,frontSum/Math.max(.001,total),.48):0;
  
@@ -57645,7 +57714,9 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
     const drive=throttle*torque-locking*Math.tanh(delta*.29);
     const scar=clamp(((t.rimWear||0)-.079)*1.086);
     const rolling=clamp(v*.77)*(rollingLoss+(damage?.drag||0)+(1.63+6.37*clamp(v/28))*scar*scar);
-    const brake=b.brakes*mix(t.share,bias,.92)+torque*b.coast*(weight>.02?1:.116)+rolling*bias*clamp(total/gravity)+
+    // Most service brake force follows the load at each corner.
+    // A fixed share keeps an unloaded rear axle working on entry.
+    const brake=b.brakes*mix(t.share,bias,service)+torque*b.coast*(weight>.02?1:.116)+rolling*bias*clamp(total/gravity)+
        (front?0:p.rearBrake*12.5);
     // Apply hub torque and bearing drag first. A brake may lock a
     // spinning wheel but cannot drive it in the opposite direction.
@@ -57684,8 +57755,8 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const longitudinal=(p.dragRun?1.9:1.87)*(1-.14*wet);
        const spinningOut=p.dragRun?.breakaway&&torque>.03?p.dragRun.breakaway*clamp((roll-uf-1.1)/3):0;
        const traction=weight*longitudinal*grip*feel*radial*driveMu*(1-(share?.62:.53)*spinningOut);
-       const rearGrip=front?1:(drifting?1.157:1.189);
-       const deflection=front?.056/vehicle.steer:.038/spec.bite;
+       const rearGrip=front?1:rearLimit;
+       const deflection=front?frontFlex:rearFlex;
        const slideK=clamp((abs(slipAngle)-(front?.139:.259))*(front?1.61:1.38));
        // Positive caster leans the outside front into a corner. At
        // opposite lock it can ride on the shoulder of the tread. Only
@@ -57702,7 +57773,15 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const wash=front&&kit?clamp((angle-.373)/.368):0;
        const contact=1-.31*wash*wash*(3-2*wash);
        const falloff=front?(kit?.063:.055):.088;
-       const fY=-peak*contact*rearGrip*(1-folded)*Math.tanh(slipAngle/deflection)*(1-slideK*falloff);
+       // A gradual peak and a finite sliding plateau. Longitudinal
+       // capacity falls as well. Keep the pre-peak lateral demand
+       // for the traction budget. Dedicated drift and drag tyres retain
+       // their own compound and combined-slip curves.
+       const crest=front?.133:.103+.034*squat;
+       const scrubLoss=tyre?(front?.082:tyre.drop)*tyreRamp((angle-crest)/.205):0;
+       const loss=mix(slideK*falloff,scrubLoss,moving);
+       const bend=Math.tanh(slipAngle/deflection);
+       const fY=-peak*contact*rearGrip*(1-folded)*bend*(1-loss);
        // Backward Euler in wheel speed. The tread compliance and
        // reflected inertia remain stable at walking pace and high RPM.
        const stiffness=traction/(speedRef*(front?.055:.062));
@@ -57713,8 +57792,8 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const balance=momentum+stiffness*uf;
        const resist=clamp(balance,-brake,brake);
        const requested=(momentum-resist-uf*inertiaDt)*stiffness/(stiffness+inertiaDt);
-       const demand=abs(fY)/Math.max(.001,peak*rearGrip);
-       const easeOff=front?.793:.812;
+       const demand=mix(abs(fY)/Math.max(.001,peak*rearGrip),abs(contact*(1-folded)*bend),moving);
+       const easeOff=front?.793:.812+.055*wet*moving;
        // A powered rear tyre moving sideways spends part of its
        // longitudinal grip sliding. Traction returns as the slip drops.
        const mixed=front?0:clamp((abs(slipAngle)-0.18)/0.28);
@@ -57732,10 +57811,10 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const rim=kit?clamp((angle-.17)/.453):0;
        const bite=rim*rim*(3-2*rim);
        const budget=mix(.51,.478,bite);
-       const cap=traction*mix(roadCap,budget,shareDrive);
+       const cap=traction*(1-.435*loss*moving)*mix(roadCap,budget,shareDrive);
        const emergency=!front&&p.rearBrake>.2;
        const absOn=p.braking>.07&&!emergency;
-       const brakingSlip=absOn?clamp(p.braking*.676)*.87:.934;
+       const brakingSlip=absOn?mix(clamp(p.braking*.676)*.87,clamp(p.braking*.80)*.83,moving):.934;
        const fx=clamp(requested,-cap,cap);
        const next=momentum-fx;
        free=(next-clamp(next,-brake,brake))/inertiaDt;
@@ -57751,7 +57830,7 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const fy=fY*sqrt(Math.max(.055,mechanical))*scrub*friction;
        // The resultant lateral force acts slightly behind the wheel
        // centre. A loaded footprint also resists twisting at low speed.
-       const trail=(front?.067:.039)/(1+abs(slipAngle)*2.7);
+       const trail=(front?.067:mix(.039,.017,moving))/(1+abs(slipAngle)*2.7);
        const twist=clamp(vdot(b.w,n)*1.22,-1,1);
        const torsion=.125*twist+.042*vdot(b.w,n);
        const couple=-trail*fy-shear*weight*(.077*twist+loose*torsion);
@@ -59130,8 +59209,6 @@ function idleWreck(p,dt){
  if(p.v>1&&p.body.shellOnGround&&typeof tyreWake!=='undefined')tyreWake.hub?.(p,state.wheel,dt);
  if(p!==player&&state.age>6.2&&p.v<2)p.done=true
 }
-
-
 
 
 // An orbit camera around the actual paused race. It reads the same suspension,
