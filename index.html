@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 93</title>
+<title>Coast Rush · 94</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -11297,6 +11297,7 @@ function setGauges(p){
  const revs=preview?revRPM:clamp((rpm-.13)/.84);
  gl.uniform4f(p.meterState,preview?0:Math.round(3.6*player.v),preview?1:player.reverse?-2:player.shift.neutral?-1:gear,
     preview||machinery.reading==null?mix(profile[4],profile[0],revs):machinery.reading,profile[0]);
+ if(p.meterRoute)gl.uniform1f(p.meterRoute,preview?0:clamp((player.retired?.station??player.s)-(clubRace?.origin||0),0,99999));
  const signal=shellType(player.type)===6?machinery.charge:preview?revRPM:grid?grid.gas:player.gas;
  gl.uniform4f(p.meterData,preview?1:player.fuel,signal,
     preview?0:player.braking,preview?0:isTruck(player.type)?+!!player.nitro:Math.max(0,elapsed-lapStart))
@@ -11313,6 +11314,7 @@ const gaugeShader=(()=>{
  };
  const legend=s=>'ivec4('+s.padEnd(4).split('').map(c=>parseInt(font[c],16)).join(',')+')';
  return `
+uniform float meterRoute;
 uniform vec4 meterState,meterData,clusterLight,stackLight,guideSpan;
 uniform vec3 guideTone;
 // Approximate an emissive rectangle by the visible solid angle of
@@ -11432,6 +11434,75 @@ vec3 gDial(vec2 p,float aa,bool tach,bool classic,bool sport,vec3 bg,vec3 ink){
  else face=mix(face,ink,gNumber(p,meterState.y,.449,aa,false));
  return face;
 }
+// Stage distance follows the same station as the split gates. The
+// heading of an airborne or reversing car does not add false distance.
+float gPairs(vec2 p,float a,float b,float h,float aa,bool clock){
+ vec2 q=vec2(abs(p.x),p.y);
+ float digits=gNumber(p+vec2(.861*h,0.),a,h,aa,true)
+             +gNumber(p-vec2(.861*h,0.),b,h,aa,true);
+ float marks=clock?length(vec2(q.x,abs(q.y)-.226*h))-.071*h:
+                   length(q+vec2(0.,.441*h))-.075*h;
+ return min(1.,digits+gInk(marks,aa));
+}
+vec3 gNavigator(vec2 p,float aa){
+ float time=floor(meterData.w);
+ bool dim=night>.21||tunnel>.4;
+ vec3 paper=dim?vec3(.062,.026,.008):vec3(.577,.737,.534);
+ vec3 segment=dim?vec3(2.12,.68,.139):vec3(.012,.031,.029);
+ p.x*=1.786;
+ float reading=floor(meterRoute*.1);
+ float digits=gPairs(p-vec2(-.462,.31),floor(reading*.01),mod(reading,100.),.627,aa,false);
+ digits+=gLabel(p-vec2(1.238,.31),${legend('KM ')},.29,aa);
+ digits+=gPairs(p+vec2(-.397,.5),mod(floor(time/60.),100.),mod(time,60.),.41,aa,true);
+ digits+=gLabel(p+vec2(.98,.5),${legend('LAP')},.226,aa);
+ digits+=gInk(gBox(p+vec2(0.,.152),vec2(1.548,.016)),aa);
+ return mix(paper,segment,clamp(digits,0.,1.));
+}
+vec3 gRoadClock(vec2 p,float aa,vec3 col,vec3 bg){
+ float time=floor(meterData.w*100.);
+ p.x*=1.72;
+ vec3 face=bg+col*.053;
+ face+=col*gLabel(p-vec2(0.,.654),${legend('LAP')},.194,aa);
+ face+=col*.371*gInk(gBox(vec2(abs(p.x)-1.,p.y-.641),vec2(.423,.014)),aa);
+ float d=gPairs(p-vec2(-.384,-.112),mod(floor(time/6000.),100.),mod(floor(time*.01),60.),.622,aa,true);
+ d+=gNumber(p-vec2(1.086,-.224),mod(time,100.),.382,aa,true);
+ d+=gInk(length(p-vec2(.692,-.384))-.04,aa);
+ return face+col*d;
+}
+// The GT has four horizontal data rails. The compact supercar
+// groups the same inputs around a tall, numerical tachometer.
+vec3 gPerformance(vec2 p,float aa,vec3 ink,vec3 bg,vec3 hot,bool wide){
+ p.x*=wide?2.92:1.57;
+ vec3 face=bg;
+ if(wide){
+   float time=floor(meterData.w);
+   vec2 left=p+vec2(1.495,0.);
+   face+=hot*gLabel(left-vec2(0.,.548),${legend('LAP')},.209,aa);
+   face+=ink*gPairs(left+vec2(0.,.158),mod(floor(time/60.),100.),mod(time,60.),.591,aa,true);
+   face+=ink*.21*gInk(gBox(p+vec2(.296,0.),vec2(.011,.672)),aa);
+   int j=clamp(int((.843-p.y)/.43),0,3);
+   float level=j==0?meterState.z/meterState.w:meterData[max(j-1,0)];
+   ivec4 unit=j==0?${legend('RPM')}:j==1?${legend('NOS')}:j==2?${legend('GAS')}:${legend('BRK')};
+   p.y-=.65-float(j)*.43;
+   face+=ink*.94*gLabel(p-vec2(.212,0.),unit,.208,aa);
+   vec3 c=j==0?ink:j==1?hot:j==2?vec3(.169,1.452,.527):vec3(2.08,.161,.053);
+   float f=(p.x-.71)*.512;
+   face+=c*mix(.13,.926,step(f,level))*gInk(gBox(p-vec2(1.689,0.),vec2(.976,.092)),aa);
+ }else{
+   float rev=meterState.z/meterState.w;
+   face+=hot*gLabel(p-vec2(0.,.726),${legend('RPM')},.182,aa);
+   face+=ink*gNumber(p-vec2(0.,.194),min(9999.,meterState.z),.427,aa,false);
+   vec2 q=vec2(abs(p.x)-1.131,p.y-.139);
+   float f=(q.y+.63)/1.26;
+   float band=gBox(q,vec2(.149,.63));
+   float breaks=.016-.126*abs(fract(f*10.+.5)-.5);
+   face+=hot*mix(.105,.997,step(f,rev))*gInk(max(band,breaks),aa);
+   face+=ink*gLabel(p-vec2(-.944,-.692),${legend('NOS')},.184,aa);
+   face+=vec3(.176,1.29,1.96)*mix(.114,1.,step((p.x+.481)/1.711,meterData.x))
+        *gInk(gBox(p-vec2(.374,-.692),vec2(.856,.079)),aa);
+ }
+ return face;
+}
 vec3 gTelematics(vec2 p,float aa,vec3 bg,vec3 ink,vec3 accent){
  // Best-resolved area of the stack remains visible past the right glove.
  vec3 face=bg*1.52;
@@ -11460,7 +11531,7 @@ vec3 gTelematics(vec2 p,float aa,vec3 bg,vec3 ink,vec3 accent){
 // Low amber backlighting and red pointers on the touring car's
 // auxiliary gauges. The left meter follows actual compressor load.
 // The right shows the remaining nitrous reserve.
-vec3 gAux(vec2 p,float aa,float value,bool turbo,vec3 ink,vec3 bg){
+vec3 gAux(vec2 p,float aa,float value,bool turbo,vec3 ink,vec3 bg,bool brake){
  float r=length(p);
  vec3 face=bg*1.72;
  float x=clamp(.5+atan(p.x,p.y+.00001)/4.22,-.2,1.2);
@@ -11468,7 +11539,7 @@ vec3 gAux(vec2 p,float aa,float value,bool turbo,vec3 ink,vec3 bg){
  float division=x*marks;
  float subTick=abs(fract(division*4.+.5)-.5);
  float tick=abs(fract(division+.5)-.5);
- float danger=turbo?smoothstep(.88,.89,x):1.-smoothstep(.24,.25,x);
+ float danger=turbo||brake?smoothstep(.88,.89,x):1.-smoothstep(.24,.25,x);
  vec3 red=vec3(2.18,.167,.04);
  vec3 colour=mix(ink,red,danger);
  float plate=1.-smoothstep(.854,.96,r);
@@ -11489,7 +11560,7 @@ vec3 gAux(vec2 p,float aa,float value,bool turbo,vec3 ink,vec3 bg){
        face=mix(face,ink,number);
     }
  }
- float legend=gLabel(p-vec2(0.,-.483),turbo?${legend('BAR')}:${legend('NOS')},.155,aa);
+ float legend=gLabel(p-vec2(0.,-.483),turbo?${legend('BAR')}:brake?${legend('BRK')}:${legend('NOS')},.155,aa);
  face=mix(face,ink*.87,legend);
  float theta=4.22*(clamp(value,0.,1.)-.5);
  vec2 d=vec2(sin(theta),cos(theta));
@@ -11634,7 +11705,7 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
  if(body<.5||aa>.21&&m!=99)return bg*intensity;
  vec3 ink=tour?mix(vec3(1.54,1.4,1.052),vec3(2.3,.913,.205),.94*max(night,abs(evening)*.73)):classic?vec3(1.63,1.13,.576):vec3(1.36,1.69,1.83);
  vec3 amber=vec3(2.1,1.16,.124),red=vec3(2.2,.101,.047);
- vec3 accent=type==11?vec3(.28,1.41,1.81):type==10?vec3(2.19,1.12,.35):type==0?vec3(.068,1.16,1.68):type==1?amber:type==2?red:rally?vec3(2.25,.58,.047):prototype?vec3(.25,1.56,.74):ink;
+ vec3 accent=type==14?vec3(1.9,1.218,.53):type==15?vec3(.163,1.56,1.133):type==9?vec3(1.97,.42,.185):type==11?vec3(.28,1.41,1.81):type==10?vec3(2.19,1.12,.35):type==0?vec3(.068,1.16,1.68):type==1?amber:type==2?red:rally?vec3(2.25,.58,.047):prototype?vec3(.25,1.56,.74):ink;
  float rev=meterState.z/meterState.w;
  vec3 face=bg;
  if(type==13&&m==95){
@@ -11675,9 +11746,30 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
     face+=silk*(.51+.104*night)*gLabel(q,label,.0093,da);
     face+=vec3(.114)*gInk(abs(q.y+.069)-.00061,da);
     face+=vec3(.113,.685,2.7)*(.06+meterData.w*1.204)*gInk(length(u-vec2(.096,-.056))-.0046,da);
+ }else if(m==98&&(type==3||type==5||type==9)){
+    // Printed legends on a wired relay panel with the actuators built
+    // in real geometry above it. The UV origin is the plate centre.
+    bool small=type==5;
+    float ratio=small?.893:type==9?1.272:1.162;
+    int i=int(round(clamp(p.x/.652,-1.,1.)));
+    int j=int(round(clamp((.664-p.y)/.658,0.,2.)));
+    vec2 q=p-vec2(float(i)*.652,.664-.658*float(j));
+    q.x*=ratio;
+    ivec4 title=j==0?(i<0?${legend('MAIN')}:i==0?${legend('STRT')}:${legend('FIRE')}):
+       j==1?(i<0?${legend('PUMP')}:i==0?(type==3?${legend('HEAT')}:${legend('FAN')}):${legend('LAMP')}):
+       (i<0?(type==3?${legend('WASH')}:${legend('MAP')}):i==0?(type==5?${legend('BIAS')}:${legend('AUX')}):${legend('N2O')});
+    vec3 tag=j==0&&i!=0?vec3(1.89,.217,.113):j==2&&i==1?vec3(.27,.92,1.8):ink;
+    face=vec3(.024,.027,.033);
+    face+=tag*(.71+.11*night)*gLabel(q-vec2(0.,.164),title,small?.101:.106,aa);
+    face+=ink*.063*gInk(abs(abs(q.y)-.332)-.007,aa);
+ }else if(m==98&&type==15){
+    // Brake pressure shares the same pedal signal as the truck.
+    face=gAux(p,aa,meterData.z,false,vec3(.638,1.65,1.319),bg,true);
+ }else if(type==16&&m==96){
+    face=gDial(p,aa,true,false,true,bg,vec3(1.01,1.71,1.48));
  }else if(tour&&m==98){
     bool pressure=type==6;
-    face=gAux(p,aa,pressure?meterData.y:meterData.x,pressure,ink,bg);
+    face=gAux(p,aa,pressure?meterData.y:meterData.x,pressure,ink,bg,false);
  }else if(tour&&m==95){
     float r=length(p);
     face=mix(bg*1.47,ink*.25,gInk(abs(r-.909)-.021,aa));
@@ -11696,8 +11788,60 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
     face=bg*.54+led*(gInk(r-.631,aa)*(.056+power*1.17)+power*.299*exp(-1.62*r*r));
     face+=ink*(.079*gInk(abs(r-.75)-.058,aa)+(.077+.25*power)*gInk(length(p-vec2(-.215,.233))-.197,aa));
  }else if(m==96||m==97)face=gDial(p,aa,m==96,classic||tour,type==2,bg,ink);
- else if(m==98)face=gTelematics(p*vec2(prototype?1.408:1.831,1.),aa,bg,ink,accent);
- else if(type==10||type==11){
+ else if(m==98&&type==10)face=gNavigator(p,aa);
+ else if(m==98&&type==14)face=gRoadClock(p,aa,accent,bg);
+ else if(m==98&&(type==11||type==1))face=gPerformance(p,aa,ink,bg,accent,type==11);
+ else if(m==98)face=gTelematics(p*vec2(type==17?1.63:1.831,1.),aa,bg,ink,type==17?vec3(.25,1.56,.74):accent);
+ else if(type==4&&m==95){
+    // A horizontal, mechanical speed scale with a long orange pointer.
+    // Rotation is around a point low in the instrument bin. The short
+    // lower segment of the lens contains the gear and a small repeater.
+    p.x*=2.32;
+    float x=p.x/4.108+.5;
+    float f=clamp(meterState.x/280.,0.,1.);
+    float coarse=abs(fract(x*7.+.5)-.5);
+    float fine=abs(fract(x*28.+.5)-.5);
+    float d=abs(p.y-.298);
+    vec3 white=vec3(1.683,1.531,1.201);
+    vec3 scale=x>.855?vec3(2.26,.426,.127):white;
+    if(x>=-.007&&x<=1.007){
+       float ticks=min(gBox(vec2(.587*coarse,d),vec2(.021,.156)),gBox(vec2(fine*.147,d),vec2(.009,.063)));
+       face=mix(face,scale,gInk(ticks,aa));
+       face+=white*.61*gInk(abs(p.y-.119)-.012,aa);
+    }
+    float i=clamp(round(x*7.),0.,7.);
+    float label=gNumber(p-vec2((i/7.-.5)*4.108,.655),40.*i,.201,aa,false);
+    face=mix(face,scale,label);
+    float angle=(f-.5)*.694;
+    float tip=(f-.5)*4.108+(p.y-.305)*tan(angle);
+    float needle=gBox(vec2(p.x-tip,p.y-.245),vec2(.029,.288));
+    face=mix(face,vec3(2.3,.449,.087),gInk(needle,aa));
+    face+=white*.358*gInk(abs(gBox(p+vec2(.57,.481),vec2(.926,.349)))-.019,aa);
+    face+=white*.358*gInk(abs(gBox(p-vec2(.932,-.481),vec2(.287,.349)))-.019,aa);
+    face+=ink*gNumber(p+vec2(.903,.48),meterState.x,.437,aa,false);
+    face+=white*.716*gLabel(p+vec2(.031,.475),${legend('KM/H')},.147,aa);
+    face+=ink*gNumber(p-vec2(.932,-.477),meterState.y,.533,aa,false);
+ }else if(type==14&&m==95){
+    // Roadster. Brushed elliptical housing, a central ivory speed
+    // repeater and paired radial arcs for revs and remaining charge.
+    p.x*=2.9;
+    vec3 agate=vec3(.122,1.14,.955);
+    vec3 cream=vec3(1.95,1.64,1.204);
+    float r=length(p*vec2(.374,1.12));
+    face=vec3(.039,.041,.04)+.026*(1.-p.y);
+    face+=accent*.438*gInk(abs(r-.959)-.02,aa);
+    if(abs(p.y)<.731){
+       float f=clamp(.5+p.y*.678,0.,1.);
+       vec3 shade=p.x<0.?(f>.862?red:cream):agate;
+       float level=p.x<0.?rev:meterData.x;
+       float edge=abs(abs(p.x)-2.002+.804*p.y*p.y)-.129;
+       face+=shade*mix(.112,.95,step(f,level))*gInk(max(edge,.027-.124*abs(fract(f*12.+.5)-.5)),aa);
+    }
+    face+=cream*gNumber(p+vec2(.457,-.121),meterState.x,.867,aa,false);
+    face+=accent*gLabel(p+vec2(.456,.511),${legend('KM/H')},.184,aa);
+    face+=agate*gNumber(p-vec2(1.09,0.),meterState.y,.835,aa,false);
+    face+=cream*.376*gInk(gBox(p-vec2(.601,0.),vec2(.014,.568)),aa);
+ }else if(type==10||type==11){
     p.x*=2.52;
     bool raceCar=type==11;
     vec3 gold=vec3(2.08,.967,.247),ice=vec3(.223,1.57,1.826);
@@ -11799,6 +11943,7 @@ vec3 instrumentLight(int m,vec3 a,vec3 n,vec3 ray){
         vec3(.807,.888,1.)*glare*(1.-night)*(.68-.19*clouds);
 }`
 })();
+
 
 // Copy the two existing hand and forearm matrices, with the exact same
 // row convention as the skinning shader. This is read-only. It also
@@ -32197,6 +32342,22 @@ function palm(B, origin, height, rnd, near = true) {
 // Wheel, helmet, shoulders, forearms and two independent gloves. Rest
 // positions belong to the car so the same rig fits every seat layout.
 const driverRigs=[];
+// The centre line of the grip, as a fraction of its radius. A short
+// tangent blend joins the round handholds to the horizontal sections.
+// Used in the worker to sweep the leather, and at run time by the IK.
+function gripScale(id,a){
+ const y=sin(a),k=abs(y);
+ const cap=id===5?(y>0?.654:.739):id===9?(y>0?.879:.806):
+    id===11?(y>0?.928:.856):id===1&&y<0?.863:id===2&&y<0?.921:1;
+ const soft=id===5?.103:.061;
+ if(cap===1||k<=cap-soft)return 1;
+ if(k>=cap+soft)return cap/k;
+ return 1-(k-cap+soft)**2/(4*soft*k)
+}
+function gripPitch(id,a){
+ const h=.0006;
+ return -Math.atan2(gripScale(id,a+h)-gripScale(id,a-h),2*h*gripScale(id,a))
+}
 function rigPose(carType,steering,yaw,shift={gear:1},pedals){
  const rig=driverRigs[carType],out=new Float32Array(27*12);
  function place(j,rotation,pivot,destination=pivot){
@@ -32266,8 +32427,13 @@ function rigPose(carType,steering,yaw,shift={gear:1},pedals){
    const lift=4*reset*(1-reset);
    let angle=sign*carry*(1-reset);
    if(phase>TAU-.48)angle+=sign*(phase-TAU)*smooth(TAU-.48,TAU,phase);
-   const grip=about(axis,-angle);
-   const anchor=grip(sub(C,rig.hub));
+   // When a hand slides to a new hold the rim angle underneath it
+   // changes. Follow the tangent at the current point on the flat or
+   // arc. The hand moves bodily, so the wrist and knuckles stay rigid.
+   const local=sub(C,rig.hub),hold=Math.atan2(dot(local,cross(axis,X)),local[0])+column-angle;
+   const size=gripScale(carType,hold);
+   const grip=about(axis,-angle+(size===1?0:gripPitch(carType,hold)*(1-lift)));
+   const anchor=mul(about(axis,-angle)(local),size);
    let goal=mad(mad(rig.hub,anchor,1+.121*lift),axis,-.037*lift);
    const pinch=pull===i?pressure:0;
    // Uncurl from the leather before sweeping inboard past the spokes.
@@ -32385,6 +32551,7 @@ function rigPose(carType,steering,yaw,shift={gear:1},pedals){
  return out
 }
 
+
 /*geometry:end*/
 /*geometry:begin*/
 // Rasterise the upper surface of the actual dash once on the garage
@@ -32425,19 +32592,66 @@ function dashImprint(d,start,end,xMax,y0,z0,z1){
 
 // Local coordinates follow the loft in coupe(). X is across the cabin
 // and positive Z points toward the nose. Only the full player mesh has a cabin.
+// The glass, A-pillars and toe board locate the interior. The seating
+// package, instruments and fascia then belong to the individual car.
+// Dimensions are metres, in the car frame. Positive z is forward.
+function cabinPlan(id){
+ // Seat station, left offset, wheel radius, reach from glass, hub rise.
+ const reach=[
+  [-.366,.366,.171,.003,.034],  // Veloce, low leather GT
+  [-.261,.364,.157,.002,.033],  // Strada, shallow upper cowl
+  [-.431,.371,.168,0,.038],     // Falcon, upright wheel
+  [-.433,.361,.166,.012,.052],  // Kestrel, high rally column
+  [-.694,.367,.183,.011,.043],  // Marauder, large diameter
+  [-.124,0,.137,0,.059],        // Apex, central tub
+  [-.439,.366,.175,.006,.038],  // Tempest, tall driver
+  [-.379,.355,.161,-.004,.029], // Solstice, dropped seat and low scuttle
+  [-.452,.373,.172,.003,.041],  // Sora, deep dish
+  [-.281,.367,.151,-.006,.026], // Strada R, short reach
+  [-.533,.376,.176,.106,.047],  // Summit, tilt column
+  [-.384,.359,.163,-.012,.032], // Caldera, lowered column
+  [-.558,.354,.179,.127,.031],  // Marlin, wooden rim
+  [-.458,.362,.166,.043,.035]
+ ][id];
+ // y and z relative to the scuttle, half dimensions at the lip,
+ // shoulder radius, upholstery, stack centre, stack drop, pad weave.
+ const shapes=[
+  [.042,-.037,.158,.071,.245,0x302b2a,.058,.039,158],
+  [.050,-.029,.164,.061,.226,0x1a1d23,.075,.033,158],
+  [.044,-.029,.157,.065,.218,0x292c31,.079,.048,142],
+  [.043,-.042,.139,.067,.186,0x1e2023,.053,.069,146],
+  [.017,-.034,.189,.081,.287,0x302d2a,.080,.041,158],
+  [-.003,-.041,.115,.054,.179,0x151b21,.309,.051,146],
+  [.035,-.027,.178,.070,.247,0x252936,.092,.048,142],
+  [.036,-.041,.143,.065,.225,0x413328,.063,.058,158],
+  [.038,-.037,.151,.074,.211,0x1b2126,.061,.044,146],
+  [.034,-.039,.129,.057,.181,0x181a1f,.028,.062,146],
+  [.046,-.035,.166,.073,.265,0x232b2c,.062,.041,158],
+  [.037,-.033,.171,.063,.236,0x272a34,.042,.043,158],
+  [.013,-.026,.176,.070,.248,0x442f23,.067,.049,158],
+  []
+ ][id];
+ const [seat,offset,rim,reachZ,rise]=reach;
+ const [y,z,width,height,spread,tone,center,drop,finish]=shapes;
+ const rally=id===3,circuit=id===5||id===9;
+ return {seat,offset,rim,reachZ,rise,y,z,width,height,spread,tone,center,drop,finish,
+   rally,circuit,competition:rally||circuit,customer:id===10||id===11,roadster:id===7,drift:id===8}
+}
+
 function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  if(low)return;
  const openTop=key===7,variant=openTop?0:shellType(key);
+ const plan=cabinPlan(key);
  const cabinStart=b.n;
  const summit=key===10,caldera=key===11,marlin=key===12;
- const truck=isTruck(key),dialType=key>=10?key:variant;
+ const truck=isTruck(key),dialType=key===7?14:key===8?15:key;
  const rally=variant===3||isTruck(key),classic=variant===4&&!rally||marlin,prototype=variant===5,t5=variant===6;
  const ambient=key>=10||key===0||key===1||key===2||key===8;
  const guide=[0xe49954,0x75aff1,0xe64634,0,0,0,0,0,0x6adbbb,0,0xecab54,0x4ad3ea,0xffac55,0xf47421][key];
  const black=0x11131a,graphite=0x242832,steel=0x90959e;
  const leather=isTruck(key)?0x282e35:summit?0x364740:caldera?0x303344:marlin?0x894123:key===8?0x263841:key===9?0x313135:openTop?0x99582e:[0x8b5233,0x575961,0x453938,0x294258,0xa3633e,0x363941,0x353945][variant];
  const accent=isTruck(key)?0xe94e11:summit?0xf6b550:caldera?0x6fe0e8:marlin?0xd39b69:key===8?0x6bddca:key===9?0xff6122:openTop?0xe8ca84:[0xcc6234,0xeea74d,0xd92821,0xf6842c,0xe8bd8a,0xe54424,0xe28e39][variant];
- const race=rally||prototype||variant===2&&!marlin||t5;
+ const race=rally||prototype||key===9||variant===2&&!marlin||t5;
  // The dark glazing colour is unique to the loft. Door mirrors and lamp
  // lenses stay opaque. Both halves of the loft must have outward normals.
  const data=b.data;
@@ -32467,14 +32681,14 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  // Package the driver's seat, column and pedals as a set. A short
  // windscreen header does not imply a short steering shaft. At neutral
  // gaze the rim should frame the dials, leaving the road in view.
- const station=isTruck(key)?-.458:summit?-.533:marlin?-.558:caldera?-.384:[-.366,-.261,-.431,-.447,-.694,-.124,-.431][variant];
- const spacing=prototype?0:.362,sideWidth=prototype?.536:.762;
+ const station=plan.seat;
+ const spacing=plan.offset,sideWidth=prototype?.536:.762;
  const head=section(station)[3]-(rally?.127:prototype?.111:.103);
  const sill=section(station)[4]-.087;
  const rear=station-(rally?.55:classic?.43:.29);
- const reach=isTruck(key)?.043:summit?.119:marlin?.119:0;
+ const reach=plan.reachZ;
  const dashZ=wind+.095+reach,dashY=section(nose)[4]-.037-(caldera?.018:0);
- const wheelX=-spacing, wheelY=dashY+.035,wheelZ=wind-.143+reach;
+ const wheelX=-spacing, wheelY=dashY+plan.rise,wheelZ=wind-.143+reach;
  const squat=prototype?.080:variant===1?.026:0;
  const seatCenters=prototype?[0]:[-spacing,spacing];
  const surfaceRows=(intervals,A,B,fn)=>Array.from({length:intervals+1},(_,i)=>fn(mix(A,B,i/intervals)));
@@ -32789,7 +33003,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
           [cap-.053,y+.004],[cap-.027,y+.005],[cap-.019,y-.004],[cap-.011,lip],[cap-.005,b-.012]]
           .map(([x,h])=>[x*sign,h,z])
     });
-    const upperTrim=[0x53433b,0x393635,0x363f4a,0x33405a,0x674334,0x343940,0x343337][variant];
+    const upperTrim=plan.competition?0x202227:summit?0x25332d:[0x53433b,0x393635,0x363f4a,0x33405a,0x674334,0x343940,0x343337][variant];
     mesh(inlay,(i,j)=>j===2?[0x12161a,0]:j===3?[classic?0xaba5a2:accent,93]:
        j<5?[upperTrim,0]:j<10?[0x2c3036,93]:[black,0],[1,2,3,4,5,10,11,12]);
     b.cardSpans.push([topCard,b.n,sign>0?6:5,0]);
@@ -32839,7 +33053,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        if(!classic)bar([sign*.757,top[4]-.073,z-.007],[sign*(top[2]-.021),top[3]-.11,z+.043],rally?.053:.033,black,0,7);
     }
     // Speaker mesh on the rear deck.
-    if(!rally&&!prototype&&!openTop){
+    if(!rally&&!prototype&&!openTop&&key!==9){
        const grille=b.n;
        let v=[sign*.417,shelfY-.009,(rear+deck)*.5];
        b.tube(v,mad(v,up,.012),.117,.104,0x34373b,0,12,true);
@@ -32861,23 +33075,50 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     const a=foot[j-1],c=foot[j];
     return mix(a[1],c[1],clamp((abs(x)-a[0])/(c[0]-a[0])))
  }
- const anchorY=dashY+[.039,.053,.036,.032,-.005,.017,.033][variant];
- const anchorZ=dashZ-[.033,.034,.032,.021,.023,.019,.031][variant];
- const spread=prototype?.216:classic?.275:.249;
- const blackPad=classic?0x372b26:prototype?0x1c2026:0x21252d;
+ const anchorY=dashY+plan.y;
+ const anchorZ=dashZ+plan.z;
+ const spread=plan.spread;
+ const blackPad=plan.tone;
  const padStart=b.n;
- const dash=surfaceRows(30,-1,1,t=>{
-    const x=sideWidth*.975*t,h=dashY-.019*t*t,xe=t*edgeWidth;
+ // Control sections across the top pad. A scuttle surface always ends
+ // under the real windscreen moulding, even in the open car. The
+ // instrument cover and the passenger bolsters have independent crowns.
+ const dashSteps=compactGraphics?36:52;
+ const dash=surfaceRows(dashSteps,-1,1,t=>{
+    const x=sideWidth*.975*t,xe=t*edgeWidth;
     const height=sillHeight(xe);
-    const p=clamp(abs(x-wheelX)/spread);
-    const hump=(1-p**3)**2*(anchorY+.077-h);
-    return [[x,.299,dashZ+.14],[x,h-.183,dashZ+.054],[x,h-.095,dashZ+.029],
-      [x,h-.017+hump,dashZ+.046],[x,h+.012+hump,dashZ+.074],
-      [x,h+.019+hump*.89,dashZ+.126],[x,h+.016+hump*.438,dashZ+.191],
-      [mix(x,xe,.481),mix(h+.019,height,.447),mix(dashZ+.191,nose,.458)],
-      [mix(x,xe,.86),height-.019,nose-.065],[xe,height-.008,nose-.013],
-      [xe,height-.001,nose],[xe,height-.145,nose+.011]]
+    const outside=t*t,co=smoothSection((x+.095)/.438);
+    const hood=clamp(abs(x-wheelX)/spread);
+    const square=plan.competition||key===6||key===4||summit;
+    const arc=square?1-smoothSection((hood-.63)/.37):(1-hood**(key===0?2:3))**2;
+    const forward=key===1||key===9;
+    const shelf=key===4||key===6||summit;
+    const saddle=classic||key===0||openTop;
+    const pod=smoothSection((x-.091)/.229)*(1-smoothSection((x-.447)/.251));
+    const fold=caldera?.033:forward?.025:key===5?.045:saddle?.007:.012;
+    const rake=forward?.025:plan.competition?.019:.013;
+    const bow=plan.competition||shelf?.003:openTop?.028:caldera?.035:.018;
+    const h=dashY-.013*outside+co*rake*(shelf?.19:.52)
+       +(saddle?bow*pod:0)-(plan.competition?.032:key===6?.009:0);
+    const cap=anchorY+plan.height+.012;
+    const hump=prototype?0:arc*(cap-h);
+    const front=dashZ+fold*(.23+co)-rake*outside;
+    const noseY=h+(plan.competition?.004:shelf?.013:forward?.008:.021);
+    const radius=classic&&!marlin?.013:square?.005:caldera?.019:.012;
+    // Every break has a finite radius. Separate the shelf, leading
+    // return, anti-reflection pad and demister in the highlight.
+    return [[x,.299,dashZ+.152],[x,h-.19,front+.091],[x,h-.091,front+.042],
+       [x,noseY-2*radius+hump,front+.029],
+       [x,noseY+hump,front+.029+radius*1.42],
+       [x,noseY+.37*radius+hump*(plan.competition?.769:.928),front+.118],
+       [x,h+.013+hump*(forward?.311:.478),dashZ+.191],
+       [mix(x,xe,.481),mix(h+.019,height,.447),mix(dashZ+.191,nose,.458)],
+       [mix(x,xe,.86),height-.019,nose-.065],[xe,height-.008,nose-.013],
+       [xe,height-.001,nose],[xe,height-.145,nose+.011]]
  });
+ function smoothSection(t){
+    const u=clamp(t);return u*u*(3-2*u)
+ }
  // Recess the toe board behind the pedal travel. Keep the top skin,
  // windscreen and the exterior ends of the dashboard at the original
  // hard points so that the drawer and door returns stay continuous.
@@ -32892,7 +33133,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     })
  });
  mesh(well,(i,j)=>[j===2?classic?leather:0x373b44:blackPad,0],[1,2]);
- mesh(dash,(i,j)=>j<2?null:[j===8?0x0c1014:j>8?black:blackPad,j>1&&j<8?158:0],[1,2,3,8,9,10]);
+ mesh(dash,(i,j)=>j<2?null:[j===8?0x0c1014:j>8?black:blackPad,j>1&&j<8?plan.finish:0],[1,2,3,8,9,10]);
  for(let sign of [-1,1]){
     const edge=sign<0?dash[0]:dash.at(-1);
     mesh(edge.map(p=>[p,[p[0]*1.033,p[1]-.105,p[2]-.015]]),()=>[black,0]);
@@ -32908,7 +33149,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  // Follow the top skin between transverse rails, including the rollover
  // at the base of the glass. Outlets have a return under each louvre.
  const surface=(t,k,z)=>{
-    const i=(1+t)*15,j=Math.floor(i),l=Math.floor(k),h=i-j;
+    const i=clamp((1+t)*dashSteps*.5,0,dashSteps-.000001),j=Math.floor(i),l=Math.floor(k),h=i-j;
     const A=dash[j],C=dash[j+1];
     return mad(blend(blend(A[l],C[l],h),blend(A[l+1],C[l+1],h),k-l),up,z)
  };
@@ -32927,11 +33168,11 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  }
  // The screen tweeter shares a plinth with the stopwatch on the road
  // cars. Keep the surround clear of the moving glass and the gauge.
- const raisedMeter=!prototype&&key!==1&&key!==6;
+ const raisedMeter=key===0||openTop||key===11||key===12;
  const meterX=summit?.095:classic?.012:variant===2||rally?.103:.067;
- const speakerX=prototype?-.647:raisedMeter?meterX/(sideWidth*.975):.058;
- const speaker=(u,t,z)=>surface(speakerX+(prototype?.159:raisedMeter?.129:.161)*(1-.111*t)*u,
-     (raisedMeter?6.591:6.324)+(raisedMeter?.376:.512)*t,z);
+ const speakerX=prototype?-.647:raisedMeter?meterX/(sideWidth*.975):key===4?.34:key===9?.37:key===2?.359:key===3?.294:key===1?.373:.058;
+ const speaker=(u,t,z)=>surface(speakerX+(key===1?.286:key===3?.118:key===9?.241:prototype?.084:raisedMeter?.129:key===2?.094:.161)*(1-.111*t)*u,
+     (raisedMeter?6.591:6.324)+(raisedMeter?.376:key===9?.217:key===1?.329:.512)*t,z);
  const basket=surfaceRows(18,-1,1,u=>{
     const round=u**8,k=1-.578*round;
     return [[-1,-.002],[-.963,.003],[-.918,.005],[-.874,.0051],[-.82,.0046],[-.753,.0033],
@@ -32939,7 +33180,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        [.913,.0053],[.97,.002],[1,-.002]]
        .map(([t,z])=>speaker(u,t*(1-.272*round),z*k+.00064))
  });
- const ducts=prototype||rally||key===9;
+ const ducts=plan.competition||summit||key===8;
+ if(key!==4&&key!==5&&key!==7&&key!==8&&key!==12){
  mesh(basket,(i,j)=>i===0||i===17?[blackPad,142]:i===1||i===16||j===4||j===9?[0x0b0e12,0]:
    j===2||j===11?[classic?0xc3b1a3:0x525961,150]:j>=6&&j<=8?[ducts?0x0b0c13:classic?0x493937:0x252830,ducts?0:160]:
    [0x27292e,0],[1,2,3,5,6,9,10,11,12,13],[1,2,16,17]);
@@ -32953,12 +33195,13 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     const badge=(u,t)=>speaker(.073*k+u+.115*(t+.765),t,.00681);
     q(badge(-.021,-.958),badge(.021,-.958),badge(.021,-.774),badge(-.021,-.774),k?0xbac1c9:accent,150)
  }
+ }
  // A shallow, driver-facing stopwatch or g-meter. The foot follows
  // the actual pad between the stitch rail and the speaker. Only the
  // face uses dial coordinates. The visor and the stepped bezel are
  // ordinary geometry and cast their own shadows on the dashboard.
  for(let pod=0;pod<(summit?2:raisedMeter?1:0);pod++){
-    const watch=variant===0&&!caldera||classic||pod===1;
+    const watch=variant===0&&!caldera||marlin||pod===1;
     const x=meterX+(summit?(pod?.058:-.058):0);
     const z=dashZ+.104;
     const small=summit?.0318:marlin?.036:watch?.032:.0346;
@@ -33025,7 +33268,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  function dial(a,w,h,kind,curvature=.194,tone=dialType){
     const project=kind===98?stackPoint:point;
     const normal=project([0,0,0],0,0,-1);
-    const circle=kind===96||kind===97||(kind===98||kind===95)&&t5;
+    const circle=kind===96||kind===97||kind===98&&(tone===6||tone===7||tone===15)||kind===95&&key===6;
     const n=compactGraphics?(circle?36:24):(circle?64:40);
     const profile=circle?
       [[-.001,.006],[.001,.001],[.002,-.002],[.004,-.004],[.006,-.003],[.008,0],[.009,.008],[.01,.042]]:
@@ -33055,20 +33298,32 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  }
  // The main shroud has a rolled lip over the instruments and flares out
  // into the lower fascia where it conceals the steering-column bracket.
- const shW=prototype?.129:t5?.17:classic?.164:.152,shH=prototype?.054:t5?.072:classic?.071:.066;
- const cowl=surfaceRows(32,0,TAU,t=>{
-    const u=Math.sign(cos(t))*abs(cos(t))**.378,v=Math.sign(sin(t))*abs(sin(t))**.532;
-    const over=clamp(v+.2);
-    return [[.0003,.019],[1,.02],[1.018,.006],[1.074,-.008-.019*over],
-       [1.109,-.009-.018*over],[1.141,-.006-.015*over],[1.173,.021],[1.182,.084],[1.271,.148]]
-       .map(([k,d])=>point(binnacle,k*u*shW,k*v*shH,d))
+ const shW=plan.width,shH=plan.height;
+ // A pressed race display sits on ears. The road clusters have
+ // individual rolled visors and a longer flexible return into the pad.
+ const looseScreen=plan.competition;
+ const cowl=surfaceRows(48,0,TAU,t=>{
+    const wrap=key===4||key===6||summit;
+    const thin=looseScreen||key===1;
+    const dome=marlin||key===0||openTop;
+    const u=Math.sign(cos(t))*abs(cos(t))**(thin?.139:wrap?.281:dome?.602:.354);
+    const v=Math.sign(sin(t))*abs(sin(t))**(thin?.192:wrap?.301:dome?.636:.458);
+    const cap=clamp(v+.26);
+    const valley=dome&&!openTop?-.009*(1-u*u)**6*cap:0;
+    const lip=looseScreen?.008:marlin?.023:caldera?.033:.017;
+    const taper=(key===1||key===9||key===11?.155:key===2?-.061:0)*v;
+    return [[.0003,.019],[1,.02],[1.018,.006],[1.044,-.008-lip*cap],
+       [1.086,-.009-(lip-.002)*cap],[1.114,-.006-lip*.76*cap],
+       [1.157,.021],[looseScreen?1.163:1.188,.084],[looseScreen?1.048:1.305,.148]]
+       .map(([k,d])=>point(binnacle,k*u*shW*(1+taper),k*(v*shH+valley),d))
  });
+ if(!prototype){
  mesh(cowl,(i,j)=>j<=1?rubber:j===3?classic?alloy:gunmetal:j===4?thinBlack:[blackPad,compactGraphics?0:race?146:158],[1,2,3,4,5]);
  if(!compactGraphics){
     // Welt sewn into the rolled edge of the instrument hood. Follow
     // the actual loft, including its two corners, to avoid a floating
     // strip at the shoulders. Suppress the line where it turns under.
-    const crown=cowl.slice(0,17).map((row,i)=>{
+    const crown=cowl.slice(0,25).map((row,i)=>{
        const x=row[5],y=row[6];
        const upCowl=norm(sub(mad(x,depth,-dot(sub(x,binnacle),depth)),binnacle));
        return [[.021,-.00011],[.068,.00061],[.098,.00127],[.132,.00116],
@@ -33082,26 +33337,39 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        mad(blend(row[2],row[3],t),toward,j===1?.00092:.00023)));
     mesh(seal,(i,j)=>[j?0x0b0e12:0x191f25,0],[1]);
  }
- if(t5){
+ }
+ if(prototype){
+    // The instruments are carried on the rotating face.
+ }else if(key===8){
+    // A dedicated boost pod sits to the right. The large speed and
+    // rev strip stays inside the unobstructed top of the steering rim.
+    dial(point(binnacle,-.028,.004,-.012),.098,.045,95,.33);
+    dial(point(binnacle,.106,.003,-.015),.034,.034,96,.19,16)
+ }else if(t5){
     // Oversize central tachometer and two physically recessed auxiliary
     // dials. The black splash rings stop the adjacent glass crossing.
     dial(point(binnacle,0,0,-.018),.055,.055,96);
     dial(point(binnacle,-.111,-.008,-.008),.035,.035,97);
     dial(point(binnacle,.111,-.008,-.008),.035,.035,95);
+ }else if(key===4){
+    dial(point(binnacle,-.123,0,-.014),.042,.042,96);
+    dial(point(binnacle,.051,0,-.013),.106,.046,95,.198)
  }else if(classic){
     for(let d of [-1,1])dial(point(binnacle,d*.087,0,-.013),.049,.049,d<0?96:97);
     dial(point(binnacle,0,0,-.006),.026,.041,95);
- }else if(variant===0||variant===2){
+ }else if(key===0||key===2){
     dial(point(binnacle,-.064,0,-.011),.057,.057,96);
     dial(point(binnacle,.063,0,-.006),.055,.045,95)
  }else{
-    dial(point(binnacle,0,0,-.006),prototype?.093:.116,prototype?.037:.046,95)
+    const w=key===1?.133:openTop?.118:caldera?.131:key===9?.105:prototype?.093:summit?.126:.112;
+    const h=prototype?.037:openTop?.037:key===9?.041:summit?.05:.046;
+    dial(point(binnacle,0,openTop?.008:0,-.009),w,h,95,openTop?.41:plan.competition?.124:.194)
  }
  // A separate row of recessed running lights spans the instrument hood.
- if(!classic&&!t5){
-    const split=variant===0||variant===2;
-    const w=split?.041:prototype?.036:rally?.042:.052;
-    const a=point(binnacle,split?.029:0,split?.057:prototype?.046:.058,-.011);
+ if(!classic&&!t5&&!openTop&&!prototype){
+    const split=key===0||key===2;
+    const w=split?.041:prototype?.044:plan.competition?.062:.052;
+    const a=point(binnacle,split?.029:0,split?.057:prototype?.046:key===9?.052:summit?.061:.058,-.013);
     const hood=[-1,1].map(side=>[[.009,.018],[.009,-.004],[.007,-.004],[.006,.001],[-.006,.001],
        [-.007,-.002],[-.009,-.001],[-.009,.019]].map(([h,z])=>point(a,side*(w+.003),h,z)));
     mesh(hood,(i,j)=>j===1||j===5?gunmetal:rubber,[1,2,3,4,5,6]);
@@ -33110,9 +33378,169 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  }
  // Angle the centre stack back towards the driver. A second display
  // reads out the active lap, boost and the two pedal positions.
- const stackX=prototype?.381:t5?.117:rally||variant===2||openTop?.111:.09;
- const panel=[stackX,dashY-(prototype?.039:.043),dashZ-(prototype?.009:.012)];
- if(!classic){
+ const stackX=plan.center;
+ const panel=[stackX,dashY-plan.drop,dashZ-(plan.competition?.042:.019)];
+ // The switch panel leans towards the driver. The sockets, lock nuts,
+ // actuators and legends therefore all use the same inclined plane.
+ const st=(base,x,y,d=0)=>stackPoint(base,x,y,d);
+ function facia(p,w,h,r,c,t=0,reach=.086){
+    const to=(x,y,d)=>st(p,x,y,d);
+    fitted(0,0,w,h,r,[[-.003,.001],[-.001,0],[0,.001],[.002,.004],[.002,reach]],
+       to,[[c,t],[shine(c,1.14),t],[shine(c,.79),t],[0x16191d,t]],[1,2,3]);
+    const fill=[];
+    for(let j=0;j<4;j++){
+       const s=j===1||j===2?-1:1,m=j<2?1:-1;
+       for(let i=0;i<=4;i++){
+          const a=(j+i/4)*PI*.5;
+          fill.push([to(0,0,.001),to(s*(w-r)+cos(a)*(r-.003),m*(h-r)+sin(a)*(r-.003),.001)])
+       }
+    }
+    fill.push(fill[0]);
+    mesh(fill,()=>[c,t]);
+ }
+ const stud=(p,r,d1,d2,c=0xb1afaa,m=47,n=8)=>
+     b.tube(st(p,0,0,d1),st(p,0,0,d2),r,r,c,m,n,true);
+ function allen(p,r=.0038){
+    stud(p,r,.003,-.00153,0x9a9e9e);
+    if(!compactGraphics)stud(p,r*.52,-.00162,-.00195,black,0,6)
+ }
+ function control(p,r,c,angle=-.432,classicSwitch=false){
+    const ribs=classicSwitch||!compactGraphics;
+    const lines=surfaceRows(ribs?32:16,0,TAU,a=>{
+       const rib=ribs?.029*cos(a*16):0;
+       return [[.0001,-.917],[.68,-.923],[.79,-.982],[.872,-.945],[.952+rib,-.862],
+        [.967+rib,-.153],[1,-.127],[1.054,-.081],[1.072,.097]].map(([k,d])=>st(p,k*r*cos(a),k*r*sin(a),d*r))
+    });
+    mesh(lines,(i,j)=>j===1||j===2||j===5||j===6?classicSwitch?alloy:gunmetal:
+       j===4?classicSwitch?[0x8c8d92,47]:[0x1c1d22,158]:[c,0],[1,2,3,4,5,6,7]);
+    const mark=(a,y)=>st(p,r*(a*cos(angle)+y*sin(angle)),r*(-a*sin(angle)+y*cos(angle)),-.997*r);
+    q(mark(-.063,.356),mark(.063,.356),mark(.063,.84),mark(-.063,.84),0xffedc8,155)
+ }
+ function push(p,c,r=.012){
+    stud(p,r*1.24,.006,-.004,0x343639,47,12);
+    stud(p,r*1.131,-.004,-.0068,0x10131a,0,12);
+    stud(p,r,-.006,-.011,c,0,12);
+    stud(p,r*.89,-.011,-.012,shine(c,1.161),0,12)
+ }
+ function toggleSwitch(p,hazard,c){
+    // Folded side guards protect the projecting power and fire levers.
+    stud(p,.011,.002,-.001,0x171a1e,0);
+    stud(p,.00867,-.001,-.0042,0xb3aea8,47,6);
+    const to=(y,z,x=0)=>st(p,x,y,z);
+    b.tube(to(0,-.003),to(.008,-.024),.0034,.0023,steel,47,7,true);
+    b.tube(to(.005,-.018),to(.01,-.028),.004,.0038,c,0,7,true);
+    if(hazard){
+       for(let side of [-1,1]){
+          const x=side*.015;
+          const guard=[to(-.013,0,x),to(-.013,-.02,x),to(-.008,-.027,x),to(.017,-.027,x),to(.018,.004,x)];
+          for(let j=1;j<guard.length;j++)bar(guard[j-1],guard[j],.0023,0xbc241a,47,6)
+       }
+    }
+ }
+ function keysPanel(a,w,h,id){
+    const small=id===5,packed=id===9;
+    facia(st(a,0,0,.005),w+.016,h+.013,.009,0x272c30,146);
+    dial(a,w,h,98,.132,id);
+    for(let s of [-1,1])for(let t of [-1,1])allen(st(a,s*(w+.0127),t*(h-.003),-.001),.00338);
+    for(let j=0;j<3;j++)for(let i=-1;i<=1;i++){
+       const n=j*3+i+1;
+       const p=st(a,w*i*.652,h*(.664-j*.658-.093));
+       // Different cars mount discrete toggles, push buttons or rotary
+       // selectors at the positions below the laser etched markings.
+       const ink=n===0||n===2?0xcb2114:n===1?0xe8bb21:n===8?0x168bd0:n===5?0x1f9952:0x626972;
+       if((small&&n===7)||(packed&&(n===6||n===8))||(!small&&!packed&&n===4))
+          control(p,Math.min(.0163,w*.161),n===8?0x1c63a4:0x23252b,.44*i-.57);
+       else if(small||packed&&n!==2&&n!==0||n===1||n===8)push(p,ink,small?.009:.0113);
+       else toggleSwitch(p,n===0||n===2,ink)
+    }
+ }
+ function harness(list,r,c=0x16191e,m=93){
+    for(let k=1;k<list.length;k++)b.tube(list[k-1],list[k],r,r,c,m,6,false)
+ }
+ if(plan.competition){
+    // Relay panel in the centre of the rally hatch. The centre-seat car
+    // carries its panel on the right wall and a lap display to the left.
+    keysPanel(panel,prototype?.083:key===9?.103:.122,prototype?.093:key===9?.081:.105,key);
+    if(prototype){
+       const left=[-.298,panel[1]+.026,panel[2]+.017];
+       facia(st(left,0,0,.008),.105,.071,.017,0x232730,146);
+       dial(left,.088,.054,98,.156,17);
+       for(let x of [-1,1])allen(st(left,x*.097,.044,-.002))
+    }
+    if(plan.rally){
+       const radio=[.322,dashY-.078,dashZ-.025];
+       facia(radio,.103,.047,.012,0x141920,146);
+       const lens=st(radio,-.008,0,-.007);
+       facia(lens,.043,.021,.0035,0x0c1014,0,.01);
+       for(let i=-1;i<=1;i++){
+          const px=st(lens,i*.024,.006,-.001);
+          stud(px,.0033,0,-.002,i===-1?0x42bf5d:0x4b5159,i===-1?155:0)
+       }
+       for(let side of [-1,1]){
+          const u=st(radio,.072*side,0,0);
+          control(u,.017,0x272e34,side*.891);
+          const y=st(u,0,-.036,0);
+          stud(y,.009,0,-.009,0x8d8b8c,47);
+          stud(y,.007,-.008,-.025,black,0);
+          const cord=surfaceRows(compactGraphics?21:52,0,1,t=>{
+             const z=Math.min(1,t*6,(1-t)*6);
+             return st(y,.011*cos(t*TAU*8)*z,-.124*t+.008*sin(t*TAU*8)*z,-.02-.033*sin(PI*t)+.108*t*t*t)
+          });
+          harness(cord,.0028)
+       }
+       // Passenger trip meter and grab handle attach to the cross bar.
+       const meter=[.536,dashY-.031,dashZ-.029];
+       facia(st(meter,0,0,.008),.094,.061,.011,0x252c32,146);
+       dial(meter,.078,.044,98,.15,10);
+       for(let side of [-1,1]){
+          const x=.482+.127*side;
+          bar([x,dashY-.201,dashZ+.084],[x,dashY-.191,dashZ-.083],.013,0x858485,47,9)
+       }
+       bar([.344,dashY-.191,dashZ-.083],[.62,dashY-.191,dashZ-.083],.018,0x15191e,158,14)
+    }else if(key===9){
+       const power=[.261,panel[1],panel[2]+.008];
+       facia(power,.073,.063,.007,0x212630,146);
+       const e=st(power,0,0,0);
+       stud(e,.046,.002,-.003,0x101216,0,20);
+       stud(e,.035,-.003,-.012,0x9b100a,0,20);
+       const knob=st(e,0,0,-.014);
+       facia(knob,.01,.038,.009,0xd83512,0,.016);
+       harness([st(power,.068,.013,.015),st(power,.117,.01,.028),st(power,.13,-.031,.04),st(power,.149,-.129,.098)],.0087)
+    }
+ }else if(key===4){
+    // A deep-set radio, toothed dials and a physical row of five preselects.
+    facia(panel,.132,.069,.01,0x29282a,161);
+    facia(st(panel,0,.008,-.01),.083,.032,.006,0x8e8984,47,.027);
+    facia(st(panel,0,.008,-.014),.079,.028,.004,0x13161a,0,.024);
+    for(let k=-8;k<=8;k++){
+       const at=(dx,y)=>st(panel,k*.008+dx,y,-.0147);
+       q(at(-.00045,.004),at(.00045,.004),at(.00045,k%2?.012:.019),at(-.00045,k%2?.012:.019),0xf7c37d,155)
+    }
+    bar(st(panel,-.023,-.009,-.019),st(panel,-.023,.027,-.019),.00129,0xc13a25,155,5);
+    for(let i=-2;i<=2;i++)facia(st(panel,.03*i,-.04,-.018),.012,.008,.0035,0x23242a,0,.025);
+    for(let s of [-1,1])control(st(panel,.107*s,.006,0),.019,0x222125,s*.37,true);
+ }else if(key===7||key===8){
+    // Three small instruments in the drifter. A roadster chronograph
+    // between the two cable-operated ventilation controls.
+    const open=key===7;
+    facia(st(panel,0,0,.004),open?.126:.13,open?.061:.056,open?.034:.023,open?0x663622:0x22272b,open?161:146);
+    if(open){
+       dial(panel,.062,.036,98,.43,14);
+       for(let s of [-1,1])control(st(panel,s*.096,0,0),.019,0x252429,s*.71,true)
+    }else{
+       for(let i=-1;i<=1;i++)dial(st(panel,i*.083,.001,-.007),.031,.031,98,.19,i===1?7:i===0?6:15)
+    }
+ }else if(key===1||caldera){
+    const w=caldera?.143:.107,h=caldera?.049:.068;
+    facia(st(panel,0,0,.006),w+.014,h+.013,.015,0x292c31,146);
+    dial(panel,w,h,98,.127);
+    for(let i=-2;i<=2;i++){
+       const p=st(panel,w*i*.394,-h-.033,-.003);
+       if(caldera)push(p,[0x49565d,0x282a31,0xd32b19,0x292a30,0x166683][i+2],.011);
+       else if(abs(i)===2)control(p,.016,0x23272a,i*.51);
+       else toggleSwitch(p,false,i===0?0xe63e1a:0x95969a)
+    }
+ }else if(!classic){
     const w=prototype?.069:.105,h=prototype?.049:.058;
     // The surround flares back into the dashboard and wraps around the
     // two climate switches. A raised visor protects the timing display.
@@ -33227,20 +33655,56 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     bar(point(tab,-.014,0),point(tab,.014,0),.0043,steel,47,6);
     bar(point(tab,-.009,0),point(tab,.009,0),.0045,black,0,6)
  }
- if(classic)for(let sign of [-1,1])airOutlet(sign*.07,.052,.052,true);
- // Long, flush side outlets leave a channel for the side-window demister.
- if(!prototype){
-    airOutlet(-.632,classic?.047:.068,classic?.047:.034,classic);
-    if(variant===1||classic||openTop){
-       const x=classic?.258:.321;
-       airOutlet(x,classic?.048:.041,classic?.048:.041,true);
-       airOutlet(x+.137,classic?.048:.041,classic?.048:.041,true)
-    }else airOutlet(.404,.159,.034)
- }else airOutlet(-.298,.103,.033);
- // The passenger side is a real separate panel, set back under a
- // rolled return. Its upper edge tucks in behind the row of vents.
- // Race shells have a bolted blanking plate instead of a locker.
- if(!prototype){
+ // Vent proportions follow the instrument panel, with a separate feed
+ // at each demister. Exposed competition tubs use flexible ducts.
+ if(plan.competition){
+    for(let s of [-1,1]){
+       const x=s*(prototype?.457:.64);
+       if(s===1&&plan.rally)continue;
+       const lip=[x,dashY-.051,dashZ-.018];
+       const d=prototype?.029:.044;
+       const body=surfaceRows(20,0,TAU,t=>{
+          const radii=[[.001,.019],[.844,.019],[.844,0],[.92,-.003],[.974,-.001],[1,.002],[1,.064]];
+          return radii.map(([k,z])=>point(lip,d*k*cos(t),d*k*sin(t),z))
+       });
+       mesh(body,(i,j)=>j<2?rubber:j===3?gunmetal:thinBlack,[1,2,3,4]);
+       for(let k=-1;k<=1;k++){
+          const y=k*d*.348,width=d*sqrt(.71-.12*k*k);
+          bar(point(lip,-width,y,.005),point(lip,width,y,.005),.00196,0x36383e,0,5)
+       }
+    }
+ }else{
+    if(marlin)for(let sign of [-1,1])airOutlet(sign*.064,.049,.049,true);
+    const outlets=[
+       [[-.635,.058,.042],[.41,.166,.027]],
+       [[-.645,.062,.023],[.434,.187,.024]],
+       [[-.638,.058,.037],[.302,.067,.037],[.466,.067,.037]],
+       [],[[-.641,.062,.037],[.445,.153,.036]],[],
+       [[-.634,.049,.049,1],[.365,.046,.046,1],[.499,.046,.046,1]],
+       [[-.623,.049,.049,1],[.308,.045,.045,1],[.449,.045,.045,1]],
+       [[-.63,.069,.027],[.438,.146,.024]],[],
+       [[-.646,.06,.049],[.339,.079,.035],[.526,.079,.035]],
+       [[-.642,.062,.018],[.449,.194,.016]],
+       [[-.636,.049,.049,1],[.274,.047,.047,1],[.4,.047,.047,1]]
+    ][key];
+    for(const args of outlets)airOutlet(...args)
+ }
+ // Race cars carry a light removable cover over the wiring loom.
+ if(plan.competition&&!prototype){
+    const plate=[.399,dashY-.097,dashZ+.011];
+    facia(plate,.27,.11,.014,0x232729,146,.109);
+    for(let x of [-1,1])for(let y of [-1,1])allen(st(plate,x*.249,y*.087),.0043);
+    const clampX=plan.rally?.201:.467;
+    for(let i=0;i<5;i++){
+       const p=[clampX+i*.021,dashY-.147,dashZ+.004];
+       stud(p,.006,.005,-.012,0x808386);
+       stud(p,.004,-.012,-.018,0x25282c,0);
+       harness([st(p,0,0,-.018),st(p,0,-.038,-.036-i*.004),
+          st(p,.012,-.065,-.024-i*.003),st(p,.038,-.079,-.005),st(p,.045,-.082,.046)],.0029,i%2?0x161a1f:0x543a25)
+    }
+ }
+ // Road cars carry a glove compartment under the vents.
+ if(!plan.competition){
     const wood=classic||openTop,sport=rally||key===9;
     const core=wood?[marlin?0x642f21:classic?0x8c4925:0x622e18,161]:[key===8?0x263337:0x24282d,144];
     const lower=wood?[classic?0x643b24:0x97582c,142]:
@@ -33460,6 +33924,30 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  if(!openTop&&!marlin)for(const sign of [-1,1]){
     const startCard=b.n;
     const pos=(d,h,z)=>[sign*(sideWidth*.944-d),sill+h,station+z];
+    if(plan.rally||key===9){
+       // Thin carbon deck, loop release, recessed latch and captive
+       // screws, all part of the detachable card. The bars stay inboard.
+       const r=plan.rally?.774:.701;
+       const deck=surfaceRows(16,0,1,t=>{
+          const z=mix(-.169,r,t);
+          const recess=.006*sin(t*PI);
+          return [[-.013,-.411],[.006,-.406],[.011,-.393],[.012,-.059],[.007,-.05],[-.014,-.039]].map(([x,h])=>pos(x+recess,h,z))
+       });
+       mesh(deck,(i,j)=>j===2?[0x292b31,146]:[0x15161b,0],[1,2,3,4]);
+       const c=key===9?0xd5461b:0xde4021;
+       for(let t of [.021,.329,.672,.978])for(let h of [-.081,-.373]){
+          const z=mix(-.169,r,t);
+          b.tube(pos(.008,h,z),pos(.023,h,z),.006,.006,steel,47,7,true);
+          b.tube(pos(.0229,h,z),pos(.0235,h,z),.0027,.0027,black,0,6,true)
+       }
+       const handle=[[.009,-.104,.143],[.035,-.122,.166],[.037,-.139,.23],
+          [.036,-.143,.279],[.027,-.121,.304],[.014,-.104,.306]];
+       mesh(handle.map(([x,y,z])=>[-.012,-.009,.009,.012].map(t=>pos(x-abs(t)*.19,y+t,z))),
+          (i,j)=>[j===1?c:shine(c,.71),93],[1,2]);
+       for(let z of [.143,.306])box(pos(.022,-.103,z),.015,.035,.044,0x22262c,47);
+       b.cardSpans.push([startCard,b.n,sign>0?6:5,0]);
+       continue
+    }
     const leatherCard=classic||key===0;
     const raceDoor=rally||prototype||key===9;
     const doorHide=leatherCard?seatSide:key===8?0x263942:rally?0x202b39:0x2e3038;
@@ -33559,7 +34047,41 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  }
  // The top of the tunnel is continuous between the seat bases. The
  // selector sits on a separate upper panel with an aluminium reveal.
- if(!prototype&&!openTop){
+ if(plan.rally||key===9){
+    // Fastened sheet tunnel with a floor-mounted hydraulic handbrake
+    // alongside the selector. No leather armrest in a stripped tub.
+    const rail=wheelZ+.186,low=.299;
+    const upper=plan.rally?.534:.488;
+    const tunnel=surfaceRows(18,station-.016,rail,z=>{
+       const h=upper+.016*(z-station);
+       return [[-.118,low],[-.112,h-.018],[-.09,h],[.08,h],[.107,h-.019],[.113,low]]
+          .map(([x,y])=>[x,y,z])
+    });
+    mesh(tunnel,(i,j)=>[j===2?0x3e444b:0x30343a,47],[1,2,3,4]);
+    for(let s of [-1,1])for(let t of [.044,.362,.717,.928]){
+       const z=mix(station,rail,t),p=[s*.074,upper+.016*(z-station),z];
+       b.tube(p,mad(p,up,.007),.006,.006,steel,47,6,true)
+    }
+    const wire=surfaceRows(9,station+.039,rail+.026,z=>[.101,.48+.008*cos(z*12),z]);
+    harness(wire,.009);
+    if(plan.rally){
+       const base=[.074,.593,wheelZ-.136];
+       const end=[.072,wheelY-.053,wheelZ-.199];
+       box([.066,.561,wheelZ-.083],.056,.094,.229,0x434749,47);
+       const arm=norm(sub(end,base));
+       b.tube(base,end,.016,.012,0x989498,47,12,true);
+       b.tube(mad(end,arm,-.104),end,.019,.018,0x23282b,93,12,true);
+       b.tube(mad(end,arm,-.109),mad(end,arm,-.104),.02,.02,accent,47,12,true);
+       b.tube(mad(base,X,-.035),mad(base,X,.035),.013,.013,steel,47,6,true);
+       b.tube([.066,.579,wheelZ-.047],[.066,.579,wheelZ+.152],.024,.027,0x5a5e60,47,12,true)
+    }else{
+       for(let i=0;i<4;i++){
+          const z=wheelZ-.124+i*.072;
+          b.tube([-.044,.479,z],[-.044,.527,z],.026,.024,0x1e2125,0,12,true);
+          b.tube([-.044,.527,z],[-.044,.531,z],.021,.02,[0xd32612,0x455763,0x485055,0x307092][i],0,12,true)
+       }
+    }
+ }else if(!prototype&&!openTop){
     const paddle=!stickShift(key);
     // Measure the underside of this car's switch panel. On low
     // dashboards a fixed-height console would pass straight through
@@ -33723,6 +34245,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     }
  }
  for(const x of seatCenters){
+    if(x>0&&key===9)continue;
     const top=head-(bucket?.184:.248),base=top+(bucket?-.038:.018),z=station-.026;
     if(openTop)quiltedSeat(x);
     else upholsteredSeat(x,top);
@@ -33761,16 +34284,66 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        q(tag(-.021,.465),tag(.021,.465),tag(.021,.585),tag(-.021,.585),j?0xd6c4a6:cord,93)
     }
  }
- if(rally&&!isTruck(key)){
-    // Rear cage triangulation is visible through the tall hatch window.
-    for(let sign of [-1,1]){
-       const shoulder=[sign*.595,1.436,-.722],corner=[-sign*.583,.993,-1.69];
-       bar([sign*.698,.333,-.78],shoulder,.029,steel,0,7);
-       bar(shoulder,[sign*.618,.971,-1.75],.025,steel,0,7);
-       bar(shoulder,corner,.021,0x777d86,0,7)
+ if(plan.rally||summit||key===9||key===8){
+    // The main hoop sits behind the moving seat back. The cage stays
+    // with the floor when the door cards move away. A sleeved backstay
+    // lands on each wheel housing. The road wagon carries a rear hoop.
+    const hatch=plan.rally||summit,full=plan.rally||key===9;
+    const z=station-(hatch?.26:.217),backZ=hatch?deck+.338:rear-.2;
+    const shoulder=section(z),across=Math.min(.616,shoulder[2]-.064);
+    const archH=shoulder[3]-.126;
+    const toeW=.664,doorW=.671,barY=Math.min(archH-.121,sill+.026);
+    const shade=key===3?0xbcc7cc:key===8?0x26605b:key===9?0x635f62:0x555b5e;
+    const rail=(a,c,r=.022,col=shade)=>b.tube(a,c,r,r,col,47,compactGraphics?7:11,true);
+    const wrap=(a,c,r=.03,start=.08,end=.92)=>{
+       b.tube(blend(a,c,start),blend(a,c,end),r,r,0x232529,93,10,true);
+       for(let t of [start+.035,end-.035])
+          b.tube(blend(a,c,t-.008),blend(a,c,t+.008),r+.001,r+.001,black,0,10,true)
+    };
+    const corners=[];
+    for(let s of [-1,1]){
+       const foot=[s*toeW,.307,z-.058],bend=[s*toeW,barY,z],
+            high=[s*across,archH-.056,z],turn=[s*(across-.018),archH-.016,z],
+            top=[s*(across-.059),archH,z];
+       const stay=[s*Math.min(.564,section(backZ)[2]-.132),shelfY-.014,backZ];
+       box(foot,.095,.03,.131,0x4a4e51,47);
+       rail(foot,bend,.024);rail(bend,high,.024);rail(high,turn,.024);
+       rail(turn,top,.024);rail(high,stay,.02);
+       box(stay,.105,.042,.121,0x4c5154,47);
+       wrap(high,bend,.033,.049,.67);
+       if(s===-1||plan.rally)rail(high,[-stay[0],stay[1],stay[2]],.019);
+       corners.push(top);
+       if(full){
+          // Join the base of the dash to the actual A-pillar rake.
+          const start=[s*doorW,.307,wind+.137];
+          const knee=[s*doorW,sill-.059,wind+.106];
+          const fore=[s*Math.min(doorW,section(nose-.137)[2]-.04),sill+.012,nose-.137];
+          const apex=[s*Math.min(.551,section(wind-.07)[2]-.077),section(wind-.07)[3]-.123,wind-.07];
+          const roof=[s*across,section(station+.091)[3]-.119,station+.091];
+          rail(start,knee);rail(knee,fore);rail(fore,apex);rail(apex,roof);
+          rail(roof,turn);wrap(apex,roof,.034);wrap(fore,apex,.03,.139,.942);
+          box(start,.095,.032,.129,0x4e4e51,47);
+          const low=[s*doorW,.346,z-.034],front=[s*doorW,.344,wind+.133];
+          rail(low,knee,.021);
+          rail([s*doorW,barY-.1,z],front,.021);
+          rail(low,front,.019);
+          wrap(low,knee,.027,.149,.691);
+          for(let p of [foot,start])for(let sign of [-1,1])
+             b.tube(mad(p,Z,sign*.047),mad(mad(p,Z,sign*.047),up,.024),.008,.008,steel,47,6,true)
+       }
     }
-    bar([-.612,1.439,-.718],[.612,1.439,-.718],.027,steel);
-    bar([-.62,1.06,-1.075],[.62,1.06,-1.075],.021,graphite)
+    rail(...corners,.024);rail([-toeW,barY,z],[toeW,barY,z],.019);
+    if(full){
+       // Brace the upper windscreen rail from the hoop, riding under
+       // the roof camber to keep the mirror visible from both seats.
+       const meet=wind-.073;
+       const central=[0,section(mix(z,meet,.568))[3]-.079,mix(z,meet,.568)];
+       for(let s of [-1,1]){
+          const end=[s*.493,section(meet)[3]-.103,meet];
+          rail(corners[s>0?1:0],central,.017);rail(central,end,.017);
+          rail(end,[s*.493,section(meet)[3]-.085,meet],.02)
+       }
+    }
  }
  // Map interior fittings onto their supporting surfaces. A corner is a
  // true circular fillet even on a long, narrow moulding. Wide surfaces
@@ -33903,7 +34476,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     b.data[i+11]=.5+dot(delta,mUp)*.5/(mh*.882);
     b.data.set(mul(rearAxis,-1),i+3)
  }
- const R=prototype?.137:truck?.166:.168;
+ const R=plan.rim;
  const hub=[wheelX,wheelY,wheelZ],axis=norm([0,-.31,1]),vertical=norm([0,1,.31]);
  // A rigid tilted rim rotates on an inclined column. Both grip targets
  // and the leather sections are sampled in this same orthonormal frame.
@@ -33929,7 +34502,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const paddled=!stickShift(key);
  const shifter=paddled?{paddles:[]}:{};
  const cutEdge=[0xd9dce0,47],machined=[0x868995,47],boot=[0x26262d,93];
- if(truck){
+ if(truck||plan.rally){
     // Bare lever, pivot bolt, selector cable and twin slotted cheeks.
     // Keep the pivot and the tip in exactly the hand rig's local frame.
     const pivot=shifter.pivot=[-.014,.733,wheelZ-.032];
@@ -34090,7 +34663,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     }
     attach(sign<0?8:9)
  }
- const leatherR=truck?.0177:[.0172,.0179,.017,.0175,.0148,.0175,.0174][variant];
+ const leatherR=[.0177,.0184,.0167,.0175,.0167,.0172,.0175,.0159,.0187,.0189,.0191,.0176,.0142,.0177][key];
  if(truck){
     // Suede-wrapped rim, centre tape and a deep dished alloy spider.
     // The cut-outs are holes through both sides of each stamped spoke.
@@ -34142,7 +34715,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const gripSize=a=>leatherR+(classic?.0006:.00124)*cos(a)**6;
  const trimPoint=(a,t,h=0)=>{
     const r=gripSize(a)+h;
-    return rim(a,R+r*cos(t),r*(classic?1.04:1.08)*sin(t))
+    const center=rim(a,R*gripScale(key,a),r*(classic?1.04:1.08)*sin(t));
+    return mad(center,radial(a+gripPitch(key,a)),r*cos(t))
  };
  // Welt and edge piping share the torus section with the grip. The two
  // narrow facets on the inner return follow the pulled leather seam.
@@ -34154,6 +34728,10 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     meridian.map((t,j)=>trimPoint(a,t,j===notch&&!classic?-.0013:0)));
  const rimTrim=(i,j)=>{
     const a=TAU*(i+.5)/wheelSections;
+    if(key===4){
+       const grip=abs(cos(a))>.748;
+       return [j===notch?0x0c0d10:grip?0x211e20:0x342729,152]
+    }
     if(classic){
        const t=(meridian[j]+meridian[j+1])*.5;
        const grain=.94+.054*cos(7*a+1.47*t)+.034*sin(17*a-t*.91);
@@ -34171,7 +34749,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  // vertices with the same normal to keep the stitches continuous.
  const rimVertex=(i,j,c,m)=>{
     const a=TAU*i/wheelSections,t=meridian[j];
-    const n=norm(mad(mul(radial(a),cos(t)),axis,sin(t)/(classic?1.04:1.08)));
+    const n=norm(mad(mul(radial(a+gripPitch(key,a)),cos(t)),axis,sin(t)/(classic?1.04:1.08)));
     b.pt(ring[i][j],n,c,m,-80,2+2*i+t/TAU)
  };
  for(let i=0;i<wheelSections;i++)for(let j=0;j<meridian.length-1;j++){
@@ -34183,7 +34761,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  // A repeating herringbone through the inner lip. The walnut wheel
  // uses small countersunk inlays on the grain instead.
  if(classic){
-    for(let i=0;i<20;i++){
+    if(marlin)for(let i=0;i<20;i++){
        const a=TAU*(i+.5)/20;
        const r=gripSize(a)*1.04;
        const at=t=>rim(a+.0034*sin(t)/R,R+.0034*cos(t),-r-.00029);
@@ -34230,10 +34808,10 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     }
  }
  // The spoke section is a returned flange around a recessed tray. Each
- // shell has its own sweep and web width, and all retain a round grip.
- const metal=classic?0xc3bfb6:touring?0xb5ada5:coupeRS?0x8b9097:speedster?0x949ba3:0x646975;
+ // shell has its own web width. The lower spoke reaches the flat.
+ const metal=key===4?0x8c8b85:classic?0xc3bfb6:touring?0xb5ada5:coupeRS?0x8b9097:speedster?0x949ba3:0x646975;
  const hornR=prototype?.0395:classic?.043:touring?.051:speedster?.047:.044;
- const deflection=[-.114,-.194,-.061,-.101,-.042,-.076,-.063][variant];
+ const deflection=[-.152,-.213,-.032,-.004,-.035,-.043,-.089,-.201,-.11,-.084,-.184,-.119,-.041,-.052][key];
  // A small set of common machining operations. The contours below are
  // specified in the wheel's own plane, so the badge, fasteners and raised
  // switch caps rotate together on the column even when a hand lets go.
@@ -34287,13 +34865,55 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     wheelStroke(p,.003*d,.0026,.0077*d,.00664,.00143,[tone,153],.01246)
  }
  const club=rally||prototype,sprint=speedster||club;
- const trackWheel=key===9,roadWheel=touring||speedster&&!trackWheel;
+ const trackWheel=key===9,roadWheel=touring||summit||speedster&&!trackWheel;
+ if(prototype){
+    // Self-contained instrument wheel. The carbon plate, fasteners,
+    // LCD, dials and shift lights all attach to the column joint.
+    const ring=(cx,cy,w,h,face)=>surfaceRows(48,0,TAU,t=>{
+       const corner=v=>Math.sign(v)*abs(v)**.36;
+       const u=corner(cos(t)),v=corner(sin(t));
+       return face.map(([k,d])=>wheelPoint(cx+(w+k)*u,cy+(h+k)*v,-d))
+    });
+    const edge=ring(0,.002,.103,.062,[[-.061,.016],[-.004,.016],[0,.014],[.001,.011],[.001,-.002],[-.002,-.006],[-.03,-.006]]);
+    mesh(edge,(i,j)=>j===0?[0x282c30,146]:j===1?[0x464e52,146]:j===2?nickel:j===3?gasket:dull,[1,2,3,4]);
+    for(let i=0;i<48;i++){
+       b.tri(wheelPoint(0,.002,-.016),edge[i][0],edge[i+1][0],0x24272b,146);
+       b.tri(wheelPoint(0,.002,.005),edge[i][6],edge[i+1][6],0x1b2027,146)
+    }
+    const frame=ring(0,.008,.065,.034,[[0,.020],[.001,.023],[.003,.025],[.005,.024],[.008,.018],[.008,.011]]);
+    mesh(frame,(i,j)=>[gasket,dull,nickel,gasket,dull][j],[1,2,3,4]);
+    const normal=mul(axis,-1),center=wheelPoint(0,.008,-.0203);
+    function face(point){
+       const p=sub(point,center);
+       b.pt(point,normal,[dot(p,X)/.065,dot(p,vertical)/.034,5],95)
+    }
+    for(let j=0;j<48;j++){
+       face(center);face(mad(frame[j+1][0],axis,-.0003));face(mad(frame[j][0],axis,-.0003))
+    }
+    // Shield the back of the panel above its quick release.
+    turnPart(wheelPoint(0,0,.052),[[.024,0],[.031,.011],[.031,.018],[.028,.019],[.026,.043],[.047,.051]],
+       [dull,billet,gasket,nickel,dull],18);
+    const leds=(x,y)=>b.pt(wheelPoint(.053*x,.054+.0049*y,-.017),normal,[x,y,5],99);
+    leds(-1,1);leds(1,1);leds(1,-1);leds(1,-1);leds(-1,-1);leds(-1,1);
+    for(let sign of [-1,1]){
+       for(let j=-1;j<=1;j++){
+          const p=wheelPoint(sign*(j?.085:.089),.009+j*.024,-.0149);
+          const ink=(sign>0?[0xe04018,0x255bbb,0x286140]:[0x155bb2,0x99a39e,0xeda617])[j+1];
+          crownSwitch(p,.008,ink,j===0?'flash':j>0?'up':'down')
+       }
+       for(let x of [.064,.022]){
+          const p=wheelPoint(x*sign,-.043,-.016);
+          knurledDial(p,sign*(x>.05?1:-1),x>.05?0xe24319:0x18a878)
+       }
+       for(let h of [-.046,.048])socket(wheelPoint(.078*sign,h,-.0164),.0034)
+    }
+ }else{
  const lower=-PI*.5;
  for(let s of [-1,0,1]){
     const tilt=s===0?lower:s>0?deflection:PI-deflection;
     const local=(l,h,d)=>mad(rim(tilt,l,d),radial(tilt+PI*.5),h);
-    const narrow=classic||coupeRS;
-    const reach=R-.011;
+    const narrow=marlin||coupeRS||key===4;
+    const reach=R*gripScale(key,tilt)-.011;
     const stations=[
       [hornR*.58,classic?.023:s?.034:.027,-.011],
       [hornR+.008,narrow?.016:s?.025:.021,-.014],
@@ -34313,7 +34933,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        // Sample the front and rear faces of each punched spoke at the
        // same cuts. The exposed return walls follow the actual holes,
        // letting the moving instruments show through at an angle.
-       const bores=[[.072,.0084],[.098,.00675],[.122,.00545]];
+       const bores=key===4?[[.09,.0093]]:key===8?[[.076,.0081],[.114,.0073]]:[[.072,.0084],[.098,.00675],[.122,.00545]];
        const cuts=stations.map(([l])=>l);
        for(const [l,r] of bores)for(let k=0;k<=6;k++)cuts.push(l-r*cos(PI*k/6));
        cuts.sort((a,d)=>a-d);
@@ -34456,12 +35076,13 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        i===1&&!classic?welt:classic?0xf6d6a1:0xe3e8ec,150)
  }
  }
+ }
  attach(0);
  const crown=Math.min(head-.027,wheelY+.466)+(variant===1?.019:0),neckY=crown-.311;
  const hx=wheelX,hz=station+.2;
  // Both illuminators stay on the display planes. The old twin clocks
  // have no centre screen and the touring instruments use amber lamps.
- const instruments={cluster:[...binnacle,truck?13:marlin?4:variant],stack:[...panel,truck?.057:classic?0:prototype?.77:t5?.87:1],
+ const instruments={cluster:[...(prototype?wheelPoint(0,.008,-.02):binnacle),truck?13:marlin?4:variant],stack:[...panel,truck?.057:classic?0:plan.competition?.14:t5?.6:1],
     tone:rgb(guide),cove:[sill-.0275,station+.012,1/(dashZ-station+.066),+(ambient&&!truck)]};
  const rig=driverRigs[key]={
     sillData:{station,spacing,sideWidth,dash:dash.at(-1).slice(0,7),rear,wind,shelfY,quarter,dashZ,dashY},
@@ -34723,7 +35344,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    // The shoulder and forearm share a skinned strip across the elbow.
    // A second transition follows the glove cuff onto the wrist.
    jointStart=b.n;
-   const hold=prototype?.298:paddled?.271:.254;
+   const hold=prototype?.254:caldera?.236:summit?.299:key===8?.222:paddled?.271:.254;
    const grip=s>0?hold:PI-hold;
    const hand=rim(grip);
    const shoulder=[hx+s*.178,neckY-.078,station+.171];
@@ -35233,6 +35854,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     if(b.data[i+10]>-80&&b.data[i+9]!==45)b.data[i+10]=-88
  }
 }
+
 
 /*geometry:end*/
 /*geometry:begin*/
@@ -61404,11 +62026,18 @@ function raceGrid(seed,field,count=7){
  // on dirt. This changes the driver's requests only. All trucks share
  // the same tyre, engine, damper and contact force calculations.
  const trophy=trophyRound();
- if(trophy)for(const a of grid){
-    const reserve=(jumpCourse()?.033:trophy.id==='baja'?.202:.15)*(1.137-.155*a.nerve);
-    a.grip*=1-reserve;
-    a.stop*=1-.667*reserve;
-    a.cruise*=1-.372*reserve
+ if(trophy){
+    // Map surface confidence to the braking planner after the TR's
+    // rear-grip change. Every opponent retains their own safety margin.
+    // These lookahead values cannot change the tyre forces or torque.
+    const [rough,curve,braking,topSpeed]=jumpCourse()?[.033,1.076,1.049,1]:
+       trophy.id==='baja'?[.202,1.216,1.161,1.039]:[.15,1.232,1.191,1.044];
+    for(const a of grid){
+       const reserve=rough*(1.137-.155*a.nerve);
+       a.grip*=(1-reserve)*curve;
+       a.stop*=(1-.667*reserve)*braking;
+       a.cruise*=(1-.372*reserve)*topSpeed
+    }
  }
  if(wild)for(const a of grid){
     // Style is dealt independently of the grid slot and model. Leave
@@ -61435,7 +62064,7 @@ function raceGrid(seed,field,count=7){
 // Crossing the crown of a hill costs turn-in reserve on the far side.
 function cornerPlan(a,grip,brake,attack,goal,late=0){
  const speed=a.v;
- const lag=speed*clamp(.274-.033*a.late-.026*attack+.047*(1-a.skill)-late,.026,.35);
+ const lag=speed*clamp(.274-(trophyRound()?0.012:0)-.033*a.late-.026*attack+.047*(1-a.skill)-late,.026,.35);
  let limit=83*83;
  const active=trophyRound(),mixed=!!active||settings.track===7&&!duelEvent();
  if(active){
@@ -62247,6 +62876,7 @@ function followWake(a){
  }
  return best
 }
+
 
 
 
