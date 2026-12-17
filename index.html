@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 94</title>
+<title>Coast Rush · 95</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -13144,10 +13144,32 @@ layout(location=8) in vec4 rootHeight;
 layout(location=9) in vec4 plantBasis;
 layout(location=10) in vec4 pigment;
 layout(location=11) in float canopyVeil;
-vec3 plantAxis(vec3 v){
+vec3 plantAxis(vec3 v,bool directional){
  vec2 d=v.x*plantBasis.xy+v.z*vec2(-plantBasis.y,plantBasis.x);
+ // Recover a rotation that takes a standing stalk to its deflected
+ // direction. Apply it to both position and normal about the planted toe.
+ if(canopyVeil<0.){
+    float packedBend=-canopyVeil-1.;
+    vec2 g=(vec2(mod(packedBend,4096.),floor(packedBend/4096.))-2047.)/2047.;
+    float h=sqrt(max(.0,1.-dot(g,g))),projected=dot(d,g);
+    d+=g*(v.y-projected/(1.+h));
+    // Bending branches also fold together against the ground. Inverse
+    // transpose this extra compression for the lighting normal.
+    float pinchAmount=1.-.859*dot(g,g)*(1.-smoothstep(2.93,5.13,rootHeight.w));
+    return vec3(d.x,(h*v.y-projected)*(directional?1./pinchAmount:pinchAmount),d.y);
+ }
+ // Tilt fixed scree into the actual support plane. This rotation maps
+ // the positive Y axis to the terrain normal without an extra yaw.
+ if(pigment.w< -20.){
+    float packedGrade=-32.-pigment.w;
+    vec2 g=(vec2(mod(packedGrade,1024.),floor(packedGrade/1024.))-511.)/511.;
+    float h=sqrt(max(.0,1.-dot(g,g))),projected=dot(d,g);
+    d+=g*(v.y-projected/(1.+h));
+    return vec3(d.x,h*v.y-projected,d.y);
+ }
  return vec3(d.x,v.y,d.y);
 }
+vec3 plantAxis(vec3 v){return plantAxis(v,false);}
 vec3 plantPosition(){
  float h=rootHeight.w,q=clamp(pos.y,0.,1.);
  vec3 local=plantAxis(vec3(pos.x*plantBasis.z,pos.y*h,pos.z*plantBasis.w));
@@ -13912,6 +13934,30 @@ function pressedMetal(source,o,p){
  return q.vao
 }
 
+// Folded shoots keep the same vertices and the same profile in sunlight
+// and in the colour pass. Integrate the teeth at small footprints so a
+// receding tip does not sparkle when its leaves become subpixel.
+const pinnae=`
+vec3 leaflet(vec2 st){
+  float u=abs(st.x),v=st.y;
+  float branch=v-.124*u+.016*u*u;
+  float axis=branch*6.38-.22+step(.0,st.x)*.354;
+  float side=fract(axis)-.5;
+  float span=min(smoothstep(-.14,.36,branch),1.-smoothstep(.36,1.172,branch));
+  float whole=1.-smoothstep(.18,.91,fwidth(axis));
+  float reach=span*(.81+.137*whole*sin(4.2*floor(axis)+1.24*sign(st.x)))+.118;
+  float j=u/max(.112,reach);
+  float taper=1.807*j-.717;
+  float tip=2.78*side;
+  float leaf=1.-taper*taper-tip*tip;
+  float rib=1.-smoothstep(.0,.128,abs(side));
+  float profile=mix(.684-j,leaf,whole);
+  float stem=.081-.055*v-u;
+  float line=1.-smoothstep(.0,.069,u);
+  return vec3(max(stem,profile),.684+.326*j+.166*whole*side-.104*line,
+      whole*.268*rib+line*.527);
+}
+`;
 const depth=program(commonVS+`
 out vec3 coverage;
 uniform vec4 projector;
@@ -13937,7 +13983,9 @@ void main(){
  }`, `
 in vec3 coverage;
 uniform sampler2D foliage,stucco;
+${pinnae}
 void main(){
+ if(abs(coverage.x-216.)<.3&&leaflet(coverage.yz).x<.0)discard;
  if(coverage.x==16.&&texture(foliage,coverage.yz*vec2(1.,2./3.)).a<.32)discard;
  if(coverage.x==19.&&texture(stucco,coverage.yz).a<.33)discard;
 }`);
@@ -14571,8 +14619,8 @@ void main(){
  code=int(mat.x+.5);uv=mat.yz;
  if(plantBasis.z>0.){
     world=plantPosition();
-    normal=normalize(plantAxis(nor/vec3(plantBasis.z,rootHeight.w,plantBasis.w)));
-    if(code==16||code==2||(code==0&&mat.y> -70.))albedo*=pigment.rgb;
+    normal=normalize(plantAxis(nor/vec3(plantBasis.z,rootHeight.w,plantBasis.w),true));
+    if(code==16||code==216||code==217||code==2||(code==0&&mat.y> -70.))albedo*=pigment.rgb;
     if(code==24)uv.y*=rootHeight.w;
  }
  // These three complete strips are the planar reflection receiver.
@@ -14615,6 +14663,9 @@ uniform highp sampler2DShadow shadow;
 ${skylineVisibility}
 uniform highp samplerCube envMap;
 uniform sampler2D decals,mirrorMap,terrain,foliage,stucco;
+#ifndef CAR
+${pinnae}
+#endif
 uniform int cutoutPass;
 uniform vec3 paint,prismEdge,mirrorEye,vehiclePos;
 uniform mat3 mirrorView,vehicleAxes,view;
@@ -15171,8 +15222,89 @@ float bankU(float along,float freq){
 // three drainage measurements across each cell as the ground mesh.
 // Warp the short axes independently so a high camera sees an eroded
 // wash with gravel on the inside of each bend, even at grazing light.
+// At road height the distant massif uses broad strata. On the way
+// down the same surface can pass within a metre of the camera. Read
+// the smaller rock grain and its height together on each world axis.
+// Keep outcrops that change direction sharply at full texel density.
+void wornStone(vec3 p,float range,vec3 baseN,inout vec3 n,inout vec3 pigment){
+    vec3 dx=dFdx(p),dy=dFdy(p);
+    vec3 poly=cross(dx,dy);
+    poly*=inversesqrt(max(1.e-28,dot(poly,poly)))*sign(dot(poly,baseN));
+    vec3 normalW=normalize(.432*baseN+.568*poly);
+    // Turn the detail frame relative to the broad material. No
+    // mirrored joint or band lines up with the next scale of grain.
+    mat3 axes=mat3(.803834,.082081,-.589140,0.,.990431,.138008,.594854,-.110936,.796145);
+    vec3 v=axes*p;
+    vec3 W=axes*normalW;
+    vec3 w=slopeWeights(W);
+    bool red=region==1.;
+    float layer=red?5.:4.;
+    float reach=1.-smoothstep(10.,53.,range);
+    // Sandstone splits in layers. Harder rock has closer cross joints.
+    vec2 crackUV=vec2(v.x-.623*v.z,-v.y+.641*v.z);
+    vec4 slab=texture(terrain,crackUV*.079+.039*v.z);
+    vec3 q=v*(red?vec3(.359,.415,.393):vec3(.378,.423,.367))+.051*(slab.rag-.5);
+    vec4 a=surfaceLayer(vec2(q.z,-q.y)+vec2(.378,1.913),layer);
+    vec4 b=surfaceLayer(q.xz+vec2(.936,.951),layer);
+    vec4 c=surfaceLayer(vec2(q.x,-q.y)+vec2(1.506,.472),layer);
+    vec3 grad=vec3(b.r*w.y+c.r*w.z,-a.g*w.x-c.g*w.z,a.r*w.x+b.g*w.y);
+    grad=transpose(axes)*grad;
+    float h=dot(vec3(a.b,b.b,c.b),w);
+    float ao=dot(vec3(a.a,b.a,c.a),w);
+    vec3 U=v*vec3(.228,.331,.272);
+    vec2 drift=.073*(slab.rg-.5)+.021*h;
+    vec4 wall=texture(terrain,U.zy+drift)*w.x
+             +texture(terrain,U.xz-drift)*w.y
+             +texture(terrain,U.xy+drift.yx)*w.z;
+    float stepY=p.y*1.93+.154*p.z-.127*p.x+.221*wall.r+.106*h+.462*slab.a;
+    float tooth=fract(stepY);
+    float joint=abs(tooth-.497);
+    float width=clamp(fwidth(stepY),.006,.492);
+    float crack=(1.-smoothstep(.003,.038+width,joint))*(1.-smoothstep(.061,.314,width));
+    float line=1.-smoothstep(.461,.976,abs(normalW.y));
+    crack*=smoothstep(.218,.628,wall.a)*line;
+    float stain=.128*(wall.a-.5)+.176*(wall.r-.5)+.446*(h-.467)+.102*(slab.a-.5);
+    float grit=0.;
+    if(range<15.){
+       vec3 scale=p*1.367+.041*wall.agr;
+       vec4 chip=groundNormal(scale,normalW,layer);
+       float weight=1.-smoothstep(3.,15.,range);
+       grad+=weight*.715*chip.xyz;
+       // Finer aggregate breaks up the broad sweeps of sandstone.
+       vec3 j=slopeWeights(normalW);
+       vec3 st=p*vec3(.413,.612,.527)+.026*wall.rag;
+       const float smallRock=${compactGraphics?'16.':'20.'};
+       vec4 X=texture(pavement,vec3(st.zy,smallRock));
+       vec4 Y=texture(pavement,vec3(st.xz,smallRock));
+       vec4 Z=texture(pavement,vec3(st.xy,smallRock));
+       float contrast=dot(j,vec3(X.b,Y.b,Z.b))-.491;
+       grit=weight*(.381*(chip.a-1.)+.074*(chip.x+chip.z)+1.177*contrast);
+       grad+=vec3(dot(j.yz,vec2(Y.r,Z.r)-.502),dot(j.xz,vec2(X.g,Z.g)-.502),
+                  dot(j.xy,vec2(X.r,Y.g)-.502))*.659*weight;
+    }
+    vec3 grain=grad*(.694-.367*water);
+    grain.y+=crack*(tooth<.497?.36:-.423);
+    if(code==2&&abs(uv.x+28.)<.23){
+       float corner=clamp((1.-dot(poly,baseN))*1.8,.017,.319);
+       n=normalize(mix(n,poly,.137+corner));
+    }
+    n=reorient(n,reach*grain);
+    float factor=clamp(.963+stain+grit-.974*(1.-ao)-.342*crack,.448,1.279);
+    vec3 colour=pigment*factor;
+    if(red){
+       vec3 beds=mix(vec3(.411,.217,.123),vec3(.848,.593,.341),smoothstep(.137,.989,.55*wall.a+.339*wall.r+.164*h));
+       colour=mix(colour,beds*factor,.253+.228*line);
+    }
+    pigment=mix(pigment,colour,reach);
+}
 vec3 desertWash(vec3 worldP,inout vec3 n,vec3 soil){
     vec2 p=worldP.xz;
+    vec3 dx=dFdx(worldP),dy=dFdy(worldP);
+    vec3 geom=cross(dx,dy);
+    geom*=inversesqrt(max(1.e-27,dot(geom,geom)));
+    vec3 upBand=geom*sign(dot(geom,n));
+    vec3 faceN=normalize(.261*n+.739*upBand);
+    float bluff=1.-smoothstep(.49,.932,abs(faceN.y));
     vec2 lee=p*mat2(.891,.454,-.454,.891);
     vec4 bank=texture(terrain,lee*.00281);
     vec4 silt=texture(terrain,(p+31.3*bank.rg)*.0138);
@@ -15180,8 +15312,8 @@ vec3 desertWash(vec3 worldP,inout vec3 n,vec3 soil){
     vec4 reed=texture(terrain,lee*vec2(.047,.024)+warp);
     vec4 grit=texture(terrain,p*.349+warp.yx+.033*reed.ab);
     vec4 fine=texture(terrain,lee*1.42+.039*grit.ra);
-    vec3 oxide=texture(sandMap,lee*.0246+warp).rgb;
-    vec3 chips=texture(sandMap,(p+1.233*warp)*mat2(.125,-.164,.164,.125)+.031*reed.bg).rgb;
+    vec3 oxide=texture(sandMap,lee*.0246+.37*warp).rgb;
+    vec3 chips=texture(sandMap,(p+.551*warp)*mat2(.125,-.164,.164,.125)+.031*reed.bg).rgb;
     float vein=soil.r+.41*(silt.r-.5)+.32*(reed.a-.5)+.107*(grit.r-.5);
     float channel=smoothstep(.36,.87,vein);
     float gravel=1.-smoothstep(.08,.26,abs(.45-vein+.117*(bank.a-.5)));
@@ -15195,12 +15327,61 @@ vec3 desertWash(vec3 worldP,inout vec3 n,vec3 soil){
     vec3 dust=mix(sand,rubble,clamp(.161+.456*crust+.316*gravel,.1,.82));
     float value=.979+.316*(bank.r-.5)+.226*(silt.r-.5)+.261*(reed.r-.5);
     float small=.164*(grit.r-.5)+.244*(fine.r-.5);
-    dust*=value+(1.+.747*gravel)*small+.045*line-.157*gravel;
+    // Narrow feeder channels meander with the broad drainage field.
+    // Concentrate larger stones on the inside edge of a gravel bar.
+    float trace=.638*bank.b+.362*silt.g+.196*(reed.b-.5)+.092*(grit.g-.5);
+    float cut=abs(trace-.472+.133*(soil.g-.5));
+    float lip=1.-smoothstep(.009,.031+min(.036,fwidth(cut)),cut);
+    float creek=(1.-smoothstep(.014,.09,cut))*(.629+.361*soil.g);
+    float bar=clamp(.073+.532*gravel+.446*creek+.58*(silt.g-.5)
+       +1.26*(reed.a-.5)+.41*crust+.286*(grit.a-.5),.018,1.);
+    float close=1.-smoothstep(43.,117.,distance(worldP,eye));
+    vec2 drift=.046*(reed.gb-.5)+.217*warp;
+    vec2 center=(lee+drift)*.19;
+    vec4 peb=texture(pavement,vec3(center,${compactGraphics?'16.':'20.'}));
+    vec4 splinter=texture(pavement,vec3(p*mat2(.256,.367,-.367,.256)+drift.yx,${compactGraphics?'16.':'20.'}));
+    vec2 nA=(peb.rg-.502)*mat2(.891,-.454,.454,.891);
+    vec2 nB=(splinter.rg-.502)*mat2(.572,-.82,.82,.572);
+    float rockFill=smoothstep(.166,.694,bar+.183*(fine.a-.5));
+    float toe=clamp(peb.a*rockFill+.649*splinter.a*(1.-.43*rockFill),0.,1.);
+    float light=.93+.246*(silt.a-.5)+.219*(fine.r-.5);
+    float inlay=(peb.b-.494)*(.31+1.166*rockFill)+(splinter.b-.491)*(.79-.361*rockFill);
+    vec3 flaky=mix(vec3(.422,.237,.155),vec3(.877,.656,.477),peb.b);
+    vec3 earth=mix(dust,flaky*light,.469*toe);
+    dust=mix(earth,dust*vec3(1.052,1.107,1.14),.547*channel*(1.-bar));
+    dust*=value+.77*small+.039*line-.129*bar-.13*lip+.141*creek+inlay*close;
+    // Work at real vertical scale on exposed banks. Rather steep
+    // portions of a shelf share normals with the floor above them.
+    // Recover the actual facing from the two screen derivatives.
     vec3 grad=vec3(.0);
-    grad.xz=(grit.gb-.5)*(.234+.317*crust+.231*gravel)+.148*(reed.gb-.5)+.114*(fine.gb-.5);
-    grad.xz+=vec2(.891,-.454)*line*.077;
+    grad.xz=(grit.gb-.5)*(.284+.237*crust+.183*gravel)+.179*(reed.gb-.5)+.147*(fine.gb-.5);
+    grad.xz+=vec2(.891,-.454)*line*.081;
+    grad.xz+=close*(nA*(.226+1.269*rockFill)+nB*(.861-.357*rockFill));
+    if(bluff>.006){
+       vec2 dir=normalize(abs(faceN.xz)+vec2(.00001));
+       float w=smoothstep(.081,.942,dir.x*dir.x);
+       vec2 u=vec2(p.x,-worldP.y)+vec2(.161,.078)*p.y;
+       vec2 v=vec2(p.y,-worldP.y)+vec2(.102,-.066)*p.x;
+       vec2 curl=.127*(grit.rg-.5)+.889*(reed.ba-.5)+warp;
+       vec2 broad=vec2(.072,.148);
+       vec3 ochre=mix(texture(sandMap,broad*u+.039*curl).rgb,
+            texture(sandMap,broad*v+vec2(.357,.217)+.042*curl).rgb,w);
+       vec4 hi=mix(texture(terrain,u*.691+.063*curl),
+            texture(terrain,v*.664-.041*curl),w);
+       float bed=worldP.y*.615+.0551*p.x-.0199*p.y+.154*bank.a+.216*reed.r
+            +.031*hi.a+.084*silt.a;
+       float bedJoint=1.-smoothstep(.002,.068+min(.31,fwidth(bed)),abs(fract(bed)-.45));
+       float cleft=(1.-smoothstep(.041,.169,abs(hi.r-.478)))*smoothstep(.42,.618,hi.a);
+       vec3 wall=ochre*vec3(.971,.932,.917)+vec3(.055,.033,.016);
+       wall*=.913+.382*(hi.a-.5)+.206*silt.r-.139*bedJoint-.077*cleft;
+       dust=mix(dust,wall,bluff*.787);
+       vec3 gn=vec3((1.-w)*(hi.g-.5),.5-hi.b,w*(hi.g-.5));
+       grad=mix(grad,gn*(.79+.187*cleft),.771*bluff);
+       grad.y+=bluff*bedJoint*(fract(bed)>.45?-.273:.346);
+       n=normalize(n+.139*bluff*faceN);
+    }
     n=normalize(n+grad-n*dot(grad,n));
-    return dust*(1.-(.18+.148*channel)*water);
+    return max(vec3(.045),dust)*(1.-(.18+.148*channel)*water);
 }
 
 vec3 cutBank(vec3 p,inout vec3 n){
@@ -16502,6 +16683,51 @@ float roadBand(float d,float halfWidth,float footprint){
  float aa=max(.54*footprint,halfWidth*.39);
  return (1.-smoothstep(halfWidth-aa,halfWidth+aa,abs(d)))*min(1.,halfWidth*1.52/aa);
 }
+// Stone and rubber trapped along the kerb. Use the same unwrapped road
+// coordinates for paint and asphalt so that windblown tongues cross the
+// stripe. Shape and relief share a filtered, seamless gravel texture.
+void shoulderFilm(vec2 p,float earth,float traffic,float paint,inout vec3 base,inout vec2 slope,inout float wet){
+ float x=abs(p.x);
+ vec2 r=roadTurn(p,vec2(.067,.117),vec2(-.117,.067));
+ vec4 salt=texture(terrain,r);
+ vec2 warp=.077*(salt.ra-.5);
+ vec2 uv0=roadTurn(p,vec2(.513,.197),vec2(-.197,.513))+warp;
+ vec4 stone=texture(pavement,vec3(uv0,${compactGraphics?'16.':'20.'}));
+ vec2 coarse=(stone.rg-.502)*mat2(.933,-.361,.361,.933);
+ float grit=stone.b-.489;
+ float fill=clamp(.51+1.36*(salt.r-.5)+.97*(salt.a-.5)+.57*grit,0.,1.);
+ bool sand=region==1.||region==8.;
+ float line=x+(sand?2.113:1.536)*(fill-.5)+.173*grit;
+ float move=smoothstep(5.326,7.011,line);
+ float bank=smoothstep(4.793,6.943,line);
+ // Dry fans accumulate just above the gutter. Break through the line
+ // in patches, with only a few isolated pieces toward the racing line.
+ float wave=roadBand(line-6.288,.187,fwidth(r.x)*.68+fwidth(p.x));
+ float debris=clamp((.215+.683*fill)*move+.56*wave*fill+.217*bank,0.,1.);
+ float channel=earth*clamp(.272+.38*bank+.729*fill-.66*traffic,.013,1.);
+ float settled=clamp(max(debris*(1.-.71*traffic),channel),0.,1.);
+ float exposed=settled*(1.-.862*smoothstep(.47,1.,tunnel))*(stripOrigin> -1000.?.161:1.);
+ float wear=mix(region==3.?.223:sand?.922:region==7.?.774:.542,1.,earth);
+ float pitDistance=abs(p.y-227.);
+ float pit=region==8.?1.-smoothstep(211.,346.,pitDistance):0.;
+ float loose=exposed*wear*(1.-.68*pit);
+ // Broad wind streaks and a sandy toe collect beneath the finer grains.
+ float wind=clamp(.671+1.57*(salt.r-.5)+.32*(salt.a-.5),0.,1.);
+ float blanket=loose*mix(.746,.137,earth)*mix(.44,1.,wind);
+ vec3 sandTone=region==1.?vec3(.771,.558,.377):vec3(.801,.667,.479);
+ vec3 mineral=region==7.?vec3(.529,.418,.309):region==2.?vec3(.589,.575,.538):vec3(.481,.399,.308);
+ vec3 tint=mix(sand?sandTone:mineral,region==5.?vec3(.594,.381,.259):vec3(.561,.443,.324),.64*earth);
+ if(region==5.&&earth<.01)tint=vec3(.097,.096,.103);
+ float scatter=clamp(stone.a*.971+.163*move+.382*wave*fill,0.,1.);
+ // On packed dirt the furrows remain dark and the displaced chips are
+ // proud of the wheel paths. Soften fines when caught in standing water.
+ float overlay=loose*scatter*mix(sand?.427:.749,.362,paint);
+ base=mix(base,tint*(.852+.167*fill+.209*grit),blanket*(sand?.747:.213)*(1.-.55*paint));
+ base=mix(base,tint*(.913+.282*fill+.676*grit),overlay);
+ base*=1.+loose*(.997*grit-.123*wave-.134*stone.a);
+ slope-=coarse*loose*mix(1.445,.858,paint);
+ wet*=1.-loose*mix(.392,.126,earth);
+}
 vec3 roadRelief(vec3 n,vec2 slope){
  vec2 dx=dFdx(uv),dy=dFdy(uv);
  vec3 side=dFdx(world)*dy.y-dFdy(world)*dx.y;
@@ -16843,6 +17069,11 @@ void main(){
    outc=vec4(rubber,visibility*density*(1.-.19*water));
    return;
  }
+ vec3 bud=vec3(0.,1.,0.);
+ if(code==216){
+    bud=leaflet(uv);
+    if(bud.x<.0)discard;
+ }
  float feather=0.;vec4 leafMap=vec4(0.);
  if(code==16){
    float bias=mix(region==2.?.046:-.316,.294,smoothstep(67.,259.,dist));
@@ -17161,6 +17392,8 @@ void main(){
     float fade=1.-smoothstep(303.,928.,dist);
     n=reorient(n,slope*weight*fade);
     c*=mix(1.,occlusion,turf?.67:.81);
+    if(dist<53.&&(sierra||shelf||code==2||code==118))
+       wornStone(world,dist,baseN,n,c);
  }
  if((code==108||code==109||code==110||code==111||code==12||code==2||code==118||(code>=20&&code<=22))&&dist<47.){
        vec4 stamp=textureLod(pavement,vec3((world.xz-shadeOrigin)/112.,12.),0.);
@@ -17360,6 +17593,30 @@ void main(){
     emission+=beam*shadowing*sparkle*(.027+.096*water)*fleck;
     c*=mix(1.,.876,bloom)*(1.-water*.139);
     c=mix(c,vec3(dot(c,vec3(.34,.52,.14))),mix(.068,.043,bloom));
+ }
+
+ // Thin folded leaves on the desert bank have physical edges.
+ // Transmitted light warms the tip while woody stems stay opaque.
+ if(code==216||code==217){
+    vec3 leaf=normalize(normal);
+    float sky=clamp(.502+.436*leaf.y,.164,1.);
+    float grazing=1.-abs(dot(leaf,ray));
+    float trans=.117+.691*pow(max(.0,dot(ray,sun)),4.);
+    float light=dot(leaf,sun);
+    float bright=.29+.63*abs(light);
+    float lift=.64+.33*clamp(uv.y,0.,1.);
+    vec3 through=beam*shadowing*vec3(1.13,.879,.514)*trans
+           *(.316+.412*sky+.199*grazing)*(.46+.67*smoothstep(.13,.71,-light));
+    lighting=localSky*(.659+.376*sky)*mix(1.,indirectShadow,.84)
+             +beam*(bright*shadowing)+through*lift;
+    if(code==216){
+       // The stems are less green than the tips. Pale yellow light
+       // reaches the edges of the two rows of fine paired leaves.
+       c*=mix(vec3(.819,.979,1.072),vec3(1.084,1.02,.928),bud.y);
+       c=mix(c,c*vec3(1.18,.912,.763),bud.z);
+       c*=.915*bud.y+.134;
+    }
+    c*=lift*(1.-.15*water);
  }
 
  // Lime streaks in concrete pours, orange paint and stranded cladding
@@ -18072,6 +18329,7 @@ void main(){
      c+=.084*head*max(0.,bead+.17)*(1.-chip);
      slope.x+=ragged*sign(x-(dash?(region==6.?0.:2.31):6.91))*.076;
    }
+   shoulderFilm(p,0.,tire.z,1.,c,slope,wet);
    vec3 grainN=roadRelief(n,slope);
    lighting+=beam*shadowing*(max(0.,dot(grainN,sun))-diffuse);
    lighting=mix(lighting,vec3(.358,.323,.291)+lampSpectrum()*.63*head,tunnel);
@@ -18195,7 +18453,7 @@ void main(){
    ${pavingFinish}
    // The two stone beds share limits with the wheel contact model.
    // Scalloped asphalt transitions and small stones feather their edges.
-   float looseRoad=0.;
+   float looseRoad=0.,tracking=0.;
    if(truckCourse>.5||(region==7.&&stripOrigin< -1000.)){
      float overhang=p.y+1.84*tar+3.55*(baseCoat.a-.5)+.941*cracks;
      vec2 bedLimit=overhang<2300.?vec2(${cedarBeds[0][0]}.0,${cedarBeds[0][1]}.0):vec2(${cedarBeds[1][0]}.0,${cedarBeds[1][1]}.0);
@@ -18248,6 +18506,7 @@ void main(){
         float furrow=sign(swept)*sign(run)*rollOff;
         sealSlope+=vec2(.158*furrow,.073*lane*sign(impression)*cleat)*broken;
      }
+     tracking=wheelTrack;
      vec3 clayBed=clay*grain*loose+pebble*(1.-wheelTrack)*(.664+.91*openStone);
      float pack=clamp(.129+.26*water+.119*path,.1,.6);
      c=mix(c,clayBed*(1.-pack*wheelTrack)*(.99-.174*water),looseRoad);
@@ -18264,6 +18523,9 @@ void main(){
       float band=abs(abs(p.x-1.83*sin(p.y*.006+1.1))-.87)-.198;
       c*=1.-.274*(1.-smoothstep(.046,1.54,band))*(1.-smoothstep(32.,182.,corner))*(.75+.49*grit);
    }
+   shoulderFilm(p,looseRoad,mix(path,tracking,looseRoad),0.,c,sealSlope,wet);
+   // Darken the outside of the loose bed toward the guardrail shoe.
+   c*=1.-looseRoad*.243*smoothstep(7.24,8.496,x+.382*cracks+.187*grit);
    // Flush expansion joints across the elevated Harbor deck. The
    // adjacent steel strips and rubber core merge gradually at a distance.
    if(region==3.){
@@ -19976,7 +20238,7 @@ void main(){
  }`}
  // Feed some sky colour back into the shaded, green side of the foliage.
  // The blossom atlas shares this material, so weight by leaf chroma.
- if(code==16||code==12||code==19||code==52||(code==0&&albedo.g>albedo.r)){
+ if(code==16||code==216||code==217||code==12||code==19||code==52||(code==0&&albedo.g>albedo.r)){
     float leaf=smoothstep(.003,.132,min(c.g-c.r*.93,c.g-c.b));
     vec3 green=c*vec3(.886,.914,1.054)+skyFill*vec3(.003,.009,.026);
     green=mix(green,vec3(dot(green,vec3(.268,.624,.108))),.139);
@@ -20695,8 +20957,14 @@ void main(){
  }
  // The scene is already display-referred, so apply a restrained gain
  // before rolling off the specular peaks. Preserve colour in the shadows.
- vec2 meter=texelFetch(meterTex,ivec2(0),0).rg;
+ vec4 meter=texelFetch(meterTex,ivec2(0),0);
  col*=.9+.36*(meter.r+meter.g/255.);
+ // Soft night response. It is monotone over the whole range. Leave
+ // illuminated lamps and their bright reflections almost untouched.
+ float toe=meter.b+meter.a/255.;
+ float lowKey=max(.0,dot(col,vec3(.2126,.7152,.0722)));
+ float softKnee=lowKey*lowKey*37.9;
+ col*=1.+toe*.811/(1.+softKnee*(1.+.471*softKnee));
  float l=dot(col,vec3(.2126,.7152,.0722));
  col=mix(vec3(l),col,.952-.043*grade.y);
  col+=vec3(-.006,.002,.009)*smoothstep(.0,.18,l)*(1.-smoothstep(.19,.47,l))*(1.-grade.x);
@@ -27424,11 +27692,12 @@ const photoFilm=(()=>{
 const iris=program(screenVS,`
 uniform highp sampler2D source,history;
 uniform vec4 adaptation;
+uniform float darkSky;
 out vec4 outc;
 void main(){
  vec2 res=vec2(textureSize(source,0));
  float lod=max(0.,log2(min(res.x*.119,res.y*.213)));
- float sum=0.,weights=0.;
+ float sum=0.,weights=0.,shadows=0.;
  for(int j=0;j<5;j++)for(int i=0;i<7;i++){
    vec2 grid=vec2(float(i)-3.,float(j)-2.);
    vec2 sampleAt=vec2(.5,.516+adaptation.z*.084)+grid*vec2(.128,.163-adaptation.z*.054);
@@ -27436,10 +27705,11 @@ void main(){
    float l=dot(c,vec3(.24,.66,.1));
    float weight=1./(1.+dot(grid*grid,vec2(.18,.4)));
    sum+=weight*log2(clamp(l,.054,.79));
+   shadows+=weight*(1.-smoothstep(.038,.161,l));
    weights+=weight;
  }
  float desired=clamp(1.+.218*(log2(adaptation.x)-sum/weights),.942,1.209);
- vec2 prev=texelFetch(history,ivec2(0),0).rg;
+ vec4 prev=texelFetch(history,ivec2(0),0);
  float value=.9+.36*(prev.r+prev.g/255.);
  // Constrict more quickly than dilation. A lightning flash is too short
  // to meaningfully change the exposure of the following dark frames.
@@ -27447,7 +27717,15 @@ void main(){
  float blend=adaptation.y<0.?1.:(1.-exp(-rate*adaptation.y))*(1.-adaptation.w);
  float exposure=mix(value,desired,blend);
  float n=(exposure-.9)*(255./.36);
- outc=vec4(floor(n)/255.,fract(n),desired*.5,1.);
+ // Save a second, slower response for dark areas. Over the unlit side
+ // of a rail the lamps drop out, while the rear lights stay in frame.
+ // Meter dark coverage separately so the bulbs keep their peak level.
+ float low=darkSky*smoothstep(.31,.967,shadows/weights);
+ float prior=prev.b+prev.a/255.;
+ float delay=low<prior?4.7:1.84;
+ float react=adaptation.y<0.?1.:(1.-exp(-delay*adaptation.y))*(1.-adaptation.w);
+ float k=mix(prior,low,react)*255.;
+ outc=vec4(floor(n)/255.,fract(n),floor(k)/255.,fract(k));
 }`);
 const irisBuffers=[0,1].map(()=>{
  const t=target(1,1,5,false);
@@ -27475,6 +27753,7 @@ function meterLight(cam){
  gl.bindFramebuffer(gl.FRAMEBUFFER,out.fb);gl.viewport(0,0,1,1);
  gl.uniform1i(iris.source,6);gl.uniform1i(iris.history,5);
  gl.uniform4f(iris.adaptation,goal,dt,cam.inside?1:0,clamp(lighting.air[1]*5));
+ gl.uniform1f(iris.darkSky,night*(cam.inside?.741:1));
  gl.drawArrays(gl.TRIANGLES,0,3);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  gl.bindTexture(gl.TEXTURE_2D,out.texture)
@@ -27936,6 +28215,62 @@ function elevationDetail(){
 }
 
 let pavementData;
+// One seamless gravel patch. XY holds slope, B holds albedo and A
+// distinguishes exposed stones from sediment. Rasterise the upper
+// envelope of chipped faces in height order, then slope that envelope
+// once, so adjacent stones cannot shade through the top of one another.
+function streamBed(){
+ const n=detailRes,mask=n-1,k=n/512,area=n*n,f=rng(4433179);
+ const z=new Float32Array(area),shade=new Uint8Array(area),out=new Uint8ClampedArray(4*area);
+ for(let i=0;i<area;i++){
+    z[i]=k*(.13+.343*f());shade[i]=117+23*f()
+ }
+ const count=n===512?11683:4571;
+ for(let j=0;j<count;j++){
+    const small=j>=611;
+    const x=n*f(),y=n*f();
+    const w=k*(small?1.072+2.729*f()**2.6:3.39+10.377*f()**2.091);
+    const d=w*(.386+f()*.637),a=TAU*f();
+    const C=cos(a),S=sin(a),u=C/w,v=S/w,p=-S/d,q=C/d;
+    const skew=.434*f()-.217,lean=.238*f()-.119;
+    const steep=.646+.841*f(),c0=.935+.152*f();
+    const cut=.651+.402*f(),lift=d*(.273+.588*f());
+    const grain=f(),tone=69+f()*112+82*grain**6;
+    const size=Math.ceil(1.25*w);
+    for(let iy=Math.floor(y)-size;iy<=y+size;iy++){
+       const at=(iy&mask)*n;
+       for(let ix=Math.floor(x)-size;ix<=x+size;ix++){
+          const dx=ix-x,dy=iy-y;
+          const U=dx*u+dy*v,V=dx*p+dy*q;
+          const e=U+skew*V,V2=V+lean*U;
+          const base=Math.max(Math.abs(e),Math.abs(V2));
+          if(base>=1.04)continue;
+          // Clip a tilted ellipsoid with three fracture planes.
+          const shape=Math.min(c0-.91*(U*U+V*V),1.063-Math.abs(.815*e-.547*V2),
+             cut-.689*e-.634*V2,1.104-.976*base);
+          if(shape<=0)continue;
+          const h=lift*Math.min(1,steep*Math.sqrt(shape))*(1-.227*lean*U+.156*skew*V);
+          const index=at+(ix&mask);
+          if(h<=z[index])continue;
+          z[index]=h;
+          shade[index]=Math.min(255,(.78+.233*Math.min(1,shape*2.8))*tone)
+       }
+    }
+ }
+ for(let y=0;y<n;y++){
+    const row=y*n,above=((y-1)&mask)*n,below=((y+1)&mask)*n;
+    for(let x=0;x<n;x++){
+       const o=row+x,A=z[row+((x-1)&mask)],B=z[row+((x+1)&mask)],C=z[above+x],D=z[below+x];
+       const light=Math.max(0,(A+B+C+D)*.25-z[o]);
+       const slopeX=(A-B)*.498,slopeY=(C-D)*.498;
+       const scale=127/Math.sqrt(1+slopeX*slopeX+slopeY*slopeY);
+       out[4*o]=128+scale*slopeX;out[4*o+1]=128+scale*slopeY;
+       out[4*o+2]=shade[o]/(1+.542*light);
+       out[4*o+3]=255*clamp((z[o]/k-.344)*1.61)
+    }
+ }
+ return out
+}
 function roadMaterials(image,size){
  const N=image?512:2,count=N*N,raw=new Uint8ClampedArray(16*count);
  if(!image){
@@ -28039,7 +28374,7 @@ function roadMaterials(image,size){
        for(let c=0;c<4;c++)raw[k++]=(raw[a+c]+raw[a+c+4]+raw[b+c]+raw[b+c+4]+2)>>2
     }
  }
- gl.texImage3D(target,0,gl.RGBA8,sizeOut,sizeOut,compactGraphics?16:20,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ gl.texImage3D(target,0,gl.RGBA8,sizeOut,sizeOut,compactGraphics?17:21,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
  gl.texSubImage3D(target,0,0,0,0,sizeOut,sizeOut,4,gl.RGBA,gl.UNSIGNED_BYTE,raw.subarray(0,16*sizeOut*sizeOut));
  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  if(anisotropy)gl.texParameterf(target,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
@@ -28189,6 +28524,7 @@ function setMaps(img){
  if(detail){
     gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,textures[10]);
     detailUpload(7,barkDetail());elevationDetail();
+    detailUpload(compactGraphics?16:20,streamBed());
     if(!compactGraphics)detailUpload(18,patchDetail());
     if(crownDetail)leafMaterials(crownDetail);
     else gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
@@ -30972,6 +31308,24 @@ function quayGarden(B,c,o,w,h,n,style,seed){
 // mesh with its roots at local zero. Keep the same shoots at every range.
 function bankModels(register){
  const axis=a=>[cos(a),0,sin(a)];
+ // Taper each shoot around a shared ring of vertices. The ring normals
+ // turn continuously around the bark even on the narrowest branches.
+ function twigTube(B,a,b,r,t,k,material,count){
+    const delta=sub(b,a),dir=norm(delta),tip=(r-t)/Math.max(.0001,len(delta));
+    const U=norm(cross(dir,abs(dir[1])>.92?X:up)),V=cross(dir,U);
+    let first,last;
+    for(let i=0;i<=count;i++){
+       const ang=i*TAU/count,d=add(mul(U,cos(ang)),mul(V,sin(ang)));
+       const row=i===count?first:[mad(a,d,r),mad(b,d,t),norm(mad(d,dir,tip))];
+       if(!i)first=row;
+       else{
+          const p=(q,j)=>B.pt(q[j],q[2],k,material,0,j);
+          p(last,0);p(row,0);p(row,1);
+          p(row,1);p(last,1);p(last,0)
+       }
+       last=row
+    }
+ }
  function blade(B,foot,dir,tangent,span,rise,width,light,colour){
     const center=mad(mad(foot,dir,span*.349),up,rise*.591+.06*span);
     const middle=mad(center,up,width*.37);
@@ -30997,61 +31351,226 @@ function bankModels(register){
        blade(B,anchor,axis(a),axis(a+PI*.5),span,rise,.051+.061*f(),1.129-.48*t,tint)
     }
     if(v===0){
-       B.tube([0,.49,0],[.025,1.35,.027],.021,.013,0x817237,0,4);
+       twigTube(B,[0,.49,0],[.025,1.35,.027],.021,.013,0x817237,0,4);
        for(let k=0;k<9;k++){
           const p=[.025,.98+k*.041,.027],q=mad(mad(p,axis(k*2.71),.139-k*.011),up,.092);
-          B.tube(p,q,.027,.048,0xd5b677,0,3)
+          twigTube(B,p,q,.027,.048,0xd5b677,0,3)
        }
     }
  },3);
- register('brush',366,1.47,(B,lod,v)=>{
-    const f=rng(793987+v*3561),n=7+v;
-    const tint=[0x929248,0x82905c,0xa69158][v];
-    // Open rounded clumps with separate stems and folded fans. Leave
-    // air between adjacent seed heads when seen from the foot of a bank.
-    for(let j=0;j<n;j++){
-       const t=(j+.24)/n,yaw=j*2.424+f()*.36,h=.97-.563*t+.203*(f()-.5);
-       const F=axis(yaw),stem=mad(mul(F,.58*sqrt(t)),up,h*.73);
-       const foot=mad(mul(F,.21*t),up,-.171);
-       const bend=mad(mul(stem,.49),F,.085*(f()-.52));
-       B.tube(foot,bend,.038,.025,0x59412e,0,3);
-       B.tube(bend,stem,.025,.018,0x77533b,0,3);
-       for(let k=0;k<6;k++){
-          const a=yaw+2.4*k+f()*.23;
-          const p=mad(stem,F,.127*(f()-.36));
-          blade(B,p,axis(a),axis(a+PI*.5),.183+.259*f(),.115+.247*f(),.065+.087*f(),.731+.376*f(),tint)
+ // Dry-country growth is organised in twigs, open fans of foliage
+ // and the woody forks that carry them. Geometry is fixed at planting.
+ // No card follows the viewer. Sunlight can pass between the shoots.
+ function spray(B,start,a,reach,rise,r,tone,rich){
+    const F=axis(a),S=axis(a+PI*.5);
+    const point=(u,v,h)=>mad(mad(mad(start,F,reach*u),S,r*v),up,h);
+    const mid=point(.486,0,rise*.778+r*.219),tip=point(1,0,rise);
+    const foot=shine(tone,.474),light=shine(tone,1.16);
+    for(let side of [-1,1]){
+       const P=point(.452,side,rise*.452),N=norm(mad(mad(up,S,side*.441),F,-rise*.66/Math.max(.076,reach)));
+       const wing=side<0?shine(tone,.863):tone;
+       const pt=(p,t,u,v)=>B.pt(p,N,t,216,u,v);
+       pt(start,foot,0,0);pt(mid,tone,0,.49);pt(P,wing,side,.45);
+       pt(P,wing,side,.45);pt(mid,tone,0,.49);pt(tip,light,0,1);
+       if(!rich)continue;
+       const fork=point(.748,1.266*side,rise*.91+.661*r);
+       const lo=blend(P,mid,.241);
+       pt(P,wing,side*.65,.4);pt(lo,tone,0,.44);pt(fork,light,0,1);
+       const lower=point(.412,side*1.365,rise*.065+.394*r);
+       pt(blend(start,P,.51),foot,-side,.11);pt(P,tone,0,.48);pt(lower,tone,0,1)
+    }
+ }
+ function thicket(B,large,v){
+    const f=rng(51753+v*1957+ +large*75346);
+    const wood=large?0x4d372b:0x604a37,bark=large?0x604937:0x81613c;
+    const dark=large?[0x525a27,0x646f42,0x586031][v]:[0x706d3e,0x707d58,0x8e743e][v];
+    const light=large?[0x8c9548,0x789058,0x8e914f][v]:[0xb69f58,0xb3b578,0xd5b16b][v];
+    const branches=6+v;
+    const trunk=large?[.034,.183,.021]:[0,-.084,0];
+    if(large)twigTube(B,[0,-.149,0],trunk,.069,.042,wood,0,6);
+    for(let i=0;i<branches;i++){
+       const t=(i+.34)/branches,a=i*2.398+f()*.533;
+       const lean=.154+sqrt(t)*.573;
+       const y=.747-.386*t+.211*(f()-.5);
+       const side=axis(a+PI*.5),dir=axis(a);
+       const A=large?trunk:mad(trunk,dir,.141*t);
+       const R=mad(mad(mad(A,dir,lean*.528),up,(y-A[1])*.428),side,(f()-.5)*.337);
+       const S=mad(mul(dir,lean),up,y);
+       twigTube(B,A,R,large?.032:.027,.017,wood,0,large?5:3);
+       twigTube(B,R,S,.019,.008,bark,0,large?4:3);
+       const tips=large?4:2;
+       for(let j=0;j<tips;j++){
+          const pitch=a+2.37*j+f()*.486,twig=axis(pitch);
+          const m=blend(R,S,j===0?1:.461+.52*f());
+          const l=.14+.201*f();
+          const q=mad(mad(m,twig,l*.616),up,.087+.144*f());
+          twigTube(B,m,q,.011,.004,bark,0,3);
+          const tint=blend(rgb(dark),rgb(light),clamp(.321*q[1]+.84*(f()-.311)));
+          if(f()<.089){
+             twigTube(B,q,mad(mad(q,twig,.164),up,.079),.005,.0019,bark,0,3);
+             if(f()<.541)continue
+          }
+          for(let b=0;b<(large?8:6);b++){
+             const ang=pitch+b*2.395+f()*.44;
+             const reach=(.098+.176*f())*(large?1.133:1);
+             const rise=(.153+.091*f()-.041*b)*(large?.851:1.162);
+             const leaf=shine(tint,(.786+.632*f())*(1.13-.24*t));
+             spray(B,blend(m,q,1.-.061*b),ang,reach,rise,.05+.068*f(),leaf,b%3===0)
+          }
+       }
+    }
+ }
+ register('brush',205,1.29,(B,lod,v)=>thicket(B,false,v),3);
+ register('mesquite',354,1.62,(B,lod,v)=>thicket(B,true,v),3);
+ // Perennial bunchgrass bows outwards from old, straw-coloured roots.
+ // The tufts between rocks are visible from directly overhead as well.
+ register('grama',167,1.62,(B,lod,v)=>{
+    const f=rng(77317+v*9341),stalk=[0xe4c68a,0xd3bc6a,0xbca457][v];
+    const count=17+v*5;
+    for(let i=0;i<count;i++){
+       const a=i*2.412+.55*f(),dir=axis(a),t=(i+.64)/count;
+       const p=mad(mul(dir,.21*t),up,-.243),w=.011+.044*f();
+       const side=axis(a+PI*.5),C=mad(mul(dir,.168+.33*t),up,.411+.225*f()-.213*t);
+       const end=mad(mad(mul(dir,.371+.511*t),up,1.02-.742*t+.199*f()),side,-.21*f());
+       const n=norm(mad(dir,up,.781)),c=shine(stalk,.616+.517*f());
+       const l=mad(C,side,w),r=mad(C,side,-w),root=shine(c,.31);
+       B.pt(p,n,root,217,0,0);B.pt(l,n,c,217,1,.54);B.pt(r,n,c,217,-1,.54);
+       B.pt(l,n,c,217,1,.54);B.pt(end,n,shine(c,1.19),217,0,1);B.pt(r,n,c,217,-1,.54);
+       if(t<.27){
+          const head=mad(mad(end,dir,.111),up,.136);
+          B.tri(mad(end,side,-.029),mad(end,side,.029),head,shine(stalk,1.183),217,n)
        }
     }
  },3);
- register('column',561,1.37,(B,lod,v)=>{
-    // Short sections below the elbows, ribbed bark, closed tips.
-    const f=rng(63367+v*2519),stem=shine(0x748452,.81+.266*f());
-    function limb(path,sides){
-       let last;
-       const phase=f()*TAU;
-       for(const [x,y,z,angle,r]of path){
+ // A small cluster of half-buried stones. Keep it sparse on steep
+ // faces and use the rock beds for pieces large enough to stop a car.
+ register('chips',162,1.29,(B,lod,v)=>{
+    const f=rng(462811+v*3183);
+    for(let k=0;k<7;k++){
+       const a=k*2.409+f(),d=k?.809*f():0,base=mul(axis(a),d);
+       const w=(k?.028+.121*f():.211),l=w*(.537+.473*f()),h=w*(.371+.61*f());
+       const F=axis(a+f()),S=cross(F,up);
+       const cap=mad(mad(base,up,h),F,.072*w),toe=mad(base,up,-h);
+       const c=shine(0xffffff,.579+.664*f()),n=5;
+       const rim=Array.from({length:n},(_,i)=>{
+          const angle=TAU*(i+f()*.341)/n;
+          return mad(mad(mad(base,F,w*cos(angle)),S,l*sin(angle)),up,h*(.164+.428*f()))
+       });
+       for(let i=0;i<n;i++){
+          const left=rim[i],right=rim[(i+1)%n];
+          B.tri(cap,right,left,c,2);
+          B.tri(toe,left,right,shine(c,.594),2)
+       }
+    }
+ },3,true);
+ // Low windswept pines hug rock shelves. Boughs leave gaps in the
+ // crown, with a pale underside and a darker and drier inner stem.
+ register('juniper',297,1.71,(B,lod,v)=>{
+    const f=rng(17849+v*3151),trunk=[0,.156,0];
+    const bark=0x644a37,dead=0x83715a,tone=[0x537040,0x5c7337,0x4a6640][v];
+    twigTube(B,[0,-.191,0],trunk,.069,.051,bark,0,5);
+    const count=6+v;
+    for(let j=0;j<count;j++){
+       const a=j*2.397+.627*f(),F=axis(a),S=axis(a+PI*.5),t=(j+.31)/count;
+       const L=.117+t*.697,raise=.763-.318*t+.087*f(),sweep=.127+.269*t;
+       const knot=mad(mad(mad(trunk,F,L*.428),up,(raise-.238)*.62),S,(f()-.5)*.18);
+       const tip=add(mul(F,L),[sweep,raise,.073]);
+       twigTube(B,trunk,knot,.036,.022,bark,0,4);
+       twigTube(B,knot,tip,.024,.009,dead,0,3);
+       for(let k=0;k<4;k++){
+          const b=a+1.256*(k%2?1:-1)+.55*f(),A=blend(knot,tip,(k+1)/4);
+          const E=mad(mad(A,axis(b),.13+.131*f()),up,.041+f()*.143);
+          twigTube(B,A,E,.012,.004,bark,0,3);
+          if(j===count-1&&k<3&&v===1)continue;
+          const tint=shine(tone,.713+.616*f());
+          for(let s=0;s<6;s++){
+             const u=(s+f()*.25)/6;
+             const span=.112+.156*f();
+             const start=blend(A,E,.211+.776*u);
+             const direction=b+(s%2?1:-1)*(1.66-u*1.384);
+             spray(B,start,direction,span,.037+.133*u+.047*f(),.063+.055*f(),shine(tint,.681+.621*u+.184*f()),false)
+          }
+       }
+    }
+ },3);
+ register('column',493,1.44,(B,lod,v)=>{
+    // Sweep the side branches over a quarter turn. A rounded tip is
+    // tangent to the straight section. A shared UV seam follows the elbow.
+    const f=rng(572913+v*33871),stem=[0x819457,0x647552,0x81935b][v];
+    const tilt=mul(axis(f()*TAU),(f()-.5)*.114);
+    function limb(path,a,sides,tone){
+       const F=axis(a),S=axis(a+PI*.5),bias=f()*TAU;
+       const grooves=10+Math.floor(f()*5);
+       let last,arc=0,base;
+       for(const [span,y,angle,r,tip=0]of path){
+          const c=mad(mad(zero,F,span),up,y),p=mad(c,tilt,y);
+          if(base)arc+=len(sub(p,base));
+          const out=mad(mul(F,cos(angle)),up,-sin(angle));
+          const along=mad(mul(F,sin(angle)),up,cos(angle));
           const ring=[];
           for(let j=0;j<=sides;j++){
-             const a=TAU*j/sides+phase;
-             const n=[cos(a)*cos(angle),-cos(a)*sin(angle),sin(a)];
-             const p=mad([x,y,z],n,r),c=shine(stem,.71+.31*clamp(y*4));
-             ring.push([p,r?n:up,c,23,j*12/sides,y*48])
+             const b=TAU*j/sides+bias;
+             const dir=add(mul(out,cos(b)),mul(S,sin(b)));
+             const n=add(mul(dir,cos(tip)),mul(along,sin(tip)));
+             const tint=shine(tone,.754+.261*clamp(y*2.4)+.107*tip+.036*sin(2*b));
+             ring.push([mad(p,dir,r),n,tint,23,j*grooves/sides,arc*52])
           }
           if(last)for(let j=1;j<=sides;j++){
-             if(r)for(const pt of [last[j-1],ring[j-1],ring[j]])B.pt(...pt);
-             for(const pt of [ring[j],last[j],last[j-1]])B.pt(...pt)
+             for(const q of [last[j-1],ring[j-1],last[j]])B.pt(...q);
+             if(r>0)for(const q of [last[j],ring[j-1],ring[j]])B.pt(...q)
           }
-          last=ring
+          last=ring;base=p
        }
     }
-    limb([[0,-.13,0,0,.054],[0,.33,.004,0,.053],[.007,.849,.001,0,.047],
-       [.007,.961,.001,0,.041],[.007,.992,.001,0,.025],[.007,1,.001,0,0]],9);
-    for(let side of [-1,1]){
-       if(v===1&&side===1||v===2&&side===-1)continue;
-       const h=.298+.239*f(),cap=Math.min(.921,h+.256+.263*f()),x=.12+.081*f(),bend=side*1.57;
-       limb([[0,h,0,bend,.034],[side*x*.483,h,.003,bend,.037],
-          [side*x*.85,h+.024,.007,.69*bend,.036],[side*x,h+.087,.009,.11*bend,.034],
-          [side*x,cap-.034,.012,0,.033],[side*x,cap-.007,.012,0,.019],[side*x,cap,.012,0,0]],7)
+    const dome=(x,y,r)=>[0,.49,1.06,PI*.5].map((angle,i)=>[x,y-r+r*sin(angle),0,i===3?0:r*cos(angle),angle]);
+    limb([[0,-.126,0,.046],[0,.119,0,.05],[0,.589,0,.055],[0,.802,0,.048],
+       ...dome(0,1,.039)],0,12,stem);
+    for(let j=0;j<[2,1,4][v];j++){
+       const angle=j*2.345+.151*f(),y=.247+.246*f()+.024*j,stump=j===3;
+       const radius=.027+.011*f(),bend=.071+.045*f();
+       const start=.074+.055*f(),x=start+bend;
+       const cap=y+bend+.109+f()*(stump?.049:.191);
+       const path=[[.015,y,1.571,radius],[start,y,1.571,radius*1.112]];
+       for(let i=1;i<=4;i++){
+          const t=i*PI*.125;
+          path.push([start+sin(t)*bend,y+(1.-cos(t))*bend,PI*.5-t,radius*(1.1-.066*i/4)])
+       }
+       limb([...path,...dome(x,cap,radius*.867)],angle,8,shine(stem,.915+.19*f()))
+    }
+ },3);
+ // Prickly pear. Flat, fleshy pads have their own edges and curved
+ // faces. Buds form on the highest rim of the older pads.
+ register('pear',219,1.34,(B,lod,v)=>{
+    const f=rng(139537+17731*v);
+    const wax=[0x778d5a,0x6e8c58,0x919c63][v];
+    function pad(origin,axis1,h,a,r,tint){
+       const side=axis(a),wide=norm(cross(axis1,side)),F=cross(wide,axis1);
+       const crest=mad(origin,axis1,h);
+       const point=(x,y,z)=>mad(mad(mad(origin,axis1,h*y),wide,r*x),F,r*z);
+       const N=8;
+       for(let s of [-1,1]){
+          const pole=point(0,.54,.282*s),light=shine(tint,1.095);
+          for(let j=0;j<N;j++){
+             const q=(j+s*.5)*TAU/N;
+             const p=t=>[point(cos(t)*(.977+.186*sin(t)),.507+.497*sin(t),0),
+                       norm(add(add(mul(axis1,sin(t)),mul(wide,cos(t))),mul(F,.551*s))),shine(tint,.833+.184*sin(t)),0];
+             B.pt(pole,mul(F,s),light,0);
+             B.pt(...p(q+s*PI/N));B.pt(...p(q-s*PI/N))
+          }
+       }
+       return crest
+    }
+    for(let j=0;j<5+v;j++){
+       const a=j*2.394+.246*f(),d=axis(a);
+       const base=mad(mul(d,.288*f()),up,-.145);
+       const A=norm(mad(up,d,.466+f()*.672));
+       const first=pad(base,A,.681,a+.446,.141+.061*f(),shine(wax,.743));
+       for(let i of [-1,1]){
+          const s=a+i*1.393+.721*f(),H=.296+.362*f();
+          const J=norm(mad(up,axis(s),.129+.931*f()));
+          const tip=pad(mad(first,A,-.063),J,H,s+.721,.282*H,shine(wax,.91+.2*f()));
+          if(f()<.187+.173*v)B.tube(mad(tip,J,-.016),mad(tip,J,.046),.018,.037,v===2?0xe29946:0xbe4644,0,5,true)
+       }
     }
  },3);
  register('shale',237,1.65,(B,lod,v)=>{
@@ -31367,8 +31886,12 @@ const tracksideParts=(()=>{
  officeParts(add,natural);
  coastalParts(add);
  bankModels(add);
- parts.brush.wind=parts.spear.wind=true;
- parts.shale.fixedNature=parts.column.fixedNature=true;
+ for(const name of ['brush','spear','mesquite','juniper','grama','pear','chips','shale','column']){
+    const part=parts[name];
+    part.bank=true;
+    if(['brush','spear','mesquite','juniper','grama'].includes(name))part.wind=true;
+    else part.fixedNature=true
+ }
  parts.fans.wind=parts.vine.wind=true;
  parts.tuft.wind=parts.dock.wind=true;
  return parts
@@ -31384,9 +31907,10 @@ const ridgeCover=(()=>{
  let observer=null,rows=0;
  let ux,uy,uz,vx,vy,vz,fx,fy,fz,sx,sy,dx,dy,ex,ey,ez;
  function collect(batch,start=0,end=batch.indices?.length??batch.n/12){
-    if(compactGraphics||end-start<24||![0,2,4,6,7].includes(settings.track))return null;
+    if(compactGraphics||end-start<24||![0,1,2,4,6,7].includes(settings.track))return null;
     const d=batch.data,raw=new Uint32Array(d.buffer,d.byteOffset,d.length),ix=batch.indices;
     const tiles=new Map(),vertices=new Map();
+    const span=settings.track===1?112:288;
     // Keys accelerate lookup only. Equality is always checked at the
     // full precision of the data sent to GL.
     function vertex(p){
@@ -31413,7 +31937,10 @@ const ridgeCover=(()=>{
        if(m!==d[b+9]||m!==d[c+9]||Math.min(d[a+1],d[b+1],d[c+1])<.08)continue;
        const area=(d[a]-d[c])*(d[b+2]-d[c+2])-(d[b]-d[c])*(d[a+2]-d[c+2]);
        if(Math.abs(area)<.17)continue;
-       const key=Math.floor((d[a]+d[b]+d[c])/288)+2048*Math.floor((d[a+2]+d[b+2]+d[c+2])/288);
+       // Retain short independent lengths of road. A tile straddling
+       // the eye cannot safely hide anything behind its far edge.
+       const key=m===1?0x20000000+Math.floor((d[a+11]+d[b+11]+d[c+11])/30):
+            Math.floor((d[a]+d[b]+d[c])/span)+2048*Math.floor((d[a+2]+d[b+2]+d[c+2])/span);
        let t=tiles.get(key);
        if(!t){t={edges:new Set(),x0:1e8,x1:-1e8,y0:1e8,y1:-1e8,z0:1e8,z1:-1e8};tiles.set(key,t)}
        const r=vertex(a),s=vertex(b),u=vertex(c);
@@ -31514,7 +32041,7 @@ const ridgeCover=(()=>{
  function behind(x,y,z,r,h){
     const d=fx*x+fy*y+fz*z,zd=r*(Math.abs(fx)+Math.abs(fz))+Math.abs(fy)*h;
     const near=d-zd,far=d+zd;
-    if(near<30)return false;
+    if(near<12)return false;
     const a=x*ux+y*uy+z*uz,b=x*vx+y*vy+z*vz;
     const ar=r*(Math.abs(ux)+Math.abs(uz))+h*Math.abs(uy),br=r*(Math.abs(vx)+Math.abs(vz))+h*Math.abs(vy);
     const x0=Math.floor(dx+sx*(a-ar)/(a<ar?near:far)-.09);
@@ -31576,7 +32103,7 @@ const canopyWorld=(()=>{
           const extent=Math.max(a[j+3],.76*Math.max(a[j+6],a[j+7]));
           const trim=kind===3||kind===4||kind===6||kind>=10;
           const ratio=extent/Math.max(trim?2.4:4.5,dist-5.5);
-          const phase=a[j+11]<-8?a[j+11]+12:a[j+11];
+          const phase=a[j+11]<-20?0:a[j+11]<-8?a[j+11]+12:a[j+11];
           q[k]=Math.min(65535,Math.round(1024*ratio*(1+.036*phase)))
        }
     }
@@ -31613,7 +32140,7 @@ const canopyWorld=(()=>{
     for(let i=0,j=points.length-1;i<points.length;j=i++)
        edge(points[j],points[i],reach,height,weight,core)
  }
- function put(k,p,h,w,d,a,c,unique=false){
+ function put(k,p,h,w,d,a,c,unique=false,grade=null){
     if(!planting)return false;
     if(!Number.isFinite(h+w+d+a+p[0]+p[1]+p[2])||h<.013||w<.016||d<.016){
        planting.invalid++;return false
@@ -31632,20 +32159,28 @@ const canopyWorld=(()=>{
     }
     const span=green[k]?Math.max(w,d)*2.46+.05*h+.17:Math.max(w,d)*1.45+.15*h+.25;
     bin.min[0]=Math.min(bin.min[0],x-span);bin.max[0]=Math.max(bin.max[0],x+span);
-    bin.min[1]=Math.min(bin.min[1],y-(green[k]?.81:.35)*h-.04);bin.max[1]=Math.max(bin.max[1],y+h*(green[k]?1.78:1.25)+.04);
+    const incline=grade?Math.max(w,d)*1.38:0;
+    bin.min[1]=Math.min(bin.min[1],y-(green[k]?.81:.35)*h-.04-incline);bin.max[1]=Math.max(bin.max[1],y+h*(green[k]?1.78:1.25)+.04+incline);
     bin.min[2]=Math.min(bin.min[2],z-span);bin.max[2]=Math.max(bin.max[2],z+span);
     const tone=rgb(c),s=sin(x*13.173+z*11.572+y*.287);
     const shade=.98+.116*s;
-    bin.points.push(x,y,z,h,cos(a),sin(a),w,d,shade*tone[0],shade*tone[1],shade*tone[2],(k>=10?(parts[k-10].wind?0:-12):k>=7?12:0)+s*PI,k);
+    // The wind phase is unused on scree. Store the ground normal in
+    // that slot so the group sits on a slope with a free yaw angle.
+    let phase=(k>=10?(parts[k-10].wind?0:-12):k>=7?12:0)+s*PI;
+    if(grade){
+       const axis=t=>Math.round(511*clamp(t,-1,1))+511;
+       phase=-32-axis(grade[0])-1024*axis(grade[2])
+    }
+    bin.points.push(x,y,z,h,cos(a),sin(a),w,d,shade*tone[0],shade*tone[1],shade*tone[2],phase,k);
     planting.count++;planting.kinds[k]++;return true
  }
  // Extra depth on nearby buildings uses the same culling and instanced
  // geometry as the trees. The local +Z axis points out of the wall.
- function fixture(name,p,normal,w,h,d,c=0xffffff){
+ function fixture(name,p,normal,w,h,d,c=0xffffff,grade=null){
     if(!planting)return false;
     const part=fixtureNames.indexOf(name);
     if(part<0)throw new Error('Missing fixture '+name);
-    return put(10+part,p,h,w,d,Math.atan2(-normal[0],normal[2]),c)
+    return put(10+part,p,h,w,d,Math.atan2(-normal[0],normal[2]),c,false,grade)
  }
  function scatter(center,wide,high,tile,ink){
     if(!planting)return false;
@@ -32082,9 +32617,10 @@ const canopyWorld=(()=>{
     const model=instances(mesh),vao=model.vao;
     model.mesh=mesh;model.count=count;
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
-    if(kind>=7)gl.bufferData(gl.ARRAY_BUFFER,B.data.subarray(0,B.n),gl.STATIC_DRAW);
+    const bank=kind>=10&&parts[kind-10].bank;
+    if(kind>=7&&!bank)gl.bufferData(gl.ARRAY_BUFFER,B.data.subarray(0,B.n),gl.STATIC_DRAW);
     else{
-       const order=kind!==4&&!compactGraphics?splitCanopy(B):null;
+       const order=!bank&&kind!==4&&!compactGraphics?splitCanopy(B):null;
        const {back,values}=corners(B);
        gl.bufferData(gl.ARRAY_BUFFER,values,gl.STATIC_DRAW);
        if(order)for(let i=0;i<count;i++)order.indices[i]=back[order.indices[i]];
@@ -32105,6 +32641,95 @@ const canopyWorld=(()=>{
  // The main pass keeps every planted silhouette. A distant branch
  // uses fewer samples, with the same position and material.
  const stream=slots*3,groups=Array.from({length:stream+7*4+slots*2},()=>({n:0,data:new Float32Array(13*128)}));
+ // A vehicle has to touch the above-ground stem. Intersect it against
+ // the actual boxes of the rolling chassis. A wheel can press short
+ // grass but nothing should bend just because a car flew overhead.
+ // Bound each variant around the same point used in the frustum test.
+ // Lateral and vertical radii include folded leaf tips. Add the gust
+ // envelope after scaling and allow the full rotation of tilted scree.
+ const crowns=fixtureNames.map(name=>({
+    brush:[1.59,.835],spear:[1.57,1.026],mesquite:[1.59,.859],juniper:[1.91,.795],
+    column:[.39,.722],pear:[1.29,.697],grama:[1.259,.939],chips:[1.24,.747],shale:[1.7,1.513]
+ })[name]);
+ const flex=fixtureNames.map(name=>({brush:1,spear:.78,mesquite:.669,juniper:.814,grama:1.14,
+        pear:.82,column:.54,dock:1.03,tuft:1.12})[name]||0);
+ function pressure(box,x,y,z,height,r){
+    const dx=x-box.c[0],dy=y-box.c[1],dz=z-box.c[2];
+    let lo=.0,hi=height;
+    for(let k=0;k<3;k++){
+       const dir=box.axes[k],span=box.size[k]+r;
+       const t=dir[0]*dx+dir[1]*dy+dir[2]*dz;
+       if(abs(dir[1])<1.e-6){
+          if(abs(t)>span)return 0
+       }else{
+          const mid=-t/dir[1],limit=span/abs(dir[1]);
+          lo=Math.max(lo,mid-limit);hi=Math.min(hi,mid+limit);
+          if(lo>hi)return 0
+       }
+    }
+    return clamp(.28+.72*(hi-lo)/Math.min(.463,height))
+ }
+ function sweep(g,race,own,field,time){
+    if(!g?.cells)return;
+    const count=field.length;
+    for(let i=-1;i<count;i++){
+       const p=i<0?own:field[i],b=p.body;
+       if(!b||p.done||p.retired?.wave||!(p.retired?.off||b.coastEdge&&abs(p.x)>8.36))continue;
+       const [cx,cy,cz]=b.c,[vx,vy,vz]=b.v;
+       const run=Math.hypot(vx,vz),speed=Math.hypot(run,vy);
+       let boxes=null;
+       for(const c of g.cells){
+          if((c.x-cx)**2+(c.z-cz)**2>(c.r+5)**2||cy-4>c.max[1]||cy+4<c.min[1])continue;
+          const a=c.points;
+          for(let j=0;j<a.length;j+=13){
+             const x=a[j],y=a[j+1],z=a[j+2],h=a[j+3],kind=a[j+12];
+             if(abs(x-cx)>5||abs(z-cz)>5||y+h*1.136<cy-3.6||y>cy+3.6)continue;
+             const stiffness=kind>=10?flex[kind-10]:kind===4?1.116:kind===3||kind===6?.942:kind<7?.586:0;
+             if(!stiffness||h>8.72)continue;
+             const height=1.06*h,r=Math.min(.548,.046+.371*Math.max(a[j+6],a[j+7]));
+             let force=0;
+             boxes||=boxesOf(p,b);
+             for(const box of boxes){
+                force=Math.max(force,pressure(box,x,y,z,height,r));
+                if(force>=.998)break
+             }
+             if(!force)continue;
+             const events=race.brush??=new Map();
+             let list=events.get(c);
+             if(!list){list=new Map();events.set(c,list)}
+             const current=list.get(j),age=current?time-current.t:1;
+             const pass=current&&age>=0&&age<.165;
+             const amount=clamp((1.325+.857*clamp(speed/37))*stiffness*(.54+.46*force)/
+                 (1.+.125*Math.max(h-1,0)),.064,1.483);
+             if(pass){
+                current.peak=Math.max(current.peak,amount);
+                current.t=time;
+                continue
+             }
+             // Push in the direction of travel and away from the axle.
+             // Preserve the first direction through the following wheels.
+             const dx=vx/(run+1)+.346*(x-cx),dz=vz/(run+1)+.346*(z-cz);
+             const d=Math.hypot(dx,dz);
+             const material=kind>=10?fixtureNames[kind-10]:'';
+             const kink=material==='column'||material==='pear'||material==='spear';
+             const stay=kink&&speed>8?.876:h<.77?.125:0;
+             list.set(j,{x:d>.001?dx/d:1,z:d>.001?dz/d:0,start:time,t:time,peak:amount,
+                rate:17/(1.+.214*h),stay,reach:h*1.22})
+          }
+       }
+    }
+ }
+ // Negative instance values pack the X and Z components of the tilted
+ // stem. All passes share one root rotation, including the shadow map.
+ function deflection(ev,time){
+    const hit=Math.max(0,time-ev.start),t=Math.max(0,time-ev.t-.086),age=t*ev.rate;
+    const growth=1.-Math.exp(-hit*ev.rate*5.6);
+    const spring=age<15?Math.exp(-.436*age)*(cos(age)+.436*sin(age)):0;
+    const tilt=ev.peak*growth*(ev.stay+(1-ev.stay)*spring);
+    if(abs(tilt)<.0017)return 0;
+    const a=2047*sin(tilt);
+    return -1-(2047+Math.round(ev.x*a))-4096*(2047+Math.round(ev.z*a))
+ }
  function draw(g,cam,pass,clip,leaves=null){
     if(!g||!g.cells.length)return;
     const depth=pass<0,main=pass===0,occlude=main&&ridgeCover.ready(cam);
@@ -32117,10 +32742,11 @@ const canopyWorld=(()=>{
     const size=pass===-3?5:pass===-2?9:depth?(small?8:15):main?588*cam.lens[1]*ratio:(small?.584:1)*(pass===1?366:pass===3?199:pass===4?139:112);
     const x=view[0],z=view[2],y=view[1];
     let total=0,tri=0,batches=0,levels=[0,0,0,0];
+    const brush=typeof trialRails==='undefined'?null:trialRails?.brush;
     const across=clip.map(n=>Math.hypot(n[0],n[2]));
     for(const c of g.cells){
        if((x-c.x)**2+(z-c.z)**2>(limit+c.r)**2||!inView(clip,c))continue;
-       const a=c.points;
+       const a=c.points,bent=brush?.get(c);
        next:for(let j=0;j<a.length;j+=13){
           const h=a[j+3],xx=a[j],yy=a[j+1]+.48*h,zz=a[j+2],kind=a[j+12];
           const d2=(xx-x)**2+(zz-z)**2+(yy-y)**2;
@@ -32128,14 +32754,15 @@ const canopyWorld=(()=>{
           const maxWidth=Math.max(a[j+6],a[j+7]),piece=kind>=10?parts[kind-10]:null;
           if(piece){
              const cutoff=piece.range*(high?1.335:gfx.fast?.41:1);
-             if(!main&&piece.wind&&!(depth&&(piece===tracksideParts.spear||piece===tracksideParts.brush)&&!gfx.fast&&d2<4595))continue;
+             if(!main&&piece.wind&&!(depth&&piece.bank&&!gfx.fast&&d2<4595))continue;
              if(d2>cutoff*cutoff||(!main&&!depth&&d2>3721)||depth&&piece.noShadow)continue
           }
+          const contact=bent?.get(j);
           const radius=.68*h+.64*maxWidth;
-          const extent=green[kind]?2.46*maxWidth+.05*h+.17:0;
+          const extent=green[kind]?2.46*maxWidth+.05*h+.17:0,bankHeight=a[j+11]<-20?1.41*maxWidth:0;
           for(let m=0;m<clip.length;m++){
              const n=clip[m];
-             const span=extent?across[m]*extent+Math.abs(n[1])*(1.29*h+.068):radius*2.4;
+             const span=extent?across[m]*(extent+(contact?.reach||0))+Math.abs(n[1])*(1.29*h+.068+bankHeight):radius*2.4;
              if(xx*n[0]+yy*n[1]+zz*n[2]<n[3]-span)continue next
           }
           const measure=piece?Math.max(h,maxWidth)*piece.gain:kind<7?Math.max(h,1.34*maxWidth):h;
@@ -32145,19 +32772,33 @@ const canopyWorld=(()=>{
           if(green[kind]){
              // A far plant first loses contrast in the haze. Wind is
              // independent of this value, as are all branch coordinates.
-             const edge=kind===4?grass:piece?Math.min(limit,piece.range*(high?1.335:gfx.fast?.41:1)):limit;
+             let edge=kind===4?grass:piece?Math.min(limit,piece.range*(high?1.335:gfx.fast?.41:1)):limit;
+             // Small tufts and scree resolve to single samples at range.
+             // Fade those groups first. Keep all the forks on woody plants.
+             if(piece?.bank){
+                const floor=small||gfx.fast?58:high?108:87;
+                const gain=small||gfx.fast?49:high?80:64;
+                edge=Math.min(edge,floor+gain*measure)
+             }
              if(!depth){
-                const far=(range/edge-.81)/.19;
+                const far=piece?.bank?(range/edge-.739)/.261:(range/edge-.81)/.19;
                 const tiny=Math.min((14.8-scale)/9.12,(range-124)/214);
                 veil=Math.max(0,far,tiny);
                 if(veil>=1)continue;
                 veil=veil*veil*(3-2*veil)
              }else if(scale<1.92)continue;
              const mass=c.quality[j/13]*(small?.434:high?1:gfx.fast?.358:gfx.level===1?.617:.842);
-             if(piece)lod=mass>372?3:mass>127?2:mass>45?1:0;
+             // Identical bank meshes in the colour and depth passes. One
+             // instanced draw per species and variant at every distance.
+             if(piece)lod=piece.bank?0:mass>372?3:mass>127?2:mass>45?1:0;
              else if(kind===3||kind===4||kind===6)lod=mass>593?3:mass>272?2:mass>105?1:0;
              else lod=mass>905?3:mass>356?2:mass>122?1:0;
-             if(occlude&&kind<7&&d2>4800&&ridgeCover.behind(xx-x,yy-y,zz-z,2.72*maxWidth+.049*h+.132,1.29*h+.068))continue;
+             if(occlude&&!contact&&(kind<7||piece?.bank)&&d2>(piece?625:4800)){
+                const dim=piece&&crowns[kind-10];
+                const width=dim?dim[0]*maxWidth+(bankHeight?h:.044*h+.137):2.72*maxWidth+.049*h+.132;
+                const top=dim?dim[1]*h+.071+1.27*bankHeight:1.35*h+.102;
+                if(ridgeCover.behind(xx-x,yy-y,zz-z,width,top))continue
+             }
              if(pass===-3)lod=Math.min(lod,1);
              else if(!main)lod=Math.min(lod,depth?2:1)
           }else{
@@ -32171,12 +32812,13 @@ const canopyWorld=(()=>{
              lod=Math.min(cap,lod)
           }else if(gfx.fast)lod=Math.min(2,lod);
           const variants=small&&!high&&lod===0?1:piece?piece.variants:kind===4?1:3;
-          const variety=variants>1&&(lod>0||piece||kind<7)?Math.floor(52.11+2.04*a[j+11])%variants:0;
+          const variation=a[j+11]<-20?Math.abs(xx*2.473+zz*5.497):52.11+2.04*a[j+11];
+          const variety=variants>1&&(lod>0||piece||kind<7)?Math.floor(variation)%variants:0;
           const far=leaves&&!small&&kind<7&&kind!==4&&(lod<2||range>130+radius*2.6);
           const t=groups[variety*slots+kind*4+lod+(far?stream:0)];
           if(t.n+13>t.data.length){const tmp=new Float32Array(t.data.length*2);tmp.set(t.data);t.data=tmp}
           for(let i=0;i<12;i++)t.data[t.n++]=a[j+i];
-          t.data[t.n++]=veil;
+          t.data[t.n++]=contact&&veil===0?deflection(contact,elapsed):veil;
           total++;levels[lod]++
        }
     }
@@ -32204,10 +32846,8 @@ const canopyWorld=(()=>{
     gl.bindVertexArray(null);
     if(main){g.batches=batches;g.plants=total;g.lod=levels;g.triangles=tri}
  }
- return {begin,end,stats,draw,scatter,shrub,conifer,broadleaf,seating,fixture,edge,footprint}
+ return {begin,end,stats,draw,sweep,scatter,shrub,conifer,broadleaf,seating,fixture,edge,footprint}
 })();
-
-
 
 // Coastal coconut palm. The shape draws the same four layout samples
 // and twenty sets of eight frond samples as the rest of the circuit.
@@ -52582,7 +53222,7 @@ class Relief extends Batch {
     for(const item of this.ranges){
        item.spans=[];
        const limit=item.start+item.count;
-       item.cover=ridgeCover.collect(this,item.start,limit);
+       item.cover=item.wash?null:ridgeCover.collect(this,item.start,limit);
        for(let start=item.start;start<limit;start+=size){
           const end=Math.min(start+size,limit);
           let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
@@ -52637,48 +53277,79 @@ function basinMesh(R){
 function brokenBed(R,site,radius,height,yaw,ink,f){
  const {p,n}=site;
  const large=height>1.65,medium=height>.871;
+ // The seat, orientation and random draws stay independent of plant
+ // density. The same triangles are used for contact and lighting.
  const count=(large?8:medium?7:6)+(f()*2|0);
- const turn=TAU*f(),depth=.51+.433*f(),a=cos(yaw),b=sin(yaw);
- const cx=(f()-.5)*.36,cz=(f()-.5)*.33,shade=.777+.338*f();
- const lean=.637+.393*f(),shear=.38*f()-.148,base=.39+.097*f();
- const angular=x=>Math.sign(x)*abs(x)**lean;
+ const turn=TAU*f(),depth=.46+.481*f(),a=cos(yaw),b=sin(yaw);
+ const cx=(f()-.5)*.408,cz=(f()-.5)*.33,shade=.692+.501*f();
+ const habit=f(),shear=.442*f()-.198,base=.314+.173*f();
+ const plate=habit<.392,split=habit>.677;
+ const shape=plate?.37:split?.498:.821;
+ // Work in the direction of the bed. A slanted joint clips one
+ // corner. Across a ledge each block has a different aspect ratio.
+ const right=turn<PI?1:-1,face=angle=>Math.sign(angle)*abs(angle)**shape;
+ const bevel=.947+.29*cos(turn*2.34);
+ const H=height*(plate?.611+.632*habit:split?.921:.799+.278*habit);
  const dirs=[];
  for(let j=0;j<count;j++){
-    const angle=turn+(j+.34*f())*TAU/count;
-    const x=angular(cos(angle))*(.811+.249*f()),z=depth*angular(sin(angle))*(.873+.176*f());
-    dirs.push([x*a-z*b,x*b+z*a,.113*(f()-.5)])
+    const t=turn+(j+.447*f())*TAU/count;
+    let x=face(cos(t)),z=face(sin(t));
+    const cut=Math.min(1,bevel/Math.max(.2,right*x+.684*z));
+    x*=cut*(.792+.316*f());
+    z*=cut*(.714+.312*f())*depth;
+    const chip=(f()-.5)*(plate?.053:split?.219:.128);
+    dirs.push([x*a-z*b,x*b+z*a,chip,x,z])
  }
- // Share vertices along each fractured bed. Each ring follows the
- // grade of its footing. Sunlight rolls off the chipped corners while
- // the shelf between strata still has its own edge.
- const profile=large?[[1,-1],[1,.128],[.805,base],[.918,base+.061],[.864,.811],[.717,.944],[.492,1]]:
-    medium?[[1,-1],[1,.191],[.797,.744],[.531,.958]]:[[1,-1],[.914,.561],[.582,.946]];
- const rings=profile.map(([w,k])=>dirs.map(([x,z,chip])=>{
-    const q=w*(.965+.07*f());
-    const dx=radius*(x*q+cx*k),dz=radius*(z*q+cz*k);
-    const slope=(dx*n[0]+dz*n[2])/Math.max(.48,n[1]);
-    const lower=.201+.799*clamp(.857-k);
-    return [p[0]+dx,p[1]+(k-.177+x*shear+z*.071+chip)*height-lower*slope,p[2]+dz]
+ // A ledge may have a bedding plane intact on one side, and a
+ // split that has sheared the opposite corner back to its foot. The
+ // same two fracture planes span every horizontal section. Their
+ // inclination varies independently from the height of the block.
+ const cutAngle=turn*3.714+habit*7.591,cutX=cos(cutAngle),cutZ=sin(cutAngle);
+ const saw=.249+.526*(.5+.5*cos(turn*4.691+habit*1.364));
+ const crownRise=plate?.897:split?1.005:.973;
+ const k=split?.052:.076;
+ const profile=large?
+    [[1,-1],[1,.143],[.953-k,base],[.949,base+.082],[.898,.716],[.734+k,.912],[plate?.716:split?.477:.524,1]]:
+    medium?[[1,-1],[1,.232],[plate?.894:split?.778:.812,.741],[plate?.694:split?.429:.531,.977]]:
+    [[1,-1],[.94,.569],[plate?.68:split?.372:.493,.968]];
+ const crown=profile.length-1;
+ const rings=profile.map(([w,l],j)=>dirs.map(([x,z,chip,u,v])=>{
+    const notch=Math.max(0,.322-v+u*right*.59);
+    const loss=j===crown?.093*notch:split&&j===2?.139*notch:0;
+    const along=u*cutX+v*cutZ/depth,across=u*cutZ-v*cutX/depth;
+    const clipped=clamp(.861*along+.418*across-.047);
+    const heel=clamp(.773*across-.622*along-.126);
+    const wear=(plate?.562:.876)*saw*clipped+.287*heel;
+    const bite=wear*clamp(l-.036);
+    const q=(w-loss)*(.942+.083*f())*(1.-.683*bite);
+    const dx=radius*(x*q+cx*l),dz=radius*(z*q+cz*l);
+    const slope=clamp((dx*n[0]+dz*n[2])/Math.max(.48,n[1]),-.735*H,.942*H);
+    const lean=(u*shear+v*.148+chip)*(j?.724:.27);
+    const high=clamp(l-.312)*.376*(plate?.392:.744)*clamp(-along-.2);
+    const y=(l-.173+lean-.744*bite+high)*H-(.211+.789*clamp(.829-l))*slope;
+    return [p[0]+dx,p[1]+y,p[2]+dz]
  }));
  const start=R.n/12,roof=start+rings.length*count,idx=R.indices;
  const stone=shine(ink,shade);
  for(let j=0;j<rings.length;j++){
-    const ring=rings[j],last=j===rings.length-1;
-    const below=rings[Math.max(0,j-1)],above=rings[Math.min(j+1,rings.length-1)];
-    const tone=j===0?.353:last?1.076:clamp(.617+.376*profile[j][1]);
+    const ring=rings[j],last=j===crown;
+    const below=rings[Math.max(0,j-1)],above=rings[Math.min(j+1,crown)];
+    const tone=j===0?.353:last?1.047:clamp(.624+.369*profile[j][1])*(large&&j===2?.706:1);
     for(let i=0;i<count;i++){
        const k=(i+1)%count,l=(i+count-1)%count;
        const normal=norm(cross(sub(above[i],below[i]),sub(ring[k],ring[l])));
-       const n=last?norm(mad(normal,up,1.33)):normal;
-       R.pt(ring[i],n,shine(stone,tone*(.919+.151*f())),2);
+       const N=last?norm(mad(normal,up,plate?2.18:1.27)):normal;
+       R.pt(ring[i],N,shine(stone,tone*(.905+.189*f())),2,-28,profile[j][1]);
        const a=start+j*count+i,b=start+j*count+k;
        if(!last)idx.push(a,a+count,b+count,a,b+count,b);
        else idx.push(a,roof,b);
        if(j===0)idx.push(roof+1,a,b)
     }
  }
- R.pt([p[0]+radius*cx,p[1]+height*.855,p[2]+radius*cz],up,stone,2);
- R.pt(mad(p,up,-1.41*height),[0,-1,0],shine(stone,.33),2)
+ const cap=norm([(-shear*a+.169*b)+.214*(a*cutX-b*cutZ),1,
+    (-shear*b-.169*a)+.214*(b*cutX+a*cutZ)]);
+ R.pt([p[0]+radius*cx,p[1]+H*crownRise,p[2]+radius*cz],cap,stone,2,-28,1);
+ R.pt(mad(p,up,-1.41*H),[0,-1,0],shine(stone,.33),2,-28,-1)
 }
 
 // Scatter in world cells, independently of the layout random stream.
@@ -52746,7 +53417,7 @@ function waterRocks(R,field,track,info){
           // Leave the top of the bank and any road behind it clear.
           if(site&&site.p[1]>.386*t)continue;
           if(j&&t<.805){
-             canopyWorld.fixture('shale',p,[-sin(yaw),0,cos(yaw)],t*1.89,t*.56,t*1.41,ink);
+             canopyWorld.fixture('shale',p,[-sin(yaw),0,cos(yaw)],t*1.89,t*.56,t*1.41,ink,up);
              continue
           }
           brokenBed(R,{p,n:up},t,t*(.341+.437*f()),yaw+.368*f(),ink,f);
@@ -52798,14 +53469,13 @@ function shoreChart(field,info){
  return {map,rect:new Float32Array([lx,lz,scale/w,scale/h])}
 }
 
-function populateSlopes(R,field,track){
- const red=track===1,alpine=track===2,budget=compactGraphics;
- const info={stones:0,shale:0,scrub:0,tufts:0,trees:0,columns:0,spears:0,seats:0,spans:[]};
- const sites=new Map(),tiles=new Map();
- const start=R.indices.length,patch=10;
- const range=red?288:alpine?313:189;
- for(const [idx,[a,b,sign]]of breakawayRuns[track].entries()){
-    info.spans.push(0);
+// Only spend the compact build's extra triangles on a lake ledge
+// that can carry a solid block. Use the same footprint and seed as
+// the later placement pass. This grid is discarded after construction.
+function slopeCells(track){
+ const red=track===1,sites=new Map(),patch=10;
+ const range=red?288:track===2?313:189;
+ for(const [idx,[a,b,sign]] of breakawayRuns[track].entries()){
     const pad=red?76:46;
     for(let s=a-pad;s<=b+pad;s+=5.9){
        const J=road(s);
@@ -52819,6 +53489,54 @@ function populateSlopes(R,field,track){
        }
     }
  }
+ return sites
+}
+function apronSeed(x,z,track){
+ const f=rng(Math.imul(x,55311373)^Math.imul(z,1812433253)^34137^(track*379));
+ const cx=x*10,cz=z*10;
+ const cloud=terrainField(cx*.016+13.2,cz*.0131-4.68);
+ const shelf=terrainField(cx*.026,cz*.025+7.41);
+ const hasBlock=f()<((track===1?.172:.131)+.27*shelf-.119*cloud)*.883;
+ return {f,cloud,shelf,hasBlock}
+}
+function closeToLine(R,x,z,clear){
+ const list=R.nearby.get(Math.floor(x/48)+2048*Math.floor(z/48));
+ if(list)for(const pt of list)if((pt[0]-x)**2+(pt[2]-z)**2<clear*clear)return true;
+ return false
+}
+function ledgeSupports(R){
+ const sites=R.aprons=slopeCells(2);
+ const tiles=new Map();
+ for(const [id,cell] of sites){
+    const {x,z}=cell,{f,hasBlock}=apronSeed(x,z,2);
+    if(!hasBlock)continue;
+    const a=10*(x+f()),b=10*(z+f());
+    if(closeToLine(R,a,b,19.67))continue;
+    const w=1.022+2.23*f()**1.71;
+    tiles.set(id,[a,b,.47+w*1.674])
+ }
+ return (a,b,c,d)=>{
+    const x0=Math.min(a[0],b[0],c[0],d[0]),x1=Math.max(a[0],b[0],c[0],d[0]);
+    const z0=Math.min(a[2],b[2],c[2],d[2]),z1=Math.max(a[2],b[2],c[2],d[2]);
+    for(let i=Math.floor((x0-6)/10);i<=Math.floor((x1+6)/10);i++)
+      for(let j=Math.floor((z0-6)/10);j<=Math.floor((z1+6)/10);j++){
+         const hit=tiles.get(i*4096+j);
+         if(hit){
+            const [x,z,r]=hit;
+            if((x-clamp(x,x0,x1))**2+(z-clamp(z,z0,z1))**2<=r*r)return true
+         }
+      }
+    return false
+ }
+}
+function populateSlopes(R,field,track){
+ const red=track===1,alpine=track===2,budget=compactGraphics;
+ const info={stones:0,shale:0,scrub:0,tufts:0,trees:0,columns:0,spears:0,pear:0,chips:0,seats:0,spans:[]};
+ const sites=R.aprons||slopeCells(track),tiles=new Map();
+ R.aprons=null;
+ const start=R.indices.length,patch=10;
+ info.spans=breakawayRuns[track].map(()=>0);
+ info.fringe=info.spans.slice();info.juniper=0;
  // Root ambient contact tiles use the same physical units as tree bases
  // along the racing surface. High ridges can't project onto a lower bar.
  function footprint(p,radius,ink){
@@ -52828,11 +53546,7 @@ function populateSlopes(R,field,track){
     tile.marks.push(...p,radius,ink)
  }
  function foot(x,z,clear){
-    const list=R.nearby.get(Math.floor(x/48)+2048*Math.floor(z/48));
-    if(list)for(let i=0;i<list.length;i++){
-       const pt=list[i];
-       if((pt[0]-x)**2+(pt[2]-z)**2<clear*clear)return
-    }
+    if(closeToLine(R,x,z,clear))return;
     const t=field.seat(x,z,red);
     if(!t||t.n[1]<.307||!red&&t.p[1]<.35)return;
     if(!red&&!alpine&&t.mat===2&&t.n[1]>.974&&t.p[1]>2.89)return;
@@ -52844,7 +53558,171 @@ function populateSlopes(R,field,track){
     canopyWorld.scatter(mad(p,lead,.909),axis,lead,7,ink);
     info.tufts++
  };
- const mesh=(name,p,yaw,w,h,d,tint)=>canopyWorld.fixture(name,p,[-sin(yaw),0,cos(yaw)],w,h,d,tint);
+ const mesh=(name,p,yaw,w,h,d,tint,grade=null)=>canopyWorld.fixture(name,p,[-sin(yaw),0,cos(yaw)],w,h,d,tint,grade);
+ // Sample moisture at the *actual* position of each root. The floor
+ // grid and the rock material use the same wash and alluvial fan.
+ const mixSoil=[0,0,0];
+ function xeric(t){
+    const {p,n,mat}=t;
+    const y=redrockGround.sample(p[0],p[2],null,mixSoil);
+    const bank=clamp(1-.168*Math.max(0,p[1]-y));
+    const flood=clamp(bank*mixSoil[1]);
+    const edge=4*flood*(1-flood);
+    const field=terrainField(p[0]*.047+.526,p[2]*.039);
+    const fine=terrainField(p[0]*.121,p[2]*.127+.376);
+    const life=clamp(.493+.815*field+.52*fine+.22*(mixSoil[2]-.5)
+       +.32*edge+.166*bank-.797*flood*flood-.237*(1-n[1]));
+    return {life,edge,flood,field,fine,deep:mat===0}
+ }
+ // Group the stems rather than scattering individual plants on a grid.
+ // Small colonies follow a crooked line through each gravel bar. Leave
+ // bare corridors for drainage, with loose pebbles carried downstream.
+ function dryCover(cx,cz,idx,near,score,f,cloud,wind){
+    const depth=clamp((246-score)/166),reach=near+.38*depth;
+    const r=budget?.449+.286*depth:1;
+    function stones(t,s,yaw){
+       if(t.n[1]<.586)return;
+       const w=(.397+.596*f())*s;
+       const tall=(.396+.592*f())*w;
+       const shade=f()<.537?0x9e6042:0xdf9b65;
+       mesh('chips',mad(t.p,t.n,-.014*tall),yaw,w,tall,w*(.58+.312*f()),shine(shade,.644+.462*f()),t.n);
+       info.chips++;
+       if(w>.472)footprint(t.p,w*.669,.411)
+    }
+    const dense=terrainField(cx*.059-29,cz*.05+183);
+    const count=1+Math.floor(r*(.717+1.487*depth+.74*near+1.83*dense)+.63*f());
+    for(let slot=0;slot<count;slot++){
+       const x=cx+patch*f(),z=cz+patch*f(),t=foot(x,z,10.241);
+       if(!t||t.n[1]<.437)continue;
+       const {life,edge,flood,field,fine,deep}=xeric(t);
+       const {p,n}=t,angle=TAU*f(),yaw=.374+1.731*wind+1.164*field+.714*fine;
+       const dormant=life<.236||flood>.721;
+       const major=f(),age=f(),damp=!dormant&&life>.401;
+       if(n[1]<.626||major<.079+.147*edge-.102*life||dormant&&major<.323){
+          const w=.344+1.474*age,shade=shine(rock,.753+.493*f());
+          mesh('shale',mad(p,n,-.19*w),yaw,w,w*(.251+.419*f()),w*.792,shade,n);
+          footprint(p,w*1.098,.489);info.shale++;info.spans[idx]++
+       }else if(!dormant&&n[1]>.681&&f()<.287+.693*life+.31*near){
+          const vigor=clamp(.543+.64*life+.45*fine,.437,1.354);
+          const pale=clamp(.417-.45*field-.33*edge+.441*fine);
+          const tint=shine(blend([.778,.888,.818],[1.151,1.059,.912],pale),.781+.462*f());
+          const species=f();
+          if((edge>.14||life>.604)&&species<(.031+.066*edge+.041*life)*r&&n[1]>.819
+             &&foot(x,z,14.66)){
+             const h=1.891+age*(1.569+1.733*life);
+             const w=h*(.821+.415*f());
+             mesh('mesquite',mad(p,up,-.036*h),angle,w,h,w*(.76+.427*f()),tint);
+             info.trees++;footprint(p,w*1.12,.718)
+          }else if((!damp&&species<.291||species<.143&&flood<.268)&&n[1]>.759&&foot(x,z,13.37)){
+             const h=1.391+3.811*age,w=h*(.814+.346*f());
+             mesh('column',p,angle,w,h,w,0xffffff);info.columns++;footprint(p,h*.21,.621)
+          }else if(species<.313){
+             const w=.243+.52*age,h=w*(.706+.773*f());
+             mesh('spear',mad(p,up,-h*.021),angle,w,h,w,tint);
+             info.spears++;footprint(p,w*1.19,.605)
+          }else if(species<.44&&flood<.372){
+             const w=(.386+.772*age)*vigor;
+             mesh('pear',p,angle,w,w*(.632+.387*f()),w*.834,tint);
+             info.pear++;footprint(p,w*.83,.651)
+          }else{
+             const w=(.434+1.317*age)*vigor,h=w*(.428+.478*f());
+             mesh('brush',mad(p,up,-.061*h),angle,w,h,w*(.611+.632*f()),tint);
+             info.scrub++;footprint(p,w*1.186,.694)
+          }
+          info.spans[idx]++
+       }
+       if(score>223||budget&&score>121)continue;
+       const shoots=Math.floor(r*(.43+depth+reach*(dormant?2.03:3.493))*(.277+1.372*f()));
+       const lane=angle+f()*1.654;
+       for(let j=0;j<shoots;j++){
+          const a=lane+(j%2)*PI+(f()-.5)*1.522;
+          const d=.563+f()*3.291,ax=x+cos(a)*d,az=z+sin(a)*d;
+          const q=foot(ax,az,9.812);
+          if(!q||q.n[1]<.539||abs(q.p[1]-p[1])>d*.938)continue;
+          const k=f(),size=.126+f()**1.12*.572;
+          if(dormant||k<.216||n[1]<.634){
+             if(.699+reach>f()&&flood<.952&&score<138)stones(q,.62+1.21*f(),a);
+             continue
+          }
+          if(k>.862&&life>.343){
+             const w=.116+.972*size;
+             if(k>.926){
+                mesh('spear',mad(q.p,up,-w*.075),a,w,w*(.715+f()*.583),w,shine([.831,.881,.751],.77+.468*f()));
+                info.spears++
+             }else{
+                mesh('brush',mad(q.p,up,-w*.082),a,w,w*(.569+f()*.478),w*.84,shine([.981,.99,.914],.717+.574*f()));
+                info.scrub++
+             }
+             footprint(q.p,w*1.131,.604);
+          }else{
+             const w=(.271+size)*(.571+.493*f()),h=w*(.584+.483*f());
+             const tint=blend([.929,.716,.582],[.493,.701,.448],clamp(.07+life*.489+edge*.269+fine*.616));
+             mesh('grama',q.p,a,w,h,w*.827,shine(tint,.721+.692*f()));
+             info.tufts++;footprint(q.p,w*.839,.472)
+          }
+       }
+    }
+ }
+ // Grow across each slope in short colonies. The height and normal
+ // come from the exact patch under each root. Keep foliage and stones
+ // off buildings and quays, and leave a narrow strip for the swash.
+ function ledgeCover(x,z,idx,near,score,cloud,wind){
+    if(score>(alpine?191:183))return;
+    const f=rng(Math.imul(x,1853297)^Math.imul(z,16753231)^27541);
+    const cx=x*patch,cz=z*patch;
+    const field=terrainField(cx*.041+.34,cz*.061-14);
+    const shelter=clamp(.573+.64*cloud-.31*wind+field);
+    const coastal=!alpine;
+    const count=Math.floor((coastal?5.43:1.171)+1.54*near+1.636*shelter+f());
+    const take=budget?Math.ceil(count*.414):count;
+    for(let j=0;j<take;j++){
+       const t=foot(cx+f()*patch,cz+f()*patch,10.936);
+       if(!t||t.mat===2||t.p[1]>122||t.n[1]<.334)continue;
+       const {p,n}=t,u=n[1],h=p[1],dune=coastal&&h<2.87;
+       const yaw=Math.atan2(n[2],n[0])+1.571+.496*(f()-.5);
+       const green=clamp(.316+.74*shelter+terrainField(p[0]*.124,p[2]*.137)+.149*near);
+       const age=f(),tall=coastal&&h>3.7&&u>.716&&age>.747&&green>.34;
+       if(u<.554||dune||age<.111-.088*shelter){
+          if(u<.391&&f()>.39)continue;
+          const width=.543+1.68*f(),height=width*(.237+.371*f());
+          const colour=shine(rock,(dune?.816:.987)*(.663+.566*f()));
+          mesh('shale',mad(p,n,-.087*width),yaw,width,height,width*(.587+.37*f()),colour,n);
+          footprint(p,width*1.11,.647);info.shale++;
+       }else if(tall&&age>.919&&foot(p[0],p[2],16.4)){
+          const length=2.814+4.167*f();
+          canopyWorld.conifer(mad(p,up,-.069*length),length,'cypress');
+          footprint(p,.326*length,.626);info.trees++
+       }else if(h>2.1&&green>.186&&age>(alpine?.681:.357)&&u>.57){
+          const w=(.574+.803*age+.561*green)*(tall?1.39:1);
+          const y=w*(.517+.51*f())*(tall?1.362:.86);
+          const ink=blend([1.113,.939,.696],alpine?[.578,.841,.912]:[.753,.931,.649],green);
+          mesh('juniper',mad(p,up,-.041*y),yaw,w,y,w*(.537+.493*f()),shine(ink,.817+.41*f()));
+          footprint(p,1.24*w,.599);info.juniper++
+       }else if(coastal&&u>.588&&green>.294){
+          const w=.342+.716*f(),h=w*(.813+.484*f());
+          mesh('spear',mad(p,up,-.048*h),yaw,w,h,w,shine([.814,.977,1.17],.819+.423*f()));
+          footprint(p,w,.617);info.spears++
+       }
+       info.fringe[idx]++;
+       const shoots=budget?(age>.367?1:0):1+Math.floor(3.77*f());
+       const angle=yaw+(f()-.5)*1.147;
+       if(score>131&&f()>.278)continue;
+       for(let k=0;k<shoots;k++){
+          const d=.271+f()*1.745,theta=angle+k*3.31+.59*f();
+          const q=foot(p[0]+d*cos(theta),p[2]+d*sin(theta),10.286);
+          if(!q||q.mat===2||q.n[1]<.452||abs(q.p[1]-h)>.31+d*1.137)continue;
+          if(q.p[1]<1.73||f()>.387+.317*green){
+             const w=.316+1.099*f();
+             mesh('chips',mad(q.p,q.n,-w*.009),theta,w,w*(.566+.342*f()),.731*w,shine(rock,.771+.517*f()),q.n);
+             info.chips++;continue
+          }
+          const w=.192+.473*f(),length=w*(.471+.569*f());
+          const ink=alpine?blend([.616,.609,.297],[.35,.64,.414],green):blend([.939,.84,.699],[.608,.751,.351],green);
+          mesh('grama',q.p,theta,w,length,w*.83,shine(ink,.823+.456*f()));
+          footprint(q.p,w*.72,.47);info.tufts++
+       }
+    }
+ }
  const sorted=[...sites.values()].sort((a,b)=>((a.x>>3)-(b.x>>3))*2048+(a.z>>3)-(b.z>>3));
  let cell=null,bounds,first;
  function close(){
@@ -52859,17 +53737,14 @@ function populateSlopes(R,field,track){
        if(cell!=null)close();cell=cellId;first=R.indices.length;
        bounds=[[1e6,1e6,1e6],[-1e6,-1e6,-1e6]]
     }
-    const f=rng(Math.imul(x,55311373)^Math.imul(z,1812433253)^34137^(track*379));
-    const cloud=terrainField(cx*.016+13.2,cz*.0131-4.68);
-    const shelf=terrainField(cx*.026,cz*.025+7.41);
+    const {f,cloud,shelf,hasBlock}=apronSeed(x,z,track);
     const wind=terrainField(cx*.0041+37,cz*.0056);
     const lush=clamp(.49+cloud+wind*.57+.74*terrainField(cx*.051,cz*.069));
     const near=clamp((127-score)/113);
     const local=(u=0,v=0,clear=10.15)=>foot(cx+patch*f()+u,cz+patch*f()+v,clear);
     // Detached slabs, small buttes and angular fans. The larger
     // forms stand beyond the end of the short, recoverable shoulder.
-    const chance=(red?.172:.131)+.27*shelf-.119*cloud;
-    if(f()<chance*.883){
+    if(hasBlock){
        const site=local(0,0,19.67);
        if(site){
           const {p,n}=site,low=site.mat===0;
@@ -52883,7 +53758,7 @@ function populateSlopes(R,field,track){
              if(!q||abs(q.p[1]-p[1])>w)continue;
              const r=w*(.247+.408*f());
              if(r<.817){
-                mesh('shale',mad(q.p,up,-.076*r),yaw,1.68*r,.77*r,1.38*r,rock);
+                mesh('shale',mad(q.p,q.n,-.076*r),yaw,1.68*r,.77*r,1.38*r,rock,q.n);
                 footprint(q.p,r*1.14,.621);info.shale++;continue
              }
              brokenBed(R,q,r,r*(.485+.46*f()),yaw+.283*f(),rock,f);info.stones++;footprint(q.p,1.45*r,.71)
@@ -52892,7 +53767,9 @@ function populateSlopes(R,field,track){
     }
     // Any compact-device thinning starts after solid placement. A
     // different wind or scenery budget cannot move a collision shape.
-    const count=red?1+Math.floor(2.1*lush+1.38*near):2+Math.floor(2.5*lush+near);
+    if(red){dryCover(cx,cz,idx,near,score,f,cloud,wind);continue}
+    ledgeCover(x,z,idx,near,score,cloud,wind);
+    const count=2+Math.floor(2.5*lush+near);
     for(let k=0;k<count;k++){
        if(budget&&k>0&&k>=.751+1.31*near)continue;
        const t=local();
@@ -52904,7 +53781,7 @@ function populateSlopes(R,field,track){
        if(slope<.502||f()<.217+.173*shelf){
           if(slope<.507||f()>.33+.52*near)continue;
           const scale=(.277+1.414*age)*(mat===0?1.36:1);
-          mesh('shale',mad(p,up,-.152*scale),yaw,scale,scale*(.316+.497*f()),scale*.925,shine(rock,.747+.56*f()));
+          mesh('shale',mad(p,n,-.152*scale),yaw,scale,scale*(.316+.497*f()),scale*.925,shine(rock,.747+.56*f()),n);
           footprint(p,scale*1.22,.571);info.shale++;info.spans[idx]++;continue
        }
        if(f()>.36+.76*lush+.39*near+.23*base)continue;
@@ -52913,33 +53790,26 @@ function populateSlopes(R,field,track){
           const h=2.581+age*(5.71+6.68*lush)*clamp((124-p[1])*.021,.131,1);
           const root=mad(p,up,-.058*h);
           canopyWorld.conifer(root,h,'fir');info.trees++;footprint(p,h*.33,.643)
-       }else if(!alpine&&!red&&slope>.612&&f()<.236&&foot(p[0],p[2],14)){
+       }else if(!alpine&&slope>.612&&f()<.236&&foot(p[0],p[2],14)){
           const h=3.23+5.1*f(),root=mad(p,up,-.09*h);
           canopyWorld.broadleaf(root,h,[.892,.901,.694]);info.trees++;footprint(p,h*.521,.617)
-       }else if(red&&slope>.711&&f()<.087&&foot(p[0],p[2],13.21)){
-          const h=1.33+3.63*age;
-          mesh('column',p,yaw,h,h,h,0xffffff);info.columns++;footprint(p,h*.22,.671)
-       }else if(red&&f()<.327){
-          const w=.311+.636*age,h=w*(.747+.611*f());
-          mesh('spear',mad(p,up,-h*.022),yaw,w,h,w,shine([.945,.962,.87],T));
-          info.spears++;footprint(p,w*1.09,.615)
        }else{
           const w=.431+1.194*age+.613*lush,h=w*(.45+.59*f());
-          const ink=red?shine([1.047,.92,.826],T):shine([.647,.878,.821],T);
+          const ink=shine([.735,.941,.896],T);
           const root=mad(p,up,-.117*h);
-          if(red||f()<.658)mesh('brush',root,yaw,w,h,w*(.71+.403*f()),ink);
+          if(f()<.658)mesh('brush',root,yaw,w,h,w*(.71+.403*f()),ink);
           else canopyWorld.shrub(root,w,h,alpine?0x506922:0x6d862d);
           info.scrub++;footprint(p,w*1.286,.658)
        }
        info.spans[idx]++;
        if(score>151||budget&&score>66||f()>.34+.563*near)continue;
-       const n2=1+Math.floor(f()*(red?4.68:6.13));
+       const n2=1+Math.floor(f()*6.13);
        for(let i=0;i<n2;i++){
           const a=yaw+2.414*i,d=.714+f()*2.36;
           const q=foot(p[0]+d*cos(a),p[2]+d*sin(a),9.661);
           if(!q||q.n[1]<.584)continue;
           const size=.211+.44*f();
-          grass(q.p,size*.756,size,a,red?[1.34,1.045,.87]:[.836,.957,.847])
+          grass(q.p,size*.756,size,a,[.836,.957,.847])
        }
     }
  }
@@ -53644,7 +54514,7 @@ function jumpArena(far,n,ds,relief){
  function edge(B,i,J,K,side,strip){
     const s=i*ds,curb=(i>>1)%4===0;
     const concrete=downsConcrete(s,side);
-    strip(side*7.48,-.002,side*8.67,-.019,0x976e49,2);
+    strip(side*7.5,0,side*8.67,-.019,0x976e49,1);
     if(!concrete&&abs(curvature(s,17))>.0085)downsCushion(B,i,J,K,side,true,true);
     else trackEdge(B,J,K,side,i,concrete,false,!concrete?0:
        !downsConcrete(s-ds,side)?1:!downsConcrete(s+ds,side)?-1:0);
@@ -56206,12 +57076,12 @@ function cedarCircuit(far,n,ds,relief){
  const concrete=s=>mod(s,trackLen)<326||mod(s,trackLen)>trackLen-134;
  function edge(B,i,J,K,side,strip){
     const s=i*ds,t=concrete(s),grit=cedarGravel(s);
-    if(trophyRound())strip(7.488*side,-.002,8.643*side,-.017,0x79624c,2);
+    if(trophyRound()||grit)strip(7.5*side,0,8.643*side,-.017,0x79624c,1);
     else if(t){
        strip(7.03*side,.012,7.75*side,.041,i%2?0xed591c:0xeee8dc,30);
        strip(7.749*side,.04,8.54*side,-.021,0xa6a198,110)
     }else{
-       strip(7.19*side,.012,8.64*side,-.017,grit?0x8f775b:0x676650,2)
+       strip(7.19*side,.012,8.64*side,-.017,0x676650,2)
     }
     trackEdge(B,J,K,side,i,t,false,!t?0:!concrete(s-ds)?1:!concrete(s+ds)?-1:0);
     bank.draw(B,i,side);
@@ -59761,6 +60631,36 @@ function roadsideRock(B,p,w,h,base,r,detail=false,bank=null){
  const top=[p[0]+w*lean,p[1]+h*1.02-(bank?.27*bank[0]*w*lean/Math.max(.53,bank[1]):0),p[2]];
  for(let j=0;j<n;j++)B.tri(row[j],top,row[(j+1)%n],base,2)
 }
+// Tyre fragments collect on the slower outside line. Individual chips
+// are small enough to drive over. The underlying grip comes from the bed.
+// Sample the two triangles of the ribbon exactly, including on a crest.
+function edgeChips(J,K,i,s,ds,trophy,inside){
+ const track=settings.track;
+ if(duelEvent()||s<75||s>trackLen-17||inside||track===3)return;
+ const loose=trophy||cedarGravel(s+ds*.5),rubber=!loose&&track===5;
+ if(rubber&&s<353)return;
+ const desert=track===1||track===8;
+ const a=J.at(-7.5,0),b=J.at(7.5,0),c=K.at(7.5,0),d=K.at(-7.5,0);
+ for(const side of [-1,1]){
+    const r=rng(Math.imul(i+21637*side,104395301)^Math.imul(track+3,18102381));
+    const bank=terrainField(s*.044,side*11.35+track*.269)+.652*terrainField(s*.167,side*22.17);
+    const chance=loose?.592:desert?.263:rubber?.288:track===7?.264:.121;
+    if(r()>chance*(1.+1.54*bank))continue;
+    const n=1+Math.floor(r()*(loose?3.85:2.71)),q=loose?1:rubber?.488:.671;
+    const edge=loose?5.277+1.355*r():rubber?4.32+2.22*r():6.009+.563*r();
+    const ink=rubber?0x302f31:track===1?0xb07c55:track===8?0xd8b78b:track===2?0x837e78:
+     loose?track===7?0x856844:0x945b3f:track===4||track===7?0x736044:0x797560;
+    for(let j=0;j<n;j++){
+       const x=side*(edge+(r()-.5)*(loose?.988:.522)),t=(j+r()*.84+.08)/n;
+       const k=(x+7.5)/15,near=k>=t;
+       const hit=near?mad(blend(a,b,k),sub(c,b),t):mad(blend(a,d,t),sub(c,d),k);
+       const slope=norm(near?cross(sub(c,b),sub(b,a)):cross(sub(d,a),sub(c,d)));
+       const yaw=TAU*r(),w=(.105+.23*r())*q;
+       canopyWorld.fixture('chips',mad(hit,slope,-.004*q),[-sin(yaw),0,cos(yaw)],
+          w,w*(.31+.263*r()),w*(1.061+.543*r()),shine(ink,.724+.616*r()),slope)
+    }
+ }
+}
 // Set roots into the actual sloping ground beside the guardrail. Dense
 // and sparse patches follow soil moisture and vary independently by bank.
 function verge(B,i,J,K,s){
@@ -59871,7 +60771,8 @@ function cutFaces(B,a,b,j,s,ds,rock){
     emit(front,k-1,s,normal);emit(end,k,s+ds,normal);emit(front,k,s,normal)
  }
 }
-function highlands(track,far,n,ds,relief) {
+function highlands(track,far,n,ds,relief,terrain) {
+ const supports=compactGraphics&&track===2&&terrain?ledgeSupports(relief):null;
  const desert=track===1,r=rng(13713+track),pick=a=>a[Math.floor(r()*a.length)];
  const bridge=s=>mountainBridge(track,s);
  if(desert){
@@ -60314,7 +61215,7 @@ function highlands(track,far,n,ds,relief) {
       // Fractured caps interrupt the long diagonal where the high
       // side of a cutting falls away. Follow the same stepped beds
       // around the outer rim and fade well ahead of each bridge.
-      if(!compactGraphics&&bankMargin(s,sign,track)===0){
+      if((!compactGraphics||supports&&supports(row[7],row[8],row[9],row[10]))&&bankMargin(s,sign,track)===0){
          const peak=row[9],x=peak[0],z=peak[2];
          const fall=4*mixIn*(1-mixIn)*curve*clamp((peak[1]-1)/7)*(.32+.68*clamp((peak[1]-row[3][1])/10));
          const knob=terrainField(x*.114,z*.129),gap=terrainField(z*.076+12,x*.053);
@@ -60767,12 +61668,13 @@ function highlands(track,far,n,ds,relief) {
     // 'arc' is distance over the slope, not plan distance. Keep the
     // last longitudinal coordinate continuous up to the timing seam.
     const vertex=(p,s)=>B.pt(p,p.bankN,p.bankData,118,s,p.arc);
-    const intact=!compactGraphics&&(a.facets||b.facets);
+    const intact=a.facets||b.facets;
     for(let j=0;j<(desert?a.length-1:10);j++){
        if(j===3&&desert&&(a.scarp||b.scarp)){
           bridgeBeds(B,a,b,station);j=8;continue
        }
        if(intact&&!desert&&j>=3&&j<=7&&j%2===1&&
+          (!compactGraphics||supports&&supports(a[j],b[j],a[j+1],b[j+1]))&&
           (abs(a[j][1]-a[j+1][1])>1.13||abs(b[j][1]-b[j+1][1])>1.13)){
           cutFaces(B,a,b,j,station,ds);continue
        }
@@ -61269,7 +62171,7 @@ function* buildCourseSteps(){
  const mats=pavingPlan(settings.track,n,ds);
  const terrain=!duelEvent()&&breakawayRuns[settings.track]?new FallTerrain(breakawayRuns[settings.track]):null;
  const trophy=!!trophyRound(),arena=jumpCourse();
- const extra=arena?jumpArena(far,n,ds,relief):settings.track>=3?newCircuit(settings.track,far,n,ds,relief):settings.track?highlands(settings.track,far,n,ds,relief):null;
+ const extra=arena?jumpArena(far,n,ds,relief):settings.track>=3?newCircuit(settings.track,far,n,ds,relief):settings.track?highlands(settings.track,far,n,ds,relief,terrain):null;
  yield .21;
  const isBridge=extra?extra.bridge:coastBridge, isTunnel=s=>!extra&&coastTunnel(s);
  function hillside(s,J){
@@ -61411,6 +62313,7 @@ function* buildCourseSteps(){
     B.pt(d,cur.u,close,m,x2,s1);B.pt(e,cur.u,close,m,x,s1);B.pt(a,old.u,open,m,x,s)
   };
   strip(-7.5,0,7.5,0,0x414250,1);
+  edgeChips(old,cur,i,s,ds,trophy,tunnel||bridge);
   if(duelEvent())stripRoad(B,s,ds,strip);
   else if(i===25){
     // Checkered timing gantry
@@ -61448,7 +62351,7 @@ function* buildCourseSteps(){
     if(!trophy&&(duelEvent()||settings.track!==7||!cedarGravel(s)))strip(sign*6.83,.016,sign*6.99,.016,0xfffbea,29);
     if(!trophy&&!duelEvent())installedPaving(B,old,cur,sign,i,ds,settings.track);
     if(settings.track>=5){extra.edge(B,i,old,cur,sign,strip);continue}
-    if(trophy)strip(sign*7.493,-.002,sign*8.64,-.02,0x945f3d,2);
+    if(trophy)strip(sign*7.5,0,sign*8.64,-.02,0x945f3d,1);
     else{
        strip(sign*7.02,.014,sign*7.56,.046,i%2?0xeb2820:0xfff5e8,30);
        strip(sign*7.55,.04,sign*8.55,-.025,0xbaad98,2)
@@ -73865,6 +74768,9 @@ function captureFall(){
  }
  if(!label||s.frames.some(f=>f.label===label))return;
  const rail={...trialRails,wave:q?.wave||trialRails.wave,bays:new Map(),scraps:[]};
+ // Retain the deflection at this moment. Meshes and cells are immutable.
+ if(trialRails.brush)rail.brush=new Map(Array.from(trialRails.brush,([cell,events])=>
+    [cell,new Map(Array.from(events,([id,e])=>[id,{...e}]))]));
  for(const [id,bay] of trialRails.bays){
     const scrap=bay.scrap;
     rail.bays.set(id,{...bay,scrap:scrap&&{...scrap,origin:scrap.origin.slice(),
@@ -75722,6 +76628,7 @@ function simulate(dt){
  if(trialRails?.scraps.length)looseSteel(dt);
  if(p.retired){
     p.draft=0;idleWreck(p,dt);driveBots(dt,true);
+    if(trialRails&&typeof course!=='undefined'&&course?.grove)canopyWorld.sweep(course.grove,trialRails,p,rivals,elapsed);
     boostFx=ease(boostFx,0,8,dt);
     updateGearbox(p,dt);updateRide(p,dt,wet);followDriver(p,dt);followChassis(p,dt);
     const q=p.retired;
@@ -75761,6 +76668,7 @@ function simulate(dt){
  p.draft=followWake(p);
  steerCar(p,vehicle,wet,nitro,dt);
  driveBots(dt,true);
+ if(trialRails&&typeof course!=='undefined'&&course?.grove)canopyWorld.sweep(course.grove,trialRails,p,rivals,elapsed);
  updateGearbox(p,dt);
  updateRide(p,dt,wet);followDriver(p,dt);followChassis(p,dt);
 
