@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 95</title>
+<title>Coast Rush · 96</title>
 <meta name="theme-color" content="#111524">
 <style>
 :root{--yellow:#ffdf17;--night:#111725;--edge:clamp(14px,3.25vmin,45px);--unit:min(1vw,1.65vh)}
@@ -4573,13 +4573,26 @@ function cedarMix(s){
  return x*x*(3-2*x)
 }
 const cedarGravel=s=>cedarMix(s)>.24;
+// The paired grooves wander with the two compacted passes in the
+// gravel shader. Positive x is the right side looking down the road.
+// q=0 is the bed of a rut. q=1 is the end of the displaced lip.
+function gradedLane(s,x){
+ const swept=x-.31*sin(.044*s)-.191*sin(.072*s);
+ const lane=abs(swept);
+ return lane-(lane<2.325?.88:3.77)-.112*sin(.095*s+1.72*Math.sign(swept))
+}
+function gravelPacking(s,x){
+ const d=gradedLane(s,x),h=clamp(1-2.23*d*d);
+ return h*h*(3-2*h)
+}
 function gravelFriction(s,x,wet){
  if(trophyRound())return earthGrip(s,x,wet);
  const film=cedarMix(s);
  if(!film)return 1;
- // The compacted centre gives way to deep berms off the racing surface.
- const loose=clamp((abs(x)-4.7)*.417);
- return 1-film*(.249+.059*wet+.099*loose)
+ // A compacted strip holds better than the gravel on either side.
+ // Wet shoulders lose more of their bite than the drained wheel paths.
+ const loose=clamp((abs(x)-4.7)*.417),pack=gravelPacking(s,x);
+ return 1-film*(.268+.064*wet+.114*loose-(.037+.013*wet)*pack)
 }
 // Drag requires the driver's own shifts. The preference is shared
 // among other events and survives a visit to the strip unchanged.
@@ -4767,10 +4780,9 @@ function earthworks(layout){
  }
 }
 function earthGrip(s,x,wet){
- // Compacted wheel paths drain better than the deep, loose shoulder.
  const line=abs(x-.31*sin(s*.044)-.191*sin(s*.072));
- const verge=clamp((line-4.32)/2.67),rut=clamp(1-Math.min(abs(line-.88),abs(line-3.77))/.92);
- return .833+.027*rut-.079*wet-.137*verge*verge
+ const edge=clamp((line-4.32)/2.67);
+ return .836+(.024+.009*wet)*gravelPacking(s,x)-.079*wet-.137*edge*edge
 }
 
 let verticalArc;
@@ -9718,7 +9730,7 @@ const edgeShader=`
        float batch=grain(vec2(floor(uv.y*.5-.0276),region+8.));
        vec3 zinc=texture(terrain,coord*vec2(.317,1.127)).rgb;
        vec3 streak=texture(terrain,coord*vec2(.064,4.61)).rgb;
-       float fine=texture(graniteMap,coord*1.96).r;
+       float fine=graniteSample(coord*1.96).r;
        float opening=abs(y-.555);
        float hollow=1.-smoothstep(.018,.083,opening);
        float roll=1.-smoothstep(.016,.035,abs(opening-.113));
@@ -9812,7 +9824,7 @@ const edgeShader=`
        float y=uv.x,along=2.5*uv.y;
        vec2 coord=vec2(along,y);
        float aa=max(.0005,fwidth(along)),av=max(.0005,fwidth(y));
-       float grit=texture(graniteMap,coord*.684).r;
+       float grit=graniteSample(coord*.684).r;
        vec3 wash=texture(terrain,coord*vec2(.827,.121)).rgb;
        float dust=texture(terrain,coord*vec2(.176,.92)).r;
        float micro=texture(terrain,coord*vec2(1.71,2.113)).a;
@@ -9970,7 +9982,7 @@ const edgeShader=`
    vec2 coord=vec2(along,y);
    float rust=texture(terrain,coord*vec2(.124,.511)).g;
    float fine=texture(terrain,coord*vec2(1.671,.943)).r;
-   float dust=texture(graniteMap,coord*vec2(.59,.346)).r;
+   float dust=graniteSample(coord*vec2(.59,.346)).r;
    float seam=abs(fract(uv.y*.5+.5)-.5)*5.;
    float aa=max(.001,fwidth(along));
    float joint=1.-smoothstep(.006,.012+aa*.56,seam);
@@ -14810,9 +14822,21 @@ vec3 trophyLivery(vec3 pigment,vec3 v){
 #else
 const float body=0.;
 #endif
-uniform sampler2D graniteMap,sandMap,meadow;
+// The three colour layers have identical sizing and filtering.
+// Sharing the sampler leaves room for persistent tyre imprints.
+uniform highp sampler2DArray groundAlbedo;
+vec4 graniteSample(vec2 t){return texture(groundAlbedo,vec3(t,0.));}
+vec4 sandSample(vec2 t){return texture(groundAlbedo,vec3(t,1.));}
+vec4 grassSample(vec2 t){return texture(groundAlbedo,vec3(t,2.));}
 #ifndef CAR
 uniform highp sampler2DArray pavement;
+uniform highp sampler2DArray pressedSoil;
+uniform vec2 printGrid;
+float wheelPass(vec2 p){
+   float row=mod(p.y*printGrid.x,max(printGrid.y,1.));
+   float tile=floor(row/510.);
+   return textureLod(pressedSoil,vec3(p.x*.0625+.5,(row+1.-tile*510.)/512.,tile),0.).r;
+}
 uniform vec2 routeSpan;
 uniform float truckCourse;
 uniform vec4 stopRows[${maxRaceCars}],stopAxis[${maxRaceCars}];
@@ -14996,7 +15020,7 @@ vec4 groundNormal(vec3 p,vec3 n,float layer){
 }
 vec3 meadowColor(vec3 p,vec3 n){
  vec3 w=slopeWeights(n);
- return texture(meadow,vec2(p.z,-p.y)).rgb*w.x+texture(meadow,p.xz).rgb*w.y+texture(meadow,vec2(p.x,-p.y)).rgb*w.z;
+ return grassSample(vec2(p.z,-p.y)).rgb*w.x+grassSample(p.xz).rgb*w.y+grassSample(vec2(p.x,-p.y)).rgb*w.z;
 }
 // The derivative frame follows the actual mesh, including bent twigs,
 // folded leaves and a reversed UV on alternating sprays.
@@ -15029,11 +15053,11 @@ vec3 outcrop(vec3 p,vec3 n,bool desert){
  float w=smoothstep(.14,.92,scale.x+.13*scale.y);
  float f=desert?.038:.024;
  vec2 drift=(texture(terrain,p.xz*.003+p.y*.0006).rg-.5)*.046;
- vec3 a=desert?texture(sandMap,q*f+drift).rgb:texture(graniteMap,q*f+drift).rgb;
- vec3 b=desert?texture(sandMap,r*f*1.23-drift).rgb:texture(graniteMap,r*f*1.23-drift).rgb;
+ vec3 a=desert?sandSample(q*f+drift).rgb:graniteSample(q*f+drift).rgb;
+ vec3 b=desert?sandSample(r*f*1.23-drift).rgb:graniteSample(r*f*1.23-drift).rgb;
  vec3 s=mix(a,b,w);
  vec2 small=(q+.63*r)*f*3.67+drift*1.54;
- vec3 chip=desert?texture(sandMap,small).rgb:texture(graniteMap,small).rgb;
+ vec3 chip=desert?sandSample(small).rgb:graniteSample(small).rgb;
  return s*.75+chip*.25;
 }
 // Surface gradient in world units. The photographed stone and the relief
@@ -15052,9 +15076,9 @@ vec3 stoneNormal(vec3 p,vec3 n,float height){
 vec3 uplandStone(vec3 p,vec3 n,vec2 drift){
  vec3 w=n*n;
  w*=w;w/=max(dot(w,vec3(1.)),.0001);
- vec3 cliffX=texture(graniteMap,vec2(p.z,-p.y)*vec2(.0168,.0225)+drift).rgb;
- vec3 apron=texture(graniteMap,p.xz*vec2(.021,.0174)-drift.yx).rgb;
- vec3 cliffZ=texture(graniteMap,vec2(p.x,-p.y)*vec2(.0198,.0261)+drift.yx).rgb;
+ vec3 cliffX=graniteSample(vec2(p.z,-p.y)*vec2(.0168,.0225)+drift).rgb;
+ vec3 apron=graniteSample(p.xz*vec2(.021,.0174)-drift.yx).rgb;
+ vec3 cliffZ=graniteSample(vec2(p.x,-p.y)*vec2(.0198,.0261)+drift.yx).rgb;
  return cliffX*w.x+apron*w.y+cliffZ*w.z;
 }
 // Fade the narrow bedding planes before their spacing drops below a pixel.
@@ -15196,7 +15220,7 @@ vec3 coastalCut(vec3 p,inout vec3 n){
  float layer=strataLip(dip*.579+.254*bed.r+.125*chips.r)*smoothstep(.207,.582,fold.a);
  float face=uv.y+.44*(.61-n.y)+.65*(bed.r-.47)+.58*(fold.a-.511)+.28*(chips.r-.52);
  float scrub=1.-smoothstep(.128,.665,face-.29*cuts.x+.123*wash);
- vec3 grass=texture(meadow,p.xz*.134+p.y*.061+.045*fold.ra).rgb;
+ vec3 grass=grassSample(p.xz*.134+p.y*.061+.045*fold.ra).rgb;
  vec3 green=mix(vec3(.093,.164,.044),vec3(.467,.504,.183),smoothstep(.21,.73,.6*fold.r+.4*chips.a));
  green=mix(green,grass,.572)*(.69+.54*chips.a+.31*wash);
  vec3 chalk=vec3(1.217,1.045,.848)*slab;
@@ -15312,8 +15336,8 @@ vec3 desertWash(vec3 worldP,inout vec3 n,vec3 soil){
     vec4 reed=texture(terrain,lee*vec2(.047,.024)+warp);
     vec4 grit=texture(terrain,p*.349+warp.yx+.033*reed.ab);
     vec4 fine=texture(terrain,lee*1.42+.039*grit.ra);
-    vec3 oxide=texture(sandMap,lee*.0246+.37*warp).rgb;
-    vec3 chips=texture(sandMap,(p+.551*warp)*mat2(.125,-.164,.164,.125)+.031*reed.bg).rgb;
+    vec3 oxide=sandSample(lee*.0246+.37*warp).rgb;
+    vec3 chips=sandSample((p+.551*warp)*mat2(.125,-.164,.164,.125)+.031*reed.bg).rgb;
     float vein=soil.r+.41*(silt.r-.5)+.32*(reed.a-.5)+.107*(grit.r-.5);
     float channel=smoothstep(.36,.87,vein);
     float gravel=1.-smoothstep(.08,.26,abs(.45-vein+.117*(bank.a-.5)));
@@ -15364,8 +15388,8 @@ vec3 desertWash(vec3 worldP,inout vec3 n,vec3 soil){
        vec2 v=vec2(p.y,-worldP.y)+vec2(.102,-.066)*p.x;
        vec2 curl=.127*(grit.rg-.5)+.889*(reed.ba-.5)+warp;
        vec2 broad=vec2(.072,.148);
-       vec3 ochre=mix(texture(sandMap,broad*u+.039*curl).rgb,
-            texture(sandMap,broad*v+vec2(.357,.217)+.042*curl).rgb,w);
+       vec3 ochre=mix(sandSample(broad*u+.039*curl).rgb,
+            sandSample(broad*v+vec2(.357,.217)+.042*curl).rgb,w);
        vec4 hi=mix(texture(terrain,u*.691+.063*curl),
             texture(terrain,v*.664-.041*curl),w);
        float bed=worldP.y*.615+.0551*p.x-.0199*p.y+.154*bank.a+.216*reed.r
@@ -15410,8 +15434,8 @@ vec3 cutBank(vec3 p,inout vec3 n){
      // Cemented caprock above a softer, wind-scoured bed. Ochre dust
      // builds up on shallow shelves and feathers over the broken edges.
      float wash=1.-smoothstep(.276,.608,slope);
-     vec3 bed=texture(sandMap,vec2(bankU(frame.x,.054),-.108*dip)+.022*fold.ar).rgb;
-     vec3 flakes=texture(sandMap,vec2(bankU(frame.x,.221),-frame.y*.249)+.066*grain.ar).rgb;
+     vec3 bed=sandSample(vec2(bankU(frame.x,.054),-.108*dip)+.022*fold.ar).rgb;
+     vec3 flakes=sandSample(vec2(bankU(frame.x,.221),-frame.y*.249)+.066*grain.ar).rgb;
      float oxide=smoothstep(.31,.74,.52*bank.r+.48*belt+.153*(bed.r-.51));
      vec3 clay=mix(vec3(.71,.634,.591),vec3(1.11,1.144,1.183),oxide);
      vec3 rock=(bed*.699+flakes*.301)*clay*vec3(1.036,1.044,1.121);
@@ -15464,13 +15488,13 @@ vec3 cutBank(vec3 p,inout vec3 n){
      float rubble=smoothstep(.17,.542,exposure)*(1.-roots*.47)*smoothstep(1.9,6.,reach);
      vec3 talus=rock*mix(vec3(.698,.765,.791),vec3(1.095,1.024,.894),shelf);
      talus*=.753+.33*fold.r+.28*grain.a-.272*seam-.226*ledge;
-     vec3 blades=texture(meadow,vec2(bankU(frame.x,.181),frame.y*.196)+fold.ar*.057).rgb;
+     vec3 blades=grassSample(vec2(bankU(frame.x,.181),frame.y*.196)+fold.ar*.057).rgb;
      vec3 turf=mix(vec3(.153,.233,.094),vec3(.512,.549,.282),smoothstep(.278,.716,belt+.141*(grain.r-.5)));
      turf=(.41*blades+.59*turf)*(.631+.43*fold.a+.374*grain.r+.141*grit);
      vec3 loam=mix(vec3(.134,.139,.065),vec3(.338,.261,.171),smoothstep(.35,.61,fractured+grit*.27));
      // Shaded turf breaks to brown needles next to the trunks. The
      // reddish litter thins on rock and the open edge of the meadow.
-     vec3 undergrowth=texture(meadow,p.xz*vec2(.247,.198)+p.y*.059+fold.rg*.065).rgb;
+     vec3 undergrowth=grassSample(p.xz*vec2(.247,.198)+p.y*.059+fold.rg*.065).rgb;
      float thatch=smoothstep(.089,.328,abs(belt-.31)+.187*(mass.r-.47))*smoothstep(1.1,7.,reach);
      float rootBed=smoothstep(.063,.923,roots+.508*(blades.g-.34)+.61*(grain.r-.5));
      vec3 dried=mix(vec3(.183,.195,.091),vec3(.466,.433,.261),smoothstep(.224,.633,belt+.24*grit));
@@ -17153,7 +17177,7 @@ void main(){
     vec4 furrow=texture(terrain,plane*.023);
     vec4 dust=texture(terrain,plane*.179+.13*furrow.gb);
     vec4 fine=texture(terrain,plane*1.96);
-    vec3 shelf=texture(sandMap,plane*.033+.029*dust.ar).rgb;
+    vec3 shelf=sandSample(plane*.033+.029*dust.ar).rgb;
     float angle=dot(plane,vec2(1.72,2.34))+.782*furrow.a+1.38*dust.r;
     float wave=(sin(6.2832*angle)+.25*sin(12.566*angle))*(1.-smoothstep(.082,.51,fwidth(angle)));
     float tint=.74+.481*furrow.r+.122*(dust.a-.5)+.096*(fine.a-.5);
@@ -17283,7 +17307,7 @@ void main(){
     float stand=.42*patchwork.a+.36*crown.r+.22*leaves.a;
     vec3 wood=mix(vec3(.144,.223,.161),vec3(.544,.533,.226),smoothstep(.278,.704,stand));
     wood*=.74+.7*leaves.r+.38*(crown.a-.5);
-    vec3 stone=texture(graniteMap,p*vec2(.027,.019)).rgb;
+    vec3 stone=graniteSample(p*vec2(.027,.019)).rgb;
     float shelf=1.-smoothstep(.251,.711,n.y+.32*(patchwork.r-.48)+.45*(crown.r-.52));
     // Break up the broad smooth grassy colour with exposed seams,
     // lichen and darker folds. All strata follow a shared height field.
@@ -17302,6 +17326,29 @@ void main(){
     c*=1.-.13*water;
  }
  if(code==108&&region==7.){
+    // Soil, dark pine litter and damp moss collect on shallow shelves.
+    // The steeper faces expose grey bedrock. Projection onto all three
+    // axes avoids combing the meadow into stripes on a vertical face.
+    float nearby=1.-smoothstep(103.,209.,dist);
+    if(nearby>.002){
+       vec3 axis=normalize(normal);
+       vec2 q=world.xz+world.y*vec2(-.414,.224);
+       vec4 channels=texture(terrain,q*.042);
+       vec4 chip=texture(terrain,q*.293+channels.ra*.047);
+       vec2 drift=.043*(channels.ar+chip.ra-1.);
+       float seam=world.y*.331+.027*world.x+.039*world.z+.86*channels.r+.23*chip.a;
+       float fissure=strataLip(seam);
+       float basin=clamp(channels.a-.47+.56*(chip.a-.5)+.21*(channels.g-.51),-.59,.53);
+       float cliff=1.-smoothstep(.574,.96,abs(axis.y)+.384*basin-.118*fissure);
+       float mulch=1.-smoothstep(.312,.653,.75*channels.r+.36*chip.a+.37*basin);
+       vec3 needles=vec3(.296,.214,.147)*(.68+.62*chip.r);
+       vec3 moss=mix(c*vec3(.741,.824,.689),needles,.74*mulch);
+       moss*=.869+.137*channels.r+.182*chip.r;
+       vec3 granite=uplandStone(world*4.33,axis,drift);
+       granite*=vec3(.688,.73,.759)*(.902+.49*(chip.r-.43)+.31*basin-.193*fissure);
+       c=mix(c,mix(moss,granite,cliff),nearby);
+       c*=1.-nearby*water*(.079+.139*mulch);
+    }
     float lichen=smoothstep(174.,442.,world.y+29.*sin(world.x*.072+world.z*.016));
     c=mix(c*vec3(.836,.963,.863),vec3(.417,.447,.459)*(.671+.62*texture(terrain,world.xz*.074).r),lichen*.799);
     float frost=smoothstep(305.,476.,world.y+41.*sin(world.z*.024))*smoothstep(.388,.924,n.y);
@@ -17380,10 +17427,12 @@ void main(){
        vec3 grass=meadowColor(p,baseN);
        float l=dot(grass,vec3(.221,.688,.091))-.383;
        c*=clamp(1.+1.33*l,.699,1.379);
-       if(region==6.){
-          float steepness=smoothstep(.491,.891,abs(baseN.y));
-          c=mix(c,grass*vec3(.839,.982,1.096),.51*steepness);
-          c*=vec3(.951,1.,1.087);
+       if(region==6.||region==7.&&code==108&&dist<158.){
+          float steepness=region==7.?smoothstep(.617,.961,abs(baseN.y)):smoothstep(.491,.891,abs(baseN.y));
+          if(region==6.){
+             c=mix(c,grass*vec3(.839,.982,1.096),.51*steepness);
+             c*=vec3(.951,1.,1.087);
+          }
           vec4 gravel=groundNormal(world*.093,baseN,4.);
           slope=mix(gravel.xyz,slope,steepness);
           occlusion=mix(gravel.a,occlusion,steepness);
@@ -17633,7 +17682,7 @@ void main(){
     if(code==120){
        float rows=1.-smoothstep(.003,.024+.513*fw.y,a.y);
        float tie=1.-smoothstep(.018,.043+.58*length(fw),length(a-.314));
-       float grain=texture(graniteMap,p*1.769).r;
+       float grain=graniteSample(p*1.769).r;
        float rain=smoothstep(.56,.841,.774*diffuseStain+.226*d);
        float coat=.66+.202*d+.176*scar.a+.218*grain;
        c*=coat*(1.-.23*water-.24*rain);
@@ -18472,10 +18521,10 @@ void main(){
      float iron=clamp(.29+.31*ridges.a+.21*mineral-.36*baseCoat.r,0.,1.);
      vec3 clay=mix(vec3(.346,.31,.268),vec3(.571,.418,.293),iron);
      vec3 pebble=vec3(.141,.128,.101)*clamp(rock.b+scars.g,0.,1.);
-     if(truckCourse>.5){
+     if(looseRoad>.002){
         // The arena uses red crushed stone. The forest is darker, and
         // dry desert grit is pale against the canyon walls.
-        clay*=region==1.?vec3(1.19,1.079,.983):region==7.?vec3(.887,.926,.877):vec3(1.127,.947,.864);
+        if(truckCourse>.5)clay*=region==1.?vec3(1.19,1.079,.983):region==7.?vec3(.887,.926,.877):vec3(1.127,.947,.864);
         float tread=.841+.127*ridges.a+.258*baseCoat.g;
         // Compaction follows the same wheel paths as earthGrip. A shallower,
         // slightly wandering second pass nicks the shoulder. Keep the fine
@@ -18504,7 +18553,7 @@ void main(){
         wheelTrack=max(wheelTrack,clamp(.63*rut+.207*lane+.45*scuff,0.,1.));
         float rollOff=roadBand(bite-.194,.118,width)-.694*roadBand(bite-.333,.051,width);
         float furrow=sign(swept)*sign(run)*rollOff;
-        sealSlope+=vec2(.158*furrow,.073*lane*sign(impression)*cleat)*broken;
+        sealSlope+=vec2(.158*furrow,.073*lane*sign(impression)*cleat)*broken*looseRoad;
      }
      tracking=wheelTrack;
      vec3 clayBed=clay*grain*loose+pebble*(1.-wheelTrack)*(.664+.91*openStone);
@@ -18513,6 +18562,30 @@ void main(){
      drain+=looseRoad*(.221*wheelTrack-.368-.161*openStone);
      sealSlope+=looseRoad*((ridges.gb-.5)*.113+(stones.gb-.5)*.384+vec2(sin(tire*6.7)*.041,0.));
      wet*=1.-looseRoad*(.26+.242*openStone);
+     // Thin washboard crests break up the longer tracks. Match
+     // the ground sampled at the tyres before filtering at distance.
+     float crest=.791*p.y+.54*p.x+.661*sin(.278*p.y);
+     float envelope=.54+.38*sin(.044*p.y+.73*sin(.082*p.y)+.14*p.x);
+     float highFreq=1.-smoothstep(.17,.87,footprint.y);
+     float bumps=cos(crest)*.032+highFreq*.051*cos(2.813*p.y+.382*p.x+1.374*sin(.214*p.y-.42*p.x));
+     float folded=looseRoad*(.16+envelope*envelope)*(1.-smoothstep(.42,1.73,footprint.y));
+     sealSlope.y+=folded*bumps;
+     c*=1.+folded*bumps*.593;
+     if(printGrid.y>.5&&footprint.x<.58){
+        float filterWidth=1.-smoothstep(.093,.54,footprint.x+.037*footprint.y);
+        vec2 press=p+vec2(.026*cracks+.023*grit,.036*worn);
+        float depth=wheelPass(press);
+        vec2 bank=vec2(wheelPass(press-vec2(.082,0.)),wheelPass(press+vec2(.082,0.)));
+        float cut=depth*looseRoad*filterWidth;
+        float lip=max(0.,max(bank.x,bank.y)-depth)*looseRoad*filterWidth;
+        float stain=clamp(.543+.85*grade+.16*baseCoat.r+.16*grit,.39,.89);
+        c*=1.-cut*stain*(.71+.16*water)+lip*.214;
+        c+=vec3(.022,.014,.009)*lip;
+        sealSlope.x+=.219*(bank.x-bank.y)*looseRoad*filterWidth;
+        sealSlope*=1.-.32*cut;
+        wet*=1.-.28*cut;
+        tracking=max(tracking,.85*cut);
+     }
    }
    if(region==8.&&stripOrigin< -1000.){
       float sandBelt=smoothstep(5.56,7.36,x+.92*tar+.39*cracks+.27*(binder.a-.5));
@@ -18781,7 +18854,7 @@ void main(){
           vec2 pp=vec2(.671*world.x-.51*world.z,-world.y);
           vec4 runout=texture(terrain,plane*vec2(.0081,.0064));
           vec4 joint=texture(terrain,pp*vec2(.03,.0083)+.033*runout.gb);
-          vec3 cliffMap=texture(graniteMap,plane*vec2(.0074,.00951)+.046*runout.br).rgb;
+          vec3 cliffMap=graniteSample(plane*vec2(.0074,.00951)+.046*runout.br).rgb;
           float voids=1.-smoothstep(.093,.316,abs(joint.a-.41)*1.57+.155*runout.g);
           float bole=.33*joint.r+.334*runout.a+.26*cliffMap.g+.138*crust;
           float body=mix(.59,1.64,smoothstep(.265,.72,bole));
@@ -18816,8 +18889,8 @@ void main(){
      c=mix(c,c.ggg,.135);
      c*=.64+.49*stone.a+.27*stone.r+.35*(stone.b-.5);
      c+=vec3(.033,.044,.009)*smoothstep(.56,.69,stone.r);
-     vec3 turf=texture(meadow,p*.17+vec2(s*.064)).rgb;
-     turf=.71*turf+.29*texture(meadow,mat2(.33,.15,-.15,.33)*p).rgb;
+     vec3 turf=grassSample(p*.17+vec2(s*.064)).rgb;
+     turf=.71*turf+.29*grassSample(mat2(.33,.15,-.15,.33)*p).rgb;
      c=mix(c,vec3(.94,1.04,.93)*turf,.67);
      c*=.86+.26*macro;
      // Expose the same fractured rock where the alpine meadow breaks
@@ -21482,7 +21555,7 @@ function setup(p,cam,anchor){
    if(p===solid){pavementProfile();gl.uniform2f(p.routeSpan,trackLen,1/trackLen);gl.uniform1f(p.truckCourse,trophyRound()?1:0)}
    if(p.shadeOrigin)gl.uniform2fv(p.shadeOrigin,groundShade.origin);
    if(p.shadeExtent)skyShelter?.bind(p.shadeExtent);
-   gl.uniform1i(p.pavement,10);gl.uniform1i(p.graniteMap,11);gl.uniform1i(p.sandMap,12);gl.uniform1i(p.meadow,13);
+   gl.uniform1i(p.pavement,10);gl.uniform1i(p.groundAlbedo,11);
    if(p===coach){
       gl.uniform1i(p.cracksMap,21);gl.uniform1i(p.registrations,17);gl.uniform1i(p.waterField,streamingWater.unit());
       gl.uniform1i(p.passingMap,passID===0&&passingImage?18:3)
@@ -25598,6 +25671,8 @@ function render(cam,cars,chunks,distant,models){
  const period=trackLen/Math.ceil(trackLen/40);
  let fixtures=[];
  gl.useProgram(solid.id);
+ // Update wheel imprints once. Reflection passes use their own texture units.
+ dirtPrints.bind(solid);
  bindRoadContacts(cars,cam.inside);
  bindLooseContacts(cars,cam);
  gl.uniform1f(solid.lowBeam,lighting.beams);
@@ -25945,7 +26020,7 @@ function render(cam,cars,chunks,distant,models){
     const old=probeOrigin[face]||car.p;
     for(let k=0;k<3;k++)probeLag[3*face+k]=car.p[k]-old[k];
  }
- gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
  }
  if(wetness()>.01&&!gfx.fast){
    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,null);
@@ -25954,7 +26029,7 @@ function render(cam,cars,chunks,distant,models){
    scenePass(reflection,1,rows);
    if(rows<mirror.h)gl.disable(gl.SCISSOR_TEST);
    gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
-   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.generateMipmap(gl.TEXTURE_2D)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);gl.generateMipmap(gl.TEXTURE_2D)
  }
  // Keep the road's wet response without a second scene or frozen traffic.
  if(gfx.fast&&wetness()>.01&&count){
@@ -25971,7 +26046,7 @@ function render(cam,cars,chunks,distant,models){
    gl.bindFramebuffer(gl.FRAMEBUFFER,sea.fb);gl.viewport(0,0,sea.w,sea.h);
    scenePass({...cam,p:waterline(cam.p),m:basis(waterline(cam.r),waterline(cam.u),waterline(cam.f))},3);
    gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
-   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,sea.texture);gl.generateMipmap(gl.TEXTURE_2D)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,sea.texture);gl.generateMipmap(gl.TEXTURE_2D)
  }
  if(cam.inside){
    instrumentImages(cam,models[car.type]);
@@ -26326,8 +26401,8 @@ function heatHaze(cam,obj){
 }
 
 // One stream of airborne material in world coordinates. The simulation
-// deposits particles along the tyre path. The GPU evaluates their flight
-// from the time of release, so moving the photo camera never moves a wake.
+// deposits particles along the tyre path. The GPU advects sprays while
+// solid fragments rebound against the road. Both pause with the shutter.
 // Hot rubber starts at the loaded patch. Resolve longitudinal slip from
 // the wheel's rim speed and lateral work from the steered contact frame.
 // The result is purely visual. There is no change to the grip calculation.
@@ -26392,7 +26467,7 @@ const tyreWake=(()=>{
     const g=roadProbe(p.s,point[0],point[2],{},true);
     const h=ground?.031:clamp(point[1]-g.y,.028,3.85);
     const pos=[point[0],g.y+h,point[2]];
-    return {ground,pos,h,s:g.s,x:g.x,fore:v[2]*g.rx-v[0]*g.rz,across:v[0]*g.rx+v[2]*g.rz,up:v[1]}
+    return {ground,pos,h,paint:p.color,s:g.s,x:g.x,fore:v[2]*g.rx-v[0]*g.rz,across:v[0]*g.rx+v[2]*g.rz,up:v[1]}
  }
  function floor(p,arm,closing,dt,slot=0){
     if(p!==player&&abs(gap(p.s,player.s))>53)return;
@@ -26423,6 +26498,7 @@ const tyreWake=(()=>{
     if(a!==player&&abs(gap(a.s,player.s))>73)return;
     const key=(a===player?1:a.index+2)*16+(b.index+2);
     const t=localFrame(a,point,mul(add(a.body.v,b.body.v),.5));
+    t.other=b.color;
     contact(key,t.s,t.x,Math.sign(b.x-a.x)||1,t.fore,closing,shear,dt,false,end,t.h,t)
  }
  // Distribute fragments from the actual lamp or mirror location, with
@@ -26460,10 +26536,11 @@ const tyreWake=(()=>{
           data[i+4+k]=ahead*f[k]+extra*r[k]+vy*u[k];
           data[i+8+k]=0
        }
-       data[i+3]=q.time;data[i+7]=.389+.265*seed;data[i+9]=vy;
+       data[i+3]=q.time;data[i+7]=2.952+.874*seed;data[i+9]=vy;
        data[i+11]=1.1+1.42*debris();
        data[i+12]=chip+.25*clamp(q.height+y,.13,3.72);
        data[i+13]=q.pane?.006+.02*debris()**2:.009+.029*debris()**2;data[i+14]=q.pane?.848:q.tail&&seed>.196?1.03:.96;data[i+15]=seed;
+       ricochet(i,q.s);
        life[slot].wash=false;life[slot].l=stamp-q.time;effects.push(life[slot])
     }
  }
@@ -26595,13 +26672,23 @@ const tyreWake=(()=>{
              data[i+8+k]=0
           }
           data[i+3]=time-age;
-          data[i+7]=flake?.265+.254*seed:(.104+debris()**1.43*.237)*(.842+.309*hard)*(1.-.43*wet);
+          data[i+7]=flake?2.846+.986*seed:(.104+debris()**1.43*.237)*(.842+.309*hard)*(1.-.43*wet);
           data[i+11]=flake?1.87:1.42+2.8*wide;
           data[i+12]=flake?chip:spark+h*.25;
           data[i+13]=flake?.009+.037*debris()**2:.00432+.00743*debris()**1.37;
           data[i+14]=flake?.99:(.577+.709*hard)*(.714+.581*debris());
           data[i+15]=seed;
-          if(!flake)data[i+9]=vy;
+          if(flake){
+             // A chip carries the paint of the body that lost it. The
+             // shader reads RGB565 from the otherwise constant opacity
+             // slot. Glass has its own tint and larger fractional ID.
+             const color=seed<.236&&q.spot.other||q.spot.paint;
+             if(!ground&&color&&seed<.47){
+                const packed=(Math.round(31*color[0])<<11)|(Math.round(63*color[1])<<5)|Math.round(31*color[2]);
+                data[i+12]=chip+.0078125;data[i+14]=packed/65535
+             }
+             ricochet(i,s)
+          }else data[i+9]=vy;
           life[slot].wash=false;life[slot].l=stamp-time+age;effects.push(life[slot])
        }
     }
@@ -26621,7 +26708,7 @@ layout(location=1) in vec4 impulse;
 layout(location=2) in vec4 drift;
 layout(location=3) in vec4 props;
 uniform mat3 view,carAxes;
-uniform vec3 eye,velocity,sun,fill,beam,soil,bodyPaint,carCentre;
+uniform vec3 eye,velocity,sun,fill,beam,soil,carCentre;
 uniform vec2 lens,offset;
 uniform vec3 timeLens,weather;
 uniform float echo;
@@ -26681,6 +26768,11 @@ void shoulder(){
  float sunGlow=pow(max(0.,dot(normalize(root-eye),sun)),6.);
  vec3 light=fill+beam*(.42+3.13*sunGlow)+.96*scatter(root,true);
  vec3 tint=vec3(.89,.977,1.05)*light+vec3(.065,.083,.105)*weather.y;
+ if(props.x>9.5){
+    vec3 dust=mix(soil,vec3(.626,.588,.498),step(10.5,props.x)*.467);
+    tint=dust*(.803*fill+beam*(.238+.717*sunGlow)+1.29*scatter(root,false));
+    if(props.x>10.5)tint*=.71;
+ }
  tone=vec4(tint,props.z);
  state=vec3(props.x,props.w,props.y);
  shellPoint=vec3(4.);
@@ -26693,10 +26785,13 @@ void main(){
  float t=clamp(age/impulse.w,0.,1.),seed=props.w;
  int type=int(props.x);
  bool shard=type==6&&fract(props.x)>.01;
+ bool painted=type==6&&!shard&&props.x>6.;
  bool vapor=type<3,wet=type==0,jet=type==8,steam=type==1&&props.x>1.89;
  // Linear drag relative to the air, plus gravity on the large drops,
  // fragments and sparks. Fine droplets are entrained by the wake.
- float drag=drift.w;
+ bool solidPiece=drift.w<0.,earth=drift.w>=16.,mud=drift.w>=32.;
+ bool settled=solidPiece&&drift.z>=0.;
+ float drag=mod(abs(drift.w),16.);
  float damping=exp(-drag*age);
  float flight=(1.-damping)/drag;
  vec3 p=atBirth.xyz+impulse.xyz*flight+drift.xyz*(age-flight);
@@ -26704,14 +26799,16 @@ void main(){
  // Vertical speed relative to the bank is stored below the material ID.
  // World-space vertical velocity includes climbing or descending the road.
  float loft=(steam?2.56:fract(props.x)*12.5)*flight+drift.y*(age-flight);
- if(vapor){
+ if(solidPiece){
+    p=atBirth.xyz;v=impulse.xyz;
+ }else if(vapor){
     float eddy=age*(1.-damping);
     // Roll off the trailing tyre and shear apart in the slipstream.
     float phase=seed*6.2832+age*(wet?11.:6.2);
     p.xz+=vec2(sin(phase),cos(phase))*(wet?.48:type==1?.96:.64)*eddy;
     float lift=(steam?1.74+.43*sin(phase):wet?.58:type==1?1.33+.61*sin(phase):.84)*eddy;
     p.y+=lift;loft+=lift;
- }else if(type==4||shard){
+ }else if(type==4){
     // Project the flight onto the local road tangent. Keep the car's
     // vertical road velocity separate from the fragment's launch speed.
     float rise=drift.y;
@@ -26741,12 +26838,16 @@ void main(){
  }
  vec3 q=(p-eye)*view;
  // Cull near droplets before a billboard grows to fill the frame.
- if(q.z<(wet?1.09:vapor?1.02:jet?.29:.34)||q.z>=81.||t>.995){
+ // Skip fully dispersed grit mist and subpixel grains before
+ // gathering lamp cones or expanding the instance on screen.
+ if(q.z<(wet?1.09:vapor?1.02:jet?.29:.34)||q.z>=81.||t>.995||
+    (earth&&vapor&&(t>.927||age<.00057))||
+    (solidPiece&&q.z*timeLens.z>props.y*7.4)){
    gl_Position=vec4(0.,0.,2.,1.);return;
  }
  vec2 corner=vec2(gl_VertexID%2,gl_VertexID/2)*2.-1.;
  float radius=props.y;
- float alpha=props.z*(1.-t*t);
+ float alpha=(painted?.99:props.z)*(solidPiece?1.-smoothstep(.644,.992,t):1.-t*t);
  vec3 direction=normalize(p-eye);
  float sunGlow=pow(max(0.,dot(direction,sun)),6.);
  vec3 illumination=fill+beam*(.31+.93*sunGlow);
@@ -26771,7 +26872,7 @@ void main(){
           +vec3(.05,.069,.085)*weather.y;
     alpha*=(1.-smoothstep(.02,.96,t))*smoothstep(0.,.009,age)*smoothstep(.29,1.09,depth);
  }else if(vapor){
-    float disperse=(steam?.84:wet?2.006:type==1?1.846:1.49)*(.79+.47*seed);
+    float disperse=(steam?.84:wet?2.006:type==1?1.846:mud?1.23:1.49)*(.79+.47*seed);
     radius+=age*disperse;
     // Bound screen coverage when following a car through its wake.
     if(wet){
@@ -26779,6 +26880,7 @@ void main(){
        // Fade softly while driving into the floating spray of a rival.
        alpha*=1.-.71*smoothstep(.22,.53,age)*(1.-smoothstep(2.2,8.4,depth));
     }
+    if(earth)radius=min(radius,.201*depth);
     size=radius*vec2(1.04+.69*smoothstep(0.,25.,roll),wet?.635:type==1?.77:.89);
     float swirl=(seed-.5)*.83+age*(seed-.5)*1.37;
     tangent=mat2(cos(swirl),sin(swirl),-sin(swirl),cos(swirl))*tangent;
@@ -26786,6 +26888,22 @@ void main(){
     // Denser low smoke is shaded by the body. Its top edge picks up more sky.
     if(type==1)tint*=.81+.37*smoothstep(.08,.73,loft);
     color=tint*(illumination+carsLight*1.31)+vec3(.047,.073,.094)*weather.y;
+    if(earth){
+       // Dense, darker cores rise from tyre shadow into direct sun.
+       // A distant wake catches headlights while the central sightline
+       // stays clear at close following distances.
+       float lofted=smoothstep(.087,.768,loft);
+       vec3 dust=mix(soil,vec3(.664,.641,.586),mud?.43:.073);
+       vec3 ambient=fill*(.858+.354*lofted);
+       vec3 direct=beam*(.092+.349*lofted+.87*sunGlow);
+       color=dust*(ambient+direct+mix(.344,.887,weather.y)*carsLight)*(mud?.739:1.)+weather.y*vec3(.035,.042,.047);
+       vec2 through=q.xy*lens/depth;
+       float ahead=1.-smoothstep(.159,.792,length(through*vec2(1.,1.581)));
+       float late=smoothstep(.092,.362,age);
+       float close=1.-smoothstep(3.8,18.64,depth);
+       alpha*=1.-late*(.201+.691*ahead)*close;
+       alpha*=1.-.329*ahead*smoothstep(.228,.66,age);
+    }
     if(type==1&&!steam){
        // An illuminated rim emerges above the shadow of the car.
        float lift=smoothstep(.14,.91,loft);
@@ -26837,14 +26955,19 @@ void main(){
        alpha*=1./(1.+.012*sweep/max(.002,width));
     }else if(type==3){
        color=vec3(.865,.948,1.)*(illumination*(1.32+.83*seed+sunGlow)+carsLight*1.69+vec3(.14)*weather.y);
+       if(mud)color*=mix(soil,vec3(.684,.674,.659),.36)*.68;
        sweep*=.76;
        height=.045+loft;
     }else if(type>=6){
        // Thin flakes turn in flight. Small rubber particles stay charcoal.
-       float face=abs(sin(age*(21.+seed*38.)+6.28*seed));
+       float face=settled?.19+.41*seed:abs(sin(age*(21.+seed*38.)+6.28*seed));
        float tilt=sqrt(max(0.,1.-face*face));
        tangent=mat2(face,tilt,-tilt,face)*tangent;
-       vec3 coating=mix(bodyPaint,vec3(.26,.275,.292),step(.47,seed));
+       vec3 coating=vec3(.26,.275,.292);
+       if(painted){
+          float word=floor(props.z*65535.+.5);
+          coating=vec3(floor(word/2048.),mod(floor(word/32.),64.),mod(word,32.))/vec3(31.,63.,31.);
+       }
        color=(type==6?coating:vec3(.034,.031,.035))*(illumination+carsLight)*(.37+.85*face);
        if(type==6)color+=beam*pow(face,52.)*(.63+seed);
        if(shard){
@@ -26867,29 +26990,46 @@ void main(){
           tangent=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*tangent;
           width*=.56+.26*seed;
        }
+       if(solidPiece){
+          // Pebbles turn out of sunlight. The damp, darker faces keep
+          // isolated edge highlights rather than becoming grey sparks.
+          float angle=(settled?drift.z:age)*(15.+24.*seed)+31.*seed;
+          float facet=.5+.5*cos(angle);
+          color*=.76+.47*facet;
+          color+=beam*((.092+.284*damp)*pow(facet,26.));
+          width*=.754+.29*facet;
+       }
        sweep*=.33;
     }
     alpha*=min(1.,1.3*radius/width)*smoothstep(.31,type==3?.946:1.55,depth);
     size=vec2(width+sweep,width);
+    if(settled){
+       vec3 n=vec3(drift.x,sqrt(max(.01,1.-dot(drift.xy,drift.xy))),drift.y);
+       vec2 flatAxis=(n*view).xy;
+       float f=length(flatAxis);
+       tangent=f>.003?vec2(flatAxis.y,-flatAxis.x)/f:vec2(1.,0.);
+       float projected=abs(dot(n,direction));
+       size=vec2(radius*(1.13+.49*seed),radius*(type==5?.58+.44*projected:.14+.73*projected));
+    }
     if(type==4)size=vec2(1.63*width+sweep,3.05*width);
     if(type==3)size=vec2(1.35*width+1.38*sweep,3.21*width);
  }
  // Cull nearly transparent, fully dispersed clouds before their large
  // billboards reach the rasterizer.
- if((shard||type==4)&&timeLens.x<atBirth.w)alpha=0.;
- if(alpha<(wet?.011:.0021)){gl_Position=vec4(0.,0.,2.,1.);return;}
+ if((solidPiece||type==4)&&timeLens.x<atBirth.w)alpha=0.;
+ if(alpha<(wet?.011:earth&&vapor?.0103:.0021)){gl_Position=vec4(0.,0.,2.,1.);return;}
  vec2 span=corner*size;
  vec2 movement=span.x*tangent+span.y*vec2(-tangent.y,tangent.x);
  q.xy+=movement;
  if(vapor||jet||type==3)height+=dot(vec2(view[0].y,view[1].y),movement);
  float fade=1.-smoothstep(45.,81.,q.z);
  tone=vec4(color,alpha*fade*exp(-weather.x*depth));
- state=vec3(shard?6.5:steam?1.42:float(type),seed,age);
+ state=vec3(shard?6.5:steam?1.42:type==2&&earth?2.25:float(type),seed,age);
  st=vec3(corner,height/max(.089,.47*radius));
  // Evaluate the plume in a body-local frame. The expanded parcel can
  // sweep behind a flank but should not start inside a fender or cross
  // a lamp lens as an opaque rectangle.
- shellPoint=type==1&&!steam?(p-carCentre+view[0]*movement.x+view[1]*movement.y)*carAxes:vec3(4.);
+ shellPoint=(type==1&&!steam||type==2&&earth)?(p-carCentre+view[0]*movement.x+view[1]*movement.y)*carAxes:vec3(4.);
  gl_Position=vec4(q.xy*lens+offset*q.z,1.00014*q.z-.24002,q.z);
 }`,`
 uniform sampler2D grain;
@@ -26912,7 +27052,11 @@ void main(){
     float span=(1.-smoothstep(.24,1.,y+.29*w.y))*smoothstep(.0,.16,y);
     float lengthFade=(1.-smoothstep(.15,1.,x+.31*w.x))*smoothstep(.0,.061,x);
     float a=min(.86,tone.a*foam*span*lengthFade)*smoothstep(.0,.1,1.-max(x,y));
-    outc=vec4(tone.rgb*(1.19+.83*fine.y)*a,a);
+    if(state.x>9.5){
+       float grains=smoothstep(.13,.829,.418+1.11*fine.x+.814*w.y);
+       a*=.38+grains;
+       outc=vec4(tone.rgb*(.977+.59*fine.y)*a,a);
+    }else outc=vec4(tone.rgb*(1.19+.83*fine.y)*a,a);
     return;
  }
  float r2=dot(p,p);
@@ -26952,6 +27096,17 @@ void main(){
        c*=mix(.721,1.024,height)+.192*bright+.153*edge.y;
        c*=.753+.247*clearance;
        density*=mix(.953,.698+.686*tuft-.171*porous,depthFade);
+    }
+    if(state.x==2.25){
+       float fill=clamp(st.z*.34,.0,1.);
+       float lace=smoothstep(.19,.883,.67+.73*w.x+1.29*edge.x+.62*fine.x);
+       float rim=smoothstep(.177,.664,.59+edge.y+.61*fine.y)*(1.-density);
+       vec3 d=abs(shellPoint-vec3(0.,.671,0.))-vec3(.902,.463,2.016);
+       float clear=smoothstep(.084,.606,length(max(d,vec3(0.))));
+       float base=1.-smoothstep(.06,.293,shellPoint.y);
+       density*=mix(.07,1.,mix(clear,1.,.62*base));
+       density*=.552+.684*lace+.12*fine.y;
+       c*=(.763+.31*fill+.276*rim+.097*fine.x)*(.821+.179*clear);
     }
     a*=density;
  }else if(state.x==3.){
@@ -27015,11 +27170,70 @@ void main(){
  }
  // Packed release records stay fixed for their whole lifetime. Retire
  // expired records in place, preserving the order of translucent layers.
+ // Hard fragments use the same strip triangles and shoulder heights
+ // as wheels. Keep the launch data of the massless mist on the GPU.
+ // The sign of drag marks an integrated particle. While it flies, the
+ // three free slots hold station, last integration time and -1. At rest
+ // the same slots hold the two horizontal normal components and age.
+ const floorHit={};
+ function ricochet(i,s){
+    data[i+8]=s;data[i+9]=0;data[i+10]=-1;data[i+11]*=-1;
+    hop(i,stamp-data[i+3])
+ }
+ function hop(i,age){
+    if(data[i+10]>=0||age<=data[i+9])return;
+    const kind=data[i+12],stone=kind<6,lens=kind>6.01;
+    const raised=data[i+13]*(stone?.446:lens?.093:.136)+.003;
+    let x=data[i],y=data[i+1],z=data[i+2];
+    let vx=data[i+4],vy=data[i+5],vz=data[i+6],s=data[i+8];
+    const k=-data[i+11],seed=data[i+15];
+    // Follow the terrain even across a sharp crest. A paused photo or
+    // a cubemap face never runs this integrator. Extra substeps only
+    // cover genuine elapsed simulation time.
+    let left=Math.min(.21,age-data[i+9]);
+    while(left>.000001){
+       const h=Math.min(left,1/72);
+       left-=h;
+       const a=Math.exp(-k*h),d=(1-a)/k;
+       x+=vx*d;z+=vz*d;y+=(vy-4.905*h)*h;
+       vx*=a;vz*=a;vy-=9.81*h;
+       const g=roadProbe(s,x,z,floorHit,true);
+       s=g.s;
+       if(y>g.y+raised)continue;
+       y=g.y+raised;
+       const into=vx*g.nx+vy*g.ny+vz*g.nz;
+       if(into>=0)continue;
+       const wet=stone?clamp((kind-5)*4):0;
+       const bounce=stone?(.197+.241*seed)*(1-.61*wet):
+          lens?.254+.152*seed:.146+.137*seed;
+       const lift=into*bounce<-.245?-into*bounce:0;
+       // A hard first impact strips most of the horizontal energy.
+       // Subsequent low hops become a short skid, then a stable rest.
+       const hold=lift?(stone?.41+.183*seed:lens?.59:.424):1;
+       vx=(vx-into*g.nx)*hold;vy=(vy-into*g.ny)*hold;vz=(vz-into*g.nz)*hold;
+       if(!lift){
+          const v=Math.hypot(vx,vy,vz),stop=(stone?12.4:lens?8.5:10.1)*h;
+          if(v<=stop+.128){
+             data[i+8]=g.nx;data[i+9]=g.nz;data[i+10]=Math.max(0,age-left);
+             if(!stone)data[i+7]=Math.min(data[i+7],age+1.16+.703*seed);
+             vx=vy=vz=0;break
+          }
+          const slide=(1-stop/v)*Math.exp(-(stone?9.5:6.1)*h);
+          vx*=slide;vy*=slide;vz*=slide
+       }else{
+          vx+=lift*g.nx;vy+=lift*g.ny;vz+=lift*g.nz
+       }
+    }
+    data[i]=x;data[i+1]=y;data[i+2]=z;
+    data[i+4]=vx;data[i+5]=vy;data[i+6]=vz;
+    if(data[i+10]<0){data[i+8]=s;data[i+9]=age}
+ }
  function expire(){
     let n=0;
     for(let i=0;i<effects.length;i++){
        const j=i*stride,age=stamp-data[j+3];
        if(age>=data[j+7])continue;
+       if(data[j+11]<0)hop(j,age);
        if(n!==i)data.copyWithin(n*stride,j,j+stride);
        life[n].wash=life[i].wash;
        life[n++].l=Math.max(0,age)
@@ -27161,6 +27375,26 @@ void main(){
           upward+=(1.12-.35*load)*swirlLift*reach;
           parcel*=.76+.214*load;
           if(!core)duration*=.792+.151*Math.min(1,frame.roll)
+       }else if(frame.earth&&kind===dust){
+          const energy=frame.scuff,wet=frame.mud,roll=frame.forward;
+          // A small part of the ejecta rides up into the wheel arch.
+          // Lighter fines are entrained in the recirculating wake.
+          const jet=z<.46;
+          const flux=.75+.352*sin(frame.s*.533+side)+.11*sin(frame.s*2.67);
+          parcel=(jet?1.19:.849)*(.761+.322*flux);
+          along=(jet?.423+.49*z:.127+.38*(z-.46))*roll;
+          lateral=(jet?.526:.84)+seed*(1.47+2.16*energy)+.31*flux;
+          sideDrift=-frame.shear*(5.32+seed*6.37);
+          upward=(jet?.775+rand()*1.65:1.11+rand()*2.46)*(.792+.534*energy);
+          duration=jet?.306+.237*rand():.819+.522*rand();
+          drag=jet?5.057:3.327;
+          radius=(jet?.166:.286)+.174*rand();
+          offset=side*(.016+.11*rand());behind=-.096-.11*rand();
+          advection=jet?.431:1.096;
+          if(wet){
+             upward*=.712;lateral*=1.15;duration*=.643;
+             radius*=.844;drag*=1.27;advection*=.69
+          }
        }else if(kind===dust){
           // A compact burst of sand and a lower cloud of fine dust.
           // The latter gets entrained behind the car. Saturated turf
@@ -27180,6 +27414,22 @@ void main(){
           offset=side*(.13+.089*rand());height=.045;behind=z>.667?.172:-.133;
           upward=.79+amount*(1.33+5.98*rand()**1.61)*frame.rotation;duration=.127+.23*rand();
           drag=2.77;radius=.0035+.0071*rand()**2;advection=.49
+       }else if(frame.earth&&kind===grit){
+          const e=frame.scuff,wet=frame.moisture;
+          // Rolling stones are swept rearwards. A hard stop makes a
+          // short bow spray in front of the leading contact instead.
+          const bow=z<.104+.471*frame.lock;
+          behind=bow?.15:-.137;
+          height=.036+.021*rand();
+          along=frame.forward*(bow?.64+.51*rand():.049+.319*z-.336*frame.push*seed);
+          offset=side*(.171-.28*rand());
+          lateral=(rand()-.289)*(2.27+3.12*e+1.48*frame.turn);
+          sideDrift=-frame.shear*(1.9+seed*10.71);
+          upward=(.61+3.91*rand()**1.21)*(.713+.502*e)*(1-.231*wet);
+          radius=(.0094+.0212*rand()**1.48)*(1+.37*wet);
+          drag=1.11+1.21*z;
+          duration=.812+.407*seed+.101*e;
+          advection=0
        }else if(kind===crumb){
           offset=.136*side;lateral=.37+seed*2.92;
           sideDrift=-frame.shear*2.31;
@@ -27212,11 +27462,13 @@ void main(){
           data[i+4+axis]=speed*along*f[axis]+(side*lateral+sideDrift)*r[axis]+upward*u[axis];
           data[i+8+axis]=wind[axis]*advection
        }
-       data[i+3]=stamp-age;data[i+7]=duration;data[i+11]=drag;
+       data[i+3]=stamp-age;data[i+7]=duration;
+       data[i+11]=drag+(frame.earth&&(kind===dust||kind===drop)?frame.mud?32:16:0);
        data[i+12]=kind+(kind<3||kind===fan||kind===drop?clamp(upward*.08,0,.95):
              kind===grit?(frame.sod?.37:0)+frame.moisture*.25:0);
        data[i+13]=radius;data[i+14]=opacity*parcel*(.68+.56*rand());data[i+15]=seed;
-       life[index].wash=kind===spray&&frame.volume>0;
+       if(kind===grit&&!frame.sod)ricochet(i,frame.s);
+       life[index].wash=kind===spray&&frame.volume>0||kind===dust&&frame.mud&&frame.traffic;
        life[index].l=age;effects.push(life[index])
     }
  }
@@ -27228,6 +27480,28 @@ void main(){
     }
     h.stamp=stamp;
     return h
+ }
+ // A narrow, noisy tongue of grit leaves the actual contact patch.
+ // Two intersecting strips keep its root attached at low frame rates.
+ function outlet(frame,high){
+    if(effects.length+sheets>=capacity)return;
+    const {s,p,r,u,f,amount,side,forward,shear,front}=frame;
+    const i=(effects.length+sheets++)*stride;
+    const e=frame.scuff,w=frame.moisture,spin=frame.push;
+    const sweep=(high?.667:1.63)*(.392+.936*sqrt(amount))*(.827+.352*e);
+    const width=(high?.121:.634)*(.74+.67*e);
+    const height=(high?.54:.165)*(.48+.59*e+.63*spin)*(1-.257*w);
+    const off=side*(front?.079:.106);
+    const kick=side*(high?.152:.261)+.26*shear;
+    for(let k=0;k<3;k++){
+       data[i+k]=p[k]-.142*f[k]+off*r[k]+.012*u[k];
+       data[i+4+k]=-sweep*(forward*f[k]+1.12*shear*r[k])+kick*r[k]+.037*u[k];
+       data[i+8+k]=width*side*r[k]+height*u[k]+(high?-.34:.09)*sweep*f[k]
+    }
+    data[i+3]=data[i+7]=data[i+11]=0;
+    data[i+12]=frame.mud?11:10;data[i+13]=.214*side+(front?.173:.592)+(high?.612:.034);
+    data[i+14]=frame.opacity*(high?.432:.366)*(1-.073*w);
+    data[i+15]=mod(-s*(high?.039:.051),1)
  }
  function sheet(frame,kind){
     if(effects.length+sheets>=capacity)return;
@@ -27244,6 +27518,7 @@ void main(){
        data[i+4+k]=-reach*(forward*f[k]+shear*r[k])+(bow?.76:.077)*strength*side*r[k]+.011*u[k];
        data[i+8+k]=width*side*r[k]+loft*u[k]+(high?0:bow?.031:.36*reach)*f[k]
     }
+    data[i+3]=data[i+7]=data[i+11]=0;
     data[i+12]=9;data[i+13]=.311*side+(front?.23:.61)+(high?.78:bow?.427:.15);
     data[i+14]=frame.opacity*(high?.84:bow?.91:.8);data[i+15]=mod(-s*(high?.025:bow?.017:.043),1)
  }
@@ -27258,22 +27533,22 @@ void main(){
     deposit.fill(0);
     for(let k=0;k<effects.length;k++){
        if(!life[k].wash)continue;
-       const i=k*stride,t=stamp-data[i+3],drag=data[i+11],seed=data[i+15];
+       const i=k*stride,t=stamp-data[i+3],mud=data[i+11]>32,drag=data[i+11]-(mud?32:0),seed=data[i+15];
        const fall=Math.exp(-t*drag),flight=(1-fall)/drag,drift=t-flight;
        const x=data[i]-mid[0]+data[i+4]*flight+data[i+8]*drift;
        const z=data[i+2]-mid[2]+data[i+6]*flight+data[i+10]*drift;
        if(x*x+z*z>18)continue;
        // Match the return eddy in the vertex shader.
-       const roll=t*(1-fall),phase=seed*TAU+t*11;
-       const dx=x+.48*roll*sin(phase),dz=z+.48*roll*cos(phase);
-       const dy=data[i+1]-mid[1]+data[i+5]*flight+data[i+9]*drift+.58*roll;
+       const roll=t*(1-fall),phase=seed*TAU+t*(mud?6.2:11),curl=roll*(mud?.64:.48);
+       const dx=x+curl*sin(phase),dz=z+curl*cos(phase);
+       const dy=data[i+1]-mid[1]+data[i+5]*flight+data[i+9]*drift+(mud?.84:.58)*roll;
        const a=dx*f[0]+dy*f[1]+dz*f[2],b=dx*u[0]+dy*u[1]+dz*u[2];
-       const w=data[i+13]+t*2.006*(.79+.47*seed);
-       const l=w+.78,h=.255+.633*w;
+       const w=data[i+13]+t*(mud?1.23:2.006)*(.79+.47*seed);
+       const l=w+.78,h=.255+(mud?.89:.633)*w;
        const weight=1-a*a/(l*l)-b*b/(h*h);
        if(weight<=0)continue;
        const side=dx*r[0]+dy*r[1]+dz*r[2];
-       const density=data[i+14]*(1-(t/data[i+7])**2);
+       const density=data[i+14]*(mud?.638:1)*(1-(t/data[i+7])**2);
        for(let j=0;j<3;j++){
           const q=(side+.51*(1-j))/(.34+w);
           const overlap=Math.max(0,weight-q*q);
@@ -27330,6 +27605,57 @@ void main(){
     }
     history.p=origin;history.t=stamp
  }
+ // A rolling tyre still disturbs a loose bed. Tangential force and
+ // scrub add energy independently, so a front tyre under braking can
+ // throw material even when its angular speed has fallen almost to zero.
+ function excavate(tire,hub,frame,load,slip,front,water,quality,own){
+    const s=frame.s,x=tire.x,wet=clamp(water);
+    const packing=gravelPacking(s,x);
+    const effort=Math.max(.15,hub?.load||0);
+    const push=clamp((hub?.longForce||0)/effort);
+    const brake=clamp(-(hub?.longForce||0)/effort);
+    const across=clamp(abs(hub?.sideForce||0)/effort);
+    const scuff=clamp(abs(hub?.lateral||0)/5.5+abs(hub?.slip||0)/7.81);
+    const work=clamp(.862*push+.657*brake+.45*across+.39*scuff+.21*slip,0,1.34);
+    const turn=clamp(abs(frame.shear)*1.62+.72*across);
+    // Discharge falls away with the film of stones at the apron.
+    // Ignore particles already in the air here. They finish their flight.
+    const film=trophyRound()?1:cedarMix(s);
+    const pile=film*clamp(.974-.28*packing+.29*clamp((abs(x)-4.61)*.38)+.067*sin(.71*s+4.1*x),0,1.26);
+    const speed=clamp((frame.speed-2.72)/19);
+    const crush=clamp((tire.load-.055)*1.56)*sqrt(load);
+    const force=pile*speed*crush*(front?.641+.294*brake:1);
+    const burst=force*(.72+1.22*work);
+    const intensity=clamp((.89+.74*work)*sqrt(force),0,1.41);
+    const amount=clamp(frame.speed/41);
+    frame.moisture=wet;frame.front=front;
+    frame.sod=false;frame.earth=true;frame.scuff=work;frame.turn=turn;
+    frame.lock=brake;frame.push=push;frame.u=norm(cross(tire.f,tire.r));
+    frame.f=tire.f;
+    frame.opacity=intensity*(front?.75:1);
+    frame.forward=dot(frame.course,tire.f);
+    if(frame.opacity<.006)return;
+    // The heavier drops stay low and brown in the rain. Enough water
+    // binds all of the fine powder, leaving a short spray of slurry.
+    const rain=clamp(wet*1.61);
+    const source=own?1:.841+.24*quality;
+    const traffic=quality*(own?1:.844+.11*quality);
+    const tail=own?1:.767+.184*quality;
+    const spend=clamp((capacity-effects.length-204)/(own?411:872),own?.36:.117,1);
+    const freq=clamp(burst,0,1.95)*traffic*spend;
+    frame.mud=rain>.52;frame.traffic=!own;
+    release(dust,frame.h,frame,(35+61*amount)*freq*(1-.156*rain),
+       (.461+.039*work)*tail*intensity*(1-.077*rain));
+    // Knock the largest stones clear even at walking pace. Keep a
+    // margin for a collision in a full pack, whatever the weather.
+    release(grit,frame.h,frame,(47+83*amount)*freq*(1-.246*rain),source*(.85+.12*work)*clamp(.62+pile));
+    if(frame.mud){
+       frame.rotation=.67+.48*work;
+       frame.squeeze=.717+.45*turn;
+       release(drop,frame.h,frame,(47+97*amount)*freq*rain,.74*intensity*rain)
+    }
+    if(own||quality>.306)roots.push(frame)
+ }
  function advance(cars,when=elapsed){
     if(mode!=='race'||when===stamp)return;
     const prev=stamp;
@@ -27376,7 +27702,10 @@ void main(){
           if(flowing&&!edge&&tire&&abs(tire.x)>8.55)continue;
           const h=attach(index*4+j,frame,prev);
           if(edge>.031||flowing)h.heat=0;
-          if(edge>.031){
+          if(edge>.031&&(trophyRound()||settings.track===7&&cedarMix(frame.s)>.001&&abs(tire.x)<7.45)){
+             frame.course=course;frame.h=h;
+             excavate(tire,src.body?.wheels[j],frame,load,slip,front,water,quality,own)
+          }else if(edge>.031){
              // Let a tyre running on grass carry sod and dirt up in the
              // direction it was travelling. Damp clumps are darker and
              // heavier. Saturated ground produces no hanging dust.
@@ -27449,7 +27778,8 @@ void main(){
     // Append only in unused space. The next step overwrites these vertices
     // after retiring the actual particles in their original release order.
     for(const frame of roots){
-       for(let j=0;j<3;j++)sheet(frame,j)
+       if(frame.earth){outlet(frame,false);outlet(frame,true)}
+       else for(let j=0;j<3;j++)sheet(frame,j)
     }
     if(trialRails&&typeof captureFall==='function')captureFall()
  }
@@ -27499,7 +27829,6 @@ void main(){
     gl.uniform3fv(g.eye,cam.p);gl.uniform3fv(g.sun,lighting.sun);
     gl.uniform3fv(g.fill,lighting.fill);gl.uniform3fv(g.beam,lighting.direct);
     gl.uniform3fv(g.soil,soil[settings.track]||soil[0]);
-    gl.uniform3fv(g.bodyPaint,player.color||zero);
     gl.uniform1f(g.echo,echo);
     gl.uniform3f(g.timeLens,stamp,shutter[e],2/(rows*cam.lens[1]));
     gl.uniform3f(g.weather,lighting.air[0],lighting.air[3],+interior());
@@ -27519,6 +27848,7 @@ void main(){
  }
  return {advance,reset,draw,wash,sea,basin,wall,floor,hub,steelPiece,between,hot,reflected,fracture,glass,freeze,recall}
 })();
+
 
 // Render to a high precision color buffer if supported. Resolve the multi-sampled
 // image once, using its fourth channel for camera-space depth and body coverage.
@@ -28517,9 +28847,19 @@ function setMaps(img){
       gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,textures[10]);
       detailUpload(3+i,buildDetail(detail.getImageData(0,0,detailRes,detailRes).data,3+i))
    }
-   texture(10+i,c.canvas);
-   for(let d of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,d,gl.MIRRORED_REPEAT);
-   if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+   const target=gl.TEXTURE_2D_ARRAY;
+   gl.activeTexture(gl.TEXTURE11);
+   if(i===1){
+      if(textures[11])gl.deleteTexture(textures[11]);
+      gl.bindTexture(target,textures[11]=gl.createTexture());
+      gl.texStorage3D(target,1+Math.floor(Math.log2(size)),gl.RGBA8,size,size,3);
+      gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      for(const d of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(target,d,gl.MIRRORED_REPEAT);
+      if(anisotropy)gl.texParameterf(target,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+   }
+   gl.texSubImage3D(target,0,0,0,i-1,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,c.getImageData(0,0,size,size).data);
+   if(i===3)gl.generateMipmap(target)
  }
  if(detail){
     gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D_ARRAY,textures[10]);
@@ -54085,7 +54425,7 @@ function downsShader(){return `
     vec4 soil=texture(terrain,mat2(.011,.019,-.019,.011)*p+.113*field);
     vec4 sod=texture(terrain,mat2(.058,-.041,.041,.058)*p-.086*soil.rb);
     float tuft=soil.r*.431+soil.a*.24+sod.a*.329;
-    vec3 grass=texture(meadow,mat2(.125,.104,-.104,.125)*p+.047*soil.rb).rgb;
+    vec3 grass=grassSample(mat2(.125,.104,-.104,.125)*p+.047*soil.rb).rgb;
     float grain=dot(grass,vec3(.39,.51,.1));
     // Short silvery blades on the racing verge. Thin dry patches
     // spread along contours and turn gold in the lee of the bank.
@@ -54136,8 +54476,8 @@ function downsShader(){return `
     vec2 st=vec2(world.z+.531*world.x,.0153*world.z-.094*world.x-world.y);
     float height=st.y+bed.r*.381;
     vec2 drift=vec2(-.054,.016)*bed.a;
-    vec3 east=texture(graniteMap,vec2(world.z*.083,height*.029)+drift).rgb;
-    vec3 west=texture(graniteMap,vec2(world.x*.078,height*.023)-drift).rgb;
+    vec3 east=graniteSample(vec2(world.z*.083,height*.029)+drift).rgb;
+    vec3 west=graniteSample(vec2(world.x*.078,height*.023)-drift).rgb;
     vec3 vein=mix(east,west,smoothstep(.16,.86,abs(n.z)));
     float chip=dot(vein,vec3(.466,.372,.162));
     vec4 chalk=texture(terrain,vec2(st.x*.245,height*.057));
@@ -54163,7 +54503,7 @@ function downsShader(){return `
     // Worn painted strips laid over the edges of the older apron.
     vec2 p=world.xz;
     float dry=texture(terrain,p*vec2(.481,.132)).a;
-    float grit=texture(graniteMap,p*1.544).r;
+    float grit=graniteSample(p*1.544).r;
     c=mix(c,vec3(.297,.304,.327),.42*smoothstep(.536,.782,.52*grit+.48*dry));
     c*=.717+.253*dry+.219*grit-.168*water;
  }else if(code==112){
@@ -54193,7 +54533,7 @@ function downsShader(){return `
  }else if(code==115){
     vec2 p=world.xz+.731*world.y;
     float vein=texture(terrain,p*vec2(.67,.83)).r;
-    vec3 tuft=texture(meadow,p*.307).rgb;
+    vec3 tuft=grassSample(p*.307).rgb;
     c*=.49+.47*vein+.29*noise(p*.59)+.36*tuft.g;
     c*=.847+.249*abs(n.y);
  }else if(code==116){
@@ -56695,14 +57035,20 @@ function venueBank(n,ds,level,woods){
        const toe=woods?.192+.287*sin(s*.0088)+.944*t:-.013+.044*t;
        const slope=toe+(woods?.537:0)*clamp(-k*84);
        const soft=clamp(Math.min(s,trackLen-s)/(woods?617:752));
-       const relief=woods?(s>1279&&s<1567&&side>0?-.45:1.):.92;
+       // Grade the cut into the waterfall ravine over both approaches.
+       // A hard switch left a vertical slice across the entire bank.
+       const valley=woods&&side>0?clamp(Math.min(s-1250,1598-s)/62):0;
+       const relief=woods?1-1.45*valley*valley*(3-2*valley):.92;
        const x=[8.39,9.46,11.24,13.66,17.05,21.47,26.21,29.75];
        const row=x.map((d,j)=>{
           if(j>2&&k>.017)d=mix(d,11.24+(d-11.24)*.689,clamp((k-.017)*89));
           const p=J.at(d*side,-.079);
           const ground=level(p[0],p[2]);
           const noise=T(.081*p[0],.067*p[2]);
-          const lift=(d-9.46)*(.24*bank+slope+.126*noise)*soft*relief;
+          const rut=woods&&j>1?T(p[0]*.23+.19*noise,p[2]*.19):0;
+          const watercourse=woods?Math.max(0,.52-abs(T(p[0]*.039,p[2]*.047)) *2.4):0;
+          const fold=woods?(.84*rut+.48*noise-.69*watercourse)*clamp((d-10.84)/3.4):0;
+          const lift=((d-9.46)*(.24*bank+slope+.126*noise)*relief+fold)*soft;
           if(j>1){
              // Lighter grade next to the pit wall. The landscape closes
              // above or below the verge without crossing the road.
@@ -57073,6 +57419,48 @@ function cedarCircuit(far,n,ds,relief){
     canopyWorld.conifer([x,y-2.35,z],height,'fir')
  }
  function ramp(x){return clamp(x+.51)}
+ // Weathered outcrops and loose rock collect along the cut. All roots
+ // use the two actual bank triangles. Keep tall plants out of the view
+ // of the falls and leave the summit lookout and the rail bridge open.
+ function undergrowth(B,i,s,J,side,bare){
+    const water=side>0&&s>1356&&s<1600;
+    if(i%16===8||!water&&!bare&&s<324)return;
+    const random=rng(Math.imul(3907+i*2+side,6737)^934984);
+    const wet=terrainField(.0178*s,2.71*side)+.45;
+    const patch=clamp(.36+.52*wet+.21*sin(.112*s+side));
+    const row=2+Math.floor(random()*3);
+    const normal=bank.pick(i,side)[row].n,steep=clamp((.915-normal[1])*2.47);
+    const strip=water||bare;
+    const density=strip?.64:.154;
+    const exposure=(water?.11:bare?.18:0)+.202*steep+.25*patch;
+    if(random()<exposure*(strip?1:.421)){
+       const nearby=strip||!compactGraphics;
+       const large=nearby&&random()<.226+.392*steep;
+       const w=large?1.15+.904*random():.442+.55*random();
+       const rock=bank.root(i,side,row,.367,.398);
+       const h=w*(.446+random()*(.481+.305*steep));
+       const color=shine(random()<.473?0x707466:0x565b57,.864+.149*wet+.222*random());
+       roadsideRock(B,mad(rock,up,-.168*h),w,h,color,random,nearby&&large&&!compactGraphics,normal);
+       if(nearby&&random()<.673){
+          const x=bank.root(i,side,row-1,.758,.566);
+          roadsideRock(B,mad(x,up,-.12),w*.477,h*.531,color,random,false,bank.pick(i,side)[row-1].n)
+       }
+    }
+    if(random()<density*(.457+.78*patch)){
+       const h=water?.618+.643*random():.844+.953*random();
+       const leaf=bank.root(i,side,row,.154+.687*random(),.16+.573*random());
+       const c=wet>.34?random()<.657?0x456235:0x364926:0x796126;
+       leafyShrub(B,mad(leaf,up,-.088*h),h*(.848+.742*random()),h,c)
+    }
+    if(random()<(strip?.613:.11)*(.451+patch)){
+       const p=bank.root(i,side,1,.09+.81*random(),.43+.47*random());
+       bankPlants(B,mad(p,up,-.057),mul(J.r,side),J.f,1.54,2)
+    }
+    if(strip&&(!water||s<1389||s>1543)&&random()<.17*patch){
+       const p=bank.root(i,side,5,.29+.39*random(),.23+.338*random());
+       leafyTree(B,mad(p,up,-.243),3.8+5.2*random(),'fir')
+    }
+ }
  const concrete=s=>mod(s,trackLen)<326||mod(s,trackLen)>trackLen-134;
  function edge(B,i,J,K,side,strip){
     const s=i*ds,t=concrete(s),grit=cedarGravel(s);
@@ -57085,10 +57473,12 @@ function cedarCircuit(far,n,ds,relief){
     }
     trackEdge(B,J,K,side,i,t,false,!t?0:!concrete(s-ds)?1:!concrete(s+ds)?-1:0);
     bank.draw(B,i,side);
-    if(!clear(s,side))return;
+    const open=clear(s,side),terrace=s>2048&&s<2530&&side>0||s>2878&&s<3117&&side<0;
+    if(!t&&(open||side>0&&s>1371&&s<=1586))undergrowth(B,i,s,J,side,terrace);
+    if(!open)return;
     const r=rng(Math.imul(i+689,51947)+side*137271);
     const density=terrainField(s*.023,side*176.72)+.56;
-    const sparse=s>2048&&s<2530&&side>0||s>2878&&s<3117&&side<0;
+    const sparse=terrace;
     if(!sparse&&r()<.538+.267*density){
        const p=bank.root(i,side,3+Math.floor(r()*3),r(),.19+.57*r());
        const h=10.7+15.71*r();
@@ -70784,6 +71174,124 @@ function movePipe(p,a,dt){
 }
 
 
+// A persistent compaction field indexed in road metres. It follows the
+// two gravel beds and the three truck layouts all the way around the
+// lap. Only the rows changed by loaded tyres are copied to the GPU.
+const dirtPrints=(()=>{
+ const STRIP=510,ROWS=STRIP+2,unit=12;
+ let stamp=-1,cols=1,scale=0,n=0,length=0,height=0;
+ let pages=[],image=null,refresh=true;
+ const patches=new Map(),dirty=new Set();
+ function reset(){
+    patches.clear();pages=[];dirty.clear();refresh=true;
+    stamp=-1;cols=1;scale=n=length=height=0
+ }
+ function init(){
+    if(length===trackLen)return;
+    reset();length=trackLen;
+    cols=compactGraphics?128:256;
+    n=Math.ceil(length*(compactGraphics?3:6)/STRIP);
+    height=n*STRIP;scale=height/length
+ }
+ function row(y){
+    // Copy the end texel of each page into the adjacent gutter so
+    // bilinear filtering is continuous even over the timing stripe.
+    const k=Math.floor(y/STRIP),line=y-k*STRIP+1;
+    const page=pages[k]??={k,data:new Uint8Array(ROWS*cols),a:ROWS,b:-1};
+    if(page.a>line)page.a=line;
+    if(page.b<line)page.b=line;
+    dirty.add(page);
+    return page
+ }
+ function stampLine(a,x,s,half,dose,travel){
+    const ds=gap(s,a.s),dx=x-a.x,len2=dx*dx+ds*ds;
+    if(len2<1.e-7||len2>121)return;
+    const width=cols/16,aa=.59/width+.029,reach=half+aa;
+    const l=Math.max(0,Math.ceil((Math.min(x,a.x)+8-reach)*width-.5));
+    const h=Math.min(cols-1,Math.floor((Math.max(x,a.x)+8+reach)*width-.5));
+    const bottom=Math.ceil((a.s+Math.min(ds,0)-reach)*scale-.5);
+    const top=Math.floor((a.s+Math.max(ds,0)+reach)*scale-.5);
+    for(let iy=bottom;iy<=top;iy++){
+       const y=mod(iy,height),page=row(y),line=y-page.k*STRIP+1;
+       const data=page.data,b=line*cols;
+       const z=(iy+.5)/scale-a.s;
+       for(let ix=l;ix<=h;ix++){
+          const u=(ix+.5)/width-8-a.x;
+          const t=clamp((z*ds+u*dx)/len2),px=u-t*dx,pz=z-t*ds;
+          const rr=px*px+pz*pz;if(rr>reach*reach)continue;
+          const d=sqrt(rr),f=clamp((reach-d)/aa);
+          // Read relative tread distance in the wheel's local frame.
+          // The two rows of blocks are staggered, with a narrow centre
+          // groove. A sideways slide scours away the finer lug pattern.
+          const side=px*ds-pz*dx>0?1:-1;
+          const pattern=clamp((abs(mod(a.arc+t*travel+.057*side+.33*d,.269)-.135)-.026)*34);
+          const imprint=(.74+.26*pattern)*(.81+.19*clamp(d*32));
+          const cover=mix(a.dose,dose,t)*f*f*(3-2*f)*imprint;
+          const value=Math.round(cover*255);
+          if(value>data[b+ix])data[b+ix]=value
+       }
+       if(line===1||line===STRIP){
+          const near=line===1?mod(y-1,height):mod(y+1,height);
+          const other=row(near),j=line===1?ROWS-1:0;
+          other.data.set(data.subarray(b,b+cols),j*cols);
+          if(j)other.b=j;else other.a=j
+       }
+    }
+ }
+ function pass(p,when){
+    const h=p.ride;
+    if(p.flight||p.done||p.v<.45||!h?.patches?.length){patches.delete(p);return}
+    let previous=patches.get(p);
+    if(!previous){previous=[null,null,null,null];patches.set(p,previous)}
+    const truck=isTruck(p.type),race=!!trophyRound();
+    for(let j=0;j<4;j++){
+       const q=h.patches[j],w=p.body?.wheels[j],load=h.load[j];
+       if(!(load>.035)||!q||w?.missing||p.retired?.wheel===j||abs(q.x)>7.315){previous[j]=null;continue}
+       const s=mod(q.s,length),x=q.x,bed=race?1:cedarMix(s);
+       if(!(bed>.017)){previous[j]=null;continue}
+       const slide=clamp(abs(w?.lateral||0)/6.3+.071*abs(w?.slip||0));
+       const bite=clamp(.54+.38*(h.skid[j]||0)+.18*slide+.108*(p.braking||0));
+       const dose=bed*clamp((j<2?.9:1)*bite*(.53+.47*clamp(load,0,1.88)),0,1);
+       const half=(truck?.171:j<2?.13:.146)+.022*slide+.013*clamp(load-.6);
+       const a=previous[j];
+       if(!a||when-a.when>.194||when<a.when){
+          previous[j]={s,x,arc:0,dose,when};continue
+       }
+       const travel=Math.hypot(x-a.x,gap(s,a.s));
+       if(travel<.073&&when-a.when<.1)continue;
+       if(travel>0&&travel<=Math.max(.83,(when-a.when)*p.v*1.41+.39))stampLine(a,x,s,half,dose,travel);
+       a.dose=dose;a.s=s;a.x=x;a.when=when;a.arc+=travel
+    }
+ }
+ function leave(when){
+    if(mode!=='race'||when===stamp||!(trophyRound()||settings.track===7&&!duelEvent()))return;
+    init();stamp=when;pass(player,when);
+    for(const car of rivals)pass(car,when)
+ }
+ function bind(p){
+    if(!p.pressedSoil)return;
+    const target=gl.TEXTURE_2D_ARRAY;
+    gl.activeTexture(gl.TEXTURE0+unit);
+    if(refresh){
+       if(image)gl.deleteTexture(image);
+       image=gl.createTexture();gl.bindTexture(target,image);
+       gl.texStorage3D(target,1,gl.R8,cols,n?ROWS:1,Math.max(1,n));
+       gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+       gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+       gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+       gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+       refresh=false
+    }else gl.bindTexture(target,image);
+    gl.uniform1i(p.pressedSoil,unit);gl.uniform2f(p.printGrid,scale,height);
+    for(const pg of dirty){
+       gl.texSubImage3D(target,0,0,pg.a,pg.k,cols,pg.b+1-pg.a,1,gl.RED,gl.UNSIGNED_BYTE,pg.data,pg.a*cols);
+       pg.a=ROWS;pg.b=-1
+    }
+    dirty.clear()
+ }
+ return {reset,leave,bind}
+})();
+
 // Rubber stays in world space. New wheel stamps append to a fixed GPU
 // buffer. A full buffer wraps around without reallocating or copying the lap.
 const tirePrints=(()=>{
@@ -71033,8 +71541,8 @@ const tirePrints=(()=>{
  }
  return {reset,leave,show}
 })();
-function resetRubber(){tirePrints.reset()}
-function leaveRubber(obj,visible,when){tirePrints.leave(obj,visible,when)}
+function resetRubber(){tirePrints.reset();dirtPrints.reset()}
+function leaveRubber(obj,visible,when=elapsed){tirePrints.leave(obj,visible,when);dirtPrints.leave(when)}
 function drawRubber(){tirePrints.show()}
 
 /*geometry:begin*/
@@ -72347,6 +72855,64 @@ function engineBrake(id,g,v){
  return drivetrain[id].overrun*(.31+.69*clamp(v/span))*ratios[1]/span
 }
 
+// Heights are in metres. Use the physical wheel position, never the
+// timer or a frame counter. The grooves and crosswise ripples have
+// finite widths at each shoulder and across the apron at the start.
+function wheelBed(g,speed){
+ const x=g.x,u=abs(x),truck=!!trophyRound(),s=mod(g.s,trackLen);
+ const mixBed=truck?1:cedarMix(s);
+ g.soilRise=0;g.packed=0;
+ if(mixBed<=0||u>=7.16)return;
+ // Between successive laps the grooves need to meet cleanly at the
+ // timing line. Keep the hard surface of the truck grid level, too.
+ const a=clamp((7.16-u)/.73),b=truck?clamp(Math.min(s,trackLen-s)/14):1;
+ const edge=a*a*(3-2*a),apron=b*b*(3-2*b);
+ const strength=mixBed*edge*apron;
+ if(!strength)return;
+ const offset=x-.31*sin(.044*s)-.191*sin(.072*s);
+ const sign=Math.sign(offset),phi=.095*s+1.72*sign;
+ const track=gradedLane(s,x);
+ const change=-sign*(.01364*cos(.044*s)+.013752*cos(.072*s))-.01064*cos(phi);
+ // Soft rolled side slopes, with a small lip displaced outwards.
+ const q=Math.min(1,track*track*3.03),lo=1-q;
+ const width=clamp(1-2.23*track*track),packing=width*width*(3-2*width);
+ const groove=lo*lo*lo*(4.43*q-1);
+ const dh=lo*lo*(7.43-17.72*q)*6.06*track;
+ const cut=(truck?.0069:.0086)+.00184*sin(s*.143+sign);
+ const pitch=.044*s+.73*sin(.082*s)+.14*x;
+ const streak=.54+.38*sin(pitch);
+ const patch=streak*streak,bright=2*streak*.38*cos(pitch);
+ const v=speed*.025,v2=v*v;
+ const fast=1/(1+.81*v2*v2);
+ // Average the short waves over a rolling footprint. A loaded tyre
+ // moving many centimetres per integration step bridges the finest
+ // ripples, while the wider rut is still resolved at speed.
+ const p0=.791*s+.54*x+.661*sin(s*.278);
+ const p1=2.813*s+.382*x+1.374*sin(.214*s-.42*x);
+ const p2=4.371*s-1.38*x+.716*sin(.53*x+.244*s);
+ const A=.0032,B=.00148*fast,C=.00067*fast*fast;
+ const roll=A*sin(p0)+B*sin(p1)+C*sin(p2);
+ const t0=A*cos(p0),t1=B*cos(p1),t2=C*cos(p2);
+ const lead=1.374*cos(.214*s-.42*x),tail=.716*cos(.53*x+.244*s);
+ const along=t0*(.791+.183758*cos(.278*s))+t1*(2.813+.214*lead)+t2*(4.371+.244*tail);
+ const across=t0*.54+t1*(.382-.42*lead)+t2*(-1.38+.53*tail);
+ const ridges=.16+patch,base=groove*cut+roll*ridges;
+ let slope=change*dh*cut+groove*.00026312*cos(.143*s+sign)+along*ridges+roll*bright*(.044+.05986*cos(.082*s));
+ let lateral=sign*dh*cut+across*ridges+roll*bright*.14;
+ // Include the gradients of the running surface at both transitions.
+ if(!truck&&mixBed<1){
+    const [start,end]=cedarBeds[+(s>=2300)];
+    const corner=2*s<start+end?1:-1;
+    const k=clamp(.5+Math.min(s-start,end-s)/17);
+    slope+=base*corner*6*k*(1-k)/(17*mixBed)
+ }else if(b<1)slope+=base*(2*s<trackLen?1:-1)*6*b*(1-b)/(14*apron);
+ if(a<1)lateral-=base*Math.sign(x)*6*a*(1-a)/(.73*edge);
+ const upSlope=g.nx/g.ny+strength*(slope*g.rz-lateral*g.rx);
+ const lonSlope=g.nz/g.ny-strength*(slope*g.rx+lateral*g.rz);
+ g.ny=1/sqrt(1+upSlope*upSlope+lonSlope*lonSlope);
+ g.nx=upSlope*g.ny;g.nz=lonSlope*g.ny;
+ g.y+=g.soilRise=base*strength;g.packed=packing*strength
+}
 // Probe a tyre in the suspension's frame. Extension is limited and
 // negative spring loads are discarded. A wheel cannot pull on the road.
 function wheelGeometry(b,j){
@@ -72356,6 +72922,8 @@ function wheelGeometry(b,j){
  for(let k=0;k<3;k++)arm[k]=x*b.r[k]+z*b.f[k]+y*b.u[k];
  const wx=b.c[0]+arm[0],wz=b.c[2]+arm[2];
  const g=roadProbe(b.road.s,wx,wz,t.road,true,b.patch);
+ if(trophyRound()||settings.track===7&&!duelEvent())wheelBed(g,Math.hypot(b.v[0],b.v[2]));
+ else g.soilRise=g.packed=0;
  const n=t.n;n[0]=g.nx;n[1]=g.ny;n[2]=g.nz;
  const cosUp=vdot(n,b.u);
  const gap=(b.c[1]+arm[1]-g.y)*n[1]-radius;
@@ -72687,8 +73255,9 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
     // A fixed share keeps an unloaded rear axle working on entry.
     // The truck's pressure regulator on loose ground limits the
     // last part of the pressure rise before the ABS starts to cycle.
-    const pressureScale=dirtTyres&&compound&&gravel<1?
-       1-.105*tyreRamp((1-gravel)/.27)*tyreRamp(((b.pedal||0)-.49)/.51):1;
+    const looseBed=compound&&gravel<1?clamp(trophyRound()?1:cedarMix(t.road.s)):0;
+    const pressureScale=looseBed?
+       1-(trophyRound()?(dirtTyres?.144:.134):(dirtTyres?.204:.185))*looseBed*tyreRamp(((b.pedal||0)-.42)/.58):1;
     const serviceBrake=b.brakes*mix(t.share,bias,service)*pressureScale;
     const brake=serviceBrake+torque*b.coast*(weight>.02?1:.116)+rolling*bias*clamp(total/gravity)+
        (front?0:p.rearBrake*12.5);
@@ -72712,7 +73281,11 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        // A loaded, taller contact patch needs to travel further before
        // it can take a fresh set. Unloaded rubber loses this memory.
        const deflect=clamp(.697+.303*load,.707,1.22);
-       const length=dirtTyres?(front?.329:.337):(front?.285:.314);
+       // Loose aggregate moves with the tread before the tyre can
+       // build side force. The loaded outside wheel takes a little
+       // longer to bite. A rolling rear wheel recovers first.
+       const delay=looseBed*moving*(dirtTyres?(front?.042:.021):front?.132:.078);
+       const length=(dirtTyres?(front?.329:.337):(front?.285:.314))+delay;
        const memory=mix(front?.219:.254,length*deflect,moving)*clamp(1.106-.37*abs(incoming),.67,1);
        const hold=Math.exp(-speedRef*dt/memory);
        const slipAngle=t.shearAngle=mix(incoming,t.shearAngle||0,hold);
@@ -72739,12 +73312,14 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        // its material coefficient. Blend through either transition using
        // this wheel's footprint, including the compacted truck ruts.
        const soil=compound&&gravel<1?clamp((1-gravel)/(.249+.059*wet),0,1.29):0;
-       const treadLimit=soil?1-soil*compound.loose*(1-.66*wet):1;
+       const lockup=looseBed?tyreRamp(((b.pedal||0)-.19)/.62):0;
+       const scour=looseBed*(dirtTyres?.022:.035)*(1-.3*wet);
+       const treadLimit=soil?(1-soil*compound.loose*(1-.66*wet))*(1-scour*(1+.724*lockup)):1;
        const longitudinal=(p.dragRun?1.9:1.87)*(1-(compound&&dirtTyres?0.091:.14)*wet)*treadLimit;
        const spinningOut=p.dragRun?.breakaway&&torque>.03?p.dragRun.breakaway*clamp((roll-uf-1.1)/3):0;
        const traction=weight*longitudinal*grip*feel*radial*driveMu*(1-(share?.62:.53)*spinningOut);
        const rearGrip=front?1:rearLimit;
-       const deflection=front?frontFlex:rearFlex;
+       const deflection=(front?frontFlex:rearFlex)*(1+looseBed*moving*(dirtTyres?(front?.047:.018):(front?.149:.086)));
        const slideK=clamp((abs(slipAngle)-(front?.139:.259))*(front?1.61:1.38));
        // Positive caster leans the outside front into a corner. At
        // opposite lock it can ride on the shoulder of the tread. Only
