@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 104</title>
+<title>Coast Rush · 105</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -1669,6 +1669,12 @@ body.seated #pitStatus{font-size:clamp(9px,1.38vmin,20px)}
 #damageSheet h3{margin:.83em 0 .39em;font-size:.83em;color:var(--yellow);letter-spacing:.138em;text-transform:uppercase;border-top:1px solid #c4deff35;padding-top:.78em}
 #damageSheet div span{color:#dbe6f6;font-weight:600}
 #damageSheet div b{margin-left:auto;min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}
+#damageSheet div.posts{margin-top:.48em;gap:.32em}
+#photoPage #damageSheet .posts button{display:flex;flex:1;min-width:0;height:3.42em;width:auto;flex-direction:column;justify-content:center;align-items:center;gap:.4em;background:#92b0ce12;border:1px solid #9cb4d337;border-radius:.29em;font-size:1em;padding:.1em;letter-spacing:.013em;text-transform:none;font-style:normal}
+#photoPage #damageSheet .posts button b{margin:0;text-align:center;font-size:.741em;text-transform:uppercase;letter-spacing:.017em}
+#photoPage #damageSheet .posts button span{font-size:.852em;font-weight:700;letter-spacing:-.006em}
+#photoPage #damageSheet .posts button:hover,#photoPage #damageSheet .posts button:focus-visible{border-color:var(--yellow);background:#f4d3391a}
+#photoPage #damageSheet .posts button:hover span,#photoPage #damageSheet .posts button:focus-visible span{color:var(--yellow)}
 #damageSheet b.amber,#damageSheet b.amber+i{color:#ffcd51}
 #damageSheet b.red,#damageSheet b.red+i{color:#ff7762}
 #damageSheet i{display:block;width:4.24em;height:.42em;color:#83dbd8;background:linear-gradient(to right,currentColor var(--value),#92b0ce4d var(--value));border-radius:.13em}
@@ -5396,7 +5402,7 @@ const exhaustLayout=[
 // Six bits share the aperture code and the part number. The interval
 // 48..51 is reserved for the four removable flares on the race pickup.
 // This leaves 60 (road hatch shelf) and the glass/liner codes untouched.
-const shellCount=19;
+const shellCount=19,shellTerms=22;
 const flareCode=n=>n>=48&&n<=51;
 const shellPart=n=>flareCode(n)?n-32:n&15;
 function bumperSection(type,rear){
@@ -15012,8 +15018,9 @@ function recordWear(p,side,front,force,slide,other,offset,direct,point,axis){
 // It stores the inputs to the existing press at separation, so another
 // impact to the chassis cannot remould metal already on the ground.
 // Layout in vec4 units: header, failures, two rail loads, six folds,
-// twelve shell nodes, three arrays of six strikes, then corner damage.
-const sheetRows=23+3*maxStrikes,sheetFloats=sheetRows*4;
+// twenty-two structural nodes, two side imprints, three arrays of six strikes, then corner damage.
+// The block is 16112 bytes for nineteen sheets on WebGL 2.
+const strokeRow=12+shellTerms,sheetRows=strokeRow+1+3*maxStrikes,sheetFloats=sheetRows*4;
 const sheetPool=[],sheetBytes=shellCount*sheetFloats*4;
 let sheetClock=0,activeSheet=null;
 function savePress(p,a){
@@ -15026,10 +15033,11 @@ function savePress(p,a){
  if(p.parts.frame)set.set(p.parts.frame,8);
  if(p.parts.folds)set.set(p.parts.folds,16);
  if(shape?.field)set.set(shape.field,40);
+ if(shape?.bands)set.set(shape.bands,4*(10+shellTerms));
  if(wear){
-    set.set(wear.spot,88);
-    set.set(wear.rake,88+4*maxStrikes);
-    set.set(wear.paint,88+8*maxStrikes)
+    set.set(wear.spot,4*strokeRow);
+    set.set(wear.rake,4*(strokeRow+maxStrikes));
+    set.set(wear.paint,4*(strokeRow+2*maxStrikes))
  }
  if(dents)set.set(dents,sheetFloats-4);
  const sh=p.parts.shell;
@@ -15125,10 +15133,23 @@ function bindLinkage(shader,pose){
     activeLinks=slot.buf
  }
 }
+function visorShift(shape){
+ if(!shape?.revision)return zero;
+ if(shape.roofRevision!==shape.revision){
+    const foot=driverRigs[shape.model]?.mirrorFoot;
+    if(!foot)return zero;
+    shape.roofRevision=shape.revision;
+    shape.mirrorShift=sub(displacedPoint(shape,...foot),foot)
+ }
+ return shape.mirrorShift
+}
 function bindShell(program,shape){
  if(!shape?.revision&&!program.hadSet)return;
  if(shape?.revision){
     gl.uniform4fv(program['shellNodes[0]'],shape.field);
+    gl.uniform4fv(program['cabinPosts[0]'],shape.posts);
+    gl.uniform4fv(program['wallBand[0]'],shape.bands);
+    if(program.interiorMirror)gl.uniform3fv(program.interiorMirror,visorShift(shape));
     gl.uniform3f(program.shellLimits,shape.height,shape.extent,shape.inner);
     program.hadSet=true
  }else{
@@ -15181,8 +15202,8 @@ int sheetHits(){
  return int(pressHistory[savedStart].z);
 }
 vec4 foldAt(int i){return sheetRead(4+i,buckle[i]);}
-vec4 strikeAt(int i){return sheetRead(22+i,strikeSpot[i]);}
-vec4 rakeAt(int i){return sheetRead(22+${maxStrikes}+i,strikeRake[i]);}
+vec4 strikeAt(int i){return sheetRead(${strokeRow}+i,strikeSpot[i]);}
+vec4 rakeAt(int i){return sheetRead(${strokeRow+maxStrikes}+i,strikeRake[i]);}
 
 `;
 const commonVS=`
@@ -15396,24 +15417,55 @@ float damageAt(vec3 p){
 // skin, inner flanges and glazing follow this bend together. It stays
 // after paint strikes age out. A new draw with no set is pristine.
 uniform vec3 shellLimits;
-uniform vec4 shellNodes[12];
+uniform vec4 shellNodes[${shellTerms}];
+uniform vec4 cabinPosts[2];
+uniform vec4 wallBand[2];
+vec4 bandAt(float side){
+ return side>0.?sheetRead(${10+shellTerms+1},wallBand[1]):sheetRead(${10+shellTerms},wallBand[0]);
+}
+vec3 aperture(vec3 p,float rim,float brace){
+ vec4 band=bandAt(p.x);
+ float X=abs(p.x);
+ if(band.w<=0.||X<=.387)return vec3(0.);
+ float wide=band.z,d=abs(p.z-band.x-.087*(p.y-band.y));
+ float spread=1.-smoothstep(.027+.277*wide,.517+.785*wide,d);
+ float header=smoothstep(.673,.954,p.y/shellLimits.x)*(1.-rim);
+ float bottom=1.-smoothstep(.21,.663,p.y);
+ float glass=smoothstep(.431,cabinPosts[0].w,p.y)*(1.-smoothstep(cabinPosts[0].w,shellLimits.x*.959,p.y));
+ float pinch=band.w*spread*(1.-.525*wide)*brace;
+ float e=smoothstep(.501,.857,X),r=smoothstep(.429,.805,X);
+ return vec3(-sign(p.x)*pinch*(e*(.052*bottom+.071*glass)+r*.088*header),
+       pinch*(e*(.053*bottom-.024*glass)-r*.093*header),0.);
+}
+
+vec3 portalPair(int k,float t){
+ return mix(sheetRead(10+k,shellNodes[k]).xyz,
+            sheetRead(11+k,shellNodes[k+1]).xyz,t);
+}
 vec3 shellSet(vec3 p){
  if(shellLimits.x==0.||mat.x>=147.&&mat.x<=154.&&mat.y!=-89.)return vec3(0.);
  if(savedStart>=0&&pressHistory[savedStart].x==0.)return vec3(0.);
- float X=abs(p.x),Z=abs(p.z);
- float t=smoothstep(-.744,.744,p.x),f=smoothstep(-.97,.59,p.z);
- float rim=p.z>0.?smoothstep(.811,1.337,p.z):smoothstep(shellLimits.y-.531,shellLimits.y+.08,-p.z);
+ float X=abs(p.x),Z=abs(p.z),t=smoothstep(-.744,.744,p.x);
+ vec4 lowerRow=cabinPosts[0],upperRow=cabinPosts[1];
+ float rise=smoothstep(lowerRow.w,shellLimits.x*.974,p.y);
+ vec3 posts=mix(lowerRow.xyz,upperRow.xyz,rise);
+ float rim=p.z>0.?smoothstep(max(.811,posts.x-.086),max(1.337,posts.x+.398),p.z):smoothstep(max(-posts.z-.214,shellLimits.y-.531),max(-posts.z+.402,shellLimits.y+.08),-p.z);
  float roof=smoothstep(.57*shellLimits.x,.973*shellLimits.x,p.y);
  float flank=smoothstep(.255,.827,X);
- float cap=(1.-rim)*roof*(.43+.57*flank);
- float side=(1.-.74*roof)*(1.-smoothstep(.771,1.718,Z));
+ float cap=(1.-rim)*roof*(.586+.414*flank);
+ float side=(1.-.74*roof)*(1.-smoothstep(max(.771,-lowerRow.z-.435),max(1.718,-lowerRow.z+.358),Z));
  float lower=1.-smoothstep(.155,.599,p.y);
  float low=side*(flank+(1.-flank)*.52*lower);
  float nose=smoothstep(.96,2.343,Z)*(1.-.69*roof);
- vec3 tip=p.z>=0.?mix(sheetRead(10,shellNodes[0]).xyz,sheetRead(11,shellNodes[1]).xyz,t):mix(sheetRead(12,shellNodes[2]).xyz,sheetRead(13,shellNodes[3]).xyz,t);
- vec3 rocker=mix(mix(sheetRead(16,shellNodes[6]).xyz,sheetRead(17,shellNodes[7]).xyz,t),mix(sheetRead(14,shellNodes[4]).xyz,sheetRead(15,shellNodes[5]).xyz,t),f);
- vec3 header=mix(mix(sheetRead(20,shellNodes[10]).xyz,sheetRead(21,shellNodes[11]).xyz,t),mix(sheetRead(18,shellNodes[8]).xyz,sheetRead(19,shellNodes[9]).xyz,t),f);
- return nose*tip+low*rocker+cap*header;
+ float between=smoothstep(.319,lowerRow.w,p.y)*(1.-smoothstep(lowerRow.w,shellLimits.x*.981,p.y));
+ float joined=upperRow.w<0.?1.-.57*rise*(1.-smoothstep(.03,.321,p.z))*smoothstep(-.676,-.39,p.z):1.;
+ float waisted=between*(1.-rim)*flank*joined;
+ float rear=smoothstep(posts.z,posts.y,p.z),front=smoothstep(posts.y,posts.x,p.z);
+ vec3 tip=p.z>=0.?portalPair(0,t):portalPair(2,t);
+ vec3 rocker=mix(mix(portalPair(6,t),portalPair(12,t),rear),portalPair(4,t),front);
+ vec3 waist=mix(mix(portalPair(20,t),portalPair(18,t),rear),portalPair(16,t),front);
+ vec3 header=mix(mix(portalPair(10,t),portalPair(14,t),rear),portalPair(8,t),front);
+ return nose*tip+(1.-.84*between)*low*rocker+waisted*waist+cap*(1.-.51*between)*joined*header+aperture(p,rim,joined);
 }
 bool straightPanels(){
  return shellLimits.x==0.&&strikeCount==0&&(body<.5||!any(greaterThan(crush,vec4(0.))));
@@ -15431,7 +15483,9 @@ vec3 foldedPanel(vec3 p){
        float run=p.z-q.x,h=p.y-q.y;
        float span=smoothstep(.592,.865,x)*(1.-smoothstep(.721,1.013,z));
        float frame=smoothstep(.142,.368,p.y)*(1.-smoothstep(.786,1.034,p.y));
-       float width=.471+.284*q.z+.161*abs(q.w);
+       vec4 strike=bandAt(p.x);
+       float activeBand=shellLimits.x>0.?smoothstep(.01,.182,strike.w):0.;
+       float width=mix(.471+.284*q.z+.161*abs(q.w),.285+.62*strike.z+.086*abs(q.w),activeBand);
        float dish=1.-smoothstep(.161,1.13,length(vec2(run/width,h/(.302+.101*q.z))));
        float reach=1.-smoothstep(.207,width+.26,abs(run));
        // The tin folds above the intrusion bar and doubles back where
@@ -15514,16 +15568,27 @@ vec3 foldedPanel(vec3 p){
 // Use the same map for the paint, the glass and the underside.
 uniform vec4 railLoad,bodyLoad;
 uniform vec4 bayDepth;
+// Interpolate the two loads, not a discontinuous choice of
+// impact centre at x=0. The latter creases an otherwise smooth
+// screen in the exact middle, even when only one sill was hit.
+float sideFeed(float z,vec4 band){
+ float strength=shellLimits.x>0.?smoothstep(.018,.198,band.w):0.;
+ float spread=smoothstep(.032+.268*band.z,.598+.687*band.z,abs(z-band.x));
+ return 1.-.736*spread*strength;
+}
 vec3 crushFrame(vec3 p){
  vec4 rails=sheetRead(2,railLoad),cellLoad=sheetRead(3,bodyLoad);
  if(!any(greaterThan(rails,vec4(0.)))&&!any(greaterThan(cellLoad,vec4(0.))))return vec3(0.);
  if(mat.x>=147.&&mat.x<=154.&&mat.y!=-89.)return vec3(0.);
  float x=abs(p.x),z=abs(p.z),side=p.x<0.?-1.:1.,end=p.z>0.?1.:-1.;
  float across=smoothstep(-.69,.69,p.x);
- vec2 pair=end>0.?rails.xy:rails.zw;
+ float fore=smoothstep(-.476,.476,p.z);
+ vec2 pair=mix(rails.zw,rails.xy,fore);
  float rail=mix(pair.x,pair.y,across),skew=pair.y-pair.x;
- float sill=mix(cellLoad.x,cellLoad.y,across);
- float direct=end>0.?cellLoad.z:cellLoad.w;
+ float nearLoad=cellLoad.x*sideFeed(p.z,bandAt(-1.));
+ float farLoad=cellLoad.y*sideFeed(p.z,bandAt(1.));
+ float sill=mix(nearLoad,farLoad,across);
+ float direct=mix(cellLoad.w,cellLoad.z,fore);
  float hood=smoothstep(.776,1.823,z);
  float arch=length(vec2(z-(end>0.?1.395:1.435),p.y-.372));
  float wheelroom=mix(1.,smoothstep(.376,.55,arch),smoothstep(.521,.789,x));
@@ -15542,7 +15607,7 @@ vec3 crushFrame(vec3 p){
  float bow=sin(14.6*z+2.43*x+3.81*p.y);
  vec3 crush;
  crush.z=-end*load*((.17*reach+.126*outer+.049*hood+.031*pleat)*(.77+.23*direct)+.022*bow*hood);
- crush.x=load*hood*(side*(.062*pleat-.031*trough-.077*outer)+.074*skew*outer);
+ crush.x=load*hood*((smoothstep(-.116,.116,p.x)*2.-1.)*(.062*pleat-.031*trough-.077*outer)+.074*skew*outer);
  crush.y=load*hood*(.019*bow+.053*pleat-.028*trough+.042*outer*(.37+.63*inner));
  // Fold a diamond into the side structure behind a bent door.
  float railBand=1.-smoothstep(.54,1.33,z);
@@ -15560,14 +15625,32 @@ vec3 crushFrame(vec3 p){
  float crease=1.-smoothstep(.01,.136,abs(z-.498-.176*x+.088*skew));
  crush.x-=side*upper*smoothstep(.12,.741,x)*(.071*sill+.043*pillar);
  crush.y-=upper*(.028*hit+.077*pillar+.044*crease*hit)*(.53+.47*flank);
- crush.z-=end*upper*(.052*pillar+.033*direct);
+ crush.z-=(2.*fore-1.)*upper*(.052*pillar+.033*direct);
  return crush;
 }
 
+// One progressive stop from the sill to the roof rail. Keep in
+// agreement with braceFlank() for the contact supports and jambs.
+float braceFlank(vec3 p,float move){
+ float x=abs(p.x),z=abs(p.z);
+ if(p.x*move>=0.||z>=1.343||p.y>=1.626)return move;
+ float inner=shellLimits.z>0.?shellLimits.z:(hinges.z<.563?.61:.778);
+ float tall=smoothstep(1.53,1.68,shellLimits.x);
+ float lo=inner+.024*smoothstep(.526,.706,p.y);
+ float hi=inner<.672?.319:.51;
+ float limit=mix(lo,hi,smoothstep(.596+.096*tall,1.411+.087*tall,p.y));
+ float excess=x-limit;
+ float space=.5*(excess+sqrt(excess*excess+.000576));
+ float spare=.261*space,over=max(0.,abs(move)-.394*space);
+ float resist=(1.-smoothstep(.739,1.343,z))*(1.-smoothstep(1.265,1.626,p.y))*smoothstep(.203,.585,x);
+ return move-sign(move)*(over-over/(1.+over/spare))*resist;
+}
+uniform vec3 interiorMirror;
 vec3 deform(vec3 p){
+ if(shellLimits.x>0.&&(mat.y==-87.625||mat.x==57.&&abs(mat.y+88.)<.33))return p+interiorMirror;
  // All movable subassemblies already have a pose. This must precede
  // the inspection fallback as well as the full impact history.
- if((mat.y<=-79.5&&mat.y!=-89.)||straightPanels()||abs(mat.y)==9.||mat.x==13.)return p;
+ if((mat.y<=-79.5&&mat.y!=-89.&&mat.y!=-89.5)||straightPanels()||abs(mat.y)==9.||mat.x==13.)return p;
  // Give way at the top of the pivot. The hood and outer broken
  // casing retain the permanent panel folds from the same impact.
  vec4 sockets=sheetRead(1,faults);
@@ -15601,13 +15684,24 @@ vec3 deform(vec3 p){
        (1.-smoothstep(0.289,.914,abs(p.z+.211)));
     give-=0.68*stiffness;
  }
+ // The padded steel cage carries loads into the heel plates. Its
+ // upper door bars, roof cross and padding resist bending together.
+ if(mat.y==-89.5){
+    float brace=smoothstep(.127,.33,p.y);
+    float scale=1.-.797*brace;
+    return p+(shellSet(p)+crushFrame(p))*(give*scale);
+ }
  vec3 setMove=shellSet(p)*give;
  vec3 frameShift=crushFrame(p)*give;
  // Across the glass line use the same stops on both sides. Abruptly
  // disabling the deck fold here used to leave a ledge in tall cars.
  setMove.z*=1.-.8*smoothstep(.024,.241,abs(frameShift.z));
  setMove.x*=1.-.73*smoothstep(.036,.171,abs(frameShift.x));
- if(p.y>=1.21)return p+frameShift+setMove;
+ if(p.y>=1.21){
+    vec3 shift=frameShift+setMove;
+    shift.x=braceFlank(p,shift.x);
+    return p+shift;
+ }
  vec3 dent=vec3(0.);
  float total=0.,peak=0.;
  for(int i=0;i<sheetHits();i++){
@@ -15687,14 +15781,7 @@ vec3 deform(vec3 p){
  // Apply a common stop to all three contributions. The trim is
  // backed by the intrusion bar. Keep the stamped outer face outside
  // that bar, with a progressive fade at the arches and glass rail.
- if(p.x*travel.x<0.&&abs(p.z)<1.323&&p.y<1.159){
-    float inner=shellLimits.z>0.?shellLimits.z:(hinges.z<.563?.61:.778);
-    float limit=inner+.034*smoothstep(.596,.803,p.y);
-    float space=max(.004,abs(p.x)-limit);
-    float spare=.263*space,over=max(0.,abs(travel.x)-.456*space);
-    float resist=(1.-smoothstep(.739,1.323,abs(p.z)))*(1.-smoothstep(.831,1.159,p.y));
-    travel.x-=sign(travel.x)*(over-over/(1.+over/spare))*resist;
- }
+ travel.x=braceFlank(p,travel.x);
  float end=sign(p.z),z=abs(p.z);
  if(z>1.19&&abs(p.x)<.863){
     vec2 deck=end>0.?bayDepth.xy:bayDepth.zw;
@@ -15943,7 +16030,7 @@ void main(){
  staticNormal=vec3(0.);staticPoint=pos;
  // Live wheel travel, gloves, ignition, wipers, wings and belt drives
  // have a separate rig. Preserve the dynamic inputs already in the car.
- if((mat.y<=-79.5&&mat.y!=-89.)||abs(mat.y)==9.||dot(nor,nor)<.1)return;
+ if((mat.y<=-79.5&&mat.y!=-89.&&mat.y!=-89.5)||abs(mat.y)==9.||dot(nor,nor)<.1)return;
  chooseSheet(int(pressing));
  vec3 moved=deform(pos);
  staticPoint=moved;
@@ -16691,6 +16778,7 @@ void main(){
  normal=partBasis()*(outletSteel?nor:settledMetal()?fixedN:bendNormal(wheel(nor,true),rest,moved));albedo=col;
  reveal=int(pressing)&63;
  code=mat.x==13.?6:int(mat.x+.5);uv=mat.yz;
+ if(code==37&&mat.y==-88.)uv=vec2(pos.x+pos.z*.181,pos.y-pos.z*.773);
  // Only the exposed lamp mounting recess uses this tag. Keep its
  // fasteners metallic and the backing plate matte after detachment.
  if(mat.x==6.1875)code=col.r>.448?182:col.r>.263?178:177;
@@ -18976,7 +19064,7 @@ vec3 scuffedFinish(vec3 base,vec3 p,vec3 n,vec3 ray,vec3 lighting,float sunlit){
       }else load*=smoothstep(.042,.648,dot(n.xz,rake.xy));
       load*=1.-smoothstep(.104,.22+.047*hub.w,abs(h));
       load*=1.-smoothstep(.06,range,across);
-      vec4 paintAtHit=sheetRead(22+2*${maxStrikes}+i,strikePaint[i]);
+      vec4 paintAtHit=sheetRead(${strokeRow+2*maxStrikes}+i,strikePaint[i]);
       float amount=load*abs(paintAtHit.w);
       if(amount>pressure){
          pressure=amount;
@@ -23862,9 +23950,10 @@ function mirrorPasses(cam){
     return true
  };
  const result=[];
- if(sees(rig.cabinMirror,.127)){
+ const delta=visorShift(car.parts?.structure);
+ if(sees(add(rig.cabinMirror,delta),.127)){
     const v=rearVision(cam);
-    const shift=sub(eye,rest);
+    const shift=sub(sub(eye,rest),delta);
     // At a flat mirror, shifting right reveals the left of a vehicle
     // following us. Retain a little more peripheral vision in the cabin.
     v.f=norm(add(v.f,inRoadSpace([-.95*shift[0],-1.08*shift[1],0],car)));
@@ -24658,8 +24747,7 @@ function lowerChassis(type){
  if(isTruck(type))return pickupSkid();
  const b=new Batch(),random=rng(711+type*87);
  const touring=[2,3,4,6,8,10,12].includes(type),racer=shellType(type)===5||type===9;
- const sidePipe=type===6||type===8,top=sidePipe?.172:.1;
- const h=sidePipe?.155:.092;
+ const h=.092;
  const black=0x191e24,voids=0x090c10,coat=0x343941,sheet=0x62646a,alloy=0x797a7b,steel=0x797269;
  const sides=[-1,1];
  function plate(x,z,w,l,d,col,angle=0,t=.011){
@@ -24718,13 +24806,23 @@ function lowerChassis(type){
        plate(side*.604,.856*end,.352,.078,.014,sheet,.24*side*end);
        fasten(side*.684,.833*end,.014,.014)
     }
-    // Longitudinal ribs embossed into the floor.
-    bevel(side*.393,0,.438,1.68,.084,.003,touring?0x47484a:coat);
-    for(let j=0;j<5;j++){
-       const l=1.28-Math.abs(2-j)*.19;
-       const x=side*(.255+.07*j);
-       plate(x-.007,0,.049,l,.005,0x1b2025);
-       plate(x,0,.024,l-.019,.008,touring?0x555658:0x42464c)
+    // Beads run along each stamped pan. The short hatches have
+    // a separate recess beneath the rear bench.
+    if(touring){
+       const count=type===12?3:type===4?4:type===6?6:type===8?4:5;
+       const dye=type===12?0x453f39:type===2?0x424749:0x363c43;
+       bevel(side*.393,0,.438,1.68,.084,.003,dye);
+       for(let j=0;j<count;j++){
+          const k=j/(count-1),l=(rally?.953:classic?1.39:1.288)-abs(.51-k)*.51;
+          const x=side*(.25+.279*k),z=rally?.21:type===8?-.143:0;
+          const y=side*(type===8?.098:type===2?.042:0);
+          plate(x-.007,z,classic?.069:.049,l,.005,0x1b2025,y);
+          plate(x,z,classic?.033:.024,l-.019,.008,type===12?0x5e5346:0x505156,y)
+       }
+       if(rally&&type!==3){
+          bevel(.407*side,-.531,.33,.411,.091,.014,0x242931);
+          for(let j=0;j<3;j++)plate(.404*side,-.593+.071*j,.245,.032,.019,coat)
+       }
     }
     for(let k of [-1,1])fasten(side*.546,k*.71,.005)
  }
@@ -24755,63 +24853,146 @@ function lowerChassis(type){
     }
     bevel(0,.059,classic?.41:.46,2.104,.084,.006,classic?0x564f4b:0x716e67);
     for(let j=-18;j<=18;j++)plate(0,.061+j*.049,.38,.008,.007,0x444649);
-    const dual=!sidePipe&&type!==3&&type!==10;
+    // A V engine has two downpipes. The competition four and five
+    // run a single pipe and split it behind the final drive. Stop at
+    // the rear couplings. The outlets belong to the breakaway part.
+    const dual=type===2||type===4||type===12;
+    const radius=type===12?.031:dual?.036:type===6?.046:.042;
+    const exit=type===8?-.029:type===10?.014:0;
+    const tap=type===4?.143:type===12?.121:dual?.113:.107;
+    const front=type===3?.197:type===6?.256:type===10?.229:.316;
+    const muffler=type===12?.238:type===4?.338:.276;
+    const below=type===12?.173:type===4?.263:dual?.34:.211;
     for(let s of dual?sides:[1]){
-       const p=(x,z,d=0)=>[x*s,h+.006-d,z];
-       const r=dual?.038:.043;
-       const heat=type===8?0x716860:0x877969;
-       pipe([p(.316,1.566),p(.313,1.064),p(.294,.91),p(.122,.721),p(.096,.57),p(.096,-.61),p(.15,-.778),p(.31,-.926),p(.339,-1.453),p(.405,-1.631),p(.613,-1.784)],r,heat);
-       for(let z of [.663,.535,.026,-.593,-1.095,-1.491]){
-          const x=z>.59?.111:z<-.65?.339:.096;
-          b.tube(p(x,z-.013),p(x,z+.013),r*1.16,r*1.16,alloy,6,11,true)
+       const at=(x,z,d=0)=>[x*s,h+.006-d,z];
+       const heat=type===8?0x746351:type===12?0x746e61:0x716c67;
+       const path=[at(front,1.566),at(front,1.087),at(front-.02,.91),at(tap,.618),at(tap,below+.19),
+          at(tap,below-.19),at(tap,-.571),at(tap+.053,-.737),at(.316,-.964),at(.343,-1.453),at(.405,-1.649),at(.53,-1.765)];
+       pipe(path,radius,heat);
+       for(let j of [1,3,5,6,8,9]){
+          const center=path[j],axis=norm(sub(path[j+1],path[j-1]));
+          b.tube(mad(center,axis,-.009),mad(center,axis,.01),radius*1.11,radius*1.11,alloy,6,11,true)
        }
-       bevel(.097*s,.277,.144,.387,.046,.032,0x635c52);
-       for(let d of sides)plate(.097*s,.277+.126*d,.129,.028,.037,alloy);
-       bevel(.459*s,-1.763,.442,.28,.077,.016,0x6d6964);
-       for(let j=0;j<4;j++)plate(s*(.304+.098*j),-1.766,.019,.224,.022,sheet);
-       for(let j of sides)fasten(.208*s,.43*j,.009)
+       bevel(tap*s,below,.138,muffler,.046,.046,0x635c52);
+       for(let d of sides)plate(tap*s,below+muffler*.36*d,.13,.022,.05,alloy);
+       for(let j of sides)fasten(.194*s,.43*j,.013,.009)
+    }
+    if(!dual){
+       const y=h+.007;
+       pipe([[.53,y,-1.765],[.295,y,-1.814],[.148,y,-1.828],[-.223,y,-1.828],[-.53,y,-1.765]],radius*.791,0x716a60);
+       bevel(0,-1.791,.454,.151,.045,.043,0x635d55)
+    }
+    for(const s of sides){
+       const rear=type===4?.527:type===12?.523:type===8?.436:.473;
+       const r=type===12?.156:type===2?.22:type===10?.182:.196;
+       bevel(s*rear,-1.762+exit,.314,r,.043,.044,0x615f5b);
+       for(const f of sides)plate(s*(rear+f*.095),-1.762+exit,.022,r-.012,.048,sheet);
+       // Fold the resonator return back above the floor, up to
+       // the two chassis couplings. These stay with the car.
+       const X=exhaustLayout[type][4]*.411*s,H=exhaustLayout[type][5];
+       const path=[[rear*s,h,-1.756+exit],[(rear*s+X)*.5,.126,-1.69],
+            [X,.167,-1.589],[X,H-.04,-1.554],[X,H,-1.583],[X,H,-1.647]];
+       pipe(path,radius*.897,type===12?0x878378:0x787070);
+       b.tube([X,H,-1.615],[X,H,-1.641],.043,.043,0x504d46,6,10,true)
     }
     for(let k of sides){
        plate(.015,.758*k,1.002,.076,.041,coat);
        for(let j of sides)fasten(.409*j,.758*k,.04,.013)
     }
  }else{
-    // Replaceable composite tray, access covers, flush fixing rows and
-    // stepped venturi channels. Diffuser blade spacing varies by model.
-    bevel(0,.16,1.18,2.208,.089,.011,racer?0x373839:0x333940);
-    bevel(0,.86,1.22,.68,.092,.013,0x25282d);
-    bevel(0,1.551,wide?.865:.738,.58,.096,.008,racer?0x2e3338:0x42474b);
-    bevel(0,1.564,.59,.327,.062,.012,black);
-    bevel(0,-1.225,.79,.713,.134,.012,0x554f49);
-    const channels=type===11?6:racer?5:type===1?4:3;
-    for(let j=-channels;j<=channels;j++)plate(.285*j/channels,-1.24,.025,.478-.008*abs(j),.021,0x272a31);
+    // Replaceable centre floor and a shaped inlet to each throat.
+    // z, inner edge, outer edge and depth of the inlet cheek at
+    // each cross-section. Edges flare towards the diffuser.
+    const sport=type===9,barchetta=type===7,proto=type===5;
+    const trim=type===11?0x7b6956:proto?0x635540:sport?0x65676a:0x45494e;
+    const panels=type===0?0x343944:type===1?0x3c4145:barchetta?0x423d3c:
+       sport?0x2a2e34:proto?0x1e2227:0x393c40;
+    const span=proto?.744:barchetta?1.316:type===0?.915:1.236;
+    bevel(0,.16,span,2.076,.084,.011,panels);
+    bevel(0,.937,barchetta?.86:1.026,.461,.067,.013,coat);
+    bevel(0,1.551,wide?.843:.736,.59,.097,.008,proto?0x26292c:0x43454a);
+    bevel(0,1.56,barchetta?.431:.592,.332,.062,.012,black);
+    if(type===1||barchetta||proto){
+       const w=proto?.481:barchetta?.517:.681;
+       bevel(0,-1.219,w,.712,.095,.014,proto?0x4b4a43:0x585856);
+       for(let j=-3;j<=3;j++)plate(w*.106*j,-1.218,.014,.52-.041*abs(j),.022,0x272a31)
+    }
+    const stations=proto?
+       [[1.15,.246,.446,.018],[.89,.16,.567,.03],[.44,.123,.688,.046],
+        [.08,.131,.691,.042],[-.493,.192,.636,.034],[-.83,.215,.527,.043],
+        [-1.2,.197,.424,.045],[-1.68,.113,.512,.041]]:
+       type===0?
+       [[.909,.364,.424,.014],[.632,.136,.604,.026],[.196,.102,.614,.031],
+        [-.262,.156,.624,.037],[-.564,.351,.628,.03],[-.81,.294,.501,.029],[-1.117,.219,.372,.026]]:
+       sport?
+       [[.944,.345,.488,.022],[.471,.391,.667,.031],[.199,.35,.667,.03],
+        [-.593,.329,.592,.033],[-.798,.347,.467,.029],[-1.14,.315,.424,.022]]:null;
     for(let k of sides){
-       for(let j=-5;j<=5;j++)fasten(.546*k,.211+j*.185,.013,.009);
-       for(let j=0;j<8;j++){
-          const z=.91-.044*j;
-          plate(.351*k,z,.233,.032,.016,black,k*.239);
-          plate(.351*k,z+.012,.222,.007,.02,sheet,k*.239)
+       if(stations){
+          // Six connected folds per section. A dark channel at the
+          // centre, paired runners and the turned return at the edge.
+          const rows=stations.map(([z,inner,outer,r])=>{
+             const rail=(x,d)=>[k*x,h-d,z];
+             const width=outer-inner,lip=Math.min(width*.166,.027);
+             return [rail(inner-.009,.011),rail(inner,r),rail(inner+lip,r),
+                rail(mix(inner,outer,.34),.016),rail(mix(inner,outer,.716),.016),
+                rail(outer-lip,r-.002),rail(outer,r-.001),rail(outer+.014,.009)]
+          });
+          for(let j=1;j<rows.length;j++){
+             const u=rows[j];
+             for(let l=0;l<u.length-1;l++){
+                const color=[black,trim,0x333840,0x171a1f,0x242831,trim,coat][l];
+                const left=k>0?j-1:j,right=k>0?j:j-1;
+                b.quad(rows[left][l],rows[right][l],rows[right][l+1],rows[left][l+1],color,6);
+             }
+             if(j>1&&j<rows.length-1){
+                const c=blend(u[5],u[6],.5);
+                fasten(c[0],c[2],h-c[1]+.001,.008)
+             }
+          }
+          for(let j of [0,rows.length-1]){
+             const line=rows[j];
+             for(let l=0;l<line.length-1;l++){
+                const a=line[l],u=line[l+1];
+                b.quad(a,u,[u[0],h+.003,u[2]],[a[0],h+.003,a[2]],0x25282c,6)
+             }
+          }
+       }else{
+          const n=type===11?7:type===1?4:3;
+          for(let j=0;j<n;j++){
+             const z=(type===11?.912:.759)-j*(barchetta?.072:.051);
+             const x=k*(type===1?.37:.284);
+             const yaw=k*(type===11?-.253:barchetta?.117:.38);
+             plate(x,z,type===11?.337:.224,.036,.019,black,yaw);
+             plate(x,z+.013,type===11?.311:.218,.008,.023,trim,yaw)
+          }
+          if(!barchetta)for(const x of type===11?[.515]:[.195,.464]){
+             plate(x*k,-.082,.048,1.212,.016,0x212329);
+             plate((x+.016)*k,-.082,.012,1.138,.019,trim)
+          }
        }
-       for(let x of [.156,.399]){
-          const s=x*k;
-          plate(s,-.136,.043,1.12,.013,0x22272d);
-          plate(s+.014,-.136,.008,1.085,.016,0x51545a)
-       }
+       for(let j=-4;j<=4;j++)fasten((proto?.346:.562)*k,.14+j*.187,.014,.008);
        for(let j=0;j<3;j++){
-          const x=k*(.161+j*.187);
-          fasten(x,1.738,.01);
-          fasten(x,-.766,.013)
+          const x=k*(.127+j*.146);
+          fasten(x,1.738,.011);
+          fasten(x,-.746,.014)
        }
-       plate(.52*k,-1.324,.11,.695,.018,coat,-k*.19);
-       for(let j=0;j<(racer?4:3);j++){
-          const x=k*(.119+j*(racer?.154:.197));
-          plate(x,-1.73,.019,.537,.034,0x202429,-x*.34,.031);
-          plate(x,-1.738,.009,.519,.035,sheet,-x*.34)
+       const count=proto?5:type===11?2:sport?4:barchetta?2:3;
+       // These stop on the leading edge of the removable rear piece.
+       for(let j=0;j<count;j++){
+          const x=k*((j+.54)*.537/count),angle=-x*(sport?.42:proto?.291:.205);
+          const extent=proto?.551:barchetta?.349:.452;
+          const z=-1.855+extent*.5;
+          plate(x,z,.015,extent,.032,0x191c21,angle,.027);
+          plate(x,z,.008,extent-.01,.034,trim,angle,.004)
        }
     }
-    bevel(0,.259,.241,.196,.05,.017,sheet);
-    bevel(0,.259,.205,.164,.04,.019,coat);
-    for(let s of sides)fasten(.078*s,.26,.019,.009)
+    if(type===0||type===1||type===11){
+       const z=type===0?-.46:type===1?.327:.017;
+       bevel(0,z,.308,.205,.046,.022,trim);
+       bevel(0,z,.261,.166,.039,.025,coat);
+       for(let s of sides)fasten(.091*s,z,.026,.009)
+    }
  }
  // The underside can face a chase camera only during a jump or roll.
  // Carry the brake and fuel lines over the floor ribs. The smaller
@@ -24872,7 +25053,9 @@ function lowerChassis(type){
     bevel(-.153,-1.078,.204,.294,.034,.022,0x414243);
     for(let j=0;j<6;j++)plate(-.153,-1.179+j*.04,.158,.01,.025,0x77746d);
     const at=(x,z,d)=>[x,h-d,z];
-    // Stamped V-brace spans the tunnel, with two independent ears.
+    // Keep an open transmission tunnel on the V8 and the
+    // cruciform. The hatch and sedan use stamped diagonal stays.
+    if(type===2||type===6||type===10){
     for(let s of sides){
        const point=(x,z,d)=>at(x*s,z,d);
        const link=(a,bx,cx,col)=>b.quad(point(a,-.704,.031),point(bx,-.691,.031),point(cx+.063,-.327,.033),point(cx,-.345,.033),col,6);
@@ -24882,27 +25065,200 @@ function lowerChassis(type){
     }
     plate(0,-.335,.281,.063,.039,coat);
     for(let x of [-.081,.081])fasten(x,-.333,.039,.012)
- }else{
-    // Kevlar skid strips, captive turn fasteners and the air scoops
-    // serving the transmission ahead of the diffuser.
-    for(let s of sides){
-       const x=.471*s;
-       bevel(x,-.019,.051,1.622,.014,.022,0x564735);
-       for(let i=0;i<4;i++)disc(x,-.684+i*.435,.021,.013,0x878176,8);
-       for(let j=0;j<4;j++){
-          const z=-.393-j*.104,centre=s*(.248+.011*j);
-          bevel(centre,z,.198,.093,.022,.021,voids);
-          plate(centre,z+.031,.179,.016,.025,0x43474e,s*.095)
-       }
-       bevel(s*.721,.387,.123,.282,.021,.014,0x494d4f);
-       for(let j=0;j<6;j++)plate(s*.721,.291+.039*j,.095,.026,.016,black,s*.076)
     }
-    mount(.06,1.536,.019,.82);
-    mount(-.06,1.536,.019,.82)
+ }else{
+    // Replaceable shoes only where a runner or a structural member
+    // actually meets the floor. Road cars have a separate lift pad.
+    for(let s of sides){
+       if(type===5||type===9){
+          const x=type===5?.731:.699;
+          bevel(x*s,.063,.058,1.536,.017,.027,0x60513c);
+          for(let i=0;i<4;i++)disc(x*s,-.559+i*.411,.028,.013,0x888074,8)
+       }else{
+          for(let f of sides){
+             const x=(type===7?.74:.682)*s;
+             bevel(x,.542*f,.131,.211,.027,.017,0x292b31);
+             disc(x,.542*f,.018,.045,0x484b51,10)
+          }
+       }
+       if(type===1||type===11){
+          for(let j=0;j<(type===11?3:5);j++){
+             const z=-.31-j*.096,centre=s*(type===11?.35:.264+.018*j);
+             bevel(centre,z,.196,.081,.019,.022,voids);
+             plate(centre,z+.023,.163,.012,.026,0x444751,s*.113)
+          }
+       }
+    }
+    // The two inlet collars are shared with the breakaway silencer.
+    const X=.411*exhaustLayout[type][4],Y=exhaustLayout[type][5];
+    const high=type===5||type===11;
+    for(let s of sides){
+       const Z=-1.635,x=s*X;
+       const bend=[[x*1.041,high?.351:.198,-1.388],[x*.873,Y-.043,-1.529],
+          [x,Y,-1.58],[x,Y,Z-.009]];
+       pipe(bend,high?.044:.041,high?0x7d6b59:0x777672);
+       b.tube([x,Y,Z+.022],[x,Y,Z-.007],.048,.048,0x544e45,6,12,true)
+    }
+ }
+ // Vehicle-specific load paths. Use the same subframe stations as
+ // the moving arms, and keep the lowest faces above the skid strips.
+ function across(x,y,u,v,d,w,k=sheet){
+    const dx=u-x,dz=v-y,l=Math.hypot(dx,dz);
+    plate((x+u)*.5,(y+v)*.5,w,l,d,k,Math.atan2(dx,dz));
+ }
+ function carrier(z,span,drop,tint,front=false){
+    for(let s of sides){
+       const start=(front?.407:.424)*s,stop=span*s;
+       across(start,z-.276,stop,z-.102,drop,.069,coat);
+       across(stop,z-.102,stop,z+.111,drop,.073,tint);
+       across(stop,z+.111,start,z+.298,drop,.062,coat);
+       for(let i of [-1,1]){
+          const seat=i>0?.298:-.276;
+          mount(start,z+seat,drop,.63);
+          fasten(stop,z+i*.087,drop+.002,.013)
+       }
+    }
+    bevel(0,z,span*1.84,front?.42:.291,.062,drop-.004,tint);
+    for(let i=-3;i<=3;i++){
+       const gap=span*.192;
+       plate(gap*i,z,.011,(front?.311:.233)-.013*abs(i),drop+.003,0x343537)
+    }
+    disc(.037,z-.04,drop+.007,.023,steel,8)
+ }
+ function hatch(x,z,w,l,d,main){
+    bevel(x,z,w,l,.046,d,main);
+    for(let s of sides)for(let f of sides)fasten(x+(w*.5-.044)*s,z+(l*.5-.033)*f,d+.001,.009)
+ }
+ function stay(side,z0,z1,width,d,k){
+    const s=side;
+    across(.68*s,z0,.131*s,z1,d,width,k);
+    across(.65*s,mix(z0,z1,.054),.16*s,mix(z0,z1,.946),d+.003,.013,coat);
+    mount(.68*s,z0,d,.709);mount(.131*s,z1,d,.56)
+ }
+ if(type===10){
+    // Folded ears outside the wagon skid. Bolts land on the
+    // underlying crossmember at both ends of the sump.
+    for(let s of sides)for(let f of sides){
+       const z=1.389+.321*f;
+       across(.291*s,z,.455*s,z+.046*f,.048,.07,alloy);
+       fasten(.436*s,z+.041*f,.049,.016);
+       plate(.371*s,z+.019*f,.019,.088,.054,coat,-s*f*.19)
+    }
+    hatch(0,-1.422,.503,.416,.033,0x54585a);
+    for(let s of sides)for(let i=0;i<3;i++)plate(.086*s,-1.521+.063*i,.117,.026,.036,black,.236*s)
+ }else if(type===3){
+    // Bolt-on rally sump with a turned-up leading edge, stainless
+    // fasteners and two independent stone shields on the tank.
+    for(let s of sides){
+       across(0,1.778,.322*s,1.707,.043,.056,0x817663);
+       across(.194*s,1.713,.286*s,1.021,.047,.019,steel);
+       bevel(.425*s,-.479,.352,.613,.111,.037,0x484e4e);
+       for(let t of [-1,0,1])plate((.419+.078*t)*s,-.479,.026,.426,.04,0x252629);
+       for(let f of sides)fasten(.442*s,-.479+.271*f,.038,.013)
+    }
+    plate(0,1.747,.073,.106,.049,alloy);mount(0,1.747,.05,.604)
+ }else if(type===6){
+    // The T5 powertrain hangs between a pair of longitudinal rails.
+    for(let s of sides){
+       across(.413*s,1.633,.33*s,1.093,.033,.077,0x444a50);
+       across(.33*s,1.093,.201*s,.747,.036,.055,0x555960);
+       mount(.398*s,1.595,.034,.69);
+       mount(.332*s,1.123,.037,.59);
+       stay(s,-.758,-.372,.056,.041,0x74787a)
+    }
+    plate(0,1.247,.739,.055,.039,0x514f50);
+    for(let t of [-.293,0,.293])fasten(t,1.247,.039,.012)
+ }else if(type===4){
+    carrier(1.354,.22,.04,0x605852,true);
+    carrier(-1.443,.232,.039,0x6d6157);
+    // Cross-over and heat shields between the two large pipes.
+    pipe([[-.14,h+.011,-.228],[0,h+.006,-.248],[.14,h+.011,-.228]],.029,0x88705e);
+    for(const s of sides){
+       across(.428*s,-.866,.231*s,-1.23,.043,.062,0x55504b);
+       across(.592*s,-.765,.508*s,-.144,.037,.055,0x474541);
+       mount(.592*s,-.765,.038,.665)
+    }
+ }else if(type===12){
+    // Steel cruciform, centre bearing and paired narrow silencers.
+    for(let s of sides){
+       stay(s,-.77,-.121,.069,.041,0x665e52);
+       stay(s,.733,.076,.069,.041,0x665e52);
+       across(.33*s,-1.058,.237*s,-1.462,.038,.044,steel);
+       mount(.236*s,-1.479,.038,.681)
+    }
+    hatch(0,-.021,.367,.269,.047,0x574f45);
+    disc(0,-.021,.048,.073,0x25242b,21);
+    disc(0,-.021,.055,.052,steel,17)
+ }else if(type===2){
+    carrier(1.342,.243,.042,0x606368,true);
+    plate(0,1.081,.882,.097,.036,0x555757);
+    carrier(-1.443,.247,.042,0x45474d);
+    for(let s of sides)across(.41*s,-1.153,.654*s,-.746,.036,.064,coat)
+ }else if(type===8){
+    carrier(-1.439,.216,.043,0x474f5b);
+    for(let s of sides){
+       across(.158*s,-1.294,.222*s,-.73,.042,.112,0x786e60);
+       for(let j=0;j<6;j++)plate(.201*s,-1.092+.043*j,.087,.009,.046,0x4d4743,s*.189);
+       stay(s,.724,.433,.065,.04,0x45617a)
+    }
+ }else if(type===5){
+    for(let s of sides){
+       across(.249*s,1.753,.448*s,1.081,.025,.06,0x322f32);
+       for(let j=0;j<4;j++){
+          const z=1.272+.093*j;
+          plate(.274*s,z,.179,.038,.027,black,s*.289);
+          plate(.273*s,z+.017,.166,.009,.031,0x6d685e,s*.289)
+       }
+       across(.457*s,-1.07,.626*s,-1.827,.028,.048,0x644d32)
+    }
+    hatch(0,.316,.391,.529,.028,0x27282e);
+    for(let f of sides)disc(.113*f,.322,.03,.029,alloy,14)
+ }else if(type===9){
+    // Front final drive, diagonal shield and prop-shaft tunnel
+    // distinguish the AWD car from the road version.
+    hatch(0,1.426,.49,.573,.031,0x555452);
+    bevel(0,.038,.297,2.175,.044,.025,0x424247);
+    for(let s of sides)for(let j=0;j<5;j++){
+       plate(.106*s,1.273+.071*j,.132,.028,.034,black,.38*s);
+       plate(.106*s,1.284+.071*j,.13,.009,.039,steel,.38*s)
+    }
+    for(const z of [-.64,.056,.692]){
+       plate(0,z,.392,.052,.033,0x626368);
+       for(let s of sides)fasten(s*.157,z,.036,.009)
+    }
+ }else if(type===11){
+    carrier(-1.317,.243,.033,0x655e59);
+    for(let s of sides){
+       across(.656*s,-.652,.427*s,-1.138,.034,.059,0x555155);
+       for(let j=0;j<4;j++)plate(.411*s,-.723-.056*j,.244,.018,.029,black,s*.158)
+    }
+    hatch(0,1.492,.621,.261,.024,0x484647)
+ }else if(type===1){
+    for(let s of sides){
+       bevel(.336*s,-1.162,.178,.447,.058,.035,0x6a635e);
+       for(let j=0;j<6;j++)plate(.332*s,-1.303+.059*j,.121,.013,.041,0x373639,s*.166);
+       across(.477*s,-.823,.227*s,-1.239,.045,.049,steel)
+    }
+    hatch(0,1.498,.493,.343,.028,0x343337)
+ }else if(type===7){
+    for(let s of sides){
+       stay(s,-.742,-.069,.087,.041,0x74777b);
+       stay(s,.748,.069,.087,.041,0x74777b);
+       plate(.68*s,.014,.099,1.576,.033,0x4f5156)
+    }
+    plate(0,0,.403,.183,.043,0x50525b);
+    for(let s of sides)mount(.132*s,0,.045,.61)
+ }else if(type===0){
+    carrier(-1.393,.239,.038,0x4a4e51);
+    for(let s of sides){
+       across(.587*s,-.711,.39*s,-1.114,.037,.048,steel);
+       across(.42*s,-1.567,.326*s,-1.639,.041,.044,0x5b6065);
+       mount(.582*s,-.72,.037,.614)
+    }
  }
  // The low prototypes have shallow stampings. Keep the bottom within
  // their measured impact envelope even at full suspension compression.
- const factor=sidePipe?1:.672;
+ const factor=.672;
  for(let i=0;i<b.n;i+=12){
     const a=b.data,y=a[i+1];
     if(y<h)a[i+1]=h+(y-h)*factor;
@@ -26658,17 +27014,24 @@ function compartment(type,tag,light=false){
     const out=mul(X,side),dir=ahead?1:-1;
     // The main tub remains in place. Run the raised ribs into the
     // fore and aft returns, leaving both sides of the upright open.
-    const spans=26;
+    // Form the outer splash return on each side of the real
+    // opening. The castings and bolts stay clear of the central
+    // passage. Use the same wheel radius and upright as before.
+    const gravel=type===3||type===10,old=type===12||type===4,
+       openDuct=type===5||type===9||type===11,spans=old?28:openDuct?32:26;
+    const tub=old?0x46433c:gravel?0x45494f:openDuct?0x343942:0x373d43;
+    const rim=gravel?0x71716c:old?0x777068:0x555c61;
+    const rib=type===10?0x565f66:old?0x58534b:0x54595f;
     for(let i=0;i<spans;i++){
        const a=-2.107+i*4.214/spans,d=a+4.214/spans;
        const lip=(a,x,r)=>P(x,Math.min(.398,r*cos(a)),r*sin(a));
-       const L=[[.72,.414,coal],[.733,.391,vinyl],[.753,.391,smoke],[.763,.396,coal],
-          [.915,.397,vinyl],[.922,.391,coal],[.936,.391,vinyl],[.954,.413,coal]];
+       const L=[[.72,.414,coal],[.733,.391,rib],[.753,.391,tub],[.763,.396,tub],
+          [.915,.397,rim],[.922,.391,coal],[.936,.391,tub],[.954,.413,coal]];
        for(let k=1;k<L.length;k++){
           const f=(j,t)=>lip(t,L[j][0],L[j][1]);
           q(f(k-1,a),f(k-1,d),f(k,d),f(k,a),L[k-1][2],k===6?rubber:fabric)
        }
-       if(i%4===1){
+       if(i%(gravel?3:old?5:4)===1){
           const at=lip(a,.926,.395);
           const y=norm(sub(P(.926,0,0),at));
           rod(at,mad(at,y,.012),.014,coal,rubber,9,.013);
@@ -26681,9 +27044,29 @@ function compartment(type,tag,light=false){
        bar(a,P(.236,-.14,.34*s),.034,.023,coal,polymer,up);
        bar(u,P(.256,.174,.33*s),.034,.018,coal,polymer,up);
        bolt(u,out,.012,steel);bolt(a,out,.012,steel);
-       for(let j=0;j<5;j++){
-          const h=-.105+.05*j;
-          bar(P(.619,h,.358*s),P(.693,h+.014,.374*s),.013,.007,gun,polymer,Z)
+       const count=gravel?6:old?3:type===6?5:4;
+       for(let j=0;j<count;j++){
+          const h=-.104+.225*j/(count-1);
+          bar(P(.595,h,.358*s),P(.693,h+.014,.374*s),.013,.007,rib,polymer,Z)
+       }
+       // Mounting lip and heat guard on the side facing the engine.
+       const top=P(.62,.171,.351*s),low=P(.61,-.133,.368*s);
+       if(s===(frontMotors[type]?1:-1)){
+          const back=P(.414,.112,.36*s),heel=P(.405,-.137,.364*s);
+          q(back,top,low,heel,tub,gravel?metal:polymer);
+          bar(top,back,.013,.006,rim,metal,Z);
+          for(let i of [.19,.492,.797]){
+             const c=blend(heel,low,i),e=blend(back,top,i);
+             bar(blend(c,e,.115),blend(c,e,.861),old?.011:.015,.005,smoke,polymer,Z)
+          }
+          bolt(mad(back,out,.008),out,.009,steel)
+       }else if(openDuct){
+          const throat=P(.517,.048,.343*s);
+          const normal=mul(Z,-s);
+          rod(throat,mad(throat,normal,.016),.062,gun,metal,16,.054);
+          rod(mad(throat,normal,.015),mad(throat,normal,.017),.042,black,rubber,14);
+          bar(mad(throat,up,.06),top,.024,.011,tub,polymer,Z);
+          bar(mad(throat,up,-.048),low,.021,.011,tub,polymer,Z)
        }
     }
     // Upright, arms, shaft and hose are part of the car while intact.
@@ -31980,11 +32363,11 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:104,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:105,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
-    a.href=href;a.download='Coast-Rush-frames-104.json';a.click();
+    a.href=href;a.download='Coast-Rush-frames-105.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(href),30000)
  }
  function options(show){
@@ -37747,7 +38130,28 @@ function rigPose(carType,steering,yaw,shift={gear:1},pedals){
    const strain=span-reachLimit,lean=.5*(strain+sqrt(strain*strain+.00026));
    const base=mad(A,dir,lean),d=span-lean;
    const x=clamp((a*a-b*b+d*d)/(2*d),0,a),y=sqrt(Math.max(0,a*a-x*x));
-   const old=[s*.52,-1,-.18],pole=norm(mad(old,dir,-dot(old,dir)));
+   // The grip and shoulder set a circle of possible elbow positions.
+   // Roll the elbow around that circle as the sleeve approaches the
+   // door pull. Preserve both lengths and the contact at the wheel.
+   const old=[s*.46,-1,-.18];
+   let pole=norm(mad(old,dir,-dot(old,dir)));
+   if(!i&&carType!==5&&y>.001){
+      const stop=carType===12?.596:carType===13?.585:carType===3?.545:
+          carType===4?.55:carType===7?.555:carType===10?.531:.537;
+      const across=mad(X,dir,-dir[0]),radius=len(across);
+      if(radius>.04){
+         const inward=mul(across,1/radius);
+         const t=dot(pole,inward);
+         const gap=-(base[0]+x*dir[0]+t*y*radius)-stop;
+         if(gap>-.022){
+            const relief=gap>.022?gap:(gap+.022)*(gap+.022)/.088;
+            const to=clamp(t+relief/(radius*y),-1,.992);
+            const tangent=sub(pole,mul(inward,t));
+            const d=len(tangent);
+            if(d>.001)pole=mad(mul(inward,to),tangent,sqrt(Math.max(0,1-to*to))/d);
+         }
+      }
+   }
    const joint=mad(mad(base,dir,x),pole,y);
    bone(2+2*i,A,B,base,joint);
    // A closed hand can roll around the tangent of the leather grip.
@@ -37974,6 +38378,11 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const dashZ=wind+.095+reach,dashY=section(nose)[4]-.037-(caldera?.018:0);
  const wheelX=-spacing, wheelY=dashY+plan.rise,wheelZ=wind-.143+reach;
  const squat=prototype?.080:variant===1?.026:0;
+ // Seat the shoulder guides relative to the driver's shoulder.
+ // Tall cabins can leave a large air gap above the driver.
+ // The seat, head pad and buckle must stay at occupant height.
+ const crown=Math.min(head-.027,wheelY+.466)+(variant===1?.019:0),neckY=crown-.311;
+ const seatCap=Math.min(head,crown+.026);
  const seatCenters=prototype?[0]:[-spacing,spacing];
  const surfaceRows=(intervals,A,B,fn)=>Array.from({length:intervals+1},(_,i)=>fn(mix(A,B,i/intervals)));
  const {dash,panel,binnacle,shelfY,imprint}=truck?truckStation():roadStation();
@@ -37994,6 +38403,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        post(p,d,.0019,r*1.48,oxide,10);
        post(mad(p,d,.0019),d,.0038,r,zinc)
     };
+    const startPan=b.n;
     // Spun alloy floor panels, lap joints and skin fasteners.
     pack([0,.242,-.077],[1.535,.035,1.616],floor);
     pack([0,.595,-.891],[1.556,.692,.017],oxide);
@@ -38023,6 +38433,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        mesh(hat,(i,j)=>j===0?zinc:j===2?frame:metal,[1,2,3,4]);
        tube([s*.733,.19,-.822],[s*.733,.19,.721],.032,metal)
     }
+    cellTrim(startPan);
     // The lower screen return is blackened to control reflection. Two
     // narrow ledges are folded into one stamping, fixed to the cowl bar.
     const first=b.n;
@@ -38058,6 +38469,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        loom([[.491,y,.518],[.42,y-.036,.521],[.279,y-.041,.536],[.209,y-.039,.521],[.149,y-.057,.461],[.158,y-.086,.384]],.006,[hot,seal,clip][i])
     }
     const imprint=dashImprint(b.data,first,b.n,.809,dashY,.568,nose);
+    cellTrim(first);
     truckInstruments(bin,panel,{tube,post,bolt,pack,loom});
     truckSeat({tube,post,bolt,pack,loom});
     return {dash,panel,binnacle:bin,shelfY:.973,imprint}
@@ -38072,8 +38484,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     // y, outer half width, back of bucket, depth to bolster, padding.
     const sections=[[.333,.158,-.373,.478,.026],[.38,.202,-.381,.456,.045],
        [.49,.213,-.389,.439,.042],[.539,.216,-.401,.383,.043],
-       [.629,.206,-.417,.245,.044],[.745,.207,-.439,.175,.04],
-       [.869,.218,-.461,.161,.035],[.951,.249,-.483,.165,.032],
+       [.629,.206,-.417,.197,.044],[.745,.207,-.439,.112,.04],
+       [.869,.218,-.461,.114,.035],[.951,.249,-.483,.156,.032],
        [1.057,.254,-.493,.172,.027],[1.107,.204,-.506,.129,.025],
        [1.126,.19,-.506,.085,.028],[1.148,.18,-.51,.17,.035],
        [1.185,.188,-.514,.218,.043],[1.305,.188,-.519,.207,.043],
@@ -38235,7 +38647,14 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     }
  }
 
+ // Keep the occupant, column, harness and seat on their animation
+ // bones. Fixed trim follows the same pressure field as its mounting
+ // surface, including behind a door when it swings free.
+ function cellTrim(begin,end=b.n){
+    for(let j=begin;j<end;j+=12)b.data[j+10]=-89
+ }
  function roadStation(){
+ const jambs=b.cardSpans?.length||0;
  // The parcel shelf, firewall and dark headlining conceal the raw inside
  // of the painted shell without closing off the sightline through the car.
  const liner=surfaceRows(9,lip+.007,wind-.012,z=>{
@@ -38266,8 +38685,29 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const loadShelf=b.n;
  mesh(shelf,()=>[graphite,0]);
  if(key===8||rally)(b.cardSpans??=[]).push([loadShelf,b.n,isTruck(key)?16:60,1]);
- box([0,(shelfY+.23)*.5,rear],sideWidth*1.94,shelfY-.21,.075,black);
- box([0,.253,0],sideWidth*1.96,.064,1.96,black);
+ // The floor and the bulkhead close the gap behind a torn rocker.
+ // Give their ends enough spans to follow a local bend near a post.
+ const footBegin=b.n;
+ const strips=(w,h,d,y,z,cuts)=>{
+    const longitudinal=surfaceRows(cuts,-1,1,t=>{
+       const at=k=>[k*w,y-h,z+t*d];
+       return [-1,-.913,-.71,0,.71,.913,1].map(at)
+    });
+    const upper=longitudinal.map(row=>row.map(p=>[p[0],p[1]+h*2,p[2]]));
+    mesh(longitudinal,()=>[black,0]);
+    mesh(upper.slice().reverse(),()=>[black,0]);
+    for(const side of [0,6]){
+       const fold=upper.map((row,i)=>[row[side],longitudinal[i][side]]);
+       mesh(side===0?fold:fold.reverse(),()=>[black,0])
+    }
+    for(let j of [0,cuts]){
+       const wall=upper[j].map((p,k)=>[p,longitudinal[j][k]]);
+       mesh(j?wall:wall.reverse(),()=>[black,0])
+    }
+ };
+ strips(sideWidth*.97,(shelfY-.21)*.5,.0375,(shelfY+.23)*.5,rear,1);
+ strips(sideWidth*.98,.032,.98,.253,0,compactGraphics?5:12);
+ cellTrim(footBegin);
  for(let sign of [-1,1]){
     const card=b.n;
     // The window line can reach the tailgate, but the lower door card
@@ -38316,7 +38756,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
                [sign*(edge-.026),h-(prototype?.141:.117),z],
                [sign*(edge-.032),h-(prototype?.089:.063),z]]
     });
-    if(!openTop)mesh(pillar,()=>[0x2c2c35,0]);
+    if(!openTop){const first=b.n;mesh(pillar,()=>[0x2c2c35,0]);cellTrim(first)}
     // The folded upper edge follows the lower pane all the way to the
     // windshield. The weatherstrip sits outside a padded door cap.
     const cap=prototype?.61:.842;
@@ -38338,6 +38778,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     // Delineate the inner edge of the pillar, the padded face and the
     // stitched door-side return using a single swept section.
     if(!openTop&&!marlin){
+    const liningAt=b.n;
     const arch=surfaceRows(22,quarter+.013,nose-.049,z=>{
        const [,,edge,h]=section(z);
        const k=clamp((z-wind+.034)*12),crown=h-(prototype?.067:.039);
@@ -38364,6 +38805,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
           b.quad(a,d,mad(d,X,.00173*sign),mad(a,X,.00173*sign),0x7a7774,0)
        }
     }
+    cellTrim(liningAt);
     // A separate bead seats the leading edge of the acoustic headliner.
     if(sign<0){
        const [,,edge,h]=section(wind);
@@ -38462,6 +38904,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        return [p[0],p[1],mix(p[2],z,recess*slope)]
     })
  });
+ const bolsterAt=b.n;
  mesh(well,(i,j)=>[j===2?classic?leather:0x373b44:blackPad,0],[1,2]);
  mesh(dash,(i,j)=>j<2?null:[j===8?0x0c1014:j>8?black:blackPad,j>1&&j<8?plan.finish:0],[1,2,3,8,9,10]);
  for(let sign of [-1,1]){
@@ -38478,6 +38921,11 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  mesh(stitch,(i,j)=>[j===1?0x0c0d12:j===2?classic?0xb99065:0x818487:blackPad,j===2?157:0],[1,2,3]);
  // Follow the top skin between transverse rails, including the rollover
  // at the base of the glass. Outlets have a return under each louvre.
+ // The end cap at the A-pillar is supported by the toe board.
+ // The central cluster and the steering column keep their hardpoints.
+ for(let k=bolsterAt;k<b.n;k+=12){
+    if(abs(b.data[k])>sideWidth*.73)b.data[k+10]=-89
+ }
  const surface=(t,k,z)=>{
     const i=clamp((1+t)*dashSteps*.5,0,dashSteps-.000001),j=Math.floor(i),l=Math.floor(k),h=i-j;
     const A=dash[j],C=dash[j+1];
@@ -39125,7 +39573,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  // continuous rolled surround with stitched inserts under the bolsters.
  function quiltedSeat(x){
     const dark=0x201919,bronze=0x91401d,hide=0xa0522c,sand=0xab6535,cord=0xce9957;
-    const top=head-.249;
+    const top=seatCap-.249;
     const prof=[[0,.184,.047],[.06,.21,.086],[.181,.223,.105],[.39,.219,.085],
        [.52,.213,.076],[.69,.223,.088],[.77,.234,.101],[.84,.24,.112],[.918,.224,.096],[.974,.193,.063],[1,.146,.031]];
     const curve=(t,k)=>{
@@ -39542,7 +39990,9 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        box(add(lock,[0,.036,0]),.034,.01,.04,0xad2219)
     }
     for(let s of [-1,1]){
-       box([x+s*.164,.298,station+.293],.039,.047,.568,0x1c1f23);
+       // Summit's high step leaves a narrow mounting flat between
+       // the tunnel and the double wall of the outer sill.
+       box([x+s*(summit?.14:.164),.298,station+.293],.039,.047,.568,0x1c1f23);
        if(passenger||!prototype){
           const pin=d=>[x+s*(.214+d),.431,station+.159];
           b.tube(pin(-.016),pin(.021),.047,.044,0x25262a,0,16,true);
@@ -39576,7 +40026,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  }
  for(const x of seatCenters){
     if(x>0&&key===9)continue;
-    const top=head-(bucket?.184:.248),base=top+(bucket?-.038:.018),z=station-.026;
+    const top=bucket?neckY+.106:seatCap-.248;
+    const base=top+(bucket?-.038:.018),z=station-.041;
     if(openTop)quiltedSeat(x);
     else upholsteredSeat(x,top);
     const leatherTone=openTop?0x995329:bucket?0x292b33:seatSide;
@@ -39585,7 +40036,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
        [.586,1],[.707,.98],[.829,.942],[.921,.853],[.963,.746],[.991,.527],[1,.302]];
     const form=v=>Math.sign(v)*(abs(v)<1e-7?0:abs(v)**(bucket?.79:.752));
     const point=(t,d,a,lift=0)=>[x+form(cos(a))*((bucket?.149:.138)*d+lift),
-       mix(base,head,t),z+form(sin(a))*(d*.078+lift)+.016*t];
+       mix(base,seatCap,t),z+form(sin(a))*(d*.078+lift)+.016*t];
     const contour=pad.map(([t,d])=>surfaceRows(28,0,TAU,a=>point(t,d,a)));
     mesh(contour,(i,j)=>{
        if(j>=14)return [openTop?0x64301a:0x272932,142];
@@ -39601,7 +40052,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     }
     for(let j=0;j<28;j++){
        b.tri(contour[0][j],contour[0][j+1],[x,base-.002,z],shine(leatherTone,.62),142);
-       b.tri(contour.at(-1)[j],contour.at(-1)[j+1],[x,head+.002,z+.016],leatherTone,142)
+       b.tri(contour.at(-1)[j],contour.at(-1)[j+1],[x,seatCap+.002,z+.016],leatherTone,142)
     }
     if(!bucket)for(let side of [-1,1]){
        const socket=h=>[x+side*.063,top+h,z];
@@ -39615,6 +40066,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     }
  }
  if(plan.rally||summit||key===9||key===8){
+    const hoopAt=b.n;
     // The main hoop sits behind the moving seat back. The cage stays
     // with the floor when the door cards move away. A sleeved backstay
     // lands on each wheel housing. The road wagon carries a rear hoop.
@@ -39674,6 +40126,15 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
           rail(end,[s*.493,section(meet)[3]-.085,meet],.02)
        }
     }
+    // Sleeved cage members share mounting travel at the floor
+    // and yield less than stamped metal around the helmet.
+    for(let j=hoopAt;j<b.n;j+=12)b.data[j+10]=-89.5
+ }
+ // The card includes the handle and speaker bezel, all on the
+ // same door. The cut line divides fixed and detachable triangles.
+ for(let k=jambs;k<(b.cardSpans?.length||0);k++){
+    const [from,to,id]=b.cardSpans[k];
+    if(id===5||id===6)cellTrim(from,to)
  }
  // Map interior fittings onto their supporting surfaces. A corner is a
  // true circular fillet even on a long, narrow moulding. Wide surfaces
@@ -39782,6 +40243,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  const mirrorFoot=truck?[mirrorX,1.431,.182]:openTop||marlin?[mirrorX,section(wind)[3]-.03,wind-.006]:[mirrorX,section(wind-.057)[3]-.061,wind-.057];
  // Ball joint, metal collet and a rounded foot. The mounting pad stays
  // behind the mirror, so it never takes any more of the forward view.
+ const mirrorBase=b.n;
  const stem=mad(arm,up,.023),footDir=norm(sub(mirrorFoot,stem));
  bar(arm,stem,.0116,graphite,0,12);
  bar(stem,mirrorFoot,.0098,black,0,12);
@@ -39801,6 +40263,9 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  });
  const firstMirror=b.n;
  mesh(mirrorEdge,(i,j)=>j===0?[0xc2d0da,57]:[j===1?0x7a8491:classic&&j===4?steel:j===5||j===3?graphite:black,0],[1,2,3,4,7]);
+ // A rigid glass, housing and stem pivot on the headliner. Reserve
+ // the two UV fields for glass even though the entire housing moves.
+ for(let i=mirrorBase;i<b.n;i+=12)b.data[i+10]=-87.625;
  for(let i=firstMirror;i<b.n;i+=12){
     if(b.data[i+9]!==57)continue;
     const delta=sub([b.data[i],b.data[i+1],b.data[i+2]],mPivot);
@@ -40410,7 +40875,6 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  }
  }
  attach(0);
- const crown=Math.min(head-.027,wheelY+.466)+(variant===1?.019:0),neckY=crown-.311;
  const hx=wheelX,hz=station+.2;
  // Both illuminators stay on the display planes. The old twin clocks
  // have no centre screen and the touring instruments use amber lamps.
@@ -40418,7 +40882,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     tone:rgb(guide),cove:[sill-.0275,station+.012,1/(dashZ-station+.066),+(ambient&&!truck)]};
  const rig=driverRigs[key]={
     sillData:{station,spacing,sideWidth,dash:dash.at(-1).slice(0,7),rear,wind,shelfY,quarter,dashZ,dashY},
-    imprint,cabinMirror:mPivot,instruments,hub,shifter,neck:[hx,neckY,hz],eye:[hx,crown-.144,hz+.059],arms:[]};
+    imprint,cabinMirror:mPivot,mirrorFoot,instruments,hub,shifter,neck:[hx,neckY,hz],eye:[hx,crown-.144,hz+.059],arms:[]};
  const cloth=truck?0x263039:summit?0x2d3f3a:caldera?0x252937:marlin?0x6c3928:key===8?0x132931:key===9?0x262930:openTop?0x213850:[0x303641,0x646872,0x263844,0x274068,0x61453b,0x262e51,0x273148][variant];
  const stripe=truck?0xff6823:summit?0xf5ba55:caldera?0x3ed2dd:marlin?0xfac289:key===8?0x37ddc4:key===9?0xff6024:openTop?0x2e8dc2:[0xf03d1c,0xffbe11,0xe23b28,0xff761a,0xbb2921,0xf4a910,0xb32d25][variant];
  const trim=truck?0xedeae0:[0xf2f1ee,0xf7f7eb,0xe6ebeb,0xfaf7eb,0xffefcf,0xe9f2f9,0xe7dcc6][variant];
@@ -40679,7 +41143,8 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
    const hold=prototype?.254:caldera?.236:summit?.299:key===8?.222:paddled?.271:.254;
    const grip=s>0?hold:PI-hold;
    const hand=rim(grip);
-   const shoulder=[hx+s*.178,neckY-.078,station+.171];
+   // Keep the shoulder inside the bolsters when countersteering.
+   const shoulder=[hx+s*(prototype?.178:truck?.168:.157),neckY-.078,station+(truck?.205:.171)];
    const elbow=[hx+s*(prototype?.235:.251),Math.min(hand[1]-.131,shoulder[1]-.18),mix(shoulder[2],hand[2],.389)];
    // Slip the long cuff over the suit. The last forearm rings continue
    // into the same surface as the palm, with no open end facing the eye.
@@ -41159,7 +41624,7 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
     attach(j+1,p=>clamp(1.52-dot(sub(A,p),shin)/.052))
  }
  // A scuff plate and three hinge blocks close the recess under the dash.
- box([hx,.285,station+wellDepth+.135],.409,.021,.326,graphite,93);
+ box([hx,.285,station+wellDepth+.135],summit?.37:.409,.021,.326,graphite,93);
  for(const a of stops)box(add(a.heel,[0,-.016,.026]),.083,.019,.081,black,0);
  jointStart=b.n;
  // Floor-hinged pedal box. The clutch becomes a fixed rest in a
@@ -42345,6 +42810,352 @@ function raceStrut(a,o,bypass=false,paint=0xef5b0d,road=false){
  curve(spring,pts,road?.00665:.0095,paint,189,fine?8:5)
 }
 
+// Separate stampings sit behind the rotor and on the stationary
+// carrier. All dimensions use the same face planes as wheelDetails.
+function roadRotor(id,back){
+ if(id===12)return back?.159:.169;
+ if(id===2)return back?.175:.193;
+ if(id===4)return back?.168:.191;
+ if(id===11)return back?.198:.218;
+ return Math.max(back?.179:.186,wheelRadii[id]-(back?.088:.073))+(id===5||id===9?.008:0)
+}
+function fitCarrier(b,a,o,id){
+ const {front,s,upAxis:out,z,arm:k,highEnd,lowEnd,shaft,spring,upper,rack,hub,P}=o;
+ const {turned,rod,beam,flat,hex,bolt,curve,bezier,N,fine,mid,steel,gun,zinc,mill,dark,rubber,amber,bright}=a;
+ if(!mid)return;
+ const disc=roadRotor(id,!front),face=front?.891:.882,dir=front?1:-1;
+ const vintage=id===12,stage=id===10||id===3||id===6,track=id===5||id===9||id===11;
+ const pad=(x,r,d)=>P(x,hub[1]+r*sin(d),dir*r*cos(d));
+ const inward=mul(out,-1);
+ const C=(x,y,d)=>P(x,hub[1]+y,d);
+ // Rolled outer lip and swages on the heat shield. Leave the
+ // caliper open and stamp two ears back to the mounting bosses.
+ function stamping(x,ri,ro,start,end,shade,rib=false){
+    const first=b.n,n=Math.max(3,Math.ceil((end-start)*(fine?6:3)));
+    function row(t){
+       const edge=ro-.005*clamp(1-Math.min(t,1-t)*n);
+       const d=mix(start,end,t);
+       const at=(l,r)=>pad(x+l,r,d);
+       return fine?[at(.003,ri),at(0,ri+.01),at(0,edge-.007),at(.004,edge),at(.007,edge)]:
+          [at(0,ri),at(0,edge-.006),at(.005,edge)]
+    }
+    let last=row(0);
+    for(let j=1;j<=n;j++){
+       const r=row(j/n);
+       for(let i=1;i<r.length;i++){
+          const tint=i===r.length-1&&!rib?steel:i===1?dark:shade;
+          b.quad(last[i-1],last[i],r[i],r[i-1],tint,178)
+       }
+       last=r
+    }
+    a.tag(first,1)
+ }
+ if(vintage||stage||id===1||id===2||id===4||id===7||id===8){
+    const x=face-.008,shade=vintage?0x645b4d:stage?0x424f54:0x3b4147;
+    const start=vintage?.641:stage?.733:.918;
+    const radius=disc+(stage?.013:vintage?.011:.005);
+    stamping(x,.084,radius,start,TAU-start,shade);
+    if(fine){
+       const folds=vintage?6:stage?5:3;
+       for(let j=0;j<folds;j++){
+          const f=mix(start,TAU-start,(j+.5)/folds);
+          const d=pad(x-.003,.101,f),e=pad(x-.004,radius-.018,f+.032);
+          flat(1,d,e,.004,.007,shade,178,out);
+          if(j%2===0)hex(1,mad(d,inward,.003),inward,.007,.004,mill)
+       }
+    }
+ }
+ if(track||id===0){
+    // An open back between the rotor and the radial duct. The
+    // ventilated vanes turn with the disc behind the fixed pads.
+    stamping(face-.011,.087,.143,1.53,4.754,0x353b42,true);
+    if(fine){
+       const count=id===11?36:id===5?30:24;
+       const first=b.n;
+       for(let j=0;j<count;j++){
+          const d=TAU*j/count;
+          const p=(l,r,t)=>pad(face+.017+l,r,d+t);
+          const near=disc-.005,far=disc-.001;
+          const A=p(0,near,0),B=p(.008,near,0),C=p(.008,far,.048),D=p(0,far,.048);
+          b.quad(A,B,C,D,steel,178);
+          b.quad(D,C,p(.008,far,.081),p(0,far,.081),gun,178)
+       }
+       a.tag(first,-1)
+    }
+ }
+ if(!fine)return;
+ // Fixed bridge and short balance pipes are anchored to the casting,
+ // never to the spinning disc or to a free bumper.
+ if(id===11||id===2||id===4){
+    const metal=id===11?0xb19557:id===2?0xa33e28:0x454448;
+    for(let e of [-1,1]){
+       const w=front?.349:.301;
+       const A=pad(face-.014,disc-.021,e*w),B=pad(face-.01,disc+.009,e*w);
+       flat(1,A,B,.014,.014,metal,178,out);
+       flat(1,B,mad(B,out,.072),.012,.013,metal,178,Z);
+       bolt(1,mad(A,inward,.007),inward,.0077);
+       hex(1,mad(B,inward,.009),inward,.007,.006,steel)
+    }
+    if(id===11)curve(1,Array.from({length:10},(_,j)=>pad(face-.025,disc-.005,(j/9-.5)*.68)),.0037,amber,182,5)
+ }
+ if(vintage){
+    const cap=P(face+.052,hub[1]);
+    turned(-1,cap,out,[[-.009,.047,gun],[.015,.045,steel],[.023,.04,mill],[.028,.033,steel],[.029,.025]],17);
+    if(!front){
+       const lever=C(face-.027,-.071,.106),guide=C(face-.06,-.025,.087);
+       flat(1,lever,guide,.01,.006,steel,178,out);hex(1,lever,inward,.01,.011,amber);
+       const end=mad(o.lower,Z,.153);
+       curve(t=>t,bezier(end,mad(end,up,.071),mad(guide,Z,.051),guide,13),.0062,rubber,181,6);
+       hex(1,guide,inward,.011,.014,mill);
+       rod(0,end,mad(end,inward,.111),.007,steel,178,6)
+    }
+ }
+ if(front&&(id===6||id===5||id===9||id===11)){
+    // Cooling feed with separate inlet lip, flexible concertina and
+    // clamps. It clears the CV shaft on the two front-drive cars.
+    const A=pad(face-.039,disc-.026,2.279),B=C(.758,.059,-.094);
+    const axis=norm(sub(B,A)),lenAB=len(sub(B,A));
+    turned(1,A,axis,[[0,.033,gun],[.011,.036,steel],[.014,.032,rubber],
+       [.72*lenAB,.033,gun],[lenAB,.037,dark],[lenAB+.005,.038,mill],[lenAB+.009,.034]],12,false);
+    const t=mad(B,axis,.007);
+    rod(1,t,mad(t,axis,.001),.03,0x111316,177,14,true);
+    for(let j=0;j<5;j++){
+       const r=mad(A,axis,lenAB*(.21+.107*j));
+       rod(1,r,mad(r,axis,.005),.035,j===0?zinc:dark,178,11)
+    }
+ }
+}
+
+// Additional work where this particular car exposes its upright or
+// the inside of the wheelhouse. Only the close mesh needs fasteners.
+function fitSuspension(b,a,o,id){
+ const {front,s,upAxis:out,z,arm:k,highEnd,lowEnd,shaft,spring,upper,lower,rack,hub,branches,P}=o;
+ const {turned,rod,beam,flat,hex,bolt,curve,bezier,N,fine,mid,steel,gun,zinc,mill,dark,rubber,amber,bright}=a;
+ if(!mid)return;
+ const inside=mul(out,-1),side=front?1:-1,ax=mul(Z,side);
+ const down=mul(up,-1),cap=mad(spring[1],up,.024);
+ const l=linkCode(k),u=linkCode(k+1);
+ const rally=id===10||id===3||id===6;
+ const track=id===11||id===5||id===9;
+ const tab=(A,B,w=.017,c=steel,axis=up)=>flat(0,A,B,w,.006,c,178,axis);
+ const pin=(p,n,d=.009)=>{if(fine)hex(0,p,n,d,d*.731,zinc)};
+ if(rally){
+    // The wagon has a deeper steel tub, the hatch a short upper
+    // brace. The longer inline five needs a raised bridge over the rack.
+    const wide=id===10,short=id===3;
+    const Q=mad(cap,inside,.071),top=mad(cap,out,.036);
+    const paint=wide?0x525965:short?0x355065:0x605e59;
+    for(let {e,L,U} of branches){
+       const foot=mad(U,out,-.02),run=wide?.242:short?.201:.218;
+       const hard=P(.223,.584,e*run);
+       const head=P(.294,cap[1]-.014,e*run);
+       tab(hard,head,.034,gun);
+       beam(0,head,foot,[[0,.026,.009],[.78,.031,.011],[1,.021,.015]],paint,178,Z);
+       const end=mad(Q,Z,e*.033);
+       beam(0,head,end,[[0,.041,.009],[.46,.028,.01],[1,.026,.011]],paint,178,up);
+       pin(head,up);
+       if(wide){
+          // Tub and three upright beads tie the splash return to
+          // the shock tower. Keep the window around the CV open.
+          const tail=P(.235,.242,.31*e),lip=P(.403,.254,.32*e);
+          const crown=P(.389,.527,.293*e);
+          const first=b.n;
+          b.quad(tail,lip,crown,hard,0x303940,177);
+          b.quad(mad(lip,ax,.016),lip,crown,mad(crown,ax,.016),gun,178);
+          a.tag(first,0);
+          if(fine){
+             for(const t of [.23,.46,.69]){
+                const v=blend(tail,lip,t),w=blend(hard,crown,t);
+                tab(blend(v,w,.1),blend(v,w,.864),.008,0x494f57,Z);
+             }
+             pin(crown,out);pin(lip,out);
+          }
+       }else if(short){
+          const rim=mad(foot,out,.039);
+          rod(0,rim,top,.011,0x475970,178,N);
+          if(fine){
+             rod(0,blend(rim,top,.032),blend(rim,top,.142),.014,gun,178,8);
+             pin(mad(rim,out,.008),out)
+          }
+       }else{
+          const toe=P(.209,.158,e*.235);
+          beam(0,toe,L,[[0,.055,.018],[1,.042,.018]],0x5a5750,178,up);
+          tab(toe,P(.205,.49,e*.237),.032,steel,out);
+          pin(mad(toe,out,.016),out,.014)
+       }
+    }
+    if(front&&fine){
+       const socket=mad(upper,Z,.063);
+       const tip=P(.24,.526,-.24);
+       curve(0,bezier(tip,P(.308,.572,-.195),mad(socket,up,.089),socket,9),.0092,rubber,181,7);
+       turned(0,socket,up,[[-.021,.012,steel],[0,.011,mill],[.015,.013,amber],[.027,.01]],7);
+       pin(tip,out,.012);
+       if(!wide&&!short){
+          const A=mad(rack,inside,.143);
+          turned(0,A,out,[[-.016,.031,dark],[-.007,.034,steel],[0,.033,gun],[.008,.026]],12);
+          const R=mad(rack,out,.017);
+          rod(0,R,mad(R,out,.008),.027,zinc,178,9);
+       }
+    }
+ }
+ if(id===4||id===2||id===1){
+    // Rack saddle behind the sump. Two different front crossmembers
+    // and a lighter cast saddle in the rear-engined road car.
+    if(front){
+       const point=mad(rack,out,-.17);
+       const A=mad(point,up,.051);
+       const joint=P(abs(point[0])+.034,.233,id===4?-.247:-.183);
+       const tint=id===4?0x574c41:id===2?0x404952:0x777f83;
+       turned(0,point,out,[[-.024,.034,gun],[-.018,.04,tint],[.019,.04,zinc],[.024,.035]],fine?13:8);
+       flat(0,A,mad(point,up,.026),.028,.014,tint);
+       beam(0,mad(point,up,-.031),joint,[[0,.031,.013],[1,.049,.016]],tint,178,Z);
+       pin(mad(joint,out,.018),out,.014);
+       if(id===1){
+          for(let {e,U} of branches){
+             const post=P(.227,.557,e*.257);
+             beam(0,mad(U,out,-.012),post,[[0,.029,.011],[1,.022,.009]],gun,178,Z);
+             tab(post,P(.392,.542,e*.275),.028,0x393b40,up);
+             pin(mad(post,up,.011),up)
+          }
+       }else{
+          const foot=branches[0].L;
+          beam(0,joint,foot,[[0,.045,.023],[.55,.039,.021],[1,.044,.021]],tint,178,Z);
+          if(fine)pin(mad(point,up,.052),up,.012)
+       }
+    }else if(id===2){
+       const tip=mad(lowEnd,up,.047);
+       flat(1,mad(tip,out,.025),mad(highEnd,up,-.031),.016,.013,mill,178,out);
+       if(fine)hex(1,mad(tip,inside,.014),inside,.011,.012,amber)
+    }
+ }
+ // Each strut top bears against a pair of hard points. The view
+ // through an empty wheel arch must show how those points meet.
+ if(id===8||id===2||id===12||id===4||id===1||id===11){
+    const road=id===8,period=id===12,muscle=id===4,classic=id===2;
+    const tone=period?0x515453:road?0x465360:muscle?0x53504d:classic?0x475058:id===1?0x555d64:0x55575c;
+    const width=period?.304:muscle?.271:road?.246:classic?.262:.246;
+    const lip=period?.015:muscle?.018:.01;
+    const shade=period?0x675f52:classic?0x60605e:0x525960;
+    const centre=mad(cap,inside,.042);
+    // Use riveted curved braces on the open roadster, two folded
+    // cheeks around the hatch saddle and a rear gusset on the V8.
+    for(const {U,L,e} of branches){
+       const big=period||muscle&&e===-1,stub=id===1||id===11;
+       const face=mad(centre,Z,e*.036);
+       const cyl=mad(U,inside,.027);
+       const h=face[1]-(big?.029:road&&e<0?.073:classic?.072:stub?.107:.053);
+       const back=P(abs(cyl[0])+.014,h,e*width);
+       const tip=P(abs(cyl[0])-.027,.388,e*(width+.031));
+       if(period){
+          const shoulder=P(abs(cyl[0])+.036,h-.006,e*width*.81);
+          beam(0,face,shoulder,[[0,.051,.012],[.52,.046,.009],[1,.043,.01]],tone,178,up);
+          beam(0,shoulder,cyl,[[0,.038,.011],[.36,.035,.009],[1,.042,.015]],tone,178,out);
+          const step=mad(shoulder,out,.029);
+          rod(0,mad(face,out,.039),step,.007,shade,178,N);
+          rod(0,step,mad(cyl,out,.027),.007,shade,178,N);
+          tab(cyl,tip,.032,tone,out);
+          if(fine)for(const f of [.22,.72]){
+             const A=mad(blend(face,shoulder,f),up,.009);
+             turned(0,A,up,[[-.002,.005,gun],[.001,.006,zinc],[.004,.004]],7)
+          }
+          pin(mad(shoulder,up,.008),up);pin(mad(tip,out,.012),out,.011)
+       }else if(stub){
+          const foot=mad(U,inside,.016);
+          // The cast suspension saddle returns inside the flat tub
+          // cheek. The battery and master-cylinder space stays open.
+          if(id===1||e>0){
+             const end=P(abs(cyl[0])-.021,Math.max(.467,h),e*(width-.047));
+             beam(0,face,end,[[0,.036,.009],[.5,.021,.011],[1,.021,.014]],tone,178,Z);
+             tab(end,foot,.026,shade,out);pin(mad(end,out,.012),out)
+          }else{
+             const knee=P(abs(U[0]),.549,-.185);
+             rod(0,knee,foot,.017,gun,178,N);tab(knee,face,.018,tone,up);pin(knee,out)
+          }
+       }else{
+          const throat=blend(back,face,classic?.421:road?.614:.37);
+          const outer=mad(mad(throat,out,.023),up,road?.016:.006);
+          const slot=mad(back,out,lip);
+          const mast=mad(cyl,Z,e*.035);
+          beam(0,back,face,[[0,big?.052:.031,.013],[.58,.024,.011],[1,.042,.017]],tone,178,up);
+          flat(0,tip,back,big?.041:.031,lip,tone,178,out);
+          tab(mast,cyl,.023,steel,out);
+          beam(0,mast,back,[[0,.026,.009],[1,.036,.011]],tone,178,out);
+          if(fine){
+             const ridge=mad(face,out,.029);
+             rod(0,slot,outer,.007,shade,178,7);
+             rod(0,outer,ridge,.007,shade,178,7);
+             for(const a of [slot,mad(tip,out,lip)])pin(a,out,.011)
+          }
+          if(road&&e>0||classic&&e<0||big){
+             const base=P(abs(tip[0])+.024,.233,e*(width+.013));
+             beam(0,tip,base,[[0,.036,.013],[1,.049,.016]],tone,178,out);
+             tab(base,mad(L,inside,.023),.032,gun,up);pin(mad(base,out,.013),out,.013)
+          }
+       }
+    }
+ }
+
+ if(id===8&&!front){
+    const q=norm(sub(o.toe,rack)),t=linkCode(k+2);
+    const c=blend(rack,o.toe,.473);
+    turned(t,c,q,[[-.07,.019,steel],[-.063,.021,gun],[-.056,.022,0x275a81],
+       [.043,.022,gun],[.058,.021,steel],[.066,.017]],fine?10:6);
+    if(fine)for(let e of [-1,1])hex(t,mad(c,q,e*.059),mul(q,e),.022,.012,zinc);
+    const joint=mad(rack,out,-.063);
+    tab(joint,branches[0].U,.031,gun,out);rod(0,joint,rack,.021,steel,178,N)
+ }
+ if(track||id===0||id===7){
+    const gt=id===0||id===7;
+    const trim=id===5?0x494e56:id===11?0x83786a:id===9?0x53565e:0x4a5159;
+    for(let {U,e} of branches){
+       const hard=P(.214,id===5?.446:.467,e*(front?.26:.228));
+       const end=mad(U,out,-.025);
+       const shoulder=mad(cap,inside,.064);
+       const start=mad(shoulder,Z,e*.043);
+       const neck=mad(hard,up,id===5?.034:.088);
+       tab(hard,neck,.035,trim,out);
+       flat(0,neck,start,.019,.014,trim,178,Z);pin(footAt(end,e),mul(Z,e),.01);
+       function footAt(p,f){return mad(p,Z,.037*f)}
+       if(front&&id===5){
+          // The aero tunnel has a thin return above the upper link.
+          const wing=P(.436,.493,e*.274);
+          const rim=P(.31,.467,e*.306);
+          const seat=P(.266,.33,e*.319);
+          const first=b.n;
+          b.quad(wing,rim,seat,P(.393,.33,e*.302),0x292d34,177);
+          a.tag(first,0);
+          tab(wing,rim,.013,steel,Z);
+          tab(rim,neck,.022,gun,Z);
+          pin(wing,mul(Z,-e))
+       }
+    }
+    if(id===9&&front){
+       const A=shaft[0],q=norm(sub(shaft[1],A));
+       const M=linkCode(k+3);
+       const c=mad(A,q,.027);
+       turned(M,c,q,[[-.012,.057,steel],[-.007,.059,0x937654],[0,.059,mill],[.007,.056]],12,false);
+       for(const d of [.052,.148]){
+          const p=mad(A,q,d);
+          rod(M,p,mad(p,q,.005),d>.1?.027:.043,mill,182,N)
+       }
+       const b=P(.198,.458,.023);
+       tab(b,mad(b,Z,-.14),.064,0x93836c);
+       tab(b,mad(b,out,.131),.032,zinc)
+    }
+    if(gt&&fine){
+       const socket=mad(upper,Z,front?.063:-.062),mount=mad(socket,out,-.077);
+       flat(0,mad(upper,out,-.052),mount,.019,.009,dark);
+       const L=mad(mount,Z,front?-.219:.218);
+       curve(0,[L,mad(L,up,.058),mad(mount,up,.053),mad(socket,up,.034),socket],.0065,steel,178,6);
+       for(const t of [.23,.78]){
+          const at=blend(mad(L,up,.058),mad(mount,up,.053),t);
+          rod(0,at,mad(at,Z,.009),.011,gun,178,7)
+       }
+       pin(mount,up)
+    }
+ }
+}
+
 function carrierGear(a,o,id){
  const {arm:k,upAxis:out,s,front,hub,lowEnd,highEnd,toe,shaft}=o;
  const truck=isTruck(id),beamAxle=truck&&!front,pivot=hub[1],wheel=abs(hub[0]),dir=front?1:-1;
@@ -42375,7 +43186,7 @@ function carrierGear(a,o,id){
  if(!mid)return;
  turned(1,P(plate),axis,[[-.058,.064,steel],[-.047,.068,gun],[-.041,.077,mill],
     [-.035,.077,dark],[-.028,.076,gun],[-.006,.078,zinc],[.001,.071]],fine?18:9,false);
- const disc=Math.max(front?.186:.179,wheelRadii[id]-(front?.073:.088))+(id===5||id===9?.008:0);
+ const disc=roadRotor(id,!front);
  const reach=disc-.016;
  for(let e of [-1,1]){
     const p=P(plate-.012,e*reach*.413,reach*.844*dir);
@@ -42388,7 +43199,7 @@ function carrierGear(a,o,id){
  const C=f=>P(plate-.006,reach*sin(f),dir*reach*cos(f));
  for(let i=-2;i<2;i++)flat(1,C(i*.207),C((i+1)*.207),.026,.011,truck?0x9e6e20:dark,178,out);
  if(fine){
-    for(let u of [-.306,0,.306]){
+    for(let u of id===12?[-.18,.18]:[-.306,0,.306]){
        const p=C(u);
        rod(1,p,mad(p,out,-.017),.018,gun,178,10,true,.016);
        hex(1,mad(p,out,-.016),mul(out,-1),.008,.007,steel)
@@ -42418,6 +43229,78 @@ function hubFace(b,id,j,light=false){
  const race=id===5||id===11||id===12;
  const studs=truck?6:race?1:5;
  const t=-1,n=light?13:28;
+ // The road gear reveals the same bolt circle and drive pattern
+ // as the removed centre. The nut and centre cap leave with the rim.
+ if(!truck){
+    const D=front?.978:.969,base=mad(p,axis,D-abs(p[0]));
+    const at=(d,r=0,u=0)=>add(mad(base,axis,d),[0,r*cos(u),r*sin(u)]);
+    const stage=id===3||id===6||id===10,period=id===12;
+    const sport=id===9||id===8||id===0;
+    const drive=!front||axleShare[id]>0;
+    const face=stage?.006:id===4?-.003:period?.023:0;
+    const edge=stage?.075:period?.071:.0725;
+    const coat=period?0x817162:id===2?0x615d55:id===4?0x615043:stage?0x5d6569:sport?0x464e58:0x656762;
+    turned(t,base,axis,[[-.093,.056,gun],[-.058,.067,steel],[-.046,.081,gun],
+        [-.038,.081,coat],[-.022,edge,steel],[-.007,edge,gun],[face-.003,edge,coat],
+        [face,edge-.004,steel],[face+.001,.035,dark],[face+.005,.033]],light?15:32,false);
+    // Rear and front driven stubs expose the axle retainer. A
+    // free spindle carries a pressed cap over its grease packing.
+    if(studs===1){
+       const r=period?.026:.031,run=period?.061:id===5?.052:.046;
+       const trim=period?0x999079:s<0?0x26567e:0x914424;
+       const baseO=at(face);
+       turned(t,baseO,axis,[[0,.045,gun],[.008,.043,steel],[.013,.036,trim],
+           [.015,r+.002,zinc],[.022,r,steel],[run,r,gun],[run+.002,r-.002,zinc],
+           [run+.003,r-.009,gun],[run-.002,r-.011,dark],[.012,r-.011,rubber],[.011,.001]],n,false);
+       if(!light){
+          const count=period?16:id===5?7:6;
+          for(let i=0;i<count;i++){
+             const ang=i*TAU/count,d=period?.03:.053;
+             const A=at(face+(period?.012:0),d,ang);
+             rod(t,A,mad(A,axis,period?.021:.019),period?.0033:.0075,period?mill:steel,178,period?5:9,true)
+          }
+          for(let i=0;i<(period?7:5);i++){
+             const x=.023+i*(period?.005:.0043),start=at(face+x);
+             rod(t,start,mad(start,axis,.00174),r+.0014,mill,182,20,true,r+.0006)
+          }
+       }
+       rod(t,at(face+.009),at(face+.011),r-.01,0x14191d,177,16,true);
+       return b
+    }
+    const studL=stage?.062:sport?.052:id===4?.049:.041;
+    for(let j=0;j<studs;j++){
+       const a=(j+.5)*TAU/studs,A=at(face,.051,a),r=id===10?.008:.0074;
+       turned(t,A,axis,[[0,.011,dark],[.003,.011,gun],[.005,r,steel],
+          [studL-.006,r,stage?0xa89573:mill],[studL-.002,r,steel],[studL,r-.002]],light?7:10,true);
+       if(!light)for(let k=0;k<5;k++){
+          const d=studL-.01-k*.004;
+          rod(t,mad(A,axis,d),mad(A,axis,d+.0016),r+.00091,k%2?gun:mill,178,8)
+       }
+       if(!light){
+          const H=at(face,.054,a+PI/studs);
+          rod(t,H,mad(H,axis,.00088),stage?.008:.011,0x303335,177,10,true);
+          rod(t,mad(H,axis,.00086),mad(H,axis,.0013),stage?.006:.009,0x191c20,177,10,true)
+       }
+    }
+    if(drive){
+       turned(t,base,axis,[[face+.002,.033,gun],[face+.011,.034,steel],[face+.015,.028,gun],
+          [face+.016,.023]],n,false);
+       hex(t,at(face+.014),axis,stage?.023:.022,stage?.023:.017,stage?amber:zinc);
+       rod(t,at(face+.028),at(face+.041),.013,gun,178,n,true,.012);
+       rod(t,at(face+.04),at(face+.0417),.006,rubber,181,8,true);
+       if(!light){
+          const A=at(face+.022,.025,.987);
+          rod(t,A,add(A,[0,-.03,-.041]),.0024,zinc,178,6)
+       }
+    }else{
+       const paint=id===4?0x9e8a6a:id===7?0x565e62:id===1?0x545962:0x7b8083;
+       turned(t,base,axis,[[face+.002,.034,dark],[face+.009,.034,steel],[face+.01,.031,paint],
+          [face+.024,.03,paint],[face+.031,.025,gun],[face+.033,.018,paint],[face+.0335,.002]],n);
+       if(!light)rod(t,at(face+.033),at(face+.034),.008,dark,178,13,true)
+    }
+    return b
+ }
+
  turned(t,p,axis,[[-.033,.079,dark],[-.026,.092,gun],[-.012,.104,steel],[.006,.107,gun],
     [.011,.107,steel],[.015,.096,dark],[.016,.09,zinc],[.022,.09,steel],
     [.023,.083,gun],[.023,.04,steel],[.035,.038,dark],[.04,.038,zinc],
@@ -42812,7 +43695,9 @@ function roadGear(b,id,detail){
     steeringLink(a,o);
     liveJoint(a,o);
     carrierGear(a,o,id);
-    raceStrut(a,o,false,tint,true)
+    raceStrut(a,o,false,tint,true);
+    fitCarrier(b,a,o,id);
+    fitSuspension(b,a,o,id);
  }
 }
 
@@ -42980,7 +43865,7 @@ function wheelDetails({b,variant,low,q}){
        tag(clamps,17)
     }
     datum=-brakeSink;
-    const rotor=b.n,disc=Math.max(back?.179:.186,rim-(back?.088:.073))+(lm||clubsport?.008:0);
+    const rotor=b.n,disc=roadRotor(variant,back);
     lathe([[-.078,.105,0x54535a,3.14],[-.078,disc-.004,0x948e87,3.14],[-.078,disc,0x737171,1.63],
       [-.072,disc,0x817b76,1.19],[-.070,disc-.006,0x302e2c,1.4],
       [-.062,disc-.006,0x272322,1.85],[-.061,disc,0x756f69,1.86],
@@ -43001,7 +43886,7 @@ function wheelDetails({b,variant,low,q}){
     // The fixed caliper straddles the outer plates. Three piston lobes
     // press into a common casting with rounded shoulders at both ends.
     const clampStart=b.n;
-    const cal=back?-1.571:1.571,span=(back?.568:.645)*(hatch?.932:v8?.919:lm?1.06:1.);
+    const cal=back?-1.571:1.571,span=(back?.568:.645)*(marlin?.779:hatch?.932:v8?.919:lm?1.06:caldera?1.046:1.);
     const stations=[-1,-.973,-.92,-.806,-.638,-.483,-.339,-.18,0,
                      .18,.339,.483,.638,.806,.92,.973,1];
     const coats=[.423,.782,1.138,1.18,1.036,1.071,1.117,.958,.68,.528,.381,.257,.216];
@@ -46857,18 +47742,34 @@ function coupe(carId=0,low=false,mid,omitFull=false){
     for(let sign of [-1,1])box([0,y,sign*(length+1.822)/4],.408,h,(length-1.822)/2,dark)
  }
  function innerWell(P,edge,z){
-    const back=z<0,lining=0x14171c;
+    const back=z<0,lining=hatch?0x34383b:t5?0x30343a:0x282c33;
     const hub=P(.198,.351,z);
+    // A pressed pocket above the spring perch. Its lip rolls back
+    // down before it reaches the outer wing. Different mounting
+    // heights allow for the low front deck and the taller rally rig.
+    const pocket=back?0:carId===5?.554:carId===1?.668:carId===3?.701:0;
+    const shelf=[];
     const rim=edge.map(v=>{
        const d=v[2]-z;
        const h=back?.736:lm?.516-.21*d:xcar?.64-.19*d:carId<10?.669-.128*d:.704-.147*d;
-       return P(.204,Math.min(v[1],h),v[2])
+       const flat=Math.min(v[1],h);
+       if(!pocket)return P(.204,flat,v[2]);
+       const mid=carId===5?.451:carId===3?.476:.498;
+       const k=(mid-.204)/(abs(v[0])-.204);
+       const t=clamp((abs(d-(carId===3?.086:.043))-(carId===5?.098:.082))/.053),rise=1.-t*t*(3.-2.*t);
+       const H=mix(flat,Math.max(flat,pocket),rise);
+       const y=mix(flat,v[1],k);
+       shelf.push(P(mid,mix(y,Math.max(y,pocket),rise),v[2]));
+       return P(.204,H,v[2])
     });
     for(let i=1;i<rim.length;i++){
-       q(edge[i-1],edge[i],rim[i],rim[i-1],lining);
-       b.tri(rim[i-1],rim[i],hub,0x0c0e12)
+       if(pocket){
+          q(edge[i-1],edge[i],shelf[i],shelf[i-1],lining);
+          q(shelf[i-1],shelf[i],rim[i],rim[i-1],0x3b4046)
+       }else q(edge[i-1],edge[i],rim[i],rim[i-1],lining);
+       b.tri(rim[i-1],rim[i],hub,hatch?0x23272d:0x1e2229)
     }
-    b.tri(rim[0],rim.at(-1),hub,0x0c0e12)
+    b.tri(rim[0],rim.at(-1),hub,hatch?0x23272d:0x1e2229)
  }
  // Pressed ribs in the splash shield and small shouldered trim
  // fasteners on the return. Position them from the actual stamping,
@@ -47061,7 +47962,9 @@ function coupe(carId=0,low=false,mid,omitFull=false){
    for(let i=0;i<b.n;i+=12){
      if(abs(d[i+10])===9||d[i+10]<=-103)continue;
      let m=d[i+9];
-     if(m===37){
+     // Retain a seat's rigid mounting tag. The vertex shader can
+     // derive the weave from rest coordinates without losing it.
+     if(m===37&&d[i+10]>-79.5){
        d[i+10]=d[i]+d[i+2]*.181;
        d[i+11]=d[i+1]-d[i+2]*.773
      }else if(m===38&&abs(d[i+2])<1.1&&abs(d[i])>(lm?.675:.83)){
@@ -54118,7 +55021,7 @@ function coupe(carId=0,low=false,mid,omitFull=false){
       });
       if(low)patch(roll.map(([a,,b,c,d,e])=>[a,b,c,d,e]),black,[1,2,3]);
       else{
-         patch(roll,(i,j)=>j===0?rubber:black,[1,2,3,4],2);
+         patch(roll,(i,j)=>j===0?rubber:j===2?[marlin?0x393734:0x272c32,0]:j===3?[0x1b1e23,0]:black,[1,2,3,4],2);
          if(patches){
             const p=patches.at(-1);p.distantCols=[0,1,2,3,4,5];
             p.distantRows=G.flatMap(({z},i)=>bodyRows.has(z)?[i]:[])
@@ -55647,7 +56550,7 @@ function coupe(carId=0,low=false,mid,omitFull=false){
  // stations, with the same wheel pivots, window trim and glass pass.
  if(t5)return touringCoupe();
  function touringCoupe(){
-   const paint=[w,4],rubber=[0x111319,0],well=[0x090a0d,0],cap=[0x20242a,6];
+   const paint=[w,4],rubber=[0x111319,0],well=[0x272b31,0],cap=[0x20242a,6];
    const silver=[0xc3c8cb,6],alloy=[0x969fa9,47],gun=[0x525964,47],satin=[0x353c44,6];
    const stripe=[0xc83616,0],orange=[0xef7511,7],reverse=[0xd5d7cc,6];
    const line=(n,f)=>Array.from({length:n+1},(_,j)=>f(j/n,j));
@@ -55919,20 +56822,25 @@ function coupe(carId=0,low=false,mid,omitFull=false){
          });
          mesh(flange,(i,j)=>j<(low?1:3)?paint:well,low?[1]:[3,5,6]);
          if(patches)cuts(keep(flange,i=>bodyCuts.includes(i+start)),[0,3,7]);
-         const hub=P(.596,.36,axle);
-         for(let i=1;i<flange.length;i++)b.tri(flange[i-1].at(-1),flange[i].at(-1),hub,...well);
-         const startLip=flange[0].at(-1),endLip=flange.at(-1).at(-1);
-         b.tri(startLip,endLip,hub,...well);
-         q(startLip,endLip,P(.596,.172,endLip[2]),P(.596,.172,startLip[2]),...well);
+         // Tempest and Sora use the touring body. The previous
+         // solid splash panel intersected the upper arm and strut.
+         // Close only the sill at the two ends of the tub. The
+         // subframe, shaft and steering linkage pass between them.
+         const end=flange.map(r=>r.at(-1));
+         innerWell(P,end,axle);
+         for(let p of [end[0],end.at(-1)]){
+            const foot=P(.204,p[1],p[2]);
+            if(Math.abs(foot[1]-.172)>.003)q(p,foot,P(.204,.172,p[2]),P(.596,.172,p[2]),...well)
+         }
          if(low||typeof wheelDetails!=='function')rivalWheel(b,null,carId,sign,axle)
       }
       // Keep the undertray out of the complete wheel envelope at lock.
       // The return of each tub forms the inside edge of the floor cut.
-      q(P(0,.172,2.03),P(.596,.172,2.03),P(.596,.172,zrear),P(0,.172,zrear),...well);
+      q(P(0,.172,2.03),P(.204,.172,2.03),P(.204,.172,zrear),P(0,.172,zrear),...well);
       for(const [a,c] of [[zrear,-1.852],[-1.018,.978],[1.812,2.03]]){
          const ledge=rows.filter(r=>r[0][2]>=a-.0001&&r[0][2]<=c+.0001).map(r=>{
             const foot=r.wall.at(-1),z=foot[2];
-            return [P(.596,.172,z),P(abs(foot[0])-.047,.172,z),foot]
+            return [P(.204,.172,z),P(abs(foot[0])-.047,.172,z),foot]
          });
          mesh(ledge,fixed(well),[1])
       }
@@ -72578,7 +73486,10 @@ function updateServiceLabels(){
  $('sectionView').hidden=!q.mode;
  if(!q.mode)return;
  const n=player.type,t=q.mode;
- const info=['',q.front[n],q.side===-1?'Left door':'Right door',q.rear[n],'Hood, doors and rear lid',q.side===-1?'Left front suspension':'Right front suspension'];
+ const truck=isTruck(n),sideTab=$('serviceTabs').children[1];
+ sideTab.textContent=truck?'Panel':'Door';
+ sideTab.title=truck?'Open side panel (2)':'Open door (2)';
+ const info=['',q.front[n],panelLabel(n,q.side<0?5:6),q.rear[n],truck?'Hood, panels and tailgate':'Hood, doors and rear lid',q.side===-1?'Left front suspension':'Right front suspension'];
  $('sectionTitle').textContent=info[t];
  for(let [i,b] of [...$('serviceTabs').children].entries())b.setAttribute('aria-pressed',String(i+1===t));
  $('swingLimit').value=Math.round(q.amount*100);
@@ -75160,6 +76071,10 @@ function fitCable(piece,p,j,impact,lamp,wall,random){
     offset:sub(root,piece.mount),rate:(1.65+random()*4.5)*(lamp?.75-.32*wide:1),time:.0001,
     remaining:(.8+random()*.55)*(1.096-speed*.25),phase:random()*TAU,open:0,priorV:p.v,
     lastTouch:-1,lastY:p.ride?.heave||0,lastVy:0};
+ if(!lamp&&p.parts?.structure){
+    piece.link.stockPin=fixed;
+    piece.link.fixed=displacedPoint(p.parts.structure,...fixed)
+ }
  piece.spin=0;
 }
 // Move each source into the listener's horizontal frame in the arena.
@@ -76320,7 +77235,13 @@ function paneImpact(p,side,front,force,slide,other,offset,direct,point){
           sound.cue(hole?'window':'crack',(.58+.42*next)*(self?1:.58/(1+.015*distance**2)),{pan})
        }
     }
-    if(hole&&typeof tyreWake!=='undefined')tyreWake.glass?.(p,j,parts.paneSites[j],load)
+    if(hole&&typeof tyreWake!=='undefined'){
+       const point=parts.paneSites[j];
+       // The fracture centre is a material coordinate. Only the origin
+       // of ejected fragments follows the new world-space surface.
+       const at=parts.structure?[...displacedPoint(parts.structure,...point),point[3],point[4]]:point;
+       tyreWake.glass?.(p,j,at,load)
+    }
  }
  if(point)return strike(point.pane,force,point.coordinate);
  if(!direct&&abs(axial)<.78){
@@ -76361,7 +77282,14 @@ function foldImpact(p,side,front,force,slide,other,offset,direct){
     const at=wall?clamp((spin?hitZ*1.17:axial*.95)*(spin?1:nose)+.113*sin(.177*(p.s||0)),-.529,.514):z*.548;
     const broad=wall?clamp(1.047-(axial-.201)*2.325):clamp((1.504-abs(at))*1.73);
     const pull=clamp(v/29,-1,1)*(spin?cos(angle):1);
-    set(s,clamp(at,-.481,.501),h+.041*sin(3.9*at+sign),force*broad,pull);
+    // Preserve the true impact station on the door and the height
+    // above its inner bar instead of always bending the centre.
+    const pt=p.impactSite;
+    if(pt?.width>0&&abs(pt.axis[0])>.54){
+       const z=clamp(pt.z,-.8,.796);
+       const y=clamp(pt.y,.346,Math.min(.872,sideRails[p.type][3]-.084));
+       set(s,z,y,force*broad,pull)
+    }else set(s,clamp(at,-.481,.501),h+.041*sin(3.9*at+sign),force*broad,pull);
     if(wall&&axial>.122){
        const toward=sign*(.918-.371*axial);
        set((nose>0?2:4)+s,toward,h,force*clamp(.29+1.31*axial),sign*(.24+.69*axial))
@@ -76527,7 +77455,7 @@ const pieceCloud=[
   [-7448,3070,7480,-7377,13794,-6960,-7450,3070,-6960,-10916,10123,6995,-7101,11398,5610,-9897,5740,-6960,-9751,3070,7480,-9655,3070,-6960,-7000,9771,7480,-7490,13720,1410,-6214,7447,-445,-9780,8965,-6960,-8354,7835,-7208,-8354,7835,7728,-7490,13390,2470,-7178,8476,-6960,-9861,8594,7480,-7445,13857,-3223,-6418,7230,-2495,-8088,9685,7480,-10754,10333,6819,-10077,7750,-5674,-9782,3815,-6960,-6373,6776,-1781,-6395,6764,-2018,-6336,6808,-1068,-6333,6817,-830],
   [9751,3070,7480,7377,13794,-6960,9655,3070,-6960,7000,9771,7480,10918,10120,6990,7450,3070,-6960,7448,3070,7480,7490,13720,1410,9780,8965,-6960,6214,7447,-445,7181,11432,5610,8354,7835,-7208,8354,7835,7728,7490,13390,2470,9897,5740,-6960,7178,8476,-6960,9852,8646,7480,7470,13840,-1050,7101,11398,5610,8088,9685,7480,10745,10333,6828,9782,3815,-6960,10077,7750,-5674,10086,7750,-5555,10069,7870,-5674,10078,7870,-5555,10088,7750,-5436,10080,7870,-5436,10053,7750,-5792,10046,7870,-5792,10089,7750,-5318,10080,7870,-5318,6442,6929,-2494,6432,6932,-2430,6336,6808,-1068,6333,6817,-830],
   [8035,2780,22274,-10904,5615,18508,10780,5920,18350,-8828,2970,22864,8772,5628,23276,10749,2970,18350,-8772,5628,23276,-10749,2970,18350,9671,2970,22236,9956,5780,22137,-9956,5780,22137,7359,2831,22973,-10100,2970,21440,-10460,5920,18308,8828,2970,22864,-9671,2970,22236,-1630,2970,23179,-10780,5920,18350,-8035,2780,22854,10100,2970,21440,10880,5632,18687,-5550,5360,23434,9339,5610,22965,-9342,5360,22965,-9340,5671,22954,5550,5607,23434,-10255,5920,21095,10255,5920,21095,-5550,5607,23434,10871,5605,18350,9318,2970,22600,9722,5360,22543,-9318,2970,22600,8035,2780,22854,-10871,5605,18350,-10199,5807,21538,-6719,2823,22995,4580,2970,23130,10192,5360,21555,4472,2970,23130,10192,5450,21555,10199,5807,21538,-9722,5360,22543,1630,2970,23179,1522,2970,23179,8360,5360,23324,10183,5610,21555,-9721,5450,22543,-8360,5360,23324],
-  [11030,2860,-18520,-11180,5814,-18867,8360,5834,-23452,-8818,2860,-22648,11062,6090,-18480,-10977,2860,-18480,-8819,5838,-23408,8818,2860,-22648,10184,5958,-22288,-10366,2860,-21376,-10184,5958,-22288,10366,2860,-21376,-10742,6090,-18438,9482,5680,-23088,-5960,2860,-18160,9871,2860,-22105,-11062,6090,-18480,5960,2860,-18160,-9871,2860,-22105,0,5813,-23646,10625,6087,-21080,-9480,5872,-23096,0,2860,-22878,-10625,6087,-21080,9480,5872,-23096,11158,5840,-19025,-10966,2860,-19080,8819,5680,-23400,9459,2860,-22416,-8188,4282,-18177,-9459,2860,-22416,8819,5838,-23408,-8773,4196,-23086,10966,2860,-19080,-9921,5680,-22671,-10464,6023,-21687,-11030,2860,-18520,10657,2860,-18438,9921,5680,-22671,5960,4330,-18160,8188,4282,-18177,5960,4221,-18160,7470,4196,-23154,7653,4196,-23146,7836,4196,-23138,8019,4196,-23130,7470,4476,-23218,8201,4196,-23122,7653,4476,-23210,7836,4476,-23202,8384,4196,-23113,-5260,5680,-23563,-4490,5680,-23584,-5720,5680,-23548,-6410,5680,-23525,-3360,5680,-23608,10464,5680,-21693,-7070,5680,-23500,10464,5580,-21676,-10971,6090,-19542,10971,6090,-19542,4490,5680,-23584,-5260,5580,-23523,8773,4196,-23086,-4490,5819,-23590,-4490,2860,-22822,-5005,5820,-23576,-5260,5821,-23569,4490,2860,-22822,-4908,2860,-22810,-5260,2860,-22801,4908,2860,-22810,-5571,5822,-23560,5260,2860,-22801,-5720,5823,-23555,10464,6023,-21687],
+  [11030,2860,-18520,-11180,5814,-18867,8360,5834,-23452,-8818,2860,-22648,11062,6090,-18480,-10977,2860,-18480,-8819,5838,-23408,8818,2860,-22648,10184,5958,-22288,-10366,2860,-21376,-10184,5958,-22288,10366,2860,-21376,-10742,6090,-18438,9482,5680,-23088,-2039,2860,-18160,9871,2860,-22105,-11062,6090,-18480,-9871,2860,-22105,0,5813,-23646,8188,4282,-18177,10625,6087,-21080,-9480,5872,-23096,0,2860,-22878,-10625,6087,-21080,9480,5872,-23096,11158,5840,-19025,-10966,2860,-19080,8819,5680,-23400,9459,2860,-22416,-8188,4282,-18177,-9459,2860,-22416,8819,5838,-23408,-8773,4196,-23086,10657,2860,-18438,10966,2860,-19080,2039,2860,-18160,-9921,5680,-22671,-10464,6023,-21687,-11030,2860,-18520,9921,5680,-22671,7470,4196,-23154,7653,4196,-23146,7836,4196,-23138,8019,4196,-23130,7470,4476,-23218,8201,4196,-23122,7653,4476,-23210,7836,4476,-23202,8384,4196,-23113,8574,4196,-23106,8019,4476,-23194,8201,4476,-23186,-5260,5680,-23563,-4490,5680,-23584,-7158,2930,-18248,-5720,5680,-23548,-6410,5680,-23525,-3360,5680,-23608,10464,5680,-21693,-7070,5680,-23500,10464,5580,-21676,-10971,6090,-19542,10971,6090,-19542,7158,2930,-18248,4490,5680,-23584,3360,5680,-23608,5260,5680,-23563,5720,5680,-23548,-4490,5819,-23590,-4490,2860,-22822,-5005,5820,-23576,-5260,5821,-23569,4490,2860,-22822,-4908,2860,-22810,-5260,2860,-22801,4908,2860,-22810,10464,6023,-21687],
   [6810,2000,-23590,-7420,2660,-21440,4233,3350,-18665,-4675,2254,-18630,-7125,3205,-23620,7124,2679,-20797,-5144,3910,-19450,6810,3320,-23590,4233,1920,-18735,-6810,2000,-23590,5144,3910,-19450,7470,2660,-23590,5199,2648,-18798,-7470,2660,-23590,-7115,2131,-21440,7115,2131,-21440,-4233,3350,-18665,-4233,1920,-18735,7115,3189,-21440,-5199,2692,-18798,5216,2185,-18934,7420,2660,-21440,-7115,2554,-20805,-7115,3189,-21440,-5216,2185,-18934,7382,2990,-23590,7140,2088,-23590,-7382,2330,-23590,4850,2430,-18630,5090,3155,-18837,-5090,3155,-18837,-7382,2990,-23590,7075,2438,-20828,-4850,2910,-18630,-7102,2802,-20807,-6810,3320,-23590,7382,2330,-23590,-5068,1975,-19082,4850,2910,-18630,-7140,2088,-23590,-7339,2355,-21440,7140,3232,-23590,-7339,2965,-21440,7339,2965,-21440,7339,2355,-21440,5068,1975,-19082,7050,2913,-20831,-7007,2339,-20865]],
  [[4427,5242,21680,-6720,8219,10220,6720,8219,10220,-4655,5274,21680,-6467,6899,11745,5222,6853,18651,6467,6899,11745,-5403,6957,18165,-441,6170,20898,4932,5971,21005,-4953,6040,20876,0,5732,21680,4655,5514,21680,0,8430,10220,2174,7203,18120,6675,7982,10220,-6675,7982,10220,5980,6260,14683,-4655,5514,21680,-5980,6260,14683,4655,5274,21680,-2572,6962,18919,5403,6957,18165,-4932,5731,21005,-2966,7452,16713,-2367,7470,16713,-3049,7530,16182,-2891,7377,17170,-2307,7394,17170,-2433,7547,16182,-2257,7326,17538,-2828,7308,17538,-3136,7607,15589,-2502,7624,15589,-2219,7271,17809,-2780,7253,17809,2008,6881,19196,1975,6800,19400,1960,6762,19492,2517,6861,19196,2475,6780,19400,1940,6710,19614,1466,6809,19400,1454,6772,19492,2456,6742,19492,1490,6888,19196,2052,6981,18919,1439,6721,19614,3049,7530,16182,2433,7547,16182,2966,7452,16713,2367,7470,16713,2891,7377,17170,3136,7607,15589,2502,7624,15589,-5111,6773,18939,4932,5731,21005,-5002,6684,19216,2307,7394,17170,-5168,6817,18790],
   [4690,2600,21944,-4980,5060,22307,4980,5060,22307,-4980,2679,21442,-3799,2661,23402,3965,2658,23379,4980,3783,21004,-4980,3783,21004,-4980,2719,22757,-1008,4140,23527,4980,2719,22757,-4980,4295,23009,4980,4295,23009,4980,2679,21442,-4371,5060,21841,4980,5060,21887,172,5034,22886,-4980,5060,21887,-4360,2712,23289,1191,4092,23531,4411,2725,23261,-4980,3960,23078,4980,3960,23078,-4591,2603,22860,-2569,2616,21409,4980,4464,22935,-4980,4418,22977,4591,2603,22860,-3066,3868,23395,-2740,3980,23415,-2641,4023,23419,-2904,3856,23408,-4683,2600,21536,-3204,3733,23390,3066,3868,23395,2433,4522,23179,2213,4546,23178,-2213,4546,23178,-2433,4522,23179,-2330,4028,23448,4683,2600,21536],
@@ -76561,7 +77489,7 @@ const pieceCloud=[
   [-7450,3010,977,-6761,12635,-8590,-7354,9816,7460,-10051,3010,-8590,-9744,3010,7460,-10983,9719,6071,-7451,3010,-8590,-7137,13183,1660,-7450,3010,7460,-10091,8772,-8590,-6214,7235,-330,-9949,8494,7460,-6767,13345,-3595,-6994,9763,7460,-7290,13050,2470,-10936,9725,6483,-8354,7555,-8838,-8354,7555,7708,-6948,13317,60,-6720,13020,-6800,-10022,6347,7460,-10155,3803,-8590,-10774,9934,6307,-8074,9650,7460,-7990,9658,7460,-6336,6541,-1068,-6333,6550,-830,-6343,6531,-1305,-6336,6559,-592,-7262,10337,6760,-6378,6687,-2018,-7395,11082,5610,-6387,6683,-2096,-6398,6678,-2187,-6355,6521,-1543,-10164,7650,-8590],
   [10051,3010,-8590,6994,9763,7460,6761,12635,-8590,9744,3010,7460,10938,9722,6478,7451,3010,-8590,7290,13050,2470,7450,3010,7460,10091,8772,-8590,6214,7235,-330,6767,13345,-3595,9949,8494,7460,8354,7555,-8838,8354,7555,7708,6948,13317,60,8074,9650,7460,6730,13181,-5680,10155,3803,-8590,10983,9719,6071,10043,7417,7460,7262,10337,6760,7010,13260,850,10767,9932,6318,7354,9816,7460,6378,6687,-2018,6336,6541,-1068,6333,6550,-830,6343,6531,-1305,6336,6559,-592,6355,6521,-1543,6343,6567,-355,6326,6641,-1068,6323,6650,-830,6722,12969,-7100,10164,7650,-8590,6720,12996,-6950,6727,12904,-7430],
   [10911,2930,18280,-11004,4688,18288,5300,5494,22940,-7409,2930,22626,10835,5810,18240,-8601,5561,22444,8997,2930,22059,-10908,2930,18240,9169,5611,22067,-10835,5810,18240,-9529,2930,21570,2636,2930,23121,-9545,5680,21554,8601,5060,22572,-5300,5494,22940,7409,2930,22626,9529,2930,21570,-2636,2930,23121,-9170,5060,22194,-8997,2930,22059,8601,5561,22444,9708,5727,21202,11004,4688,18267,-8601,5060,22572,-7017,2800,21466,-5690,5060,23013,5690,5060,23013,9170,5060,22194,-9169,5611,22067,10588,2930,18198,0,2930,23195,-9864,5810,20585,8493,2930,22314,-8493,2930,22314,-7017,2800,22327,9547,5060,21671,7017,2800,22327,7017,2800,21466,7164,2813,22302,6878,2813,22347,7164,2813,21442,6878,2813,21487,0,4320,23170,7025,2829,22393,7166,2841,22370,6892,2841,22414,7312,2852,22276,9864,5810,20585,-9547,5060,21671,-9547,4880,21665,-9648,4554,21450],
-  [11207,2860,-18680,-11318,5304,-18530,3360,5594,-23653,-8767,2860,-22717,9303,5670,-22934,11184,5850,-18530,-8765,5634,-23273,-11198,2860,-18530,8767,2860,-22717,-11184,5850,-18530,-9657,2860,-22107,-935,2988,-23300,-9855,5755,-22146,9657,2860,-22107,8474,3517,-18241,5960,2860,-18210,8360,5140,-23357,8360,5627,-23343,-9214,4532,-22999,9855,5755,-22146,8967,4535,-23145,4874,2860,-23161,11198,2860,-18530,-4874,2860,-23161,-2190,5540,-23695,-9303,5670,-22934,-5960,2860,-18210,11318,5304,-18530,-8581,4535,-23263,8765,5430,-23298,-7070,5430,-23470,9287,4508,-22929,10076,2860,-21364,1260,5140,-23712,9308,2860,-22442,-8474,3517,-18241,8765,5634,-23273,-10076,2860,-21364,10133,5850,-21257,-9651,5140,-22537,-9308,2860,-22442,-11207,2860,-18680,-4490,5140,-23615,-3360,5140,-23661,8516,4535,-23271,8581,4535,-23263,8447,4535,-23277,-5260,5140,-23576,8376,4535,-23283,8305,4535,-23289,-10133,5850,-21257,8234,4535,-23295,8646,4535,-23252,-5720,5606,-23539,9651,5140,-22537,9650,5430,-22544,4490,5140,-23615,5260,5140,-23576,9652,4750,-22477,5720,5140,-23550,9649,5540,-22537,9858,4750,-22120,-5960,3720,-18210,5960,3720,-18210],
+  [11207,2860,-18680,-11318,5304,-18530,3360,5594,-23653,-8767,2860,-22717,9303,5670,-22934,11184,5850,-18530,-8765,5634,-23273,-11198,2860,-18530,8767,2860,-22717,-11184,5850,-18530,-9657,2860,-22107,-935,2988,-23300,-9855,5755,-22146,9657,2860,-22107,8474,3517,-18241,8360,5140,-23357,7158,2930,-18248,8360,5627,-23343,-9214,4532,-22999,9855,5755,-22146,8967,4535,-23145,4874,2860,-23161,11198,2860,-18530,-4874,2860,-23161,-2190,5540,-23695,-9303,5670,-22934,-2039,2860,-18210,11318,5304,-18530,-8581,4535,-23263,8765,5430,-23298,-7158,2930,-18248,-7070,5430,-23470,9287,4508,-22929,10076,2860,-21364,1260,5140,-23712,9308,2860,-22442,-8474,3517,-18241,8765,5634,-23273,-10076,2860,-21364,10133,5850,-21257,-9651,5140,-22537,-9308,2860,-22442,-11207,2860,-18680,-4490,5140,-23615,-3360,5140,-23661,8516,4535,-23271,8581,4535,-23263,8447,4535,-23277,-5260,5140,-23576,8376,4535,-23283,8305,4535,-23289,-10133,5850,-21257,8234,4535,-23295,8646,4535,-23252,-5720,5606,-23539,9651,5140,-22537,9650,5430,-22544,4490,5140,-23615,5260,5140,-23576,9652,4750,-22477,5720,5140,-23550,9649,5540,-22537,9858,4750,-22120,-5960,3720,-18210,5960,3720,-18210,-2040,3720,-18210,2040,3720,-18210],
   [6810,1927,-23313,-7489,2660,-21840,4642,3156,-18630,-4818,2500,-18630,-7153,3254,-24011,6932,3354,-23992,-5113,3980,-19450,7476,2660,-21650,-6810,1940,-23763,4202,1990,-18735,5113,3980,-19450,7530,2660,-23870,-7472,2419,-23849,-6958,2011,-21650,-4202,1990,-18735,5176,2255,-18934,6810,1974,-23815,7225,2139,-21650,-4202,3420,-18665,-7167,2820,-21046,7225,3181,-21650,7273,2108,-23758,-7225,3181,-21650,-5176,3225,-18934,6833,2672,-20616,-7046,2285,-21109,-5176,2255,-18934,-7487,2906,-23876,5176,3225,-18934,7362,3123,-23908,4818,2500,-18630,-7320,2232,-21710,4202,3420,-18665,-7273,2108,-23758,7109,2950,-21074,-6810,3380,-23977,-4818,2980,-18630,7127,2398,-21068,-5159,2718,-18798,5297,2718,-18936,-7177,2532,-21042,7191,2677,-21035,-7410,2949,-21650,5028,2045,-19082,-5028,2045,-19082,-7281,3221,-23449,7404,2317,-23868,7404,3003,-23972,7410,2371,-21650,7422,2955,-21840,6961,1998,-21840,-7543,2660,-23390,7499,2911,-23416,-7496,2660,-23920,-7410,2371,-21650,-7153,2066,-23829,-4202,2060,-18665,-7362,3123,-23908,-7476,2660,-21650,7176,3295,-23456,4818,2980,-18630,4882,2740,-18630,7499,2409,-23364,-7061,1971,-23318,7061,3349,-23462,5159,2762,-18798,7153,3254,-24011,7056,1983,-23740]],
  [[4536,4905,21540,-6240,7421,12390,6240,7421,12390,-4536,4905,21540,-5980,6297,12404,5980,6297,12404,-902,5433,21400,4721,5596,20567,-4721,5596,20567,-5980,6002,13789,5980,6002,13789,4540,5144,21540,-4540,5144,21540,0,7546,12390,6238,6893,12399,531,5933,19844,-6238,6893,12399,-886,5350,21540,-5048,6043,18805,-4319,5438,16433,4319,5438,16433,2232,5394,21400,2595,5378,21400,1781,5411,21400,1406,5596,21019,1180,5597,21029,956,5598,21038,2922,5361,21400,1653,5592,21008,717,5599,21044,2263,5440,21286],
   [3993,2290,22566,-4960,4830,21485,4960,4830,21485,-4960,2469,23344,-3856,2306,21680,4960,3780,23166,4960,2469,23344,3856,2306,21680,-4960,3780,23166,841,3462,23702,-343,4583,22754,4960,4830,21905,-4960,4830,21905,-4960,2469,22924,4960,2469,22924,-1383,3441,23679,-3993,2290,22566,-2097,2290,23130,-4265,2457,23415,4265,2457,23415,0,4269,23145,0,4830,22224,-97,4830,22223,97,4830,22223,404,4830,22218,-404,4830,22218,489,4830,22217,-489,4830,22217,-808,4830,22210,808,4830,22210,873,4830,22208,-873,4830,22208,-1189,4830,22197,2097,2290,23130],
@@ -76695,6 +77623,28 @@ function wreckPose(p){
  const v=cross(axis,r),u=mad(mul(v,cos(pitch)),axis,-sin(pitch));
  const o=t.at(p.x,bodyDatum(p.type)+(p.ride?.heave||0));o[1]+=p.flight?.height||0;
  return [o,r,u,cross(r,u)]
+}
+// Bind to undeformed hinge stock once. The pivot must track the
+// pressed jamb even if the latch lets go after a previous accident.
+// A second strike gets a fresh pair of supports, never an accumulated
+// rotation of the already deformed hinge or an edited shared mesh.
+function followJamb(shape,a){
+ if(!shape?.revision||!a||a.free||!a.composite&&a.id!==5&&a.id!==6)return;
+ const bind=a.hingeStock??={pin:a.hinge,axis:a.hingeAxis};
+ if(bind.rev===shape.revision)return;
+ const half=a.composite?.053:.143;
+ const pin=displacedPoint(shape,...bind.pin);
+ const upper=displacedPoint(shape,...mad(bind.pin,bind.axis,half));
+ const lower=displacedPoint(shape,...mad(bind.pin,bind.axis,-half));
+ a.hinge=pin;a.hingeAxis=norm(sub(upper,lower));
+ bind.rev=shape.revision
+}
+function carryPosts(parts,shape){
+ if(parts.shell)for(const part of parts.shell.nodes)followJamb(shape,part);
+ if(parts.caps)for(const item of parts.caps){
+    const h=item?.link;
+    if(h)h.fixed=displacedPoint(shape,...(h.stockPin??=h.fixed))
+ }
 }
 function setSwing(a,o,r,u,f){
  if(a.carrier||a.skirt)return setCarrier(a,o,r,u,f);
@@ -77398,6 +78348,7 @@ function strikeFitting(p,id,force,limit,side=0,contactZ){
    kick:door?kick:0,spring:0,opened:0,blocked:false,guard:0,
    m:s.matrices.subarray((id-1)*16,id*16),hops:0,spin:0,lamina:true};
  if(composite){a.contactZ=contactZ;compositeMount(p,a,ratio,kick)}
+ followJamb(bits.structure,a);
  if(id===2||id===3||id===11){
     const dir=id===11?-1:1;
     a.hinge=[-bias*shape.size[0]*(id===2?.817:.716),mount[1]+shape.size[1]*.518,mount[2]-dir*shape.size[2]*.514];
@@ -77493,8 +78444,14 @@ function loadSkin(p,c,force,slide,offset){
  }
  if(!direct){
     const rub=flankLoad*sweep*3.87;
-    split(2+flank,d*(1-.747*corner)+rub,14.95,projected);
-    split(13+flank,d*(1-.533*corner)+rub,21.48);
+    // A wide bumper pushes in the door and its frame. A narrower
+    // corner concentrates the same force on less sheet, so its
+    // leading edge can split the skin much earlier.
+    const site=p.impactSite;
+    const spread=site?.width>0&&abs(site.axis[0])>.54?panelRamp(.182,1.477,site.width):-1;
+    const pinch=spread<0?1:1.034-.528*spread;
+    split(2+flank,(d*(1-.747*corner)+rub)*pinch,14.95,projected);
+    split(13+flank,(d*(1-.533*corner)+rub)*(.39+.61*pinch),21.48);
     split((rear?6:4)+flank,d*(.5+.515*corner)+rub,16.48)
  }
 }
@@ -80871,12 +81828,30 @@ function solveImpact(a,r,b,s,n,bounce,friction,reserve=0){
  if(b)impulseAt(b,s,impulse,-1);
  return j
 }
-// Permanent set of the welded shell. The two front and rear rails,
-// four rocker sections and four roof posts are independent. Each node
-// carries three metres-of-travel components and the fraction of stroke
-// already spent. Paint and loose parts use their own, shorter history.
+// Permanent crush, in rest coordinates. Four end rails, six sill
+// feet, six waist posts and six roof mounts store travel and stroke.
+// Positions at the two ends of each member are shared by all panels.
 const crownHeight=roadHulls.map(hull=>Math.max(...hull.map(p=>p[1])));
 const roofExtent=roadHulls.map((hull,i)=>Math.max(1.14,...hull.filter(v=>v[1]>.905*crownHeight[i]).map(v=>.35-v[2])));
+// Stable rest coordinates for the side openings. The feet follow
+// the hinge, centre post and rear quarter. A sloping screen carries
+// the front roof post back from its foot. On the short two-doors,
+// B and C share the buttress. On the roadster they are the two
+// seat hoops, with no sheet or glazing spanning the open gap.
+const sideRails=shutLines.map((line,id)=>{
+ const [screen,back]=paneStations[id],a=line[7],seam=line[6];
+ const b=seam+.031;
+ const wagon=id===3||id===10,open=id===7,truck=isTruck(id);
+ const y=mix(line[9],clamp(screen[2]*.001,.77,line[9]+.095),.32);
+ const c=truck?-1.115:open?-.996:wagon?id===10?-1.617:-1.49:Math.min(b-.419,-1.201);
+ const crown=screen[1]*.001;
+ const end=truck?-.997:open?-.885:wagon?c+.056:Math.min((back?.[1]??-1100)*.001,b-.238);
+ const centre=clamp(b+.027,end+.314,crown-.337);
+ // Negative values flag the open roof, positive ones the tube frame.
+ // The post coordinates are part of the vehicle, so a detached panel
+ // always uses the same stations as its original intact shell.
+ return new Float32Array([a,b,c,y,crown,centre,end,truck?1:id===12?-2:open?-1:0])
+});
 const foldedHulls=new WeakMap();
 function panelRamp(a,b,x){
  const f=clamp((x-a)/(b-a));
@@ -80886,12 +81861,21 @@ function shellPoint(b,arm,n){
  return {x:vdot(arm,b.r),y:vdot(arm,b.u)+b.spec.dy,z:vdot(arm,b.f)+b.spec.dz,
     axis:[vdot(n,b.r),vdot(n,b.u),vdot(n,b.f)]}
 }
-function loadStructure(p,b,site,arm,n,speed){
+function loadStructure(p,b,site,arm,n,speed,width=0){
  if(!(speed>4.4))return false;
  const {x,y,z,axis:[nx,ny,nz]}=site;
  const roof=crownHeight[p.type],truck=isTruck(p.type);
- const up=y>.68*roof&&(abs(z)<1.58||y>.805*roof&&z<0)&&ny<.42;
- const end=!up&&(abs(z)>1.56||abs(z)>1.13&&abs(nz)>.57);
+ const sideHit=width>0&&abs(nx)>.54&&ny>-.45;
+ const roofHit=y>.68*roof&&(abs(z)<1.58||y>.805*roof&&z<0)&&ny<.42&&!sideHit;
+ const up=roofHit;
+ // A transverse hit beside a trailing wheel still reaches the foot
+ // of the rear post. Feed it into the end rails progressively, with
+ // a longer overlap where the wagon's side extends around its hatch.
+ const quarter=z>=0?1.366:Math.max(1.401,-sideRails[p.type][2]+.008);
+ const tailward=sideHit&&!up?panelRamp(quarter,quarter+.483,abs(z)):0;
+ const oblique=sideHit&&!up?panelRamp(.436,.873,abs(nz))*panelRamp(1.021,1.645,abs(z)):0;
+ const shareEnd=sideHit?Math.max(tailward,oblique):!up&&(abs(z)>1.56||abs(z)>1.13&&abs(nz)>.57)?1:0;
+ const end=shareEnd>0;
  const fore=z>=0;
  // A corner can rotate out of the way. Use the kinetic energy available
  // along the contact normal at that point, never the speed along a wall.
@@ -80903,8 +81887,8 @@ function loadStructure(p,b,site,arm,n,speed){
  const amount=clamp(1-Math.exp(-1.32*force));
  if(amount<.012)return false;
  const parts=brokenParts(p),shape=parts.structure??={
-    field:new Float32Array(48),height:roof,extent:roofExtent[p.type],inner:p.type===5?0.61:truck?0.746:0.778,events:0,revision:0,depth:0,worst:0,
-    pulses:new Float64Array(12).fill(-1),peaks:new Float32Array(12)
+    field:new Float32Array(4*shellTerms),bands:new Float32Array(8),model:p.type,posts:sideRails[p.type],height:roof,extent:roofExtent[p.type],inner:p.type===5?0.61:truck?0.746:0.778,events:0,revision:0,depth:0,worst:0,
+    pulses:new Float64Array(shellTerms).fill(-1),peaks:new Float32Array(shellTerms)
  };
  const {field,peaks,pulses}=shape;
  const now=b.clock||0;
@@ -80936,73 +81920,166 @@ function loadStructure(p,b,site,arm,n,speed){
        // A nose-first landing curls the lower rails up. A concentrated
        // horizontal blow also shortens the overhang. The opposite rail
        // follows through the crossmember instead of bending in lockstep.
-       const tie=(.19+.81*near);
+       const tie=shareEnd*(.19+.81*near);
        const travel=.162+.094*bearing;
        const back=-handed*(.071+.135*bearing+.031*bottom);
        const lift=ny*travel+.055*bearing*clamp(1.25-y);
        yieldAt((fore?0:2)+right,tie,
          scale*(.137*nx-.032*side*bearing),scale*lift,scale*back);
-       continue
+       if(shareEnd>=.999)continue
     }
-    for(let a=0;a<2;a++){
-       const lead=a===0?1:-1;
-       const along=clamp(1-(abs(long)-lead*long)*.5);
-       if(up){
-          // Stiffer cage and header. Pillars carry oblique side loads
-          // into the roof, with less intrusion over the occupants.
-          yieldAt(8+2*a+right,(.25+.75*near)*(.24+.76*along),
-             scale*(.119*nx-.024*side*down),-scale*(.067+.14*down),.105*scale*nz)
+    const lateral=abs(nx),ceiling=roofHit;
+    const [A,B,C,belt,topA,topB,topC,kind]=shape.posts;
+    const height=panelRamp(.24,belt,y),atRail=panelRamp(belt,roof,y);
+    const coupled=lateral>.54&&width>0;
+    // Width is measured along the overlap, in metres. A corner
+    // drives one post inwards. A flat bumper ties both jambs to
+    // the rocker. Cage tubes share loads between welded nodes.
+    const broad=panelRamp(.231,1.44,width);
+    const band=truck?.847+.466*broad:.448+.691*broad;
+    const bridge=truck?.367:.137+.193*broad;
+    const cage=truck?.526:1;
+    const hoop=kind<0;
+    const sideShare=near+(1-near)*(truck?.157:.061+.041*broad);
+    const post=(anchor,top)=>{
+       const dz=z-mix(anchor,top,atRail);
+       return bridge+(1-bridge)*Math.exp(-.85*dz*dz/(band*band))
+    };
+    const wA=post(A,topA),wB=post(B,topB),wC=post(C,topC);
+    const peak=Math.max(wA,wB,wC,.498);
+    for(let j=0;j<3;j++){
+       const idx=j===1?12:j===2?6:4,top=j===1?14:j===2?10:8;
+       const waist=16+2*j;
+       const along=j===0?clamp(1-(abs(long)-long)*.5):
+          j===2?clamp(1-(abs(long)+long)*.5):.79-.32*abs(long);
+       const share=(j===0?wA:j===1?wB:wC)/peak;
+       const cap=hoop&&j>0?.86:1;
+       if(ceiling){
+          // A rollover flattens the loaded header, racks the post,
+          // then feeds the residual oblique impulse into the sill.
+          const zap=(.25+.75*near)*(.24+.76*along);
+          yieldAt(top+right,zap,
+             scale*cap*(.119*nx-.024*side*down),-scale*cap*(.067+.14*down),.105*scale*cap*nz);
+          yieldAt(waist+right,zap*(truck?.53:.68),
+             cage*(.082*nx-.029*side*down),-scale*(.053+.057*down),.059*scale*nz);
+          yieldAt(idx+right,zap*(.104+.225*lateral),
+             scale*(.042*nx-.004*side),-scale*.047*down,scale*.041*nz);
+       }else if(coupled){
+          const load=sideShare*share*(1-shareEnd);
+          const inward=nx-side*.024;
+          const pressure=clamp(.6+.42*height-.177*atRail,.5,1);
+          const lower=load*(.99-.314*height-.17*atRail);
+          const upper=load*(.275+.218*broad+.224*height+.252*atRail);
+          const drive=truck?.803:.98;
+          const pinch=1-.191*broad;
+          yieldAt(idx+right,lower,
+             drive*(.122*inward-.012*side),drive*(.123*ny+.041*lateral),drive*.081*nz);
+          yieldAt(waist+right,load*pressure,
+             cage*.217*pinch*inward,cage*(.079*ny-.032*lateral+.018*(j-1)),cage*.094*nz);
+          yieldAt(top+right,upper*cap,
+             cage*(.114+.048*atRail)*inward,cage*(.123*ny-.062*lateral),cage*.082*nz)
        }else{
-          const s=.12+.88*near;
-          yieldAt(4+2*a+right,s*(.18+.82*along),
-             scale*(.136*nx-.016*side),scale*(.145*ny+.033*abs(nx)),scale*.091*nz)
+          // Primary load from underneath. Preserve the fore/aft rail
+          // response while bending the midpoint and waist with it.
+          const load=(.12+.88*near)*(.18+.82*along);
+          yieldAt(idx+right,load,
+             scale*(.136*nx-.016*side),scale*(.145*ny+.033*lateral),scale*.091*nz);
+          yieldAt(waist+right,load*.625,scale*.117*nx,scale*(.096*ny+.014*lateral),scale*.082*nz);
+          yieldAt(top+right,load*.104,scale*.081*nx,scale*.066*ny,scale*.055*nz)
        }
     }
  }
  if(changed){
     shape.revision++;
     if(fresh)shape.events++;
-    shape.last=[x,y,z,nx,ny,nz,speed]
+    // Store a permanent impression in the struck side. Post strokes
+    // retain individual hits. The contact band describes how the sheet
+    // and the unsupported span between two posts transfer that load.
+    if(sideHit&&shareEnd<1){
+       const band=shape.bands,k=x>0?4:0;
+       const prior=band[k+3],spread=panelRamp(.228,1.607,width);
+       const press=amount*(1-shareEnd)*abs(nx)*(truck?.648:1)*(.711+.289*panelRamp(.256,.681,y));
+       const extra=Math.max(0,press-prior)+(fresh?Math.min(prior,press)*.37*(1-Math.max(prior,press)):0);
+       if(extra>.001){
+          const blend=extra/(extra+prior);
+          const influence=prior?clamp((abs(z-band[k])-.123)*.489):0;
+          band[k]=mix(band[k],z,blend);
+          band[k+1]=mix(band[k+1],y,blend);
+          band[k+2]=clamp(mix(band[k+2],spread,blend)+influence*blend);
+          band[k+3]=clamp(prior+extra)
+       }
+    }
+    if(typeof carryPosts==='function')carryPosts(parts,shape);
+    shape.width=width;shape.last=[x,y,z,nx,ny,nz,speed]
  }
  return changed
 }
-// Inner sill and door-card travel is limited by the side impact bar.
-// Test the net inward movement against this stop. Testing only the
-// local dent lets the rocker carry the outer skin through the trim.
 function braceFlank(shape,x,y,z,move){
- if(x*move>=0||abs(z)>=1.323||y>=1.159)return move;
- const limit=shape.inner+.034*panelRamp(.596,.803,y);
- const space=Math.max(.004,abs(x)-limit);
- const spare=.263*space,over=Math.max(0,abs(move)-.456*space);
- const resist=(1-panelRamp(.739,1.323,abs(z)))*(1-panelRamp(.831,1.159,y));
+ if(x*move>=0||abs(z)>=1.343||y>=1.626)return move;
+ // Rise from the sill to the curved window, over one continuous
+ // compliant stop. A hard release at the glass line can turn the edge
+ // of the belt over when a low roof is hit after a lateral collision.
+ const tall=panelRamp(1.53,1.68,shape.height);
+ const lo=shape.inner+.024*panelRamp(.526,.706,y);
+ const hi=shape.inner<.672?.319:.51;
+ const limit=mix(lo,hi,panelRamp(.596+.096*tall,1.411+.087*tall,y));
+ const excess=abs(x)-limit;
+ const space=.5*(excess+sqrt(excess*excess+.000576));
+ const spare=.261*space,over=Math.max(0,abs(move)-.394*space);
+ const resist=(1-panelRamp(.739,1.343,abs(z)))*(1-panelRamp(1.265,1.626,y))*panelRamp(.203,.585,abs(x));
  return move-Math.sign(move)*(over-over/(1+over/spare))*resist
 }
 // Keep this interpolant in step with shellSet() in the vertex shader.
-// The sill and header share the pillars. Stiffen the inner floor and
-// leave usable survival space above the seat and below the dash.
+// The three stations move with the height of the side opening.
+// At the roof this field follows the glass header. Low down it
+// runs through the rocker joints beneath the hinge and the latch.
 function displacedPoint(shape,x,y,z){
  const field=shape.field,X=abs(x),Z=abs(z);
- const t=panelRamp(-.744,.744,x),f=panelRamp(-.97,.59,z);
- const rim=z>0?panelRamp(.811,1.337,z):panelRamp(shape.extent-.531,shape.extent+.08,-z);
+ const t=panelRamp(-.744,.744,x);
+ const rise=panelRamp(shape.posts[3],shape.height*.974,y);
+ const A=mix(shape.posts[0],shape.posts[4],rise);
+ const B=mix(shape.posts[1],shape.posts[5],rise);
+ const C=mix(shape.posts[2],shape.posts[6],rise);
+ const limit=shape.posts[7]<0;
+ const rim=z>0?panelRamp(Math.max(.811,A-.086),Math.max(1.337,A+.398),z):panelRamp(Math.max(-C-.214,shape.extent-.531),Math.max(-C+.402,shape.extent+.08),-z);
  const reach=panelRamp(.96,2.343,Z);
  const roof=panelRamp(.57*shape.height,.973*shape.height,y);
  const outer=panelRamp(.255,.827,X);
- const cap=(1-rim)*roof*(.43+.57*outer);
- const side=(1-.74*roof)*(1-panelRamp(.771,1.718,Z));
+ const cap=(1-rim)*roof*(.586+.414*outer);
+ const side=(1-.74*roof)*(1-panelRamp(Math.max(.771,-shape.posts[2]-.435),Math.max(1.718,-shape.posts[2]+.358),Z));
  const lower=1-panelRamp(.155,.599,y);
  const low=side*(outer+(1-outer)*.52*lower);
  const nose=reach*(1-.69*roof);
- // The two roof bows over the seats resist collapse. Share their
- // load with the pillars through a broad blend, including the glass.
- const stiffness=panelRamp(0.51*shape.height,0.754*shape.height,y)*
-    (1-panelRamp(0.561,0.93,X))*(1-panelRamp(0.289,.914,abs(z+.211)));
- const give=1-0.68*stiffness;
- const k=z>=0?0:8;
+ const between=panelRamp(.319,shape.posts[3],y)*(1-panelRamp(shape.posts[3],shape.height*.981,y));
+ const join=limit?1-.57*rise*(1-panelRamp(.03,.321,z))*panelRamp(-.676,-.39,z):1;
+ const waisted=between*(1-rim)*outer*join;
+ const rear=panelRamp(C,B,z),front=panelRamp(B,A,z);
+ const stiffness=panelRamp(.51*shape.height,.754*shape.height,y)*
+    (1-panelRamp(.561,.93,X))*(1-panelRamp(.289,.914,abs(z+.211)));
+ const give=1-.68*stiffness;
+ const band=shape.bands,k=x>0?4:0;
+ const concave=band[k+3];
+ let sink=0,crease=0;
+ if(concave>0&&X>.387){
+    const wide=band[k+2],distance=abs(z-band[k]-.087*(y-band[k+1]));
+    const spread=1-panelRamp(.027+.277*wide,.517+.785*wide,distance);
+    const header=panelRamp(.673,.954,y/shape.height)*(1-rim);
+    const bottom=1-panelRamp(.21,.663,y);
+    const glass=panelRamp(.431,shape.posts[3],y)*(1-panelRamp(shape.posts[3],shape.height*.959,y));
+    const pinch=concave*spread*(1-.525*wide)*join;
+    const e=panelRamp(.501,.857,X),r=panelRamp(.429,.805,X);
+    sink=-Math.sign(x)*pinch*(e*(.052*bottom+.071*glass)+r*.088*header);
+    crease=pinch*(e*(.053*bottom-.024*glass)-r*.093*header)
+ }
+ function pair(i){return mix(field[i],field[i+4],t)}
+ function row(a,b,c,j){return mix(mix(pair(c+j),pair(b+j),rear),pair(a+j),front)}
  function at(j){
-    const end=mix(field[k+j],field[k+j+4],t);
-    const rocker=mix(mix(field[24+j],field[28+j],t),mix(field[16+j],field[20+j],t),f);
-    const header=mix(mix(field[40+j],field[44+j],t),mix(field[32+j],field[36+j],t),f);
-    return (nose*end+low*rocker+cap*header)*give
+    const end=pair((z>=0?0:8)+j);
+    const sill=row(16,48,24,j);
+    const waist=row(64,72,80,j);
+    const header=row(32,56,40,j);
+    return (nose*end+(1-.84*between)*low*sill+waisted*waist+
+       cap*header*(1-.51*between)*join+(j===0?sink:j===1?crease:0))*give
  }
  return [x+braceFlank(shape,x,y,z,at(0)),y+at(1),z+at(2)]
 }
@@ -81024,16 +82101,19 @@ const sectionNames=['Front rails','Rear rails','Side structure','Roof posts'];
 function shellReadout(q,i){
  const a=q?.structure?.field,s=q?.frame;
  const v=k=>a?.[4*k+3]||0;
- const stroke=side=>i<2?v(i*2+side):Math.max(v(4*i-4+side),v(4*i-2+side));
+ const stroke=side=>i<2?v(i*2+side):i===2?
+   Math.max(v(4+side),v(6+side),v(12+side),v(16+side),v(18+side),v(20+side)):
+   Math.max(v(8+side),v(10+side),v(14+side));
  const l=Math.max(stroke(0),i<3?s?.[i*2]||0:0);
  const r=Math.max(stroke(1),i<3?s?.[i*2+1]||0:0);
  const level=Math.max(l,r),side=l>r?-1:1;
+ if(level<=.0001)return {level,side,l,r,state:'Intact',description:'Intact'};
  const state=level>.613?'Crushed':level>.278?'Buckled':'Bent';
  return {level,side,l,r,state,description:(Math.min(l,r)>.6*level?'':side<0?'L · ':'R · ')+state}
 }
-function damageFromPoint(p,b,arm,inward,normalSpeed,shear,opponent,barrier,ground=null){
+function damageFromPoint(p,b,arm,inward,normalSpeed,shear,opponent,barrier,ground=null,width=0){
  const site=ground||shellPoint(b,arm,inward),{x,y,z,axis}=site;
- if(!ground)loadStructure(p,b,site,arm,inward,normalSpeed);
+ if(!ground)loadStructure(p,b,site,arm,inward,normalSpeed,width||(barrier?.482:1.18));
  const front=z>=0,nearSide=Math.sign(x)||Math.sign(-vdot(inward,b.r))||1;
  const side=Math.sign(-vdot(inward,b.r))||nearSide;
  // A road can strike a front valance from below without the car
@@ -81060,7 +82140,7 @@ function damageFromPoint(p,b,arm,inward,normalSpeed,shear,opponent,barrier,groun
     // Tag reports from the same rail scrape. Repeated solver impulses
     // may deepen the dent without acting like new blows to a latch.
     const source=barrier?-(b.brushId||1):opponent===player?1:2+(opponent?.index??8);
-    p.impactSite={x,y,z,axis,normal:inward,source:ground?-999999:source};
+    p.impactSite={x,y,z,axis,width,normal:inward,source:ground?-999999:source};
     addDamage(p,sign,front,amount,load,shear,paint,extent,direct);
     p.impactSite=null
  }else if(!direct&&load>1.05&&abs(shear)>16){
@@ -81169,7 +82249,10 @@ function railFeedback(p,b,dt,g,q,n,side,tangent,closing,j,tear){
     b.wall=.19
  }
  if(severity>1.14&&(b.railUntil==null||b.clock>=b.railUntil||severity>b.railLoad*1.24)){
-    damageFromPoint(p,b,q,n,severity,tangent,null,true);
+    // The leading corner of a car reaches the beam first. A
+    // parallel strike can engage a longer run of intact barrier.
+    const width=tear?.294:.287+1.264*panelRamp(.673,.991,abs(vdot(n,b.r)));
+    damageFromPoint(p,b,q,n,severity,tangent,null,true,null,width);
     b.railUntil=b.clock+.117;b.railLoad=severity
  }
  return true
@@ -81253,10 +82336,11 @@ function shellStrike(p,b,contact,hardest){
  const {arm,n}=contact,site=shellPoint(b,arm,n);
  const {x,y,z,axis}=site;
  const side=Math.sign(x)||1,front=z>=0;
- const roof=y>.68*crownHeight[p.type]&&(abs(z)<1.58||y>.805*crownHeight[p.type]&&z<0)&&axis[1]<.42;
+ const roof=y>.68*crownHeight[p.type]&&(abs(z)<1.58||y>.805*crownHeight[p.type]&&z<0)&&axis[1]<.42&&
+    !(contact.width>0&&abs(axis[0])>.54&&axis[1]>-.45);
  // Sound and fitting release have a cooldown. The next surface still
  // has to take a load if a tumbling car hits it within that interval.
- loadStructure(p,b,site,arm,n,hardest);
+ loadStructure(p,b,site,arm,n,hardest,contact.width||0);
  if(b.shock)return;
  b.shock=.176;p.crashes++;p.contact=.91;
  if(roof){
@@ -81267,7 +82351,7 @@ function shellStrike(p,b,contact,hardest){
     for(let j=0;j<4;j++)dents[j]=clamp(dents[j]+hardest*(j%2===+(side>0)?.014:.005));
     p.damage=.25*(dents[0]+dents[1]+dents[2]+dents[3]);
     if(typeof recordWear==='function')recordWear(p,side,front,hardest,p.v,[.32,.294,.259],z,false,[x,y,z],axis)
- }else damageFromPoint(p,b,arm,n,hardest*1.28,p.v,{color:[.195,.19,.193]},false,site);
+ }else damageFromPoint(p,b,arm,n,hardest*1.28,p.v,{color:[.195,.19,.193]},false,site,contact.width||0);
  if(p===player)hit(clamp(hardest*.081),{side,front,slide:p.v})
 }
 // Course geometry doubles as an off-course contact mesh. Index only the
@@ -81812,7 +82896,9 @@ function overlapPoint(q){
  }
  for(const axis of [x,y]){
     const A=span(a,-1,axis),B=span(b,1,axis);
-    linearAdd(point,axis,.5*(Math.max(A[0],B[0])+Math.min(A[1],B[1])))
+    const lo=Math.max(A[0],B[0]),hi=Math.min(A[1],B[1]);
+    if(axis===x)q.width=clamp(hi-lo,.164,2.16);
+    linearAdd(point,axis,.5*(lo+hi))
  }
  return point
 }
@@ -82021,8 +83107,8 @@ function pairDuel(a,b,dt,report=true,sweep=true){
     if(closing>1.04){
        const bodyLoad=clamp(.48*(closing-reserve)+j/(u.mass+v.mass),0,closing);
        const direction=vdot(initial,cross(n,up))<0?-1:1;
-       damageFromPoint(a,u,ar,n,bodyLoad*(.74+.52*ratio),direction*shear,b,false);
-       damageFromPoint(b,v,br,mul(n,-1),bodyLoad*(1.26-.52*ratio),-direction*shear,a,false)
+       damageFromPoint(a,u,ar,n,bodyLoad*(.74+.52*ratio),direction*shear,b,false,null,q.width);
+       damageFromPoint(b,v,br,mul(n,-1),bodyLoad*(1.26-.52*ratio),-direction*shear,a,false,null,q.width)
     }
  }
  for(const p of [a,b]){
@@ -82564,7 +83650,7 @@ function inspectSplit(key){
     if(a.free){still.loose=a;still.zoom=2.65;still.findAngle=false}
  }
  $('frameChoice').previousElementSibling.textContent='Torn';
- $('frameChoice').textContent=skinNames[key].replace('Left ','L ').replace('Right ','R ').replace('Front left corner','Nose L').replace('Front right corner','Nose R').replace('Rear left corner','Tail L').replace('Rear right corner','Tail R');
+ $('frameChoice').textContent=tearName(p,key).replace('Left ','L ').replace('Right ','R ').replace('Front left corner','Nose L').replace('Front right corner','Nose R').replace('Rear left corner','Tail L').replace('Rear right corner','Tail R');
  conditionSheet(false);dirty=true
 }
 function nextTornSkin(dir=1){
@@ -82597,6 +83683,45 @@ function bayFaults(p){
  if(q?.pipe&&open&(1<<(frontMotors[p.type]?1:12)))out.push(46);
  if(q?.coreDent&&open&4)out.push(47);
  return out
+}
+function tearName(p,key){
+ return key===2||key===3?panelLabel(p.type,key+3):skinNames[key]
+}
+// Read the most displaced end of each real member from the same
+// permanent set used for contacts. The roadster has an open gap
+// between the windscreen and the roll hoops. Ridgeback uses stays.
+function postCondition(p,j){
+ const shape=p.parts?.structure;
+ if(!shape)return null;
+ const sideLabels=isTruck(p.type)?['Fore hoop','Main hoop','Backstay']:
+    p.type===7?['Screen','Hoop','Deck']:p.type===12?['Screen','Hoop','Rear bow']:
+    ['A-pillar','B-pillar','C-pillar'];
+ const v=i=>shape.field[4*i+3];
+ const load=r=>[v([4,12,6][j]+r),v(16+2*j+r),v([8,14,10][j]+r)];
+ let a=load(0),b=load(1),l=Math.max(...a),r=Math.max(...b);
+ const side=l>r?-1:1,peak=Math.max(l,r);
+ const state=peak<.048?'Intact':peak>.613?'Crushed':peak>.278?'Buckled':'Bent';
+ return {name:sideLabels[j],side,state,peak,end:(side>0?b:a).indexOf(peak)}
+}
+function inspectMember(k){
+ const p=photoSubject(),item=postCondition(p,k);
+ if(!item)return;
+ setFrame(8,item.side);
+ still.section=item.end===2?63:62;still.member=k;still.findAngle=true;
+ still.angle=item.side*[1.962,1.329,.954][k];
+ still.tilt=item.end===2?.508:.279;
+ still.zoom=3.52*clamp(W/H*1.11,.612,1.);
+ $('frameChoice').previousElementSibling.textContent='Body';
+ $('frameChoice').textContent=item.name;
+ conditionSheet(false);dirty=true
+}
+function jambTarget(p,j,side){
+ const q=postCondition(p,j),structure=p.parts.structure;
+ const a=structure.posts,join=q.end===2,lo=q.end===0;
+ const x=join?.737:p.type===5?.764:.92;
+ const h=join?structure.height-.092:lo?mix(.316,a[3],.254):a[3]-.015;
+ const z=join?a[j+4]:a[j];
+ return displacedPoint(structure,x*side,h,z)
 }
 function inspectSection(index){
  const p=photoSubject(),q=p.parts;
@@ -82668,7 +83793,7 @@ function looseView(p){
  return true
 }
 function setFrame(k,side){
- still.rip=null;still.bay=0;still.section=0;
+ still.rip=null;still.bay=0;still.section=0;still.member=null;
  still.pressId=0;
  still.loose=null;
  $('frameChoice').previousElementSibling.textContent='Angle';
@@ -82871,7 +83996,7 @@ function closePhoto(play){
 function resetFrame(){
  if(still.rip){inspectSplit(still.rip.key);return}
  if(still.loose&&looseView(photoSubject()))return;
- if(still.section)inspectSection(still.section-60);else if(still.bay)inspectBay(still.bay);else if(still.pressId)pressFrame(still.pressId);else setFrame(still.preset,still.side)
+ if(still.member!=null)inspectMember(still.member);else if(still.section)inspectSection(still.section-60);else if(still.bay)inspectBay(still.bay);else if(still.pressId)pressFrame(still.pressId);else setFrame(still.preset,still.side)
 }
 function photoCamera(){
  const p=photoSubject(),loose=still.loose,station=loose?.s??p.s,track=road(station);
@@ -82892,6 +84017,7 @@ function photoCamera(){
        focus=blend(focus,local(...pt),a.flex*(1-t*t*(3-2*t)))
     }
  }else if(loose)focus=loose.free.center;
+ else if(still.member!=null&&p.parts?.structure)focus=local(...jambTarget(p,still.member,side));
  else if(still.section){
     const i=still.section-60,shape=p.parts?.structure;
     const z=i===3?-.205:i===2?0:i?-1.82:1.82;
@@ -83282,14 +84408,30 @@ function conditionSheet(open){
     inspect.ariaLabel=inspect.title='Inspect '+name.toLowerCase();
     inspect.onclick=()=>inspectSection(index)
  });
+ if(p.parts?.structure&&Math.max(shellReadout(p.parts,2).level,shellReadout(p.parts,3).level)>.048){
+    const line=addRow(sheet,'div','');
+    line.className='posts';
+    for(let j=0;j<3;j++){
+       const {name,state,peak,side}=postCondition(p,j);
+       const control=addRow(line,'button','');
+       const target=side<0?'left':'right';
+       control.dataset.pillar=j;
+       control.ariaLabel='Inspect '+target+' '+name+' · '+state.toLowerCase();
+       control.title=control.ariaLabel;
+       addRow(control,'span',name);
+       const label=addRow(control,'b',state);
+       if(peak>=.048)label.className=peak>.613?'red':'amber';
+       control.onclick=()=>inspectMember(j)
+    }
+ }
  if(torn){
     addRow(sheet,'h3','Torn panels');
     const choices=currentSplits(p);
     for(let i=1;i<torn.length;i++)if(torn[i]){
-       const row=label(skinNames[i],['','Split','Torn','Peeled'][torn[i].stage],.45+.15*torn[i].stage);
+       const row=label(tearName(p,i),['','Split','Torn','Peeled'][torn[i].stage],.45+.15*torn[i].stage);
        if(choices.includes(i)){
           const jump=addRow(row,'button','›');
-          jump.className='inspectSheet';jump.ariaLabel=jump.title='Inspect torn '+skinNames[i].toLowerCase()+' (J)';
+          jump.className='inspectSheet';jump.ariaLabel=jump.title='Inspect torn '+tearName(p,i).toLowerCase()+' (J)';
           jump.onclick=()=>inspectSplit(i)
        }
     }
