@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 105</title>
+<title>Coast Rush · 106</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -19429,6 +19429,7 @@ vec3 roadContact(float dist,float daylight,float wet){
 void main(){
  ${smoothIDs&&!leaves?'code=int(round(materialID));':''}
  ${smoothIDs&&vehicle?'reveal=int(round(partID));':''}
+ ${layer==='road'?'#define code 1\n#define passID 0':''}
  tunnel=lightPortals(world);
  // The driver, upholstery and exterior must agree even when only a
  // narrow sliver of cabin is above water. This also covers Alpine.
@@ -23202,7 +23203,7 @@ void main(){
 #endif
  outc=vec4(c,alpha);
 #endif
-}`,null,{name:trim?'instruments':vehicle?layer==='panes'?'glass':'bodywork':leaves?'foliage':'landscape',
+}`,null,{name:layer==='road'?'road surface':trim?'instruments':vehicle?layer==='panes'?'glass':'bodywork':leaves?'foliage':'landscape',
    fragment:()=>compatibleSurface({vehicle,trim,leaves,panes:layer==='panes',smoothIDs})})
 }
 // Geometry already has separate draws for solid surfaces and for the
@@ -23215,6 +23216,23 @@ const coachPrograms=[coach,paneShader];
 for(const p of coachPrograms)p.coachFinish=true;
 const trimShader=surfaceProgram(true,true);
 const needles=surfaceProgram(false,false,true);
+// The curved road is a small subset of the full-resolution scenery
+// vertices. Specialize its first visible draw for the main camera.
+// Keep complete, original-order streams for capture and shadow passes.
+const roadShader=compactGraphics||crLoad.compatible?null:surfaceProgram(false,false,false,'road');
+const streetShaders=roadShader?[roadShader,solid]:[solid];
+function drawPavement(c,center,clip,chunks){
+ const p=roadShader;
+ if(!p)return;
+ setup(p,c,center);
+ for(const item of chunks){
+    const o=item.mesh;
+    if(o.laneCount&&inView(clip,item.bounds)){
+       gl.bindVertexArray(o.vao);
+       gl.drawElements(gl.TRIANGLES,o.laneCount,o.landType,o.laneStart)
+    }
+ }
+}
 const textures=[];
 function texture(unit,img,clampY=false,nearest=false){
  // Work at the scale of a phone display. Restrict resampling to artwork
@@ -24118,14 +24136,19 @@ function visibleLots(mesh,clip){
     if(!n||run.start-end>(multiLots?156:996))starts[n++]=run.start;
     end=run.end;counts[n-1]=end-starts[n-1]
  }
+ if(mesh.landStride){
+    const dst=mesh.lots.offsets;
+    for(let j=0;j<n;j++)dst[j]=mesh.landBase+starts[j]*mesh.landStride
+ }
  mesh.lots.n=n;mesh.lots.planes=clip
 }
 function drawLots(mesh,clip){
  const q=mesh.lots;
  if(q.planes!==clip)visibleLots(mesh,clip);
  if(!q.n)return;
- if(multiLots)multiLots.multiDrawArraysWEBGL(gl.TRIANGLES,q.starts,0,q.counts,0,q.n);
- else for(let i=0;i<q.n;i++)gl.drawArrays(gl.TRIANGLES,q.starts[i],q.counts[i])
+ if(multiLots&&!mesh.landStride)multiLots.multiDrawArraysWEBGL(gl.TRIANGLES,q.starts,0,q.counts,0,q.n);
+ else if(multiLots?.multiDrawElementsWEBGL)multiLots.multiDrawElementsWEBGL(gl.TRIANGLES,q.counts,0,mesh.landType,q.offsets,0,q.n);
+ else for(let i=0;i<q.n;i++)landDraw(mesh,q.starts[i],q.counts[i])
 }
 function drawSkyline(cam,mesh,clip){
  const g=cityDepth;
@@ -24136,7 +24159,7 @@ function drawSkyline(cam,mesh,clip){
  gl.colorMask(false,false,false,false);
  gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(.25,4.);
  if(mesh.lots)drawLots(mesh,clip);
- else gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+ else landDraw(mesh,0,mesh.count);
  gl.disable(gl.POLYGON_OFFSET_FILL);
  gl.colorMask(true,true,true,true);
  gl.useProgram(solid.id);
@@ -24278,20 +24301,41 @@ function bindCity(p){
  if(enabled&&m.split){gl.uniformMatrix3fv(p.roadView,false,m.roadView);gl.uniform3fv(p.sunBase,m.sunBase)}
  if(enabled){gl.uniformMatrix3fv(p.cityBasis,false,m.basis);gl.uniform3fv(p.sunOrigin,m.origin)}
 }
+// Sampler numbers belong to a linked program. Changing the image on a
+// texture unit never changes that number. Keep the variable bindings for
+// streaming water, the bank mask, passing cars and the lamp copies live.
+function assignSamplers(p){
+ if(p!==depth){
+  gl.uniform1i(p.sky,0);gl.uniform1i(p.twilight,14);gl.uniform1i(p.noiseTex,1);
+ }
+ if(p===background){
+    gl.uniform1i(p.waves,7);gl.uniform1i(p.harbor,4);
+    return
+ }
+ gl.uniform1i(p.foliage,8);gl.uniform1i(p.stucco,9);
+ if(p===solid||p===roadShader||p.coachFinish||p===trimShader||p===needles){
+   gl.uniform1i(p.shellField,6);
+   if(p.trimTex)gl.uniform1i(p.trimTex,22);
+   gl.uniform1i(p.pavement,10);gl.uniform1i(p.groundAlbedo,11);
+   if(p.coachFinish){
+      gl.uniform1i(p.cracksMap,21);gl.uniform1i(p.registrations,17);
+   }
+   gl.uniform1i(p.casterDepth,16);gl.uniform1i(p.shadow,2);gl.uniform1i(p.decals,3);gl.uniform1i(p.terrain,7);gl.uniform1i(p.envMap,4);gl.uniform1i(p.mirrorMap,5);
+ }
+}
 function setup(p,cam,anchor){
  gl.useProgram(p.id);
+ if(p.samplerProgram!==p.id){assignSamplers(p);p.samplerProgram=p.id}
  if(p!==depth){
   bindCity(p);
   gl.uniform3fv(p.eye,cam.p);gl.uniform3fv(p.sun,sun);gl.uniformMatrix3fv(p.view,false,cam.m);
   gl.uniform2fv(p.lens,cam.lens);gl.uniform2fv(p.offset,cam.shift||[0,0]);
-  gl.uniform1i(p.sky,0);gl.uniform1i(p.twilight,14);gl.uniform1i(p.noiseTex,1);
   gl.uniform1f(p.clock,cam.time);
   if(p.skyMotion)gl.uniform4fv(p.skyMotion,lighting.skyMotion);
   gl.uniform4fv(p.climate,lighting.climate);gl.uniform4fv(p.air,lighting.air);
   gl.uniform3fv(p.skyFill,lighting.fill);gl.uniform3fv(p.beam,lighting.direct);gl.uniform3fv(p.horizon,lighting.horizon);
  }
  if(p===background){
-    gl.uniform1i(p.waves,7);gl.uniform1i(p.harbor,4);
     const shore=course?.shore;
     gl.uniform1i(p.bankMask,shore?10:7);
     if(shore)gl.uniform4fv(p.bankFrame,shore.rect);else gl.uniform4f(p.bankFrame,0,0,0,0);
@@ -24308,11 +24352,8 @@ function setup(p,cam,anchor){
     gl.uniform1i(p.seaPass,passID===0&&seaActive?1:0);return
  }
  gl.uniform4f(p.breeze,...airFlow.dir,airFlow.speed,airFlow.clock);
- gl.uniform1i(p.foliage,8);gl.uniform1i(p.stucco,9);
  gl.uniform3fv(p.anchor,anchor);gl.uniformMatrix3fv(p.light,false,light);
- if(p===solid||p.coachFinish||p===trimShader||p===needles){
-   gl.uniform1i(p.shellField,6);
-   if(p.trimTex)gl.uniform1i(p.trimTex,22);
+ if(p===solid||p===roadShader||p.coachFinish||p===trimShader||p===needles){
    const ports=CAR_FX[player.type].pipes;
    const half=(ports[0]+ports[ports.length-1])*.5;
    const sh=car.parts?.shell,box=sh?.nodes[15];
@@ -24325,16 +24366,14 @@ function setup(p,cam,anchor){
    }
    if(p.coachFinish&&settings.finish===4)gl.uniform3fv(p.prismEdge,player.previewPrism||PRISM_EDGE[settings.paint]);
    gl.uniform4f(p.detailMode,settings.finish||0,mode==='race'||mode==='pause'?clamp(player.v/72):0,boostFx,clamp(1-(sceneClock-afterfire)*7.8));
-   if(p===solid){pavementProfile();gl.uniform2f(p.routeSpan,trackLen,1/trackLen);gl.uniform1f(p.truckCourse,derbyEvent()?-1:trophyRound()?1:0)}
+   if(p===solid||p===roadShader){pavementProfile();gl.uniform2f(p.routeSpan,trackLen,1/trackLen);gl.uniform1f(p.truckCourse,derbyEvent()?-1:trophyRound()?1:0)}
    if(p.shadeOrigin)gl.uniform2fv(p.shadeOrigin,groundShade.origin);
    if(p.shadeExtent)skyShelter?.bind(p.shadeExtent);
-   gl.uniform1i(p.pavement,10);gl.uniform1i(p.groundAlbedo,11);
    if(p.coachFinish){
-      gl.uniform1i(p.cracksMap,21);gl.uniform1i(p.registrations,17);gl.uniform1i(p.waterField,streamingWater.unit());
+      gl.uniform1i(p.waterField,streamingWater.unit());
       gl.uniform1i(p.passingMap,passID===0&&passingImage?18:3)
    }
    if(p.probeSpread)gl.uniform1f(p.probeSpread,clamp(Math.log2(cubeSize/448),-.69,.194));
-   gl.uniform1i(p.casterDepth,16);gl.uniform1i(p.shadow,2);gl.uniform1i(p.decals,3);gl.uniform1i(p.terrain,7);gl.uniform1i(p.envMap,4);gl.uniform1i(p.mirrorMap,5);
    if(p.coachFinish&&passID===0){
      gl.uniform3fv(p['probeLag[0]'],probeLag);
      gl.uniform3fv(p.clay,soilColor[settings.track]);
@@ -28907,9 +28946,12 @@ function bindLooseContacts(cars,cam){
     for(let i=0;i<2;i++)if(caps[i])store(car,caps[i],i);
     if(lights)for(let i=0;i<4;i++)if(lights[i])store(car,lights[i],i+2)
  }
- if(n)gl.uniform4fv(solid['debrisContact[0]'],looseFootprints,0,n*16);
- if(n||solid.hasBroken)gl.uniform1i(solid.debrisCount,n);
- solid.hasBroken=n
+ for(const material of streetShaders){
+    gl.useProgram(material.id);
+    if(n)gl.uniform4fv(material['debrisContact[0]'],looseFootprints,0,n*16);
+    if(n||material.hasBroken)gl.uniform1i(material.debrisCount,n);
+    material.hasBroken=n
+ }
 }
 // One vec4 per wheel for every vehicle, including rivals. Locate each
 // footprint in the same frame as the floor pass, even when the body's
@@ -28980,12 +29022,15 @@ function bindRoadContacts(cars,inside){
    else if(truck)truckContactFrame(o,i,j,axis);
    collectWheelPrints(o,i)
  }
- gl.uniform3i(solid.groundHidden,hidden,mirrorMask,captureMask);
- gl.uniform2uiv(solid.absentTyres,missingRubber);
- gl.uniform1i(solid.groundGroups,(n+3)>>2);
- gl.uniform4fv(solid['groundXZ[0]'],groundCenters);
- gl.uniform4fv(solid['groundFrame[0]'],groundFrames,0,n*16);
- gl.uniform4fv(solid['groundWheel[0]'],wheelPrints,0,n*16);
+ for(const material of streetShaders){
+    gl.useProgram(material.id);
+    gl.uniform3i(material.groundHidden,hidden,mirrorMask,captureMask);
+    gl.uniform2uiv(material.absentTyres,missingRubber);
+    gl.uniform1i(material.groundGroups,(n+3)>>2);
+    gl.uniform4fv(material['groundXZ[0]'],groundCenters);
+    gl.uniform4fv(material['groundFrame[0]'],groundFrames,0,n*16);
+    gl.uniform4fv(material['groundWheel[0]'],wheelPrints,0,n*16);
+ }
 }
 // Only asphalt, paint, kerbs and tyre films read the puddle image. Bound
 // their vertical projection in the *reflected* camera, not the eye view.
@@ -29247,11 +29292,11 @@ function render(cam,cars,chunks,distant,models){
  frameSlice?.mark(7,true);
  let fixtures=[];
  gl.useProgram(solid.id);
- // Update wheel imprints once. Reflection passes use their own texture units.
- dirtPrints.bind(solid,cam.p);
+ // The main road and the curbs in the scenery program share one set
+ // of footprints, traffic, lamps and starting positions.
+ const roadGrid=dirtPrints.bind(solid,cam.p);
  bindRoadContacts(cars,cam.inside);
  bindLooseContacts(cars,cam);
- gl.uniform1f(solid.lowBeam,lighting.beams);
  if(Math.max(lighting.air[3],lighting.beams)>.03){
     const tube=lighting.tunnel>=.5,ds=tube?period*3/16:period;
     const slot=tube?0:.5;
@@ -29260,14 +29305,13 @@ function render(cam,cars,chunks,distant,models){
     const lamps=derbyEvent()?bowlLightPair(cam.p):settings.track===8?mirageLampPair(s):tube?[...behind.at(-4,6.73),...ahead.at(-4,6.73),...behind.at(4,6.73),...ahead.at(4,6.73)]:
        settings.track===5?[...downsLampPoint(behind,a),...downsLampPoint(ahead,a+ds)]:
        [...behind.at(6.4,6.55),...ahead.at(6.4,6.55)];
-    fixtures=lamps;configureLighting(solid,fixtures)
+    fixtures=lamps
  }
  const captureMode=mode==='photo'||mode==='pause'?prior:mode;
  if(distant.regatta)gl.uniform4fv(solid['rig[0]'],harborMotion(distant.regatta));
- gl.uniform1f(solid.stripOrigin,duelEvent()?stagingLine(settings.track):-2000);
  const stalls=packRace(settings.event)&&eventState?.entered>1?eventState.entered-1:opponentCount(0,settings.track);
- gl.uniform3f(solid.startingBays,gridPitch(stalls),stalls,startingSide(gridSeed));
- gl.uniform1f(solid.startSignal,player.dragRun?(eventState.duel.early?4:eventState.duel.phase):captureMode==='count'?4-Math.ceil(lights):captureMode==='race'&&elapsed<5.5?-1:0);
+ const stripStart=duelEvent()?stagingLine(settings.track):-2000;
+ const startSignal=player.dragRun?(eventState.duel.early?4:eventState.duel.phase):captureMode==='count'?4-Math.ceil(lights):captureMode==='race'&&elapsed<5.5?-1:0;
  let countLights=0;
  for(let obj of cars){
    if(obj.wetHull||obj.d>118||countLights>=maxRaceCars||(!lighting.air[3]&&!obj.brake))continue;
@@ -29278,10 +29322,19 @@ function render(cam,cars,chunks,distant,models){
    // The drag opponent also owns a dents array.
    forward[i+3]=obj===car?8*missingRear(obj):1+lightingMask(obj);
  }
- gl.uniform1i(solid.lightsOnRoad,countLights);
- if(countLights){
-    gl.uniform4fv(solid['fleet[0]'],positions);gl.uniform4fv(solid['heading[0]'],forward);
-    gl.uniform4fv(solid['stopRows[0]'],brakeCenter);gl.uniform4fv(solid['stopAxis[0]'],brakeLateral)
+ for(const material of streetShaders){
+    gl.useProgram(material.id);
+    if(material===roadShader)dirtPrints.share(material,roadGrid);
+    gl.uniform1f(material.lowBeam,lighting.beams);
+    if(fixtures.length)configureLighting(material,fixtures);
+    gl.uniform1f(material.stripOrigin,stripStart);
+    gl.uniform3f(material.startingBays,gridPitch(stalls),stalls,startingSide(gridSeed));
+    gl.uniform1f(material.startSignal,startSignal);
+    gl.uniform1i(material.lightsOnRoad,countLights);
+    if(countLights){
+       gl.uniform4fv(material['fleet[0]'],positions);gl.uniform4fv(material['heading[0]'],forward);
+       gl.uniform4fv(material['stopRows[0]'],brakeCenter);gl.uniform4fv(material['stopAxis[0]'],brakeLateral)
+    }
  }
  for(const shader of coachPrograms){
     gl.useProgram(shader.id);
@@ -29356,7 +29409,7 @@ function render(cam,cars,chunks,distant,models){
  gl.uniform3fv(depth.anchor,mad(car.p,up,.8));
  gl.polygonOffset(1.02,1.1);draw(depth,gfx.fast&&!cam.inside&&models.mid?models.mid[car.type]:models[car.type],car);
  if(fixtures.length)projectShadows(fixtures,chunks,cars,models);
- for(const p of [solid,...coachPrograms]){
+ for(const p of [...streetShaders,...coachPrograms]){
     gl.useProgram(p.id);
     gl.uniform4fv(p.contactLight,tyreWake.hot);
     gl.uniform1i(p.sideCasters,cast.length);
@@ -29369,7 +29422,7 @@ function render(cam,cars,chunks,distant,models){
    gl.useProgram(solid.id);
    if(distant.regatta){
       gl.bindVertexArray(distant.vao);
-      gl.drawArrays(gl.TRIANGLES,distant.count,distant.regatta.wakeCount)
+      landDraw(distant,distant.count,distant.regatta.wakeCount)
    }
    drawRubber();gl.useProgram(coach.id);
    exhaust(cam,car);
@@ -29511,6 +29564,7 @@ function render(cam,cars,chunks,distant,models){
      if(visible.panes&&pass!==2)glazed.push(obj)
    }
    if(mirrorOn){gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture)}
+   if(pass===0)drawPavement(c,center,clip,chunks);
    if(repeatFace)probeBasis(solid,c);else setup(solid,c,center);
    if(pass===0||pass===1)drawLeaves(solid);
    course.flags.draw(solid);
@@ -32363,11 +32417,11 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:105,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:106,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
-    a.href=href;a.download='Coast-Rush-frames-105.json';a.click();
+    a.href=href;a.download='Coast-Rush-frames-106.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(href),30000)
  }
  function options(show){
@@ -67579,7 +67633,7 @@ function drawBreakaways(built){
        const temp=strip.scratch??=new Float32Array(dst.length/12*8);
        const src=packLand(dst,dst.length,temp),offset=start/12*8;
        gl.bufferSubData(gl.ARRAY_BUFFER,strip.vertex*32+offset*4,src,offset,src.length-offset)
-    }else gl.bufferSubData(gl.ARRAY_BUFFER,(strip.start+start)*4,dst,start,dst.length-start);
+    }else gl.bufferSubData(gl.ARRAY_BUFFER,(strip.vertex*12+start)*4,dst,start,dst.length-start);
     dirty=true
  }
  if(dirty)gl.bindBuffer(gl.ARRAY_BUFFER,null);
@@ -68931,8 +68985,88 @@ function mountLand(batch,roadside){
  batch.data=null;batch.flexible=null;
  return mesh
 }
+// Share only bit-identical corners of the original full-precision landscape.
+// Triangle order, silhouette, colours and wind weights remain unchanged.
+// The breakaway strips need private contiguous vertices for bufferSubData.
+function indexScenery(batch,wind,split){
+ const src=batch.data,count=batch.n/12;
+ const words=new Uint32Array(src.buffer,src.byteOffset,batch.n);
+ const pairs=count<65536?new Uint16Array(count):new Uint32Array(count);
+ const slots=new Uint32Array(8192),beams=batch.beams;
+ let written=0,head=0,limit=0;
+ for(let i=0,a=0;i<count;i++,a+=12){
+    const next=beams?.[head];
+    if(next&&next.start===a){
+       next.vertex=written;head++;limit=a+next.raw.length
+    }
+    if(a>=limit){
+       const slot=Math.imul(words[a]^(words[a+1]<<7)^words[a+2],-1640531527)>>>19;
+       const prev=slots[slot]-1;
+       if(prev>=0){
+          const b=prev*12;
+          if(words[a]===words[b]&&words[a+1]===words[b+1]&&words[a+2]===words[b+2]&&
+             words[a+3]===words[b+3]&&words[a+4]===words[b+4]&&words[a+5]===words[b+5]&&
+             words[a+6]===words[b+6]&&words[a+7]===words[b+7]&&words[a+8]===words[b+8]&&
+             words[a+9]===words[b+9]&&words[a+10]===words[b+10]&&words[a+11]===words[b+11]&&
+             (!wind||wind[i*3]===wind[prev*3]&&wind[i*3+1]===wind[prev*3+1]&&wind[i*3+2]===wind[prev*3+2])){
+             pairs[i]=prev;continue
+          }
+       }
+       slots[slot]=written+1
+    }
+    if(written!==i){
+       const b=written*12;
+       for(let k=0;k<12;k++)words[b+k]=words[a+k];
+       if(wind){
+          wind[written*3]=wind[i*3];wind[written*3+1]=wind[i*3+1];wind[written*3+2]=wind[i*3+2]
+       }
+    }
+    pairs[i]=written++
+ }
+ // In WebGL2 the all-ones index is reserved for primitive restart.
+ const Index=written<=65535?Uint16Array:Uint32Array;
+ const indices=!split&&pairs instanceof Index?pairs:new Index((split?2:1)*count);
+ const offset=split?count:0;
+ if(split)for(let j=0;j<count;j++)indices[j]=pairs[split.indices[j]];
+ if(indices!==pairs)indices.set(pairs,offset);
+ return {vertices:src.subarray(0,written*12),wind:wind?.subarray(0,written*3),indices,offset}
+}
+function mountScenery(batch,split){
+ const count=batch.n/12;
+ const {vertices,wind,indices,offset}=indexScenery(batch,attachBends(batch,true),split);
+ const vao=gl.createVertexArray(),buf=gl.createBuffer(),idx=gl.createBuffer();
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+ gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+ for(let i=0;i<4;i++){
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i,3,gl.FLOAT,false,48,i*12)
+ }
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idx);
+ const laneStart=indices.length;
+ let laneCount=0;
+ for(let i=offset;i<indices.length;i+=3)if(vertices[indices[i]*12+9]===1)laneCount+=3;
+ if(laneCount){
+    const list=new indices.constructor(laneStart+laneCount);
+    list.set(indices);
+    for(let i=offset,d=laneStart;i<laneStart;i+=3)if(vertices[indices[i]*12+9]===1){
+       list[d++]=indices[i];list[d++]=indices[i+1];list[d++]=indices[i+2]
+    }
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,list,gl.STATIC_DRAW)
+ }else gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+ const landStride=indices.BYTES_PER_ELEMENT;
+ const landType=landStride===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+ const mesh={vao,buf,idx,count,panes:0,landStride,landType,landBase:offset*landStride,laneStart:laneStart*landStride,laneCount};
+ if(wind)mesh.bends=mountBends(wind);
+ if(split){
+    mesh.wood=split.wood;
+    mesh.leafType=landType;
+    mesh.leafOffset=split.wood*landStride
+ }
+ batch.data=null;batch.flexible=null;
+ return mesh
+}
 function landDraw(mesh,start,length){
- if(mesh.landStride)gl.drawElements(gl.TRIANGLES,length,mesh.landType,start*mesh.landStride);
+ if(mesh.landStride)gl.drawElements(gl.TRIANGLES,length,mesh.landType,(mesh.landBase||0)+start*mesh.landStride);
  else gl.drawArrays(gl.TRIANGLES,start,length)
 }
 function uploadScenery(batch,roadside=false){
@@ -68981,16 +69115,15 @@ function uploadScenery(batch,roadside=false){
  const split=!compactGraphics&&roadside?splitCanopy(batch):null;
  batch.relaxEdges();
  const cover=roadside?ridgeCover.collect(batch):null;
- const o=compactGraphics?mountLand(batch,roadside):batch.upload();
+ const o=compactGraphics?mountLand(batch,roadside):mountScenery(batch,split);
  if(cover)o.cover=cover;
  if(batch.seats)o.seats=new Float32Array(batch.seats);
- if(split)attachCanopyOrder(o,split);
  if(regatta){
    regatta.wakeCount=o.count-regatta.wakeStart;
    o.count=regatta.wakeStart;o.regatta=regatta
  }
  if(spans.length>1)o.spans=spans;
- if(batch.lots&&o.spans)o.lots={starts:new Int32Array(spans.length),counts:new Int32Array(spans.length)};
+ if(batch.lots&&o.spans)o.lots={starts:new Int32Array(spans.length),counts:new Int32Array(spans.length),offsets:new Int32Array(spans.length)};
  return o
 }
 // A folded sign cassette mounted plumb, including on the steep grades.
@@ -72327,6 +72460,15 @@ function updateFailures(p){
  row.setAttribute('aria-label',labels.join(', '));
  row.title=labels.join(' · ')+' — Inspect damage'
 }
+// The display is updated every frame. Leave the existing text nodes and
+// attributes alone when the visible reading has stayed the same.
+function raceLabel(el,value){
+ const text=value==null?'':String(value);
+ if(el.textContent!==text)el.textContent=text
+}
+function raceVisibility(el,hide){
+ if(el.hidden!==hide)el.hidden=hide
+}
 function eventHud(){
  if(derbyEvent()){bowlHud();return}
  if(player.dragRun){
@@ -72337,13 +72479,13 @@ function eventHud(){
  const start=clubRace?.origin||0;
  const percent=Math.floor(100*clamp(((p.retired?.station??p.s)-start)/(finish-start)));
  // Show the running total. Only banked points can change the record.
- if(ev===3||ev===5)$('rankLabel').textContent=r.pending?'Live pts':'Banked';
+ if(ev===3||ev===5)raceLabel($('rankLabel'),r.pending?'Live pts':'Banked');
  const pair=ev===5?chaseState(p):null;
  const total=clubRace&&ev===3?Math.min(clubRace.banked+4000,r.score+Math.round(r.pending)):ev===3||ev===5?r.score+Math.round(r.pending):r.score;
- $('position').textContent=ev===2?percent:ev===3||ev===5?total.toLocaleString():rank;
- if(ev===4)$('field').textContent=' / '+r.alive;
- $('lap').textContent=[lap,percent+'%',Math.min(4,r.split+1),'×'+(1+Math.min(4,r.chain*.84)).toFixed(1),Math.max(0,Math.ceil(r.nextCut-elapsed))+'s',pair?Math.round(pair.distance)+' m':''][ev];
- $('clock').textContent=fmt(Math.max(0,elapsed-(p.retired?.age||0)));
+ raceLabel($('position'),ev===2?percent:ev===3||ev===5?total.toLocaleString():rank);
+ if(ev===4)raceLabel($('field'),' / '+r.alive);
+ raceLabel($('lap'),[lap,percent+'%',Math.min(4,r.split+1),'×'+(1+Math.min(4,r.chain*.84)).toFixed(1),Math.max(0,Math.ceil(r.nextCut-elapsed))+'s',pair?Math.round(pair.distance)+' m':''][ev]);
+ raceLabel($('clock'),fmt(Math.max(0,elapsed-(p.retired?.age||0))));
  let tip=r.flash>0?r.tip:'';
  const jump=p.flight,land=p.landing;
  if(ev!==3&&ev!==5&&!tip){
@@ -72385,10 +72527,10 @@ function eventHud(){
     tip='PB   '+(d<0?'−':'+')+abs(d).toFixed(2)+' s';
     tone=d<=0?'ahead':'behind'
  }else if(!tip&&ev===2&&r.pb)tip='BEST   '+fmt(r.pb);
- label.dataset.tone=tone;
+ if(label.dataset.tone!==tone)label.dataset.tone=tone;
  if(clubRace&&ev===3){
     const zone=Math.min(3,clubRace.zones.length+1),pt=total-clubRace.banked;
-    $('clockLabel').textContent='ZONE '+zone+' / 3';
+    raceLabel($('clockLabel'),'ZONE '+zone+' / 3');
     if(pt>=4000&&r.flash<=0)tip=r.pending>0?'4,000  ·  LIFT TO BANK':'ZONE MAX  ·  KEEP MOVING';
     else if(!tip)tip=pt.toLocaleString()+' / 4,000  ·  '+Math.max(0,Math.ceil(classRules.splitPoint(zone/3)-p.s))+' M'
  }
@@ -72404,19 +72546,19 @@ function eventHud(){
     }
  }
  if(p.retired)tip='';
- $('nextSplit').hidden=!tip;$('nextSplit').textContent=tip;
+ raceVisibility($('nextSplit'),!tip);raceLabel($('nextSplit'),tip);
  updateFailures(p);
  const damage=Math.round(p.damage*100);
- $('integrity').hidden=!damage;
+ raceVisibility($('integrity'),!damage);
  if(damage){
-   $('bodyLabel').textContent='BODY  '+damage+'%';
+   raceLabel($('bodyLabel'),'BODY  '+damage+'%');
    $('damageFill').style.transform='scaleX('+p.damage+')';
    $('integrity').classList.toggle('critical',p.damage>.55)
  }
  const state=mode==='race'&&!p.canRight&&!p.retired&&!notice?
     p.body?.inverted?'ROLLOVER':p.rotation&&p.v>5?'SPIN':p.reverse?'REVERSE':'':'';
- $('skid').hidden=!state;$('skid').classList.toggle('reverse',!!p.reverse);
- if(state)$('skid').textContent=state
+ raceVisibility($('skid'),!state);$('skid').classList.toggle('reverse',!!p.reverse);
+ if(state)raceLabel($('skid'),state)
 }
 function finishEvent(){
  if(derbyEvent()){derbyFinish();return}
@@ -72980,23 +73122,23 @@ function bowlHud(){
     r.watch=r.focus;r.sawEnd=r.ended;r.watchMode=mode;
     syncBowlView(mode)
  }
- $('position').textContent=r.alive;$('lap').textContent=d.hits;
- $('clock').textContent=fmt(elapsed);
+ raceLabel($('position'),r.alive);raceLabel($('lap'),d.hits);
+ raceLabel($('clock'),fmt(elapsed));
  const tip=r.flash>0&&!r.ended?r.tip:'';
  const cue=$('nextSplit');
- cue.hidden=!tip;cue.dataset.tone='';cue.textContent=tip;
+ raceVisibility(cue,!tip);if(cue.dataset.tone!=='')cue.dataset.tone='';raceLabel(cue,tip);
  updateFailures(p);
  const damage=Math.round(100*p.damage);
- $('integrity').hidden=!damage;
+ raceVisibility($('integrity'),!damage);
  if(damage){
-    $('bodyLabel').textContent='BODY  '+damage+'%';
+    raceLabel($('bodyLabel'),'BODY  '+damage+'%');
     $('damageFill').style.transform='scaleX('+p.damage+')';
     $('integrity').classList.toggle('critical',p.damage>.445)
  }
  const state=mode==='race'&&!p.canRight&&!p.retired&&!notice&&!r.ended?
     p.body?.inverted?'ROLLOVER':p.rotation&&p.v>5?'SPIN':p.reverse?'REVERSE':'':'';
- $('skid').hidden=!state;$('skid').classList.toggle('reverse',!!p.reverse);
- if(state)$('skid').textContent=state
+ raceVisibility($('skid'),!state);$('skid').classList.toggle('reverse',!!p.reverse);
+ if(state)raceLabel($('skid'),state)
 }
 function derbyFinish(){
  const e=eventState,d=player.bout;
@@ -79315,7 +79457,7 @@ const dirtPrints=(()=>{
     for(const car of rivals)pass(car,when)
  }
  function bind(p,eye){
-    if(!p.pressedSoil||bankPrints.bind(p,eye,unit))return;
+    if(!p.pressedSoil||bankPrints.bind(p,eye,unit))return false;
     const target=gl.TEXTURE_2D_ARRAY;
     gl.activeTexture(gl.TEXTURE0+unit);
     if(refresh){
@@ -79328,14 +79470,21 @@ const dirtPrints=(()=>{
        gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
        refresh=false
     }else gl.bindTexture(target,image);
-    gl.uniform1i(p.pressedSoil,unit);gl.uniform2f(p.printGrid,scale,height);
+    share(p,true);
     for(const pg of dirty){
        gl.texSubImage3D(target,0,0,pg.a,pg.k,cols,pg.b+1-pg.a,1,gl.RED,gl.UNSIGNED_BYTE,pg.data,pg.a*cols);
        pg.a=ROWS;pg.b=-1
     }
-    dirty.clear()
+    dirty.clear();
+    return true
  }
- return {reset,leave,bind}
+ // The contact mask uses the same texture unit for the bank and the
+ // loose road surface. Never read bank marks as ruts on a truck course.
+ function share(p,grid){
+    gl.uniform1i(p.pressedSoil,unit);
+    gl.uniform2f(p.printGrid,grid?scale:0,grid?height:0)
+ }
+ return {reset,leave,bind,share}
 })();
 
 // Rubber stays in world space. New wheel stamps append to a fixed GPU
@@ -86206,13 +86355,13 @@ function hud(){
  const gearEl=$('gear');
  gearEl.classList.toggle('denied',player.shift.reject>0);
  gearEl.classList.toggle('up',player.dragRun?stripPrompt(player):manualMode&&!player.reverse&&gear<6&&player.v>=ratioSpeeds[player.type][gear]*.91&&!player.shift.to);
- gearEl.textContent=player.reverse?'R':player.shift.neutral?'N':gear;$('speed').textContent=Math.round(player.v*3.6);
+ raceLabel(gearEl,player.reverse?'R':player.shift.neutral?'N':gear);raceLabel($('speed'),Math.round(player.v*3.6));
  const indicated=machinery.reading==null?rpm:clamp(machinery.reading/sound.profiles[player.type][0]);
  rpmBar.style.transform='scaleX('+indicated+')';rpmBar.style.background=indicated>.9?'#ff4b2c':'white';
  boostBar.style.transform='scaleX('+player.fuel+')';
  if(player.dragRun)stripHud();else drawTrackMap();
  const el=$('recover'),can=mode==='race'&&!!player.canRight&&!player.retired;
- el.hidden=!can;
+ raceVisibility(el,!can);
  if(can){
     const pad=controls.recoveryHint;
     const binding=touchUI.matches?'HOLD':'HOLD '+raceKeys.hint('KeyR').toUpperCase()+(pad?' OR '+pad:'');
