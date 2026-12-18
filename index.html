@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 106</title>
+<title>Coast Rush · 107</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -11444,7 +11444,9 @@ function raceFlags(track,n,ds,boards){
       if(i>=2)link(k,k-2,free?.091:.29);
       if(j>=2)link(k,k-2*W,free?.113:.092)
    }
-   return {po,pin,links:new Float32Array(links)}
+   const ribs=new Float64Array(N);
+   for(let k=0;k<N;k++)ribs[k]=.034+.074*abs(sin(.629*(k-k%W)/W));
+   return {po,pin,ribs,links:new Float32Array(links)}
  }
  const shapes=[pattern(false),pattern(true)];
  if(derbyEvent()){
@@ -11542,7 +11544,7 @@ function raceFlags(track,n,ds,boards){
  // A travelling cross-flow approximates vortex shedding from the mast.
  function solve(f,wind,rain){
     const a=f.now,b=f.prev,nor=f.normal,free=f.free;
-    const {pin,links}=f.shape;
+    const {pin,links,ribs}=f.shape;
     const speed=Math.hypot(wind[0],wind[2]);
     const dx=wind[0]/(speed+.001),dz=wind[2]/(speed+.001);
     // Swivel rings follow changes in wind direction around the mast.
@@ -11554,6 +11556,8 @@ function raceFlags(track,n,ds,boards){
     }
     const press=(free?2.16:1.41)*(1-.38*rain)/(1+.012*speed*speed);
     f.phase+=(3.7+1.29*speed)*step;
+    const drag=step*(1-.24*rain)*Math.min(free?2.73:1.84,(free?.395:.145)*speed+.71);
+    const damp=.985-.017*rain;
     for(let k=W;k<N;k++){
       if(pin[k])continue;
       const i=k*3;
@@ -11567,8 +11571,6 @@ function raceFlags(track,n,ds,boards){
       const rx=wind[0]-dz*breeze-vx,ry=wind[1]+speed*.111*sin(wake*.64+y*1.42)-vy,rz=wind[2]+dx*breeze-vz;
       const normal=nx*rx+ny*ry+nz*rz+(free?0:speed*.327*sin(wake*.472+y*2.267));
       const pressure=normal*Math.min(.72,press*step*abs(normal));
-      const drag=step*(1-.24*rain)*Math.min(free?2.73:1.84,(free?.395:.145)*speed+.71);
-      const damp=.985-.017*rain;
       a[i]=x+step*(vx*damp+pressure*nx+rx*drag);
       a[i+1]=y+step*(vy*damp+pressure*ny+ry*drag-9.81*step);
       a[i+2]=z+step*(vz*damp+pressure*nz+rz*drag);
@@ -11577,7 +11579,7 @@ function raceFlags(track,n,ds,boards){
         // a crosswind but let its trailing edge twist freely.
         const width=f.shape.po[k][0],e=f.axis;
         const reach=a[i]*e[0]+a[i+2]*e[2];
-        const rib=.034+.074*abs(sin(.629*(k-k%W)/W));
+        const rib=ribs[k];
         const tension=(width-reach)*rib+Math.max(0,width*.64-reach)*.25;
         a[i]+=e[0]*tension;
         a[i+2]+=e[2]*tension
@@ -11585,7 +11587,7 @@ function raceFlags(track,n,ds,boards){
     }
     for(let pass=0;pass<4;pass++){
        for(let j=0;j<links.length;j+=5){
-          const i=links[j],k=links[j+1],x=a[k]-a[i],y=a[k+1]-a[i+1],z=a[k+2]-a[i+2];
+          const i=links[j]|0,k=links[j+1]|0,x=a[k]-a[i],y=a[k+1]-a[i+1],z=a[k+2]-a[i+2];
           const diff=1-links[j+2]/sqrt(x*x+y*y+z*z+1e-12);
           const u=diff*links[j+3],v=diff*links[j+4];
           a[i]+=u*x;a[i+1]+=u*y;a[i+2]+=u*z;
@@ -13245,6 +13247,29 @@ const greenhouse=(()=>{
  }
  return {sample,upload}
 })();
+// Keep each limb in a fixed range. The receiving sleeve can skip its
+// own three samples together, even when a hand crosses the wheel or
+// leaves it during a shift. Emit literal bounds for mobile GLSL compilers.
+function sleeveShadowGLSL(first,own){
+ return `
+   if(!(${own})){
+      for(int i=${first};i<${first+3};i++){
+         vec3 delta=sleeveShape[i].xyz-p;
+         float along=dot(d,delta);
+         float radius=sleeveShape[i].w;
+         float width=radius+.004+along*scatter;
+         float range=max(.0,dot(delta,delta)-along*along);
+         // Outside the penumbra the coverage term clamps to zero.
+         // A blocker behind the receiving surface contributes nothing.
+         if(along>.003&&range<width*width){
+            float section=1.-range/(width*width);
+            float occlusion=clamp(section*1.265,.0,1.);
+            float falloff=radius/width;
+            cover=max(cover,occlusion*falloff*(1.26-.26*falloff)*smoothstep(.003,.039,along));
+         }
+      }
+   }`
+}
 const canopyLightGLSL=`
 #ifdef UPHOLSTERY
 uniform vec4 columnCenter;
@@ -13257,20 +13282,9 @@ float gloveMask(vec3 p,vec3 d,float scatter){
    vec3 fromWheel=p-columnCenter.xyz;
    if(dot(fromWheel,fromWheel)>.713)return 1.;
    int tag=int(abs(uv.x)+.5);
-   bool forearm=tag>=82&&tag<=87;
    float cover=0.;
-   for(int i=0;i<6;i++){
-      if(forearm&&(i<3?(tag==82||tag==83||tag==86):(tag==84||tag==85||tag==87)))continue;
-      vec3 delta=sleeveShape[i].xyz-p;
-      float along=dot(d,delta);
-      if(along<=0.)continue;
-      float radius=sleeveShape[i].w;
-      float width=radius+.004+along*scatter;
-      float section=1.-max(.0,dot(delta,delta)-along*along)/(width*width);
-      float occlusion=clamp(section*1.265,.0,1.);
-      float falloff=radius/width;
-      cover=max(cover,occlusion*falloff*(1.26-.26*falloff)*smoothstep(.003,.039,along));
-   }
+   ${sleeveShadowGLSL(0,'tag==82||tag==83||tag==86')}
+   ${sleeveShadowGLSL(3,'tag==84||tag==85||tag==87')}
    // A ray crossing the wheel plane sees either the hub or the thin
    // rim. Use their individual projected widths. The grip cannot be
    // shadowed by its own idealized outline.
@@ -32417,11 +32431,11 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:106,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:107,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
-    a.href=href;a.download='Coast-Rush-frames-106.json';a.click();
+    a.href=href;a.download='Coast-Rush-frames-107.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(href),30000)
  }
  function options(show){
@@ -36950,7 +36964,10 @@ const ridgeCover=(()=>{
  const width=192,words=5,height=32*words;
  const toggle=new Int32Array(width*words),edge=new Int32Array(width*words);
  const depth=new Float32Array(width*height);
- let observer=null,rows=0;
+ // Coarse 16 x 16 bins only index candidates. Coverage stays at the
+ // original resolution with one exact parity scan per needed patch.
+ const bins=Array.from({length:(width>>4)*(height>>4)},()=>[]);
+ let observer=null,count=0;
  let ux,uy,uz,vx,vy,vz,fx,fy,fz,sx,sy,dx,dy,ex,ey,ez;
  function collect(batch,start=0,end=batch.indices?.length??batch.n/12){
     if(compactGraphics||end-start<24||![0,1,2,4,6,7].includes(settings.track))return null;
@@ -37008,9 +37025,10 @@ const ridgeCover=(()=>{
     return patches.length?patches:null
  }
  function begin(camera){
-    observer=null;
+    observer=null;count=0;
+    for(let i=0;i<bins.length;i++)bins[i].length=0;
     if(compactGraphics||!camera||camera.lens[0]<=0||camera.lens[1]<=0)return;
-    observer=camera;rows=0;depth.fill(1e8);
+    observer=camera;depth.fill(1e8);
     [ux,uy,uz,vx,vy,vz,fx,fy,fz]=camera.m;
     [ex,ey,ez]=camera.p;
     sx=width*.5*camera.lens[0];sy=height*.5*camera.lens[1];
@@ -37044,7 +37062,7 @@ const ridgeCover=(()=>{
     if(!observer||!patches)return;
     for(const p of patches){
        const x=p.x-ex,y=p.y-ey,z=p.z-ez;
-       const {a,b,c,f}=p,zt=x*fx+y*fy+z*fz;
+       const {a,b,c}=p,zt=x*fx+y*fy+z*fz;
        const zr=Math.abs(a*fx)+Math.abs(b*fy)+Math.abs(c*fz);
        const front=zt-zr,back=zt+zr;
        if(front<1||back>1260)continue;
@@ -37054,35 +37072,59 @@ const ridgeCover=(()=>{
        if(left>=right)continue;
        const yv=x*vx+y*vy+z*vz,yr=Math.abs(a*vx)+Math.abs(b*vy)+Math.abs(c*vz);
        if(dy+sy*(yv+yr)/(yv> -yr?front:back)<0||dy+sy*(yv-yr)/(yv<yr?front:back)>height)continue;
-       const start=left*words,end=right*words;
-       toggle.fill(0,start,end);edge.fill(0,start,end);
-       for(let j=0;j<f.length;j+=6){
-          const x=f[j]-ex,y=f[j+1]-ey,z=f[j+2]-ez;
-          const h=f[j+3]-ex,k=f[j+4]-ey,l=f[j+5]-ez;
-          const r=1/(x*fx+y*fy+z*fz),t=1/(h*fx+k*fy+l*fz);
-          line(dx+sx*(x*ux+y*uy+z*uz)*r,dy+sy*(x*vx+y*vy+z*vz)*r,
-               dx+sx*(h*ux+k*uy+l*uz)*t,dy+sy*(h*vx+k*vy+l*vz)*t)
-       }
-       // Odd parity entails at least one covered face. Keep the rear
-       // depth of the whole patch, never the depth of its nearest edge.
-       for(let j=start;j<end;){
-          let carry=0;
-          for(let k=0;k<words;k++,j++){
-             let mask=toggle[j];
-             mask^=mask<<1;mask^=mask<<2;mask^=mask<<4;
-             mask^=mask<<8;mask^=mask<<16;mask^=carry;
-             carry=mask>>31;
-             mask&=~edge[j];
-             if(!mask)continue;
-             rows++;
-             while(mask){
-                const at=j*32+31-Math.clz32(mask&-mask);
-                depth[at]=Math.min(depth[at],back);
-                mask&=mask-1
-             }
+       const lower=Math.max(0,Math.floor(dy+sy*(yv-yr)/(yv<yr?front:back))-1);
+       const upper=Math.min(height-1,Math.ceil(dy+sy*(yv+yr)/(yv> -yr?front:back))+1);
+       p.left=left;p.right=right;p.back=Math.fround(back);p.lower=lower;p.upper=upper;p.done=false;
+       for(let i=left>>4;i<=((right-1)>>4);i++)
+          for(let j=lower>>4;j<=(upper>>4);j++)bins[i*(height>>4)+j].push(p)
+       count++;
+    }
+ }
+ // Test whole patches only when the tree needs proof of cover. Every
+ // patch keeps its far depth and every boundary retains the edge mask.
+ function covered(i,j,near){
+    const index=i*height+j;
+    if(depth[index]+3<near)return true;
+    const batch=bins[(i>>4)*(height>>4)+(j>>4)];
+    for(let n=0;n<batch.length;n++){
+       const p=batch[n];
+       if(p.done||i<p.left||i>=p.right||j<p.lower||j>p.upper||p.back+3>=near)continue;
+       p.done=true;
+       raster(p);
+       if(depth[index]+3<near)return true;
+    }
+    return false
+ }
+ function raster(p){
+    const {f,left,right,back}=p;
+    const start=left*words,end=right*words;
+    toggle.fill(0,start,end);edge.fill(0,start,end);
+    for(let j=0;j<f.length;j+=6){
+       const x=f[j]-ex,y=f[j+1]-ey,z=f[j+2]-ez;
+       const h=f[j+3]-ex,k=f[j+4]-ey,l=f[j+5]-ez;
+       const r=1/(x*fx+y*fy+z*fz),t=1/(h*fx+k*fy+l*fz);
+       line(dx+sx*(x*ux+y*uy+z*uz)*r,dy+sy*(x*vx+y*vy+z*vz)*r,
+            dx+sx*(h*ux+k*uy+l*uz)*t,dy+sy*(h*vx+k*vy+l*vz)*t)
+    }
+    // Odd parity entails at least one covered face. Keep the rear
+    // depth of the whole patch, never the depth of its nearest edge.
+    for(let j=start;j<end;){
+       let carry=0;
+       for(let k=0;k<words;k++,j++){
+          let mask=toggle[j];
+          mask^=mask<<1;mask^=mask<<2;mask^=mask<<4;
+          mask^=mask<<8;mask^=mask<<16;mask^=carry;
+          carry=mask>>31;
+          mask&=~edge[j];
+          if(!mask)continue;
+          while(mask){
+             const at=j*32+31-Math.clz32(mask&-mask);
+             depth[at]=Math.min(depth[at],back);
+             mask&=mask-1
           }
        }
     }
+
  }
  function behind(x,y,z,r,h){
     const d=fx*x+fy*y+fz*z,zd=r*(Math.abs(fx)+Math.abs(fz))+Math.abs(fy)*h;
@@ -37097,12 +37139,12 @@ const ridgeCover=(()=>{
     // Cover the full projected crown and its wind envelope. Be more
     // conservative than a screen pixel by a wide depth and edge margin.
     if(x0<0||x1>=width||y0<0||y1>=height)return false;
-    for(let i=x0;i<=x1;i++)for(let j=i*height+y1,end=i*height+y0;j>=end;j--){
-       if(depth[j]+3>=near)return false
+    for(let i=x0;i<=x1;i++)for(let j=y1;j>=y0;j--){
+       if(!covered(i,j,near))return false
     }
     return true
  }
- return {begin,collect,stamp,behind,ready:cam=>observer===cam&&rows>0}
+ return {begin,collect,stamp,behind,ready:cam=>observer===cam&&count>0}
 })();
 
 // Rooted 3D plant instances. A course owns only placements. Meshes
@@ -44355,6 +44397,7 @@ function wiperRig(rows,carId){
  // Along a horizontal cut, each quad has one extra vertex where the cut
  // crosses the diagonal of the two render triangles. Do not interpolate
  // across the diagonal as a single bilinear patch.
+ const firstColumn=shellType(id)===2||id===6?1:2;
  function height(x,y){
     const z=base[2]-slope*y;
     x=abs(x);
@@ -44364,7 +44407,7 @@ function wiperRig(rows,carId){
        if(z<rows[m][0][2])hi=m;else lo=m
     }
     const A=rows[lo],B=rows[hi],t=(z-A[0][2])/(B[0][2]-A[0][2]);
-    let j=shellType(id)===2||id===6?1:2;
+    let j=firstColumn;
     while(j<6&&mix(A[j][0],B[j][0],t)<x)j++;
     const k=j===2&&id!==2&&id!==6?0:j-1;
     const ix=mix(A[k][0],B[j][0],t),iy=mix(A[k][1],B[j][1],t);
@@ -44442,22 +44485,48 @@ function wiperRig(rows,carId){
     for(const v of s.index)indices[index++]=v+cursor/12;
     cursor+=s.vertices.length;units[i].end=cursor
  }
+ // Several vertices describe a single station on a blade. They share
+ // a point on the glass even when the gasket offsets and normals differ.
+ // Key the exact Float32 linkage coordinates, including the prototype's
+ // upright linkage. Keep the slice height in double precision right up
+ // to the original vertex write, so the edges still meet.
+ const indexOf=new Uint32Array(source.length/12);
+ const bits=new Uint32Array(source.buffer);
+ let stations=0;
+ for(const unit of units){
+    const links=new Map();
+    for(let i=unit.start;i<unit.end;i+=12){
+       const key=bits[i]+'/'+bits[i+1]+(lm?'/'+bits[i+10]:'');
+       let slot=links.get(key);
+       if(slot===undefined){slot=stations++;links.set(key,slot)}
+       indexOf[i/12]=slot
+    }
+ }
+ const plane=new Float64Array(stations*3);
  const data=source.slice();
  let last=-1;
  function pose(amount){
     if(last===amount)return false;
     last=amount;
+    let next=0;
     for(const unit of units){
        const angle=unit.a+unit.turn*amount,c=cos(angle),s=sin(angle);
        const mountX=unit.offset*c,mountY=unit.offset*s;
        for(let i=unit.start;i<unit.end;i+=12){
           const upright=lm&&source[i+10]===0;
-          const x=unit.x+(upright?mountX+unit.offset-source[i+1]:c*source[i]-s*source[i+1]+(lm?source[i+10]*.017:0));
-          const y=unit.h+(upright?mountY+source[i]:s*source[i]+c*source[i+1]);
+          const slot=indexOf[i/12],at=3*slot;
+          if(slot===next){
+             const x=unit.x+(upright?mountX+unit.offset-source[i+1]:c*source[i]-s*source[i+1]+(lm?source[i+10]*.017:0));
+             const y=unit.h+(upright?mountY+source[i]:s*source[i]+c*source[i+1]);
+             plane[at]=x;
+             plane[at+1]=height(x,y);
+             plane[at+2]=base[2]-slope*y;
+             next++
+          }
           const h=source[i+2],dy=upright?source[i+3]:source[i+3]*s+source[i+4]*c;
-          data[i]=x;
-          data[i+1]=height(x,y)+h*slope;
-          data[i+2]=base[2]-slope*y+h*tilt;
+          data[i]=plane[at];
+          data[i+1]=plane[at+1]+h*slope;
+          data[i+2]=plane[at+2]+h*tilt;
           data[i+3]=upright?-source[i+4]:source[i+3]*c-source[i+4]*s;
           data[i+4]=tilt*dy+slope*source[i+5];
           data[i+5]=-slope*dy+tilt*source[i+5]
