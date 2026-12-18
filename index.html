@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 114</title>
+<title>Coast Rush · 116</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -1470,7 +1470,8 @@ body.wreckView[data-mode=race] :is(#hud,#pedals,#recover){display:none!important
 #classAbout{padding:1.15em 0 1.15em 1.95em;position:relative;z-index:1}
 #classPage #classFacts{display:block;color:var(--yellow);font-size:.97em}
 #classPage h3:is(#classVenue,#classGroup,#clubName){line-height:1.22}
-#classVenue{font-size:clamp(21px,min(2.95vw,5.15vh),84px);margin:.2em 0 .15em!important;text-wrap:balance}
+#classPage h3#classVenue{line-height:1.4}
+#classVenue{font-size:clamp(21px,min(2.95vw,5.15vh),84px);margin:.11em 0 .06em!important;text-wrap:balance}
 #classConditions{font-size:1.08em;color:#e1efff}
 #classPage #classRule{font-weight:500;letter-spacing:0;line-height:1.4;margin-top:1.14em;max-width:36em;text-wrap:pretty}
 #classRoute{position:relative;inset:auto;align-self:center;justify-self:center;width:100%;height:90%;min-height:0;min-width:0;object-fit:contain;filter:drop-shadow(0 3px 4px #0313266b)}
@@ -1484,6 +1485,14 @@ body.wreckView[data-mode=race] :is(#hud,#pedals,#recover){display:none!important
 #classCars em{width:100%;height:100%;container-type:size;position:relative;overflow:hidden}
 #classCars em:before{content:"";position:absolute;top:50%;left:50%;width:max(100cqw,133.33cqh);aspect-ratio:4/3;transform:translate(-50%,-50%);background:var(--carPhotos) 50% calc(var(--car)*100%/(var(--garageRows) - 1))/100% calc(var(--garageRows)*100%) no-repeat}
 #classCars b{font-size:1.07em;white-space:nowrap}
+#classPage #classCars [data-loaner]:before{
+ content:"Loaner";position:absolute;z-index:2;right:.44em;top:.47em;background:#07101de8;color:#eef4ff;
+ font:850 max(8px,.74em)/1.22 Arial;letter-spacing:.055em;text-transform:uppercase;
+ padding:.25em .5em;border-radius:.2em;pointer-events:none
+}
+@media(max-height:440px),(max-width:520px){
+ #classPage #classCars [data-loaner]:before{top:2px;right:2px;letter-spacing:.01em;line-height:1.1;padding:.17em .3em}
+}
 #classCars i{position:absolute;top:.4em;left:.5em;background:#07101ddf;border-radius:.24em;padding:.16em .4em;font-style:normal}
 #classCars [aria-pressed=true] em:after{content:"";position:absolute;inset:0;border:2px solid var(--yellow);border-bottom:none}
 #classPage footer{gap:1.76em;border-top:1px solid var(--stroke);padding-top:1.35em}
@@ -1650,6 +1659,26 @@ body.wreckView[data-mode=race] :is(#hud,#pedals,#recover){display:none!important
  .travelPlate{display:none}
  .truckPlate{padding-inline:1.62em .56em}
  .truckPlate strong{font-size:1.48em}
+}
+
+
+/* Keep the stage name, conditions and Career qualifier clear of the medals. */
+@media (max-width:420px) and (max-aspect-ratio:6/5){
+ #classPage #classPanel{grid-template-columns:minmax(0,58fr) minmax(0,42fr)}
+ #classPage h3#classVenue{line-height:1.16}
+ #classPage #classRule{margin-top:.36em}
+ #classPage #cupQualifier{margin-top:.4em}
+}
+
+/* Let the condensed italic face clear its line box in desktop Firefox. */
+#classPage #classBest b{line-height:1.32}
+@media (max-aspect-ratio:6/5){
+ #classPage #classGear small{white-space:nowrap}
+ #classPage #classGear{padding-inline:.56em}
+ #classPage #classStats{gap:.66em}
+}
+@media (max-aspect-ratio:6/5) and (min-aspect-ratio:4/5) and (max-width:740px){
+ #classPage #classStats span:last-child{display:none}
 }
 
 
@@ -2458,6 +2487,8 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #paddock[data-page=car] #pickList button[data-locked=true][aria-pressed=true] b{color:#ffdf55}
 #paddock #pickList b i.carLock{display:inline-block;background:currentColor;position:relative;width:.88em;height:.69em;border-radius:.1em;vertical-align:.06em;margin-left:.61em}
 #paddock #pickList b i.carLock:after{content:"";position:absolute;left:.13em;top:-.48em;width:.6em;height:.62em;border:.15em solid currentColor;box-sizing:border-box;border-radius:50% 50% 0 0}
+/* Allow room for the display face's line box without moving the score strip. */
+#dialog #headline{line-height:1.42;margin-block:-.235em}
 #dialog[data-series] #careerResult{font-weight:780;text-align:center;line-height:1.32}
 #dialog[data-series] #carPrize{margin:auto;border:1px solid #d4eaff44;border-left:.24em solid var(--yellow);background:#08182ed9;padding:.55em .88em}
 #dialog[data-series] #carPrize strong{font:italic 1000 1em/1.1 var(--studioBold);letter-spacing:-.026em;text-transform:uppercase}
@@ -2830,6 +2861,201 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 @media(max-width:460px){#service.live #sectionView{width:100%;min-width:0}#service.live #openPanels kbd{display:none}#service.live #openPanels{flex-shrink:0}#service.live #serviceTabs button{font-size:9px}#sectionTitle{font-size:10px}#service.live #sectionView #swingLimit{width:23%}}
 @media(max-width:380px){#service.live #serviceTabs button{font-size:8px}#service.live #openPanels svg{width:1.64em}#service.live #swingValue{display:none}}
 </style>
+<style id="progressUI">
+/* The main action and its brief share a single reading order. */
+#home #brand #route{
+ transform:none;text-align:left;display:flex;flex-direction:column;align-items:flex-start;
+ font:800 clamp(11px,min(1.05vw,1.98vh),26px)/1.24 Arial,sans-serif;
+ background:linear-gradient(90deg,#061126f7,#06112670);gap:.44em;letter-spacing:.04em;
+ padding:.7em 1.1em;max-width:100%;box-shadow:none;border-left:.28em solid var(--yellow);text-transform:uppercase
+}
+#home #route span{transform:none}
+#route :is(.roadTitle,.roadGoal){display:flex;align-items:center;gap:.72em;flex-wrap:wrap}
+#route .roadTitle{font-size:1.12em}
+#route .roadTitle strong{font-weight:1000;color:#fff}
+#route .roadTitle i{transform:skewX(-18deg);margin:0;width:.15em;height:.86em}
+.roadGoal{color:#c9dcf1;font-size:.87em;letter-spacing:.03em}
+#homeReward{font-weight:900;color:#ffea78;padding-left:.77em;border-left:1px solid #bbd3f177}
+#home #launch{
+ --size:min(1.83vw,3.37vh);width:min(43.4vw,82vh);max-width:89vw;
+ display:grid;grid-template-columns:minmax(0,1.17fr) minmax(0,.87fr);
+ gap:min(2.3vh,1.34vw) min(1.2vw,2.2vh);align-items:stretch
+}
+#home #launch button#customize.action{
+ grid-column:1/-1;justify-content:space-between;
+ color:#0a1424;gap:.64em;font:italic 1000 var(--size)/1 var(--studioBold);
+ background:var(--yellow);transform:skewX(-9deg);border:0;padding:0 1.15em;
+ height:2.93em;min-width:0;width:100%;box-shadow:0 .12em #bd8800,0 .22em #061431,0 .55em 1em #0005
+}
+#home #launch #customize:is(:hover,:focus-visible){background:#fff06c;transform:skewX(-9deg) translateY(-2px)}
+#home #launch #customize:before,#home #launch #customize:after{display:block}
+#homeCareer{font-size:1em!important;letter-spacing:-.05em}
+#home #launch #tourCount{font:900 .53em/1 Arial,sans-serif;color:#132036;letter-spacing:.012em;margin-left:auto;white-space:nowrap}
+#home #launch #customize svg{height:1em;width:1.24em;color:#091427;fill:currentColor}
+#home #launch :is(#classOpen,#start){
+ grid-column:auto;display:flex;align-items:center;justify-content:center;gap:.72em;min-width:0;
+ pointer-events:auto;cursor:pointer;transform:skewX(-9deg);padding:0 1.24em;
+ font-size:calc(.58 * var(--size));height:3.58em;background:#07162bea;
+ color:#f6faff;box-shadow:0 .18em .6em #02091b70;outline-offset:3px;
+ text-transform:uppercase;border:1px solid #adcaec8c;transition:color .14s,background .14s
+}
+#home #launch :is(#classOpen,#start) b{font:italic 1000 1.24em/1 var(--studioBold);letter-spacing:-.038em;margin:0;white-space:nowrap}
+#home #launch :is(#classOpen,#start):is(:hover,:focus-visible){background-color:#182f4a;color:var(--yellow);border-color:#f5ffff}
+#home #launch :is(#classOpen,#start) svg{width:1.2em;height:1.12em;fill:currentColor;color:#ffdf18;margin:0}
+#home #launch #classTeaser{font:800 .91em/1 Arial,sans-serif;color:#cbddf4;white-space:nowrap}
+#home #launch button:is(:focus-visible,.drivingFocus:focus){outline:3px solid white;outline-offset:4px}
+@media(min-aspect-ratio:6/5){#home{gap:3.6vh}#home #launch{margin-left:.18vw}}
+@media(max-width:960px) and (min-aspect-ratio:6/5){
+ #home #launch{width:46.5vw;--size:min(2.1vw,3.58vh)}
+ #home #brand #route{font-size:clamp(8px,1.22vw,12px);max-width:112%;padding:.57em .8em}
+ #home #launch #classTeaser{display:none}
+}
+@media(max-aspect-ratio:6/5){
+ #home #launch{width:min(85vw,66vh);--size:min(3.92vw,3.3vh);gap:min(3vw,2vh) 2.23vw}
+ #home #brand #route{align-items:center;font-size:clamp(10px,2.3vw,18px);margin-inline:auto;background:#071325dd;text-align:center;max-width:90vw}
+ #route :is(.roadTitle,.roadGoal){justify-content:center;gap:.45em}
+}
+@media(max-width:480px){
+ #home #brand #route{font-size:clamp(9px,2.62vw,12px)}
+ #home #launch #classTeaser{display:none}
+ #home #launch :is(#classOpen,#start){min-height:40px}
+}
+
+#paddock:not([data-page=career]) #tourRail,#paddock[data-page=career] #pickerClose{display:none}
+#paddock[data-page=career][open]{
+ --pad:max(clamp(16px,3.8vw,8vh),calc((100vw - 183vh)/2 + clamp(16px,3.8vw,8vh)));
+ width:100%;height:100%;padding:0;border:0;border-radius:0;max-width:none;max-height:none;
+ box-sizing:border-box;grid-template-rows:auto auto auto minmax(0,1fr) auto;
+ font-size:clamp(12px,min(1.05vw,1.9vh),33px);
+ background:radial-gradient(80% 110% at 40% -38%,#34517380,transparent),linear-gradient(150deg,#0c182aeb,#040a15f7 72%);
+}
+#paddock[data-page=career]::backdrop{background:#07101ddd}
+#paddock[data-page=career] #tourRail{
+ margin:max(1.5vh,env(safe-area-inset-top)) var(--pad) 0;
+ height:5.5em
+}
+#paddock[data-page=career] header{justify-content:space-between;border:0;padding-block:1em .84em}
+#paddock[data-page=career] header h2{font-size:1.48em}
+#paddock[data-page=career] #seriesTabs{max-width:55em;align-self:center}
+#paddock[data-page=career] #seriesTabs button{background-color:#12233ddb}
+#paddock[data-page=career] #seriesTabs button[aria-pressed=true]{background-color:#ffdf17;color:#111829}
+#paddock[data-page=career] #seriesTabs button[aria-pressed=true] small{color:inherit}
+:is(#paddock,#classPage) .routeRail{display:flex;align-items:center;gap:1.2em;
+ border-bottom:1px solid #9bbce43b;min-width:0;position:relative}
+:is(#paddock,#classPage) .routeRail h2{
+ color:white;margin:0;text-transform:uppercase;font:italic 1000 1.72em/1 var(--studioBold);letter-spacing:-.04em
+}
+:is(#paddock,#classPage) .routeRail button.backRail{
+ display:grid;place-items:center;min-width:3.1em;width:3.1em;height:3.1em;
+ background:#142337;border:1px solid #9bbce43b;border-radius:.24em;color:#fff;
+ margin:0;padding:0;cursor:pointer;font-size:1em
+}
+.routeRail .backRail svg{height:1.38em;width:1.38em}
+:is(#paddock,#classPage) .routeRail .backRail:hover{background:#263d5c}
+:is(#paddock,#classPage) .routeLinks{display:flex;align-self:stretch;justify-content:center;flex:1;margin:0;gap:.23em;min-width:0}
+#classPage #cupRoutes #classTabs{display:contents}
+:is(#paddock #tourRail,#classPage #cupRoutes) .routeLinks button,
+#classPage #clubBoard #cupRoutes button{
+ cursor:pointer;align-self:stretch;display:flex;align-items:center;justify-content:center;
+ color:#b7c9e1;background:transparent;gap:.6em;padding:.16em 1.15em 0;font-size:1em;min-width:0;
+ margin:0;text-transform:uppercase;border:0;border-bottom:.23em solid transparent;border-radius:0;box-shadow:none
+}
+#paddock #tourRail .routeLinks button:is(:hover,:focus-visible),#classPage #clubBoard #cupRoutes button:is(:hover,:focus-visible){background-color:#aecdf21c;color:white}
+#paddock #tourRail .routeLinks button[aria-pressed=true],#classPage #clubBoard #cupRoutes button[aria-pressed=true]{color:white;background:linear-gradient(0deg,#ffee491c,transparent);border-bottom-color:var(--yellow)}
+:is(#paddock #tourRail,#classPage #clubBoard) .routeLinks button b{font:italic 1000 1.2em/1 var(--studioBold);letter-spacing:-.04em}
+:is(#paddock #tourRail,#classPage #clubBoard) .routeLinks button span{color:#b8cce4;font:850 .85em/1 Arial,sans-serif;white-space:nowrap}
+:is(#paddock #tourRail,#classPage #clubBoard) .routeLinks button[aria-pressed=true] span{color:var(--yellow)}
+:is(#paddock,#classPage) .starBalance{display:flex;gap:.45em;align-items:center;white-space:nowrap}
+:is(#paddock,#classPage) .starBalance :is(em,b){font:900 1.35em/1 var(--studioBold)}
+:is(#paddock,#classPage) .starBalance em{color:var(--yellow)}
+.starBalance span{color:#b7c9e1;font:bold 1em Arial}
+:is(#paddock,#classPage) .routeRail button:is(:focus-visible,.drivingFocus:focus){outline:2px solid white;outline-offset:-2px}
+#cupHeading{display:flex;align-items:center;gap:1em}
+#cupBadge,#cupQualifier{font:900 .84em/1.2 Arial,sans-serif;letter-spacing:.045em;color:#ffe248;text-transform:uppercase}
+#cupQualifier{display:block;margin-top:.78em}
+#cupBadge:empty{display:none}
+
+@media(max-width:1220px),(max-height:620px){
+ #paddock #tourRail .routeLinks button,#classPage #clubBoard #cupRoutes button{padding-inline:.75em;gap:.4em}
+}
+@media(max-width:1030px),(max-height:470px){
+ #paddock #tourRail .routeLinks button span,#classPage #clubBoard #cupRoutes button span{display:none}
+ #paddock #tourRail .routeLinks button,#classPage #clubBoard #cupRoutes button{padding-inline:.58em}
+ :is(#classPage,#paddock) .routeRail{gap:.68em}
+}
+@media(max-width:806px){
+ :is(#paddock #tourRail,#classPage #clubBoard) .routeLinks button b{font-size:1.04em}
+ :is(#classPage,#paddock) .routeRail h2{font-size:1.35em}
+}
+@media(min-aspect-ratio:6/5) and (max-height:570px){
+ #paddock[data-page=career][open]{font-size:clamp(9px,2.1vh,12px);--pad:3.5vw;overflow:auto}
+ #paddock[data-page=career] #tourRail{height:3.95em}
+ #paddock[data-page=career] header{padding:.45em var(--pad)}
+ #paddock[data-page=career] #seriesTabs button{padding-block:.36em}
+ #classPage #clubBoard .routeRail h2{display:none}
+ #classPage #clubBoard .routeRail button b{font-size:.91em}
+ #classPage #cupQualifier{margin-top:.33em}
+}
+@media(max-aspect-ratio:6/5){
+ #paddock[data-page=career][open]{--pad:4vw;font-size:clamp(10px,min(2.84vw,1.62vh),20px);overflow:auto}
+ :is(#paddock,#classPage) .routeRail{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:3.62em 3.66em;gap:0 1em}
+ #paddock[data-page=career] #tourRail{height:7.28em}
+ :is(#paddock,#classPage) .routeLinks{grid-column:1/-1;grid-row:2;align-self:stretch;width:100%}
+ #paddock #tourRail .routeLinks button,#classPage #clubBoard #cupRoutes button{padding-inline:.27em;flex:1}
+ #paddock #tourRail .routeLinks button:first-child,#classPage #clubBoard #cupRoutes #classTour{flex:1.79}
+ :is(#paddock #tourRail,#classPage #clubBoard) .routeLinks button b{font-size:clamp(9px,2.62vw,19px)}
+ :is(#paddock,#classPage) .routeRail h2{font-size:1.47em}
+ #paddock[data-page=career] header>div:first-child{display:none}
+ #paddock[data-page=career] header{display:flex;padding:.74em var(--pad) .34em}
+ #paddock[data-page=career] #seriesTabs{grid-column:auto;margin:0;max-width:none}
+ #paddock[data-page=career] #seriesTabs button{padding-block:.5em}
+ #cupHeading{display:none}
+}
+@media(min-aspect-ratio:6/5) and (max-width:700px){
+ .routeRail h2{display:none}
+ #classPage #clubBoard .routeRail .routeLinks button,#paddock #tourRail .routeLinks button{padding-inline:.33em}
+}
+
+/* Leave room for tall italic capitals and the first-run shortcut notice. */
+#home #launch #customize #homeCareer{line-height:1.34}
+:is(#paddock #tourRail,#classPage #clubBoard) .routeLinks button b{line-height:1.35}
+#paddock #tourBalance :is(b,em),#classPage #classScore :is(b,em){line-height:1.36}
+#home #launch #customize{margin-inline-start:0}
+@media(min-aspect-ratio:6/5){
+ #home #launch{width:min(41vw,78vh)}
+ #home #brand #route{font-size:clamp(9px,min(1.09vw,2.1vh),29px)}
+ #home #launch #customize #tourCount{font-size:.59em}
+}
+@media(max-aspect-ratio:6/5){
+ body.newKeys #home #launch{bottom:max(17vh,calc(112px + env(safe-area-inset-bottom)))}
+ body[data-mode=menu] #songToast{max-width:42vw;top:calc(max(var(--edge),env(safe-area-inset-top)) + clamp(36px,5.55vmin,58px) + 6px)}
+}
+@media(max-width:545px) and (max-aspect-ratio:6/5){
+ body[data-mode=menu] #songToast{font-size:9px;padding:.6em .7em}
+ body.newKeys #home #keyNews{bottom:max(1.5vh,env(safe-area-inset-bottom));font-size:clamp(10px,2.77vw,14px)}
+ body.newKeys #home #launch{bottom:max(14.7vh,calc(97px + env(safe-area-inset-bottom)))}
+ body[data-mode=menu] #home #brand{top:max(17.5vh,95px)}
+}
+#dialog[data-series] #careerResult:has(#driftInvite){display:flex;align-items:stretch;justify-content:center;gap:.7em}
+#dialog[data-series] #driftInvite{
+ font:italic 950 .94em/1.18 var(--studioBold);color:#f4faff;cursor:pointer;
+ background:linear-gradient(128deg,#28446a,#0a172c);border:1px solid #90bff166;
+ padding:.56em 1.15em;text-transform:uppercase;letter-spacing:-.02em;text-align:left;border-radius:.24em
+}
+#dialog[data-series] #driftInvite small{display:block;color:#ffe457;font:bold .82em/1.5 Arial;letter-spacing:.04em}
+#dialog[data-series] #driftInvite:hover{border-color:var(--yellow);background-color:#182b46}
+@media(max-width:660px){
+ #dialog[data-series] #careerResult:has(#driftInvite){flex-direction:column}
+ #dialog[data-series] #driftInvite{text-align:center}
+ #dialog[data-series] #driftInvite small{display:inline;margin-right:.72em}
+}
+@media(max-height:470px){
+ #dialog[data-series] #careerResult:has(#driftInvite){flex-direction:row}
+ #dialog[data-series] #driftInvite{font-size:.88em;padding-inline:.75em}
+ #dialog[data-series] #driftInvite small{display:block;margin-right:0}
+}
+
+</style>
 </head>
 <body data-mode="menu">
 <dialog id="bootInfo" aria-labelledby="bootTitle">
@@ -3197,11 +3423,19 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 <use href="#coast" fill="white"/><use href="#rush" fill="#ffdf17"/>
 </g></svg>
 </h1>
-<div id="route"><svg viewBox="0 0 20 16"><path d="M0 0h4v4H0zm8 0h4v4H8zm8 0h4v4h-4zM4 4h4v4H4zm8 0h4v4h-4zM0 8h4v4H0zm8 0h4v4H8zm8 0h4v4h-4zM4 12h4v4H4zm8 0h4v4h-4z"/></svg><span>RIVIERA CIRCUIT</span><i></i><span>3 LAPS</span><i></i><span>3 LAPS · 7 RIVALS</span></div>
+<div id="route" aria-label="Next career event">
+   <div class="roadTitle"><strong id="homeRace">First Light</strong><i aria-hidden="true"></i><span id="homeTrack">Riviera Circuit</span></div>
+   <div class="roadGoal"><span id="homeObjective"></span><span id="homeReward"></span></div>
 </div>
-<div id="launch"><button class="action" id="start">FREE PLAY <svg viewBox="0 0 25 20"><use href="#next"/></svg></button>
-<button class="action" id="customize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v2h4v3c0 4-2.2 6.2-6 6.9l-1.5 1.3-2.2.8v3H18v3H6v-3h4.7v-3l-2.2-.8L7 14c-3.8-.7-6-3-6-7V4h4zm0 4H3c0 3 .8 4.6 2.9 5.5zm14 0-.9 5.5C20 10.7 21 9 21 6z"/></svg><span>CAREER</span><em id="tourCount" hidden></em></button>
-<button id="classOpen" aria-haspopup="dialog"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M3 2h10l-2 7H1zm13 0h10l-2 7H14zM4 12h20l-2 8H2z"/></svg><b>Class events</b><span id="classTeaser">Rally &nbsp; / &nbsp; Circuit &nbsp; / &nbsp; Drift</span><svg viewBox="0 0 25 20" aria-hidden="true"><use href="#next"/></svg></button></div>
+</div>
+<div id="launch">
+ <button class="action" id="customize" type="button" aria-haspopup="dialog">
+   <span id="homeCareer">START CAREER</span><em id="tourCount"></em>
+   <svg viewBox="0 0 25 20" aria-hidden="true"><use href="#next"/></svg>
+ </button>
+ <button type="button" id="classOpen" aria-haspopup="dialog"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M3 2h10l-2 7H1zm13 0h10l-2 7H14zM4 12h20l-2 8H2z"/></svg><b>Class events</b><span id="classTeaser"></span></button>
+ <button type="button" id="start"><b>Free play</b><svg viewBox="0 0 25 20" aria-hidden="true"><use href="#next"/></svg></button>
+</div>
 <aside id="keyNews" hidden aria-label="New keyboard defaults">
  <div><b>Keyboard update</b><span><kbd>Space</kbd> Handbrake <i>·</i> <kbd>Shift</kbd> Nitro</span></div>
  <button id="keyEdit" aria-haspopup="dialog">Edit keys <span aria-hidden="true">›</span></button>
@@ -3613,6 +3847,13 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  </footer>
 </dialog>
 <dialog id="paddock" aria-labelledby="pickerTitle">
+ <div class="routeRail" id="tourRail">
+    <button id="tourBack" class="backRail" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="2.6" d="M14 5l-7 7 7 7"/></svg></button>
+    <h2>Career</h2>
+    <nav class="routeLinks" id="tourRoutes" aria-label="Career events"></nav>
+    <div class="starBalance" id="tourBalance" title="Best medal in each round"></div>
+ </div>
+
  <header><div><div class="deck" id="pickerLabel"></div><h2 id="pickerTitle">Career</h2></div>
   <nav id="seriesTabs" aria-label="Career ranks">
     <button title="Coast Tour"><b>Tour</b><small></small></button>
@@ -3644,15 +3885,18 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 
 <dialog id="classPage" aria-labelledby="classTitle">
  <div id="clubBoard">
-  <header>
-   <button id="classClose" aria-label="Back"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5"><path d="M15 4l-8 8 8 8"/></svg></button>
-   <h2 id="classTitle">Class events</h2>
-   <nav id="classTabs" aria-label="Choose a series"></nav>
-   <div id="classScore" title="Best medals across your cars"></div>
+  <header class="routeRail">
+   <button id="classClose" class="backRail" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="2.6" d="M14 5l-7 7 7 7"/></svg></button>
+   <h2 id="classTitle">Career</h2>
+   <nav class="routeLinks" id="cupRoutes" aria-label="Career events">
+    <button id="classTour" type="button" aria-pressed="false"></button>
+    <div id="classTabs"></div>
+   </nav>
+   <div id="classScore" class="starBalance" title="Best medal in each round"></div>
   </header>
   <div id="clubRoute">
    <aside id="clubRounds">
-    <h3 id="clubName"></h3>
+    <div id="cupHeading"><h3 id="clubName"></h3><span id="cupBadge"></span></div>
     <div id="classRounds" role="group" aria-label="Choose a round"></div>
    </aside>
    <section id="clubScene" aria-labelledby="classVenue">
@@ -3662,7 +3906,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
       <small id="classFacts"></small>
       <h3 id="classVenue"></h3>
       <div id="classConditions"></div>
-      <p id="classRule"></p>
+      <p id="classRule"></p><span id="cupQualifier"></span>
      </div>
      <canvas id="classRoute" width="880" height="520" role="img" aria-label="Course map"></canvas>
     </div>
@@ -16290,6 +16534,56 @@ void main(){
  if((strikeCount==0&&shellLimits.x==0.)||dot(moved-pos,moved-pos)<1.e-9)return;
  staticNormal=pressedNormal(nor,pos,moved);
 }`,'void main(){}',['staticNormal','staticPoint']);
+// Metal can spend seconds compiling a pipeline the first time it sees a
+// different vertex layout. Keep the layout of marked body panels stable
+// from the clean grid through the crash. All cars share one empty stream.
+// A settled panel replaces its zeros with the normal and position computed
+// by transform feedback. The VAO still belongs to the original model.
+const singleSheetLayout=!compactGraphics&&/^Mac/.test(navigator.platform||'')&&
+    /(?:Firefox|Chrome|Chromium)\//.test(navigator.userAgent||'');
+const zeroSheet=singleSheetLayout?gl.createBuffer():null,plainSheets=new WeakSet();
+let zeroSheetBytes=0,sheetReady=false;
+function sheetPointers(){
+ gl.enableVertexAttribArray(6);gl.enableVertexAttribArray(7);
+ gl.vertexAttribPointer(6,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(7,3,gl.FLOAT,false,24,12)
+}
+function prepareShell(mesh,p){
+ if(!zeroSheet||!mesh.marksBuffer||!mesh.points||!mesh.elements)return;
+ if(!plainSheets.has(mesh.vao)){
+    gl.bindVertexArray(mesh.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,zeroSheet);
+    const size=mesh.points*24;
+    if(size>zeroSheetBytes){
+       // WebGL zeroes the entire allocation. Growing it also keeps the
+       // smaller cars valid and releases the previous store.
+       gl.bufferData(gl.ARRAY_BUFFER,size,gl.STATIC_DRAW);
+       zeroSheetBytes=size
+    }
+    sheetPointers();
+    gl.bindBuffer(gl.ARRAY_BUFFER,null);
+    plainSheets.add(mesh.vao)
+ }
+ if(sheetReady||p!==coach)return;
+ // Compile the feedback pass on one vertex of the first displayed car.
+ // Discard rasterisation and keep this separate from the live damage cache.
+ const scratch=gl.createBuffer();
+ if(!scratch)return;
+ gl.bindVertexArray(mesh.vao);
+ gl.bindBuffer(gl.ARRAY_BUFFER,scratch);
+ gl.bufferData(gl.ARRAY_BUFFER,24,gl.DYNAMIC_COPY);
+ gl.bindBuffer(gl.ARRAY_BUFFER,null);
+ gl.useProgram(pressTool.id);
+ gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,scratch);
+ gl.enable(gl.RASTERIZER_DISCARD);
+ gl.beginTransformFeedback(gl.POINTS);
+ gl.drawArrays(gl.POINTS,0,1);
+ gl.endTransformFeedback();
+ gl.disable(gl.RASTERIZER_DISCARD);
+ gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
+ gl.deleteBuffer(scratch);
+ gl.useProgram(p.id);
+ sheetReady=true
+}
 const pressedBuffers=new Map(),pressureState=new WeakMap();
 let metalFrame=0,metalBytes=0,metalQuota=0;
 function clearPressedMetal(){
@@ -16336,6 +16630,9 @@ function beginMetalFrame(cars){
 function pressedMetal(source,o,p){
  const state=o.fixedSheet;
  if(!state||source.points<1440||!source.elements)return source.vao;
+ // Constant-tagged pieces, including torn edges, still bend in the
+ // live shader. They have no marking stream to share with the body.
+ if(singleSheetLayout&&(!sheetReady||!source.marksBuffer))return source.vao;
  let q=pressedBuffers.get(source.vao);
  if(q&&q.state===state&&q.since===state.since){q.used=metalFrame;return q.vao}
  // Avoid repeatedly overwriting a shared model if two copies are visible.
@@ -16359,8 +16656,7 @@ function pressedMetal(source,o,p){
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,source.elements);
     gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,size,gl.DYNAMIC_COPY);
-    gl.enableVertexAttribArray(6);gl.enableVertexAttribArray(7);
-    gl.vertexAttribPointer(6,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(7,3,gl.FLOAT,false,24,12);
+    sheetPointers();
     gl.bindBuffer(gl.ARRAY_BUFFER,null);
     pressedBuffers.set(source.vao,q={vao,buf,size});metalBytes+=size
  }
@@ -23679,6 +23975,24 @@ const paneShader=surfaceProgram(true,false,false,'panes');
 const coachPrograms=[coach,paneShader];
 for(const p of coachPrograms)p.coachFinish=true;
 const trimShader=surfaceProgram(true,true);
+const linedTargets=new Set();
+// Prepare the interior with the exact render target and vertex layout.
+// Three zero indices give a triangle with no area and no covered samples.
+// Restore the real index binding on the vehicle's VAO before returning.
+function prepareLining(p,shell,obj){
+ const blank=gl.createBuffer();
+ if(!blank)return;
+ gl.bindVertexArray(shell.vao);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,blank);
+ try{
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,12,gl.STATIC_DRAW);
+    draw(p,shell,obj,false,null,null,{count:3,start:0})
+ }finally{
+    gl.bindVertexArray(shell.vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,shell.elements);
+    gl.deleteBuffer(blank)
+ }
+}
 const needles=surfaceProgram(false,false,true);
 // The curved road is a small subset of the full-resolution scenery
 // vertices. Specialize its first visible draw for the main camera.
@@ -28880,7 +29194,22 @@ function vehicleInsert(type,part,light=false){
     const stock=spareStock.get(key)||formCompartment(type,part,light);
     if(!stock){compartments.set(key,null);return null}
     spareStock.delete(key);
-    const {vertices,index,compact}=stock;
+    let {vertices,index,compact}=stock;
+    // Keep spares packed in worker transfers and storage. On affected
+    // drivers match the live stream only as each insert is needed.
+    // Decode the same signed normals, colours and half-float materials.
+    if(singleSheetLayout&&compact){
+       const {buffer,byteOffset,length}=vertices,xyz=new Float32Array(buffer,byteOffset,length/4);
+       const normal=new Int8Array(buffer,byteOffset,length),material=new Float16Array(buffer,byteOffset,length/2);
+       const decoded=new Float32Array(length/2);
+       for(let i=0;i<decoded.length;i+=12)for(let k=0;k<3;k++){
+          decoded[i+k]=xyz[(i>>1)+k];
+          decoded[i+3+k]=normal[2*i+12+k]/127;
+          decoded[i+6+k]=vertices[2*i+15+k]/255;
+          decoded[i+9+k]=material[i+9+k]
+       }
+       vertices=decoded;compact=false
+    }
     const vao=gl.createVertexArray(),buf=gl.createBuffer(),elements=gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
@@ -29075,6 +29404,7 @@ function installSeats(program,frame,type){
 function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  const inserts=pose.parts?.shell?.open&&!panes&&p!==solid&&p!==trimShader&&p!==cabinDepth?openingDraws(mesh,pose,driverRange):null;
  const cuts=pose.parts?.tears&&!panes&&p!==solid&&p!==trimShader&&p!==cabinDepth?cutSkins(mesh,pose,driverRange):null;
+ if(singleSheetLayout&&pose.color)prepareShell(mesh,p);
  gl.bindVertexArray(pose.parts&&mesh.points&&p!==cabinDepth&&p!==trimShader?pressedMetal(mesh,pose,p):mesh.vao);
  if(p!==solid){
  if(pose.color)gl.uniform1f(p.unweighted,clamp(((pose.clearance||0)-.088)*17));
@@ -30153,7 +30483,11 @@ function render(cam,cars,chunks,distant,models){
      // interior range when looking into the car from outside.
      const outsideTrim=pass===0&&obj===car&&!c.inside&&!range&&shell.driverRange?.turn&&
          (mode==='photo'||mode==='setup'||obj.parts?.shell?.open||obj.type===7||obj.distanceToEye<5.18);
-     if(obj===car&&(mirrorOn||outsideTrim)){
+     // A spectator cut can be the first close-up of the cockpit.
+     const liningTarget=singleSheetLayout&&obj===car&&pass===0?2*(scene.samples||1)+Number(!!hdr):0;
+     const warmLining=liningTarget&&!mirrorOn&&!outsideTrim&&!linedTargets.has(liningTarget)&&
+        shell.driverRange?.turn&&shell.elements;
+     if(obj===car&&(mirrorOn||outsideTrim||warmLining)){
         if(mirrorOn)primeCabin(c,shell,range);
         else if(mode!=='photo'&&mode!=='setup')primeBody(c,shell,obj);
         const parts=range?shell.driverRange.facing:shell.driverRange.turn,p=trimShader;
@@ -30164,9 +30498,13 @@ function render(cam,cars,chunks,distant,models){
         cabinLamps.upload(p,car,cars,lighting.air[3]);
         greenhouse.upload(p,car);
         setGauges(p);
-        draw(p,shell,obj,false,null,null,parts.lining);
-        gl.useProgram(coach.id);
-        range=parts.other
+        if(warmLining)prepareLining(p,shell,obj);
+        else{
+           draw(p,shell,obj,false,null,null,parts.lining);
+           range=parts.other
+        }
+        if(liningTarget&&!linedTargets.has(liningTarget))linedTargets.add(liningTarget);
+        gl.useProgram(coach.id)
      }
      else if(pass===0&&mode!=='photo'&&mode!=='setup'&&(obj===car||obj.localDetail))primeBody(c,shell,obj);
      draw(coach,shell,obj,false,null,null,range);
@@ -32514,6 +32852,28 @@ function meterLight(cam){
 // have no CPU readback. Photo mode retains its own independent shutter.
 const temporal=(()=>{
  let blocked=false;
+ function neighborhood(){
+    // Generate fixed offsets once at link time. All eight texture reads
+    // can start together. Keep the original row order for the variance,
+    // directional differences and depth test, including borders.
+    const reads=[],samples=[];
+    for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+       if(!x&&!y)continue;
+       const id='pTap'+reads.length;
+       reads.push(`vec4 ${id}=texelFetch(live,clamp(px+ivec2(${x},${y}),ivec2(0),dims-1),0);`);
+       const axis=x&&y?'':`
+      axial+=c;
+      if(coverage<2){${x?'dx':'dy'}${x+y<0?'-':'+'}=c;}`;
+       samples.push(`{
+      vec4 v=${id};
+      vec3 c=packLight(v.rgb);
+      sum+=c;energy+=c*c;${axis}
+      lo=min(lo,c);hi=max(hi,c);
+      edge=max(edge,abs(v.a-sampleNow.a));
+   }`)
+    }
+    return reads.concat(samples).join('\n   ')
+}
  const shader=!compactGraphics&&filmCap&&!crLoad.compatible?program(screenVS,`
 // Current HDR samples and the previous resolved image share a signed
 // inverse depth channel. Work in a compressed luminance range so a passing
@@ -32591,19 +32951,8 @@ void main(){
     vec3 now=packLight(sampleNow.rgb),lo=now,hi=now;
     vec3 sum=now,energy=now*now,axial=vec3(0.),dx=vec3(0.),dy=vec3(0.);
     float edge=0.;
-    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-       if(i==0&&j==0)continue;
-       vec4 v=texelFetch(live,clamp(px+ivec2(i,j),ivec2(0),dims-1),0);
-       vec3 c=packLight(v.rgb);
-       sum+=c;energy+=c*c;
-       if(i==0||j==0){
-           axial+=c;
-           if(coverage<2){dx+=float(i)*c;dy+=float(j)*c;}
-       }
-       lo=min(lo,c);hi=max(hi,c);
-       edge=max(edge,abs(v.a-sampleNow.a));
-    }
-    // Retain subpixel coverage on distant thin geometry. At a fast
+    ${neighborhood()}
+   // Retain subpixel coverage on distant thin geometry. At a fast
     // near-field occlusion or an object boundary, prefer the new sample.
     float depthEdge=smoothstep(.04,.36,edge/max(.008,abs(sampleNow.a)));
     float speed=smoothstep(.25,5.,velocity);
@@ -33041,7 +33390,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:114,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:116,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -74398,6 +74747,7 @@ function finishEvent(){
  if(player.dragRun){finishStrip();return}
  if(clubRace){classRules.result();return}
  const ev=settings.event,r=eventState;
+ const sectors=ev===2&&r.splits.length===4&&r.splits.every((s,i)=>Number.isFinite(s)&&s>(r.splits[i-1]||0));
  const prior=Number(getVal(r.book));
  const drift=ev===3||ev===5;
  const value=ev===4?rank:drift?r.score:elapsed;
@@ -74405,7 +74755,7 @@ function finishEvent(){
  const best=better?value:prior;
  if(better){
     save(r.book,value);
-    if(ev===2){save(r.book+'.sectors',JSON.stringify(r.splits));savePace(r.pace)}
+    if(sectors){save(r.book+'.sectors',JSON.stringify(r.splits));savePace(r.pace)}
  }
  const medal=r.goal?.medal(elapsed,rank,r.score)||0;
  const free=ev&&paddock.round<0;
@@ -74422,7 +74772,7 @@ function finishEvent(){
  const labels=drift?['POINTS',ev===5?'IN SYNC':'RUN TIME',ev===5?r.lead?'LEAD BEST':'CHASE BEST':'BEST SCORE']:ev===4?['PLACE','SURVIVED','BEST FINISH']:['RACE TIME',ev===2?'FASTEST SECTOR':ev===1?'PLACE':'BEST LAP','PERSONAL BEST'];
  if(ev<=2&&r.roadClass)labels[2]=r.roadClass===4?'STORM BEST':'RAIN BEST';
  const data=drift?[r.score.toLocaleString(),ev===5?r.duet.toFixed(1)+' s':fmt(elapsed),best.toLocaleString()]:ev===4?[placeText(rank),fmt(elapsed),placeText(best)]:
- [fmt(elapsed),ev===2?fmt(Math.min(...r.splits.map((s,i)=>s-(r.splits[i-1]||0)))):ev===1?placeText(rank):fmt(Math.min(...times)),fmt(best)];
+ [fmt(elapsed),ev===2?sectors?fmt(Math.min(...r.splits.map((s,i)=>s-(r.splits[i-1]||0)))):'—':ev===1?placeText(rank):times.length?fmt(Math.min(...times)):'—',fmt(best)];
  for(let i=0;i<3;i++){
     let stat=$(['total','bestlap','record'][i]);stat.textContent=data[i];stat.previousElementSibling.textContent=labels[i]
  }
@@ -75099,8 +75449,8 @@ function derbyResultDetails(panel){
 }
 
 
-// Class Events. Entry, scoring and standings are isolated from Free Play
-// and from the career licence. A stored result cannot grant a new car.
+// Specialist cups share garage rewards and qualifier credit. Loaners
+// keep all four cups open. Each car keeps its own time, score or place.
 const classSeries=[
  {id:'rally',name:'Rally',title:'Rally stages',group:'All-wheel drive',cars:[10,3,6],hint:'Solo run · Four sectors',
   rule:'Cross every split on the road. Cuts cost at least 2 s. A missed gate or a tow costs 4 s.',
@@ -75232,6 +75582,7 @@ const classRules=(()=>{
     if(c.result)return c.result;
     const finished=!player.retired&&player.s>=finish;
     const n=finished?(c.rule==='points'?eventState.score:c.rule==='place'?rank:elapsed):0;
+    const before=typeof career!=='undefined'&&career.beforeCup(c);
     const pb=read(c.series,r,c.id),prior=total(c.series);
     const improve=better(r,n,pb);
     if(improve){
@@ -75246,9 +75597,118 @@ const classRules=(()=>{
     const stars=medal(r,n),current=total(c.series);
     c.result={n,finished,stars,improve,saved:!temporary.has(c.key),best:improve?n:pb,prior,current,
       crown:current===3*c.series.rounds.length&&current>prior};
+    if(before)c.result.progress=career.cupResult(c,before,stars);
     return c.result
  }
  return {make,placement,scoring,kind,key,read,medal,best,award,total,value,grid,setup,board,splitPoint,bank,zones,result,cupStars}
+})();
+
+// One championship and four specialist cups. Browsing the board only
+// changes a selection. Entering an event is what saves the return point.
+const careerBoard=(()=>{
+ const medalName=['Bronze','Silver','Gold'];
+ const buttonIds=['customize','classOpen','start'];
+ const groupTitle=i=>i===0?'Championship':classSeries[i-1].name;
+ let lastTour=-1;
+ const trophy=i=>{
+    if(!i)return career.cleared()+' / '+career.rounds.length;
+    const s=career.specialist().cups[i-1];
+    return s.gold?'All gold':s.complete?'Cup won':s.cleared+' / '+s.medals.length;
+ };
+ function option(q){
+    const tour=q.round!=null,series=tour?null:classSeries[q.group];
+    const row=tour?career.rounds[q.round]:series.rounds[q.n];
+    const id=tour?paddock.entryCar(q.round):q.id,level=career.rating(q),next=Math.min(level,2);
+    const name=row.name,venue=row.venue||TRACKS[row.track].name;
+    const target=tour?paddock.goalAt(row,next+1):classRules.value(row,row.marks[next]);
+    const place=tour?row.kind==='place':classRules.placement(row);
+    const best=tour?career.best(q.round):classRules.best(series,row);
+    const maxDrift=!tour&&classRules.scoring(row)&&best>=12000;
+    const replay=place&&best===1?'Defend P1':maxDrift?'Match 12,000':best?'Beat your best':'Set a time';
+    const goal=level===3?replay:medalName[next]+' '+target;
+    return {name,venue,id,goal,level,car:GARAGE[id].name}
+ }
+ function home(){
+    const q=career.resume(),o=option(q);
+    const n=career.totalCleared(),count=career.stars(),id=career.reward();
+    const label=count===career.maxStars()?'REPLAY CAREER':n||career.started()?'CONTINUE CAREER':'START CAREER';
+    $('homeCareer').textContent=label;
+    $('tourCount').textContent=count+' / '+career.maxStars()+' ★';
+    $('tourCount').hidden=false;
+    $('homeRace').textContent=o.name;
+    $('homeTrack').textContent=o.venue;
+    $('homeObjective').textContent=o.car+'   ·   '+o.goal;
+    $('homeReward').textContent=id!=null?'Next car   '+GARAGE[id].name:
+       !career.passed(3)?'Chase the Coast Crown':career.mastered()?'Coast champion':'Coast champion   ·   '+n+' / '+career.events();
+    $('customize').setAttribute('aria-label',label+'. '+[o.name,o.venue,o.car,o.goal,$('homeReward').textContent].join('. '));
+    $('classTeaser').textContent=career.specialist().cleared+' / '+career.specialist().length;
+ }
+ function rememberTour(i){if(Number.isInteger(i)&&career.unlocked(i))lastTour=i}
+ function choose(pick){
+    if(pick.round!=null){rememberTour(pick.round);paddock.select('career',pick.round)}
+    else classMenu.open(false,pick)
+ }
+ function startHome(){career.merge();choose(career.resume())}
+ function focusHome(){
+    if(mode==='menu'&&!document.querySelector('dialog[open]'))$('customize').focus({preventScroll:true})
+ }
+ function menuKey(e){
+    const focused=buttonIds.indexOf(document.activeElement?.id),k=e.code;
+    if(!k.startsWith('Arrow'))return false;
+    if(focused<0&&document.activeElement?.matches('button,input,select'))return false;
+    const dest=k==='ArrowUp'?0:k==='ArrowDown'?(focused===2?2:1):k==='ArrowRight'?2:1;
+    $(buttonIds[dest]).focus({preventScroll:true});return true
+ }
+ function jump(i){
+    if($('paddock').hasAttribute('aria-busy')||$('paddock').classList.contains('preparing')||$('classPage').hasAttribute('aria-busy'))return;
+    if($('paddock').open){rememberTour(paddock.highlight());$('paddock').close()}
+    if($('classPage').open)$('classPage').close();
+    if(!i)choose(career.tourPick(lastTour>=0?lastTour:career.current()));
+    else classMenu.open(false,null,i-1)
+ }
+ function medals(i){
+    const state=career.specialist().cups[i];
+    return state.gold?'Gold cup':state.complete?'Cup won':''
+ }
+ function renderTab(i){
+    return '<b>'+groupTitle(i)+'</b><span>'+trophy(i)+'</span>'
+ }
+ function total(){
+    return '<em aria-hidden="true">★</em><b>'+career.stars()+'</b><span>/ '+career.maxStars()+'</span>'
+ }
+ function tourBar(){
+    const area=$('tourRoutes');
+    // Update existing buttons so another tab's result cannot steal focus.
+    for(let i=0;i<=classSeries.length;i++){
+       let b=area.children[i];
+       if(!b){
+          b=document.createElement('button');b.type='button';
+          b.dataset.branch=String(i);
+          b.onclick=()=>{if(i)jump(i);else $('seriesTabs').querySelector('[aria-pressed=true]')?.focus()};
+          area.append(b)
+       }
+       b.setAttribute('aria-pressed',String(i===0));
+       b.innerHTML=renderTab(i)
+    }
+    $('tourBalance').innerHTML=total()
+ }
+ function refreshClub(){
+    $('classTour').innerHTML=renderTab(0);
+    for(const [i,b] of [...$('classTabs').children].entries())b.innerHTML=renderTab(i+1);
+    $('classScore').innerHTML=total();
+ }
+ function install(){
+    $('tourBack').onclick=()=>$('pickerClose').click();
+    $('classTour').onclick=()=>jump(0);
+    window.addEventListener('storage',e=>{
+       if(e.key!=null&&!/^coastRush\.(career\.|class\.)/.test(e.key))return;
+       career.merge();
+       if(mode==='menu')home();
+       if($('paddock').open&&$('paddock').dataset.page==='career')paddock.refreshBoard();
+       if($('classPage').open){refreshClub();classMenu.refreshBoard()}
+    })
+ }
+ return {renderTab,install,tourBar,refreshClub,total,home,choose,startHome,focusHome,menuKey,rememberTour,jump,medals,groupTitle,trophy,option}
 })();
 
 // The board previews classes, stages and cars without touching Free Play
@@ -75274,6 +75734,7 @@ const classMenu=(()=>{
  };
  function install(){
     const page=$('classPage');
+    careerBoard.install();
     $('classOpen').onclick=()=>open();
     $('classClose').onclick=()=>{if(!busy){sound.cue('click');page.close()}};
     $('classStart').onclick=launch;
@@ -75286,21 +75747,29 @@ const classMenu=(()=>{
     };
     page.oncancel=e=>{if(busy)e.preventDefault()};
     page.onclose=()=>{dirty=true};
-    if(classSeries.length>3)$('classTeaser').textContent=classSeries.length+' series   /   '+classSeries.reduce((n,s)=>n+s.rounds.length,0)+' rounds';
+    careerBoard.home()
  }
- function open(next=false){
-    if(busy||$('classPage').open||!['menu','results'].includes(mode))return;
-    sound.start();sound.cue('click');clearInput();
-    if(clubRace){
+ function open(next=false,request=null,branch=-1){
+    if(busy||$('classPage').open||$('paddock').open)return;
+    if(!['menu','results'].includes(mode)&&!(mode==='setup'&&paddock.round>=0&&!setupFromPause))return;
+    sound.start();sound.cue('click');clearInput();career.merge();
+    if(request){
+       group=request.group;rounds.set(group,request.n);cars.set(group,request.id)
+    }else if(branch>=0){
+       group=branch;
+       if(!rounds.has(group)){
+          const k=career.specialist().cups[group].medals.findIndex(n=>!n);
+          rounds.set(group,k<0?0:k)
+       }
+    }else if(clubRace){
        group=clubRace.group;
-       index=clubRace.n+(next?1:0);
-       if(index>=series().rounds.length)index=clubRace.n;
+       index=Math.min(clubRace.n+(next?1:0),series().rounds.length-1);
        rounds.set(group,index);cars.set(group,clubRace.id)
     }
     const tabs=$('classTabs');
     tabs.replaceChildren();
     for(const [i,s]of classSeries.entries()){
-       const b=button('classTabs','<b>'+s.name+'</b><span>'+classRules.total(s)+' / '+3*s.rounds.length+'</span>',()=>select(i));
+       const b=button('classTabs',careerBoard.renderTab(i+1),()=>select(i));
        b.title=s.title
     }
     select(group);
@@ -75314,8 +75783,9 @@ const classMenu=(()=>{
     index=rounds.get(i)??0;
     car=cars.get(i)??(s.cars.includes(settings.car)?settings.car:s.cars[0]);
     mark('classTabs',group);
-    $('classScore').innerHTML='<em aria-hidden="true">★</em><b>'+classSeries.reduce((n,s)=>n+classRules.total(s),0)+'</b><span>/ '+classSeries.reduce((n,s)=>n+3*s.rounds.length,0)+'</span>';
+    careerBoard.refreshClub();
     $('clubName').textContent=s.title;
+    $('cupBadge').textContent=careerBoard.medals(group);
     const oneMake=s.cars.length===1;
     $('clubGarage').classList.toggle('singleMake',oneMake);
     $('classGroup').innerHTML=s.group+'<span>'+(s.id==='trophy'?'3 race setups':s.cars.length+' eligible cars')+'</span>';
@@ -75365,12 +75835,21 @@ const classMenu=(()=>{
     const surface=edition?(r.weather===3?'Wet dirt':'Dirt'):gravel>0?Math.round(100*gravel/r.meters)+'% gravel':'Asphalt';
     $('classConditions').textContent=[r.meters?surface:formats[r.event].summary,r.meters?null:surface,TIMES[r.time],WEATHER[r.weather],r.meters?null:opts.skill[r.skill]].filter(Boolean).join('  ·  ');
     $('classRule').textContent=r.note||s.rule;
+    const g=index+1,credit=career.qualify(g),earned=career.specialist().cups[group].medals[index];
+    const flag=career.series[g];
+    $('cupQualifier').textContent=credit.left&&(!earned?credit.used<2:credit.used>0)?
+       (!earned?'Bronze counts for ':career.open(g)?'Medal for ':'Medal saved for ')+flag:
+       career.passed(g)?flag+' complete':credit.left?flag+' cup slots filled':flag+' qualifying complete';
+
     $('classRoute').setAttribute('aria-label',(r.venue||TRACKS[r.track].name)+', '+km.toFixed(2)+' kilometres'+(jumps?', '+jumps+' jump markers per lap':'')+(r.meters?', yellow course from green marker to finish flag':''));
     drawRoutePreview($('classRoute'),r.track,{fit:true,grid:false,edition,stage:r.meters,sections:r.event===3?3:4});
     for(const [i,b]of [...$('classCars').children].entries()){
        const star=b.querySelector('i'),level=classRules.award(s,r,s.cars[i]);
        star.hidden=!level;star.textContent='★';star.className='classMedal'+level;
-       b.setAttribute('aria-label',name(s.cars[i])+(level?', '+classRules.cupStars[level]:''))
+       const id=s.cars[i],loan=!career.owns(id);
+       b.toggleAttribute('data-loaner',loan);
+       b.title=loan?'Free loan for this cup. '+career.how(id)+' to use it in the Championship.':'In your garage';
+       b.setAttribute('aria-label',name(id)+(level?', '+classRules.cupStars[level]:'')+(loan?', cup loaner':''))
     }
     updateStart();pick()
  }
@@ -75404,7 +75883,7 @@ const classMenu=(()=>{
  }
  async function launch(){
     if(busy||!$('classPage').open)return;
-    const free=clubRace?.free||Object.fromEntries(['event','track','car','role','time','weather','skill','mayhem'].map(k=>[k,settings[k]]));
+    const free=paddock.baseline();
     const entry=classRules.make(group,index,car,free);
     if(!entry)return;
     const page=$('classPage');
@@ -75424,6 +75903,7 @@ const classMenu=(()=>{
     e.preventDefault();
     const active=document.activeElement;
     const rows=['classTabs','classRounds','classCars'].map(k=>[...$(k).children]);
+    rows[0].unshift($('classTour'));
     rows.push([$('classGear'),$('classStart')]);
     let row=rows.findIndex(list=>list.includes(active));
     if(row<0)row=0;
@@ -75431,23 +75911,25 @@ const classMenu=(()=>{
     let b;
     if(across){
        b=rows[row][mod(rows[row].indexOf(active)+dir,rows[row].length)];
-       if(row!==3)b.click()
+       if(row!==3&&b!==$('classTour'))b.click()
     }else{
-       row=mod(row+dir,rows.length);b=rows[row][[group,index,series().cars.indexOf(car),1][row]]
+       row=mod(row+dir,rows.length);b=rows[row][[group+1,index,series().cars.indexOf(car),1][row]]
     }
     b.focus();return true
  }
  function finish(){
     const c=clubRace,r=c.round,o=classRules.result(),passed=o.stars>0;
+    const progress=o.progress;
+    career.remember(progress.next);
     const record=$('careerResult');
     $('dialog').setAttribute('data-series','');
     $('conditions').hidden=false;$('conditions').textContent='Class events';
     record.hidden=false;
-    $('continue').firstElementChild.textContent=passed?c.n+1<c.series.rounds.length?'NEXT ROUND':'VIEW SERIES':'RETRY';
+    $('continue').firstElementChild.textContent=!passed?'RETRY':progress.final?'VIEW FINAL':progress.next.round!=null?'CHAMPIONSHIP':progress.next.group===c.group?'NEXT ROUND':'VIEW CUP';
     $('restart').hidden=!passed;$('restart').textContent='Retry';
     if(!o.finished){record.textContent='No result recorded  ·  '+c.series.title;return}
     sound.cue(passed?'win':'lap');
-    $('headline').textContent=o.crown?'CUP COMPLETE':passed?classRules.cupStars[o.stars].toUpperCase()+' MEDAL':'TRY AGAIN';
+    $('headline').textContent=progress.gold?'GOLD CUP':progress.badge?'CUP WON':passed?classRules.cupStars[o.stars].toUpperCase()+' MEDAL':'TRY AGAIN';
     $('eyebrow').textContent=c.series.title+'   /   '+r.name;
     const stat=(id,title,n)=>{
        const item=$(id);item.previousElementSibling.textContent=title;item.textContent=n
@@ -75458,10 +75940,16 @@ const classMenu=(()=>{
     else if(c.rule==='points')stat('bestlap','BEST ZONE',Math.max(0,...c.zones).toLocaleString()+' pts');
     else stat('bestlap','RACE TIME',fmt(elapsed));
     stat('record','CAR BEST',classRules.value(r,o.best,true));
-    const lines=[(o.improve?'New best  ·  ':'')+o.current+' / '+3*c.series.rounds.length+' ★'];
+    const lines=[];
+    if(progress.gain)lines.push('+'+progress.gain+' ★');
+    else if(o.improve)lines.push('New car best');
+    lines.push(progress.stars+' / '+career.maxStars()+' ★');
+    if(progress.final)lines.push(career.series[progress.final]+' final open');
+    else if(progress.credited)lines.push(career.series[c.n+1]+(progress.banked?' medal saved':' qualifier'));
     if(!passed)lines.push('Bronze '+classRules.value(r,r.marks[0]));
     if(!o.saved)lines.push('Session only');
-    record.textContent=lines.join('  ·  ');
+    if(progress.cars.length)paddock.prizeCard(record,progress.cars,lines);
+    else record.textContent=lines.join('  ·  ');
     if(c.rule==='points'){
        const desc=document.createElement('small');
        desc.textContent=c.zones.map((n,i)=>'Z'+(i+1)+'   '+n.toLocaleString()).join('  /  ');
@@ -75469,7 +75957,7 @@ const classMenu=(()=>{
     }
  }
  function proceed(){
-    if(clubRace.result?.stars)open(true);else start()
+    if(clubRace.result?.stars)careerBoard.choose(clubRace.result.progress.next);else start()
  }
  function hud(){
     const c=clubRace;
@@ -75477,7 +75965,14 @@ const classMenu=(()=>{
     const text=c.rule==='time'?'STAGE TIME':c.round.name.toUpperCase();
     if($('clockLabel').textContent!==text)$('clockLabel').textContent=text
  }
- return {install,open,key,finish,proceed,hud}
+ function refreshBoard(){
+    if(busy)return;
+    const node=document.activeElement,section=node?.parentElement;
+    const idx=section?Array.from(section.children).indexOf(node):-1;
+    rounds.set(group,index);cars.set(group,car);select(group);
+    if(!node?.isConnected&&idx>=0)section.children[idx]?.focus({preventScroll:true})
+ }
+ return {install,open,key,finish,proceed,hud,refreshBoard}
 })();
 
 
@@ -76410,7 +76905,7 @@ const studio=(()=>{
 
 function installSetup(){
  installService();
- $('customize').onclick=()=>paddock.select('career');
+ $('customize').onclick=careerBoard.startHome;
  classMenu.install();
  $('conditions').onclick=()=>mode==='results'?paddock.edit():openSetup(true);
  studio.install();
@@ -76490,9 +76985,7 @@ function installSetup(){
 }
 function refreshChoices(){
  gearboxLabel();
- $('route').querySelector('span').textContent=venueName().toUpperCase();
- const f=formats[settings.event],route=$('route').querySelectorAll('span');
- route[1].textContent=f.name.toUpperCase();route[2].textContent=(f.summary+(packRace(settings.event)?'   ·   '+gridLabel():'')).toUpperCase();
+ const f=formats[settings.event];
  $('eventInfo').textContent=f.help;
  $('blurLabel').textContent=gfx.fast?'Performance mode':'Motion blur';
  for(let [i,b] of [...$('shutter').children].entries()){
@@ -77187,7 +77680,9 @@ const career=(()=>{
     const ms=kind==='drag'?Math.round(value*1000):Math.floor(value*1000);
     return ms<=Math.round(gold*1000)?3:ms<=Math.round(silver*1000)?2:ms<=Math.round(bronze*1000)?1:0
  }
+ let ledger=null;
  function merge(){
+    ledger=null;
     for(const [key,start,end] of [[tourKey,0,tour.length],[seriesKey,tour.length,rounds.length]]){
        try{
           const rows=JSON.parse(localStorage.getItem(key));
@@ -77208,11 +77703,39 @@ const career=(()=>{
     for(let i=first(g);i<=last(g);i++)if(medal(i))n++;
     return n
  }
- const stars=()=>rounds.reduce((n,r,i)=>n+medal(i),0);
+ // Stars and invitations are derived from best results. Read the twelve
+ // cup levels together on entry or on a save change, never on a race tick.
+ const cupRows=()=>typeof classSeries==='undefined'?[]:classSeries;
+ function specialist(){
+    if(ledger)return ledger;
+    const cups=cupRows().map(s=>{
+       const medals=s.rounds.map(r=>classRules.award(s,r));
+       const earned=medals.reduce((a,n)=>a+n,0),cleared=medals.filter(Boolean).length;
+       return {medals,earned,cleared,complete:cleared===medals.length,gold:earned===medals.length*3}
+    });
+    return ledger={cups,earned:cups.reduce((n,c)=>n+c.earned,0),
+       cleared:cups.reduce((n,c)=>n+c.cleared,0),
+       length:cups.reduce((n,c)=>n+c.medals.length,0)}
+ }
+ const events=()=>rounds.length+specialist().length;
+ const maxStars=()=>3*events();
+ const tourStars=()=>rounds.reduce((n,r,i)=>n+medal(i),0);
+ const stars=()=>tourStars()+specialist().earned;
  const cleared=()=>rounds.reduce((n,r,i)=>n+Number(!!medal(i)),0);
+ const totalCleared=()=>cleared()+specialist().cleared;
  const complete=()=>cleared()===rounds.length;
+ const mastered=()=>totalCleared()===events();
  const passed=g=>!!medal(last(g));
- const qualified=g=>g>0&&count(g)-Number(passed(g))>=4;
+ // Each cup can supply one qualifier at each rank. A rank final still
+ // requires at least two races in that rank and never counts itself.
+ function qualify(g){
+    if(!Number.isInteger(g)||g<1||g>3)return {local:0,cups:0,used:0,total:0,left:0};
+    const local=count(g)-Number(passed(g));
+    const cups=specialist().cups.filter(q=>q.medals[g-1]>0).length;
+    const used=Math.min(cups,2,Math.max(0,4-local)),total=local+used;
+    return {local,cups,used,total,left:Math.max(0,4-total)}
+ }
+ const qualified=g=>g>=1&&g<=3&&qualify(g).total>=4;
  function open(g){
     if(g===0)return true;
     if(g===1)return !!(medal(0)&&medal(1)&&medal(2));
@@ -77285,6 +77808,98 @@ const career=(()=>{
  const owns=id=>starters.includes(id)||!!prizes.find(row=>row[0]===id)?.[2]();
  const how=id=>prizes.find(row=>row[0]===id)?.[1]||'Starter car';
  const reward=()=>prizes.find(row=>!row[2]())?.[0];
+ // An active recommendation is a pointer into the original championship
+ // or a specialist cup. No standings or currency are stored in this pointer.
+ const resumeKey='coastRush.career.return.v1';
+ let nextSession=null,transient=false;
+ function tourPick(i){return {round:i}}
+ function cupPick(group,n,id){
+    const s=cupRows()[group];
+    if(!s||!s.rounds[n])return null;
+    return {group,n,id:s.cars.includes(id)?id:s.cars.find(owns)??s.cars[0]}
+ }
+ function validPick(q){
+    if(!q||typeof q!=='object')return null;
+    if(exists(q.round)&&unlocked(q.round))return tourPick(q.round);
+    if(Number.isInteger(q.group)&&Number.isInteger(q.n))return cupPick(q.group,q.n,q.id);
+    return null
+ }
+ function rating(q){
+    if(q.round!=null)return medal(q.round);
+    return specialist().cups[q.group]?.medals[q.n]||0
+ }
+ function remember(q){
+    q=validPick(q);
+    if(!q)return;
+    const data={...q,level:rating(q)};
+    nextSession=data;
+    try{localStorage.setItem(resumeKey,JSON.stringify(data));transient=false}catch{transient=true}
+ }
+ function suggested(){
+    const g=top(),won=g===3&&passed(g);
+    // Keep a newly qualified final visible. Once the title is won,
+    // guide the driver to missed events, then lower medals and PBs.
+    if(!won||!complete())return tourPick(current());
+    const items=specialist().cups;
+    for(let goal=0;goal<3;goal++){
+       if(goal===medal(current()))return tourPick(current());
+       for(let group=0;group<items.length;group++){
+          const n=items[group].medals.indexOf(goal);
+          if(n>=0)return cupPick(group,n)
+       }
+    }
+    return tourPick(last(3))
+ }
+ // After the title the next stop may be a cup. Keep a failed
+ // attempt on the selected event for a retry, including replays.
+ function afterTour(result){
+    return result.medal&&passed(3)?suggested():tourPick(result.next)
+ }
+ function storedPick(){
+    let q=nextSession;
+    try{if(!transient)q=JSON.parse(localStorage.getItem(resumeKey))}catch{}
+    return q&&Number.isInteger(q.level)&&q.level>=0&&q.level<=3&&validPick(q)?q:null
+ }
+ function started(){
+    return !!storedPick()||times.some(v=>v>0)||specialist().earned>0
+ }
+ function resume(){
+    const q=storedPick(),candidate=validPick(q);
+    if(candidate&&rating(candidate)<=q.level&&(rating(candidate)<3||stars()===maxStars()))return candidate;
+    return suggested()
+ }
+ function afterCup(c){
+    const g=top();
+    if(g&&qualified(g)&&!passed(g))return tourPick(last(g));
+    const levels=specialist().cups[c.group].medals;
+    for(let k=1;k<levels.length;k++){
+       const n=(c.n+k)%levels.length;
+       if(!levels[n])return cupPick(c.group,n,c.id)
+    }
+    return suggested()
+ }
+ function beforeCup(c){
+    merge();
+    return {prior:stars(),cars:cars(),cup:specialist().cups[c.group],used:qualify(c.n+1).used,
+       finals:series.map((_,g)=>g>0&&open(g)&&qualified(g))}
+ }
+ function cupResult(c,before,earned){
+    ledger=null;
+    const cups=specialist().cups,now=cups[c.group],g=c.n+1;
+    const final=g<=3&&open(g)&&qualified(g)&&!passed(g)&&!before.finals[g]?g:0;
+    const next=earned?afterCup(c):cupPick(c.group,c.n,c.id);
+    const total=stars();
+    const gain=total-before.prior;
+    const tally=qualify(g);
+    // A second cup medal still earns stars when three local medals
+    // and one cup have already opened the final. Only announce a
+    // qualifier when this result actually fills another rank slot.
+    const credited=!!gain&&!before.cup.medals[c.n]&&tally.used>before.used;
+    const info={stars:total,gain,final,next,credited,banked:credited&&!open(g),
+       badge:now.complete&&!before.cup.complete,gold:now.gold&&!before.cup.gold,
+       cars:cars().filter(id=>!before.cars.includes(id))};
+    return info
+ }
  function record(i,value){
    merge();
    const before=medal(i),tier=top(),garage=cars(),total=stars();
@@ -77304,7 +77919,8 @@ const career=(()=>{
       promotion:top()>tier?top():0,next:earned?nextAfter(i):i}
  }
  return Object.freeze({rounds,fields,series,current,best,medal,unlocked,complete,record,
-   merge,first,last,count,stars,cleared,passed,qualified,open,top,focus,cars,owns,how,reward})
+   merge,first,last,count,stars,cleared,passed,qualified,open,top,focus,cars,owns,how,reward,
+    specialist,events,maxStars,tourStars,totalCleared,mastered,qualify,tourPick,cupPick,rating,remember,resume,suggested,afterTour,beforeCup,cupResult,started})
 })();
 
 function stripName(id){
@@ -77365,7 +77981,7 @@ const paddock=(()=>{
  let active=-1,free=null,choice=0,page='',outcome=null,installed=false,busy=false;
  // Car and field preferences belong to a career session. The world,
  // discipline and roster are restored together on return to Free Play.
- const cfg=['event','time','track','weather'],base=[...cfg,'skill','role','car'];
+ const cfg=['event','time','track','weather'],base=[...cfg,'skill','role','car','mayhem'];
  const fixed=k=>clubRace&&base.includes(k)||active>=0&&(cfg.includes(k)||rounds[active].series&&(k==='skill'||k==='role'));
  const settingsFor=o=>Object.fromEntries(base.map(k=>[k,o[k]]));
  const amount=i=>String(i+1).padStart(2,'0');
@@ -77392,8 +78008,18 @@ const paddock=(()=>{
  }
  // A post-race choice changes the next entry, never the car in the
  // photo scene or the Free Play setup. No choice defaults to a new prize.
+ function entryCar(i){
+    return outcome?.selected??(outcome?.medal&&outcome.next===i&&outcome.cars.length?outcome.cars.at(-1):preferredCar())
+ }
+ // The very first event in a chain owns the Free Play snapshot.
+ // Every direct handoff across the two panes carries that same object.
+ function baseline(){return clubRace?.free||free||settingsFor(settings)}
+ function rememberStart(){
+    if(clubRace)career.remember(career.cupPick(clubRace.group,clubRace.n,clubRace.id));
+    else if(active>=0)career.remember(career.tourPick(active))
+ }
  function choosePrize(id){
-    if(active<0||!career.owns(id))return false;
+    if((active<0&&!clubRace?.result?.progress?.cars.includes(id))||!career.owns(id))return false;
     preferred=id;save('career.car',id);
     if(outcome)outcome.selected=id;
     return true
@@ -77456,7 +78082,7 @@ const paddock=(()=>{
     $('pickerClose').onclick=()=>{if(!busy)modal.close()};
     $('pickConfirm').onclick=confirm;
     modal.oncancel=e=>{if(busy)e.preventDefault()};
-    modal.onclose=()=>{page='';dirty=true};
+    modal.onclose=()=>{if(!modal.open)page='';dirty=true};
     // When a phone rotates, preserve the highlighted car or event even
     // when fewer rows fit above the confirmation bar.
     window.addEventListener('resize',()=>{
@@ -77471,8 +78097,7 @@ const paddock=(()=>{
     if(!installed)return;
     const el=$('setupPage'),r=rounds[active],tour=!!r;
     el.classList.toggle('career',tour);
-    const n=career.cleared();
-    $('tourCount').textContent=n+'/'+rounds.length;$('tourCount').hidden=!n;
+    careerBoard.home();
     $('setupTitle').textContent=setupFromPause?'CONDITIONS':tour?'CAREER':'FREE PLAY';
     $('tourGoal').hidden=!tour||setupFromPause;
     const btn=document.querySelector('.choice.track .name');
@@ -77544,22 +78169,19 @@ const paddock=(()=>{
  }
  function status(g){
     if(!career.open(g))return gate(g);
-    if(career.complete())return career.stars()===3*rounds.length?'All gold. Every event mastered.':'Every event cleared. Replay to collect gold.';
+    if(career.complete())return career.tourStars()===3*rounds.length?'Championship gold in every round.':'Championship complete. Replay for gold.';
     if(!g)return career.open(1)?career.passed(0)?'Coast Tour complete. Replay to improve your medals.':'Club is open. Keep racing here for more cars.':gate(1);
-    if(career.passed(g)){
-       if(g===3)return 'Coast champion. Replay events for better medals.';
-       return rankName(g+1)+' is open. Replay here to collect gold.'
-    }
+    if(career.passed(g))return g===3?'Coast champion. Replay for better medals.':rankName(g+1)+' is open. Replay here to collect gold.';
     if(career.qualified(g))return 'Final open. '+(g===3?'Finish in the top 3 for the title.':'Take P'+rounds[career.last(g)].bronze+' or better to reach '+rankName(g+1)+'.');
-    const left=4-career.count(g);
-    return left===4?'Earn 4 medals in any order to open the '+rankName(g)+' final.':
-       'Earn '+left+' more medal'+(left===1?'':'s')+' to open the '+rankName(g)+' final.'
+    const {left,used,local}=career.qualify(g);
+    return local+' rank + '+used+' cup  ·  '+left+' more to open the final. '+(used===2?'Finish '+rankName(g)+' races.':'Use round '+g+' in up to two cups.')
  }
  function lockedWhy(i){
     const g=rounds[i].series;
     if(!g)return 'Earn bronze in '+rounds[i-1].name+' to unlock.';
-    if(!career.open(g))return '';
-    return 'Earn '+(4-career.count(g))+' more '+rankName(g)+' medal'+(career.count(g)===3?'':'s')+' to unlock.'
+    if(!career.open(g))return gate(g);
+    const left=career.qualify(g).left;
+    return 'Earn '+left+' more qualifying medal'+(left===1?'':'s')+' to unlock.'
  }
  function groupTabs(g){
     group=g;
@@ -77624,13 +78246,13 @@ const paddock=(()=>{
     choice=tour?(active<0?career.current():active):cars?settings.car:settings.track;
     if(Number.isInteger(round)&&(tour&&rounds[round]||cars&&GARAGE[round]))choice=round;
     modal.dataset.page=kind;
-    $('pickerTitle').textContent=tour?'Career':cars?'Choose a car':duelEvent()?'Choose a strip':'Choose a circuit';
-    $('pickerLabel').textContent=tour?'★ '+career.stars()+' / '+(rounds.length*3)+'    ·    '+career.cars().length+'/'+GARAGE.length+' cars':cars?(active>=0?'Career   /   '+career.cars().length+'/'+GARAGE.length+' cars':'Garage   /   '+GARAGE.length+' cars')+'   /   '+roadLabel()+' test':'Free play   /   '+formats[settings.event].name;
+    $('pickerTitle').textContent=tour?'Championship':cars?'Choose a car':duelEvent()?'Choose a strip':'Choose a circuit';
+    $('pickerLabel').textContent=tour?career.cars().length+'/'+GARAGE.length+' cars':cars?(active>=0?'Career   /   '+career.cars().length+'/'+GARAGE.length+' cars':'Garage   /   '+GARAGE.length+' cars')+'   /   '+roadLabel()+' test':'Free play   /   '+formats[settings.event].name;
     if(!tour&&!cars&&settings.event){
        const earned=TRACKS.filter((_,i)=>challenge(settings.event,i).level()).length;
        $('pickerLabel').textContent=(settings.event===5?formats[5].summary:formats[settings.event].name)+'  /  '+earned+' of '+TRACKS.length+' complete'
     }
-    if(tour)groupTabs(rounds[choice].series);
+    if(tour){careerBoard.tourBar();groupTabs(rounds[choice].series)}
     $('pickList').setAttribute('aria-label',tour?'Career rounds':cars?'Car specifications':duelEvent()?'Drag strips':'Circuits');
     makeList();
     modal.showModal();
@@ -77701,18 +78323,54 @@ const paddock=(()=>{
        }
        if(r){
           if(!career.unlocked(i))return;
-          if(!free)free=settingsFor(settings);
-          const car=outcome?.selected??(outcome?.medal&&outcome.next===i&&outcome.cars.length?outcome.cars.at(-1):preferredCar());
+          free=baseline();clubRace=null;
+          const car=entryCar(i);
           active=i;outcome=null;
           apply({event:r.event,track:r.track,time:r.time,weather:r.weather,
-             car,skill:r.skill??free.skill,role:r.role??free.role});openSetup(false)
+             car,skill:r.skill??free.skill,role:r.role??free.role,mayhem:0});openSetup(false)
        }else changeChoice(kind,i-settings[kind]);
        modal.close()
     }finally{busy=false;modal.classList.remove('preparing')}
  }
+ function refreshBoard(){
+    if(!modal.open||busy||page!=='career')return;
+    const row=document.activeElement?.parentNode===$('pickList');
+    careerBoard.tourBar();
+    $('pickerLabel').textContent=career.cars().length+' / '+GARAGE.length+' cars';
+    groupTabs(group);makeList();point(choice,true);
+    if(row)chosenRow()?.focus({preventScroll:true})
+ }
  function key(e,down){
     if(!modal.open)return false;
     if(!down||e.metaKey||e.ctrlKey||e.altKey)return true;
+    const code=e.code,focused=document.activeElement;
+    if(page==='career'){
+       const rail=$('tourRoutes'),buttons=Array.from(rail.children),slot=buttons.indexOf(focused);
+       const rank=focused?.closest?.('#seriesTabs');
+       const defaultTab=()=>$('seriesTabs').children[group].focus({preventScroll:true});
+       if(!busy&&code.startsWith('Arrow')){
+          if(slot>=0){
+             e.preventDefault();
+             if(code==='ArrowDown')defaultTab();
+             else if(code!=='ArrowUp')buttons[mod(slot+(code==='ArrowRight'?1:-1),buttons.length)].focus({preventScroll:true});
+             return true
+          }
+          if(code==='ArrowUp'&&(rank||focused===chosenRow()&&choice===career.first(group))){
+             e.preventDefault();if(rank)buttons[0].focus({preventScroll:true});else defaultTab();return true
+          }
+          if(rank&&code==='ArrowDown'){
+             e.preventDefault();chosenRow()?.focus({preventScroll:true});return true
+          }
+          if(rank&&(code==='ArrowLeft'||code==='ArrowRight')){
+             e.preventDefault();switchGroup(mod(group+(code==='ArrowLeft'?-1:1),career.series.length));
+             defaultTab();return true
+          }
+          if(focused===$('pickConfirm')&&code==='ArrowUp'){
+             e.preventDefault();chosenRow()?.focus({preventScroll:true});return true
+          }
+       }
+       if((code==='Enter'||code==='Space')&&focused?.closest?.('#tourRail'))return true
+    }
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
        e.preventDefault();
        if(!busy){
@@ -77729,6 +78387,18 @@ const paddock=(()=>{
        e.preventDefault();if(!e.repeat)confirm()
     }
     return true
+ }
+ function prizeCard(result,cars,notes){
+    const title=cars.map(id=>GARAGE[id].name).join(' & ');
+    result.innerHTML='<button type="button" aria-haspopup="dialog" title="View unlocked car" id="carPrize" style="--car:'+cars.at(-1)+'"><i aria-hidden="true"></i><span><strong>'+title+' unlocked</strong><small>'+notes.join('   ·   ')+'</small></span><span aria-hidden="true" class="prizeOpen"><svg viewBox="0 0 26 19" stroke="currentColor" stroke-width="2"><path d="M10 2C6 2 1 5 1 9s5 7 12 7 12-3 12-7c0-2-2-4-4-5"/><path d="m7 13 5 3-5 3"/><circle cx="13" cy="8" r="3.2"/></svg>View</span></button>'
+ }
+ function invite(result){
+    const series=classSeries.findIndex(s=>s.id==='drift');
+    const b=document.createElement('button');
+    b.id='driftInvite';b.type='button';b.setAttribute('aria-haspopup','dialog');
+    b.innerHTML='<small>Drift invitation</small>'+GARAGE[4].name+'  ›';
+    b.onclick=()=>careerBoard.choose(career.cupPick(series,0,4));
+    result.append(b)
  }
  function pause(){
     $('dialog').removeAttribute('data-series');
@@ -77767,6 +78437,8 @@ const paddock=(()=>{
     if(active<0)return;
     const r=rounds[active],value=careerValue(active);
     const o=outcome=career.record(active,value),passed=o.medal>0;
+    o.destination=career.afterTour(o);
+    career.remember(o.destination);
     const crown=active===career.last(3)&&passed,g=r.series;
     $('headline').textContent=crown?'CHAMPION':passed?medals[o.medal].toUpperCase()+(g?' MEDAL':' TIME'):'TRY AGAIN';
     $('eyebrow').textContent=(crown?medals[o.medal]:rankName(g))+'   /   '+r.name;
@@ -77784,25 +78456,25 @@ const paddock=(()=>{
     if(r.kind==='drag')notes.push('P'+rank+'   ·   Best '+best);
     if(o.gain)notes.push('+'+o.gain+' ★');
     if(o.promotion)notes.push(rankName(o.promotion)+' unlocked');
-    else if(o.advanced&&o.complete)notes.push('Every event cleared');
+    else if(o.advanced&&o.complete)notes.push(career.mastered()?'Every event cleared':'Championship complete');
     else if(o.advanced&&g>0&&o.next===career.last(g)&&!career.passed(g))notes.push('Final open');
     else if(passed&&o.better&&!o.gain)notes.push('New best');
     if(value>0&&!o.saved)notes.push('Session only');
-    if(!notes.length)notes.push(o.stars+' / '+rounds.length*3+' stars');
-    if(o.cars.length){
-       const title=o.cars.map(id=>GARAGE[id].name).join(' & ');
-       result.innerHTML='<button type="button" aria-haspopup="dialog" title="View unlocked car" id="carPrize" style="--car:'+o.cars.at(-1)+'"><i aria-hidden="true"></i><span><strong>'+title+' unlocked</strong><small>'+notes.join('   ·   ')+'</small></span><span aria-hidden="true" class="prizeOpen"><svg viewBox="0 0 26 19" stroke="currentColor" stroke-width="2"><path d="M10 2C6 2 1 5 1 9s5 7 12 7 12-3 12-7c0-2-2-4-4-5"/><path d="m7 13 5 3-5 3"/><circle cx="13" cy="8" r="3.2"/></svg>View</span></button>'
-    }else result.textContent=notes.join('   ·   ');
+    if(!notes.length)notes.push(o.stars+' / '+career.maxStars()+' stars');
+    if(o.cars.length)prizeCard(result,o.cars,notes);
+    else result.textContent=notes.join('   ·   ');
+    if(active===0&&o.advanced)invite(result);
     if(r.kind==='drag')launchSlip(result,player.dragRun);
-    const next=rounds[o.next];
+    const pick=o.destination,next=rounds[pick.round];
     $('continue').firstElementChild.textContent=!passed?'RETRY':o.promotion?'VIEW '+rankName(o.promotion).toUpperCase():
-       crown?'VIEW CAREER':g&&o.next===career.last(g)&&!career.passed(g)?'VIEW FINAL':next.series!==g?'VIEW EVENTS':'NEXT EVENT';
+       pick.group!=null?'VIEW '+classSeries[pick.group].name.toUpperCase():active===0&&o.advanced?'CANYON PURSUIT':
+       crown?'VIEW CAREER':g&&pick.round===career.last(g)&&!career.passed(g)?'VIEW FINAL':next.series!==g?'VIEW EVENTS':'NEXT EVENT';
     $('restart').hidden=!passed;$('restart').textContent='Retry'
  }
  function proceed(){
     if(clubRace){classMenu.proceed();return}
     if(active<0||!outcome?.medal){start();return}
-    select('career',outcome.next)
+    careerBoard.choose(outcome.destination)
  }
  function edit(){
     if(clubRace){classMenu.open();return}
@@ -77828,11 +78500,12 @@ const paddock=(()=>{
     split.textContent=r.kind==='time'&&!m&&elapsed>0?'NO MEDAL':medals[goal].toUpperCase()+'  '+goalAt(r,goal)
  }
  function enterClass(entry){
-    if(active>=0||!entry)return;
+    if(!entry)return;
+    active=-1;outcome=null;free=null;
     clubRace=entry;apply(entry.course);start()
  }
- return {install,select,refresh,restore,saveSetup,enterClass,fixed,allowed,cycleCar,finish,pause,edit,proceed,hud,key,
-    choosePrize,get prizes(){return outcome?.cars.slice()||[]},get round(){return active}}
+ return {install,select,refresh,refreshBoard,restore,saveSetup,enterClass,rememberStart,entryCar,goalAt,baseline,highlight:()=>choice,fixed,allowed,cycleCar,finish,pause,edit,proceed,hud,key,
+    prizeCard,choosePrize,get prizes(){return outcome?.cars.slice()||clubRace?.result?.progress?.cars.slice()||[]},get round(){return active}}
 })();
 
 function interior(){let s=mod(player.s,trackLen);return settings.track===0&&s>1930&&s<2090}
@@ -87660,7 +88333,7 @@ const prizeUI=(()=>{
     const ok=selected===ids[i];
     choose.setAttribute('aria-pressed',ok?'true':'false');
     choose.title=ok?'Selected for career. Close preview.':'Use '+GARAGE[ids[i]].name+' in career';
-    choose.textContent=ok?'✓ Career car':'Use in career'
+    choose.textContent=ok?'✓ Career car':clubRace?'Use in championship':'Use in career'
  }
  function resetCamera(){
     const k=1-(1-t)**3;
@@ -87687,7 +88360,7 @@ const prizeUI=(()=>{
  function bind(){
     const badge=$('carPrize');
     ids=paddock.prizes;selected=-1;
-    if(!badge||!ids.length||paddock.round<0)return;
+    if(!badge||!ids.length)return;
     badge.onclick=()=>{
        if(page.open||mode!=='results')return;
        load(Math.max(0,ids.indexOf(selected)));page.showModal();choose.focus({preventScroll:true});sound.cue('click')
@@ -88193,6 +88866,7 @@ function show(next){
  const refresh=scale!==1&&(mode==='photo'||next==='photo');
  mode=next;if(fullOwner())fullShortcut();if(ratio!==displayRatio()||refresh)resize();lensLabel();document.body.dataset.mode=mode;dirty=true;radio.modeChanged(mode==='photo'?'pause':mode);
  if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();
+ if(next==='menu'){career.merge();careerBoard.home();careerBoard.focusHome()}
 }
 // Throttle angle, shaft angle and engine movement are visual. Sample
 // the same rev signal as the sound even when the audio context is muted.
@@ -88310,7 +88984,7 @@ function reset(){
  setMessage('');clearInput();resetEvent()
 }
 function start(){
- sound.start();radio.start();setupFromPause=false;gridSeed=crypto.getRandomValues(new Uint32Array(1))[0];reset();show('count');sound.ignite(settings.car);
+ paddock.rememberStart();sound.start();radio.start();setupFromPause=false;gridSeed=crypto.getRandomValues(new Uint32Array(1))[0];reset();show('count');sound.ignite(settings.car);
  if(duelEvent())stageStrip();
  if(compactGraphics&&models?.traffic)stageTraffic(rivals);
  if(duelEvent())return
@@ -88548,7 +89222,8 @@ function keyboard(e,down){
  }
  if(k==='KeyP'||k==='Escape'){togglePause();return}
  if(mode==='menu'){
-   if(k==='Enter'||k==='Space'||k==='ArrowUp')openSetup(false);
+   if(k==='Enter'||k==='Space')$('customize').click();
+   else careerBoard.menuKey(e);
    return
  }else if(mode==='results'){
    if(k==='KeyR')start();
@@ -89454,7 +90129,7 @@ async function buildGrid(){
  checkDisplay();
  await crLoad.complete();
  if(!crLoad.ready)return;
- keyEditor.announce();
+ keyEditor.announce();careerBoard.focusHome();
  if(!compactGraphics)warmCompartments();
  prevFrame=performance.now();requestAnimationFrame(frame)
 }
@@ -90517,7 +91192,7 @@ function makeDrivingControls(){
     if($('classPage').open)return $('classStart');
     if($('paddock').open)return $('pickConfirm');
     if($('radioPanel').open)return $('fmClose');
-    return $(mode==='menu'?'start':mode==='setup'?'enterRace':'continue')
+    return $(mode==='menu'?'customize':mode==='setup'?'enterRace':'continue')
  }
  function navigate(action){
    const picker=$('paddock'),radioPanel=$('radioPanel');
@@ -90536,7 +91211,8 @@ function makeDrivingControls(){
       return
    }
    if(picker.open){
-      if(action==='start'||action==='accept')$('pickConfirm').click();
+      if(action==='accept'&&document.activeElement?.closest?.('#tourRail,#seriesTabs,#pickerClose'))document.activeElement.click();
+      else if(action==='start'||action==='accept')$('pickConfirm').click();
       else paddock.key({code:'Arrow'+action[0].toUpperCase()+action.slice(1),preventDefault(){}},true);
       return
    }
@@ -90545,7 +91221,7 @@ function makeDrivingControls(){
       if(panel.open||radioPanel.open){navigate('back');return}
       if(mode==='pause')togglePause();
       else if(mode==='setup')launchSelected();
-      else if(mode==='menu')openSetup(false);
+      else if(mode==='menu')$('customize').click();
       else if(mode==='results')paddock.proceed();
       return
    }
