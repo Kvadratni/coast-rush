@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 118</title>
+<title>Coast Rush · 119</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -2841,13 +2841,69 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #benchStats span,#benchDesk label{font-size:.79em;color:#cbdcf1;text-transform:uppercase;letter-spacing:.084em;font-weight:800}
 #benchStats strong{display:block;color:white;font-size:1.85em;letter-spacing:-.035em;margin-top:.17em;text-transform:none}
 #benchReport{max-width:100%;width:fit-content;margin:0 auto .74em;background:#07162dda;border-radius:.5em;padding:.58em 1em;font-size:.93em;min-height:3.15em}
-#benchParts{max-width:min(53em,56vw);text-wrap:balance}
+#benchParts{max-width:min(48em,46vw);text-wrap:balance;min-width:0}
+#impactLab #benchFocus{color:#ffdd66;border-color:#feb731a8;font-weight:800;height:2.34em;max-width:13em;text-overflow:ellipsis;font-size:.97em}
+#benchMetric{font:inherit!important;letter-spacing:inherit!important}
+#benchMounts{position:absolute;top:4.6em;left:0;display:grid;gap:.48em;min-width:11em;max-width:21vw;text-align:left;text-shadow:0 1px 3px #03091f;pointer-events:none}
+#benchMounts span{background:linear-gradient(100deg,#091a30eb,#0c1e39ba);box-shadow:0 2px 8px #0002;border-left:.26em solid var(--status);padding:.6em .84em;border-radius:.18em .48em .48em .18em;line-height:1.26;color:white}
+#benchMounts b{display:block;text-transform:uppercase;font-size:.76em;letter-spacing:.09em;color:var(--status)}
+#benchMounts em{font-size:.95em;font-style:normal}
+#benchMounts i{display:block;height:.17em;overflow:hidden;border-radius:1em;background:#dae8ff30;margin-top:.45em}
+#benchMounts i:after{content:'';display:block;height:100%;background:var(--status);width:var(--load)}
+#benchMounts[hidden],#benchFocus[hidden]{display:none}
+#benchTarget{max-width:10.7em}
+@media(max-width:980px){
+ #benchParts{max-width:36vw}
+ #benchMounts{font-size:.89em}
+}
+@media(max-width:780px){
+ #impactLab #benchFocus{max-width:10.5em}
+ #benchParts{font-size:.93em;line-height:1.18}
+ #benchReport:has(#benchFocus:not([hidden])) #benchParts{display:none}
+}
+@media(max-width:560px){
+ #benchMounts{display:flex;gap:.46em;max-width:100%;width:100%;top:8.25em;justify-content:flex-start;font-size:.88em}
+ #benchMounts span{flex:auto;padding:.41em .56em}
+ #benchMounts em{font-size:.95em}
+ #benchReport{flex-wrap:wrap}
+ #benchReport #benchParts{max-width:48vw}
+ #benchTarget{max-width:none}
+}
+@media(max-height:480px){
+ #benchMounts{top:4.7em;gap:.32em;font-size:.82em}
+ #benchMounts span{padding:.32em .48em}
+ #benchMounts i{display:none}
+ #benchMounts b,#benchMounts em{font-size:.97em}
+ #benchParts{display:none}
+}
+@media(max-width:465px) and (max-height:480px){
+ #benchMounts{display:none}
+ #impactLab #benchFocus{max-width:9em}
+}
+#benchReview{display:flex;align-items:center;gap:.75em;background:#091b34ef;padding:.34em .63em;border-radius:.53em;margin:.28em auto .39em;width:min(100%,43em);font-size:.92em}
+#impactLab #benchJump,#impactLab #benchSolo{height:2.14em;color:var(--yellow);white-space:nowrap;padding:0 .74em}
+#impactLab #benchSeek{margin:0;flex:auto;min-width:0;height:2em;touch-action:pan-y}
+#benchSeek:disabled{opacity:.42}
+#benchDelta{min-width:6.38em;font-size:.94em;text-align:right;font-variant-numeric:tabular-nums}
+#benchPair{display:flex;align-items:center;gap:.23em}
+#impactLab #benchPair button{display:grid;place-items:center;flex:1;min-width:0;padding:0;width:2.86em}
+#benchPrev svg{transform:scaleX(-1)}
+@media(max-height:540px),(max-width:767px){
+ #impactLab #benchReview{padding:.19em .41em;gap:.42em;margin:0 auto .25em}
+ #impactLab #benchPair button{width:2.52em}
+ #impactLab #benchDesk{gap:.34em}
+ #impactLab #benchTarget{max-width:9.16em}
+}
+@media(max-width:560px) and (max-height:480px){
+ #impactLab #benchPair button{width:2em}
+}
 #benchState{color:var(--yellow);font-variant-numeric:tabular-nums;white-space:nowrap;text-transform:uppercase}
 #impactLab #benchHide{font-size:.93em;height:2.3em}
 #benchDesk{display:grid;grid-template-columns:auto minmax(10.2em,19em) auto auto auto minmax(7.62em,1fr);gap:.75em;align-items:end;background:linear-gradient(110deg,#112846fa,#09162bfa);border:1px solid #97b2d150;box-shadow:0 8px 32px #0004;padding:1.05em;border-radius:.73em;width:fit-content;margin:auto;max-width:100%}
 #benchDesk label select,#benchDesk input{display:block;width:100%;font-size:1.2658em;margin:.39em 0 0;min-width:0}
 #benchDesk output{float:right;color:white;letter-spacing:.01em}
 #benchDesk input{height:2.88em}
+body:has(#setupPage.testing) #songToast{display:none}
 #impactLab #benchGo{background:var(--yellow);color:#05162c;font-weight:1000;text-transform:uppercase}
 @media(max-width:780px),(max-height:460px){
  #setupPage.testing #impactLab{font-size:clamp(10px,1.55vw,12px)}
@@ -3517,13 +3573,26 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 <div id="setupPage" class="layer">
 <section id="impactLab" aria-label="Crash test simulator">
  <header><button id="benchBack">‹ Garage</button><div><b>Crash test</b><small id="benchModel"></small></div>
- <div id="benchStats"><span>Impact<strong id="benchImpact">—</strong></span><span>Nose crush<strong id="benchDepth">—</strong></span><span>Detached<strong id="benchCount">0</strong></span></div></header>
- <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><span id="benchParts"></span><button id="benchHide" hidden>Hide target</button></div>
+ <div id="benchStats"><span>Impact<strong id="benchImpact">—</strong></span><span><b id="benchMetric">Nose crush</b><strong id="benchDepth">—</strong></span><span>Detached<strong id="benchCount">0</strong></span></div></header>
+ <aside id="benchMounts" aria-label="Mount condition" hidden></aside>
+ <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchHide" hidden>Hide target</button></div>
+ <div id="benchReview" aria-label="Inspect impact">
+ <button id="benchJump" title="Pause at first contact (I)">Impact</button>
+ <input id="benchSeek" type="range" min="0" max="1" step="1" value="0" aria-label="Scrub the test by physics step" disabled>
+ <output id="benchDelta" for="benchSeek">0 ms</output>
+ <button id="benchSolo" title="View this part on its own" aria-pressed="false" hidden>Isolate</button>
+ </div>
  <div id="benchDesk">
- <label>Target<select id="benchTarget"><option value="0">Centre pole</option><option value="-.53">Left pole</option><option value=".53">Right pole</option><option value="wall">Full wall</option></select></label>
+ <label>Impact test<select id="benchTarget" aria-label="Impact test">
+ <optgroup label="Front first"><option value="0">Centre pole</option><option value="-.53">Left pole</option><option value=".53">Right pole</option><option value="wall">Full wall</option></optgroup>
+ <optgroup label="Rear first"><option value="rear0">Rear centre</option><option value="rear-.53">Rear left</option><option value="rear.53">Rear right</option><option value="rearwall">Rear wall</option></optgroup>
+ <optgroup label="Moving dolly"><option value="left">Dolly · Left</option><option value="right">Dolly · Right</option><option value="tail">Dolly · Rear</option><option value="offset">Dolly · Offset</option></optgroup>
+ <optgroup label="Tilt platform"><option value="rollL">Roll · Left</option><option value="rollR">Roll · Right</option></optgroup>
+ <optgroup id="benchRails" label="Breakaway rail"><option value="bank">Rail drop</option><option value="angle">Angled rail</option></optgroup>
+ </select></label>
  <label>Launch <output id="benchValue" for="benchSpeed"></output><input type="range" min="20" max="200" value="84" step="1" id="benchSpeed"></label>
- <label>Playback<select id="benchRate"><option value=".125">⅛ speed</option><option value=".25" selected>¼ speed</option><option value=".5">½ speed</option><option value="1">Real time</option></select></label>
- <button id="benchReset">Reset</button><button id="benchStep" title="Advance one physics step (.)" aria-label="Advance one step">▸▏</button><button id="benchGo">Launch</button>
+ <label>Playback<select id="benchRate"><option value="auto" selected>Auto slow</option><option value=".0625">1/16 speed</option><option value=".125">⅛ speed</option><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1">Real time</option></select></label>
+ <button id="benchReset">Reset</button><div id="benchPair"><button id="benchPrev" title="Go back one physics step (,)" aria-label="Back one step" disabled><svg width="14" height="12" viewBox="0 0 14 12" fill="currentColor" aria-hidden="true"><path d="M2 1v10l7-5z M10 1h2v10h-2z"/></svg></button><button id="benchStep" title="Advance one physics step (.)" aria-label="Advance one step"><svg width="14" height="12" viewBox="0 0 14 12" fill="currentColor" aria-hidden="true"><path d="M2 1v10l7-5z M10 1h2v10h-2z"/></svg></button></div><button id="benchGo">Launch</button>
  </div></footer>
 </section>
  <div id="turntable" aria-label="Drag to orbit, scroll or pinch to zoom, double-click to reset"></div>
@@ -7900,7 +7969,7 @@ class RaceAudio {
     // Fade the running gear independently. The splash, rain, wind,
     // spectator car and the radio have their own signal paths.
     const stopped=!!(typeof mode!=='undefined'&&mode==='race'&&
-       (p.retired?.flooded||p.retired?.submerged||p.retired?.derby));
+       (p.parts?.engineOut||p.retired?.flooded||p.retired?.submerged||p.retired?.derby));
     if(this.engineStopped!==stopped){
        this.engineStopped=stopped;
        this.aim(this.powerMix.gain,stopped?0:1,stopped?.082:.024)
@@ -9136,14 +9205,14 @@ class RaceAudio {
       return
     }
     const now=this.ctx.currentTime;
-    if(now<this.nextPass&&!this.voices.some(q=>q.ai&&(q.ai.done||q.ai.type!==q.type||q.ai===player||this.arena&&q.ai.retired)))return;
+    if(now<this.nextPass&&!this.voices.some(q=>q.ai&&(q.ai.done||q.ai.type!==q.type||q.ai===player||q.ai.parts?.engineOut||this.arena&&q.ai.retired)))return;
     this.nextPass=now+.024;
     // Speed at the rev limit in each ratio, in garage order.
     // Taller first gears and closer upper ratios on the track cars.
     this.rivalGears=ratioSpeeds;
     const near=[];
     for(const ai of rivals||[]){
-      if(ai.done||ai===player||ai.retired?.flooded||this.arena&&ai.retired)continue;
+      if(ai.done||ai===player||ai.parts?.engineOut||ai.retired?.flooded||this.arena&&ai.retired)continue;
       let dz=ai.s-player.s;
       if(typeof trackLen==='number'&&trackLen>0)dz-=Math.round(dz/trackLen)*trackLen;
       if(Math.abs(dz)>58)continue;
@@ -9983,7 +10052,7 @@ class RaceAudio {
     this.edgeTick(p,now,wet)
   }
   cue(name,strength=.63,contact=null){
-    if(!this.ctx||document.hidden)return;
+    if(!this.ctx||document.hidden||typeof crashLab!=='undefined'&&crashLab.seeking)return;
     // The instruments still read the crank on mute. Keep the clutch
     // clock, rev match and combustion sequence running without scheduling
     // their sounds. Otherwise the silent tach drops a whole shift early.
@@ -15558,6 +15627,14 @@ function recordWear(p,side,front,force,slide,other,offset,direct,point,axis){
      m.top===top&&abs(m.x-cx)<.38&&abs(m.y-cy)<.41&&abs(m.z-cz)<.58&&m.nz*nz>-.02);
  if(i<0)i=events.length;
  const near=events[i];
+ const pushDepth=force=>{
+    const old=history.spot[i*4+3]+(p.pressure?remainingStroke(p,'spot',i*4+3):0);
+    if(p.pressure&&force>old){
+       addStroke(p,'spot',i*4+3,force-old,.023);
+       return history.spot[i*4+3]
+    }
+    return force
+ };
  if(near){
     const delta=abs(path-near.path);
     near.path=path;
@@ -15572,7 +15649,7 @@ function recordWear(p,side,front,force,slide,other,offset,direct,point,axis){
     if(abs(run)>abs(near.run))near.run=run;
     if(strength<near.force+.011){
        near.force=Math.max(strength,near.force);
-       history.spot[i*4+3]=near.force;
+       history.spot[i*4+3]=pushDepth(near.force);
        history.rake[i*4+2]=near.run;
        history.paint[i*4+3]=wall?near.rub:-near.rub;
        return
@@ -15588,7 +15665,7 @@ function recordWear(p,side,front,force,slide,other,offset,direct,point,axis){
  const tilt=direct?-roll:clamp(-pitch-.036*(p.longG||0),-.089,.089);
  const color=other||[.69,.714,.73];
  events[i]={wall,direct,x:cx,y:cy,z:cz,nz,top,force:strength,rub,run,path,distance:near?.distance||0};
- history.spot.set([cx,cy,cz,strength],4*i);
+ history.spot.set([cx,cy,cz,pushDepth(strength)],4*i);
  history.rake.set([nx,nz,run,top?2*top:clamp(tilt,-.68,.68)],4*i);
  history.paint.set([color[0],color[1],color[2],wall?rub:-rub],4*i)
 }
@@ -15603,12 +15680,15 @@ const sheetPool=[],sheetBytes=shellCount*sheetFloats*4;
 let sheetClock=0,activeSheet=null;
 // Adding one vec4 per part would exceed WebGL 2's 16 KiB minimum
 // uniform block size. Only xyz of the nodes are consumed in shaders.
-// Reuse three CPU-only saturation channels for both live and shed skins.
+// Reuse six CPU-only saturation channels for both live and shed skins.
 function packedShell(shape){
  if(shape.packedAt!==shape.revision||!shape.packed){
     const data=shape.packed??=new Float32Array(4*shellTerms);
     data.set(shape.field);
-    for(let i=0;i<3;i++)data[i*4+3]=shape.post?.[i]||0;
+    for(let i=0;i<3;i++){
+       data[i*4+3]=shape.post?.[i]||0;
+       data[i*4+15]=shape.rearPost?.[i]||0
+    }
     shape.packedAt=shape.revision
  }
  return shape.packed
@@ -15890,6 +15970,8 @@ uniform float driveSoft;
 uniform vec4 coreDent;
 uniform mat3x4 pipeSeat;
 uniform float pipePhase;
+uniform mat3x4 cellSeat;
+uniform vec3 bayPhase; // mounted, moving, free, retired from the debris pool
 uniform mat3x4 joints[27];
 uniform float nearby;
 uniform vec4 crush;
@@ -15920,6 +16002,16 @@ float carrierTravel(int id,float x){
 }
 int pressingIndex(){
  if(mat.y==-135.&&pipePhase>2.5)return -1;
+ if(mat.y<=-88.&&any(greaterThan(bayPhase,vec3(1.5)))){
+    float t=mat.y;
+    // Snap bridges between two rigid bodies instead of interpolating
+    // a hose across the whole road. The hard unions remain on the castings.
+    if((bayPhase.x>1.5&&(t==-132.||t==-133.||t==-140.))||
+       (bayPhase.y>1.5&&(t==-132.||t==-134.))||(bayPhase.z>1.5&&t==-138.))return -1;
+    if((t==-129.&&bayPhase.y>2.5)||(t==-137.&&bayPhase.z>2.5))return -1;
+    if(bayPhase.x>2.5&&((t<=-124.&&t>=-128.)||(t<=-110.&&t>=-117.)||
+        (t==-88.&&mat.z>1.5)))return -1;
+ }
  if(pressing<.5)return 0;
  int mark=int(pressing);
  if((splitMask&(1<<(mark>>6)))!=0)return -1;
@@ -15951,6 +16043,25 @@ float wireTime(){
 // The hinge, exposed socket and cast reverse face have their own spans.
 float mirrorFault(){
  float tag=fract(mat.x);
+ // Inspection filters only this car's draw. The lower 20 bits in
+ // the missing panel mask keep their normal meaning during isolation.
+ int solo=missingMask>>20;
+ if(solo>0){
+    float t=mat.y;
+    if(solo<20){
+       int mark=int(pressing)&63;
+       if(mark>=48&&mark<=51)mark-=32;
+       if(mark!=solo&&mark!=solo+32)return 2.;
+    }else if(solo==20){
+       if(!((t<=-124.&&t>=-128.&&mat.x>=177.&&mat.x<=189.)||(t<=-110.&&t>=-117.)||
+          (t==-88.&&mat.z>1.5)))return 2.;
+    }else if(solo==21){if(t!=-129.)return 2.;}
+    else if(solo==22){if(t!=-137.)return 2.;}
+    else if(solo==23){if(t!=-135.)return 2.;}
+    else if(solo<=27){
+       if((tag!=.375&&tag!=.4375)||solo!=24+(pos.z<0.?2:0)+(pos.x>0.?1:0))return 2.;
+    }else if(tag!=.25||solo!=28+(pos.x>0.?1:0))return 2.;
+ }
  if(tag==0.)return 0.;
  if(tag==.0625)return wireTime()>0.?1.:2.;
  if(tag>=.375||tag==.1875){
@@ -16036,8 +16147,10 @@ vec3 aperture(vec3 p,float rim,float brace){
  float glass=smoothstep(.431,cabinPosts[0].w,p.y)*(1.-smoothstep(cabinPosts[0].w,shellLimits.x*.959,p.y));
  float pinch=band.w*spread*(1.-.525*wide)*brace;
  float e=smoothstep(.501,.857,X),r=smoothstep(.429,.805,X);
- return vec3(-sign(p.x)*pinch*(e*(.052*bottom+.071*glass)+r*.088*header),
-       pinch*(e*(.053*bottom-.024*glass)-r*.093*header),0.);
+ float bay=band.w*spread*brace*smoothstep(.046,.373,band.w);
+ float buckle=bay*e*smoothstep(.034,.302,p.y)*(1.-smoothstep(.737,1.324,p.y));
+ return vec3(-sign(p.x)*(pinch*(e*(.052*bottom+.071*glass)+r*.088*header)+buckle*.198),
+       pinch*(e*(.053*bottom-.024*glass)-r*.093*header)+buckle*(.036-.074*glass),0.);
 }
 
 vec3 portalPair(int k,float t){
@@ -16045,13 +16158,16 @@ vec3 portalPair(int k,float t){
             sheetRead(11+k,shellNodes[k+1]).xyz,t);
 }
 vec3 wrapPost(vec3 p){
- vec3 crushAt=vec3(sheetRead(10,shellNodes[0]).w,sheetRead(11,shellNodes[1]).w,sheetRead(12,shellNodes[2]).w);
- if(crushAt.z==0.||p.z<.62)return vec3(0.);
+ float z=abs(p.z);
+ if(z<.62)return vec3(0.);
+ vec3 crushAt=p.z>=0.?vec3(sheetRead(10,shellNodes[0]).w,sheetRead(11,shellNodes[1]).w,sheetRead(12,shellNodes[2]).w):
+    vec3(sheetRead(13,shellNodes[3]).w,sheetRead(14,shellNodes[4]).w,sheetRead(15,shellNodes[5]).w);
+ if(crushAt.z==0.)return vec3(0.);
  float dx=p.x-crushAt.x,width=crushAt.y;
- float arc=crushAt.z*(.66*smoothstep(.62,2.35,p.z)+.34*clamp((p.z-.62)/1.73,0.,1.))*(1.-smoothstep(width*.37,width+.63,abs(dx)));
+ float arc=crushAt.z*(.66*smoothstep(.62,2.35,z)+.34*clamp((z-.62)/1.73,0.,1.))*(1.-smoothstep(width*.37,width+.63,abs(dx)));
  float curl=crushAt.z*smoothstep(.42,.726,p.y)*(1.-smoothstep(.812,1.59,p.y))*
-    (1.-smoothstep(.034,.57,abs(p.z-1.51-.14*abs(dx))))*(1.-smoothstep(.27,.87,abs(dx)));
- return vec3(dx*arc*.39,.397*curl+.06*arc,-arc);
+    (1.-smoothstep(.034,.57,abs(z-1.51-.14*abs(dx))))*(1.-smoothstep(.27,.87,abs(dx)));
+ return vec3(dx*arc*.39,.397*curl+.06*arc,p.z>=0.?-arc:arc);
 }
 vec3 shellSet(vec3 p){
  if(shellLimits.x==0.||mat.x>=147.&&mat.x<=154.&&mat.y!=-89.)return vec3(0.);
@@ -16247,8 +16363,11 @@ float braceFlank(vec3 p,float move){
  if(p.x*move>=0.||z>=1.343||p.y>=1.626)return move;
  float inner=shellLimits.z>0.?shellLimits.z:(hinges.z<.563?.61:.778);
  float tall=smoothstep(1.53,1.68,shellLimits.x);
- float lo=inner+.024*smoothstep(.526,.706,p.y);
- float hi=inner<.672?.319:.51;
+ vec4 b=bandAt(p.x);
+ float loaded=b.w*(1.-smoothstep(.21+.253*b.z,.89+.289*b.z,abs(p.z-b.x)));
+ float collapse=loaded*smoothstep(.053,.446,loaded)*(inner>.66?.213:.106);
+ float lo=inner+.024*smoothstep(.526,.706,p.y)-collapse;
+ float hi=(inner<.672?.319:.51)-collapse*.207;
  float limit=mix(lo,hi,smoothstep(.596+.096*tall,1.411+.087*tall,p.y));
  float excess=x-limit;
  float space=.5*(excess+sqrt(excess*excess+.000576));
@@ -16438,9 +16557,18 @@ vec3 buckleCore(vec3 v,bool normalOnly){
  return v;
 }
 vec3 mountedPart(vec3 v,bool normalOnly){
- bool driven=body>.5;
+ bool driven=body>.5&&bayPhase.x<1.5;
  float t=mat.y;
  bool deck=t==-88.;
+ if(t==-137.||t==-138.){
+    float point=normalOnly?0.:1.;
+    vec3 held=v+point*rackSeats.y*vec3(-.019,-.023,-.062);
+    if(bayPhase.z<.5)return any(greaterThan(railLoad,vec4(0.)))?held:v;
+    vec3 moved=vec4(v,point)*cellSeat;
+    return t==-138.?mix(moved,held,mat.z):moved;
+ }
+ // Keep the full duct rigid once the outer clamps have torn away.
+ if(deck&&bayPhase.x>1.5)return vec4(v,normalOnly?0.:1.)*motorSeat;
  float weight=deck?clamp(mat.z-2.,0.,1.):1.;
  if(driven){
     if(t==-124.){
@@ -16467,7 +16595,7 @@ vec3 mountedPart(vec3 v,bool normalOnly){
  }
  // The tank and filter are each bolted to one apron. The core has
  // its own pair of mounts. Blend travel only along a flexible hose.
- bool loaded=any(greaterThan(railLoad,vec4(0.)));
+ bool loaded=any(greaterThan(railLoad,vec4(0.)))||any(greaterThan(bayPhase,vec3(.5)));
  float point=normalOnly?0.:1.;
  vec3 anchor=v;
  if(t<=-129.&&t>=-134.){
@@ -16496,6 +16624,7 @@ vec3 mountedPart(vec3 v,bool normalOnly){
  return mix(anchor,v,weight);
 }
 vec3 wheel(vec3 v,bool normalOnly){
+ if(mat.y==-137.||mat.y==-138.)return mountedPart(v,normalOnly);
  if(mat.y==-135.){
     if(pipePhase>.5)v=vec4(v,normalOnly?0.:1.)*pipeSeat;
     return pipePhase>1.5?v:mountedPart(v,normalOnly);
@@ -17484,7 +17613,7 @@ void main(){
     panelShift=(world-loc)*model-pos;
     if(code==11)albedo*=.04;
  }
- if(mat.y==-112.&&body>.5)uv.y=driveSoft;
+ if(mat.y==-112.&&body>.5)uv.y=bayPhase.x>1.5?0.:driveSoft;
  if(mat.y==-135.&&pipePhase>1.5)uv.x=-136.;
  if(mat.y==-129.&&coreDent.z>.0){
     // Crush discolours and scuffs individual fin rows. Keep the
@@ -17494,7 +17623,11 @@ void main(){
     s/=vec2(.176+.222*coreDent.z,.087+.112*coreDent.z);
     uv.y=mat.z*coreDent.z*max(0.,1.-dot(s,s));
  }else if(mat.y==-129.)uv.y=0.;
- if(mat.y==-124.&&body>.5&&mat.x>=177.&&mat.x<=189.){
+ if(code>=177&&code<=189){
+    if(mat.y==-129.&&bayPhase.y>1.5)uv.x=-142.;
+    if((mat.y<=-124.&&mat.y>=-128.&&bayPhase.x>1.5)||(mat.y==-137.&&bayPhase.z>1.5))uv.x=-141.;
+ }
+ if(mat.y==-124.&&body>.5&&bayPhase.x<1.5&&mat.x>=177.&&mat.x<=189.){
     float rr=length(pos.xz-vec2(0.,mat.z));
     albedo=mix(albedo,vec3(.274,.287,.299),driveSoft*smoothstep(.038,.071,rr));
  }
@@ -23581,7 +23714,7 @@ void main(){
     if(reveal>=32)escape=.918;
     // Once the tube leaves the compartment it receives open sky and
     // ground bounce. Neither should move under a turning parent car.
-    if(freePipe){
+    if(freePipe||uv.x< -140.5){
        escape=1.;
        sky=.39+.66*up-.18*down;
     }
@@ -23684,7 +23817,7 @@ void main(){
           spec*=1.21;
        }
     }
-    if(uv.x==-129.&&uv.y>.004){
+    if((uv.x==-129.||uv.x==-142.)&&uv.y>.004){
        float gouge=smoothstep(.13,.88,uv.y+.17*grain);
        float scrape=smoothstep(.21,.694,grain+.48*fract((sheet.y+.23*sheet.x)*65.));
        float wet=smoothstep(.3,.88,uv.y+.24*mottling);
@@ -25389,7 +25522,8 @@ function incision(type,split,stock){
  const phase=6.28*random(),flip=(id===1?sg:random()<.5?-1:1),amp=.32+.244*stage;
  return {origin,n,u,v,span,fold,amp,phase,flip}
 }
-function tearGeometry(type,plan,stock,lod){
+function tearGeometry(type,plan,stock,lod,opening=false){
+ const seam=opening?[]:null;
  const {origin:o,n,u,v,span,fold,amp,phase,flip}=incision(type,plan,stock);
  const {v:src,i:idx,part}=stock;
  const kinks=lod===2?12:lod===1?22:34,cell=2*span/kinks;
@@ -25471,7 +25605,9 @@ function tearGeometry(type,plan,stock,lod){
        for(let j=0;j<3;j++)q[j]+=n[j]*lift+v[j]*across+u[j]*along;
        tint=turn
     }
-    q[12]=tint;q[13]=x;q[14]=p[13];return q
+    q[12]=tint;q[13]=x;q[14]=p[13];
+    if(seam){q[15]=p[0];q[16]=p[1];q[17]=p[2]}
+    return q
  }
  // Keep the normal smooth where it meets undamaged paint. The short
  // sheared lip and the reverse of the torn edge have their own normals.
@@ -25483,6 +25619,9 @@ function tearGeometry(type,plan,stock,lod){
     nx*=inv;ny*=inv;nz*=inv;room();
     for(let k=0;k<3;k++){
        const p=k===0?a:k===1?b:c,t=kind?1:clamp(p[12]*3.96);
+       if(seam&&p.length>15&&p[12]>.000001){
+          seam.push(at/12,p[15],p[16],p[17],p[3],p[4],p[5],clamp(abs(p[13])/span)*.553)
+       }
        data[at++]=p[0];data[at++]=p[1];data[at++]=p[2];
        data[at++]=mix(p[3],nx,t);data[at++]=mix(p[4],ny,t);data[at++]=mix(p[5],nz,t);
        if(kind){
@@ -25531,7 +25670,9 @@ function tearGeometry(type,plan,stock,lod){
        function deep(src,weight,h,offset=.076){
           const z=src.slice(0,12);
           for(let j=0;j<3;j++)z[j]+=weight*(-n[j]*(offset+.008*sin(src[12]*27.2+phase))+v[j]*h*.056);
-          z[12]=weight;z[13]=src[12];z[14]=h;return z
+          z[12]=weight;z[13]=src[12];z[14]=h;
+          if(seam){z[15]=src[0];z[16]=src[1];z[17]=src[2]}
+          return z
        }
        const m=deep(a,p[12],1),l=deep(b,q[12],1),aa=deep(a,p[12],-1),bb=deep(b,q[12],-1);
        face(m,l,bb,3,.199);face(m,bb,aa,3,.205);
@@ -25608,7 +25749,7 @@ function tearGeometry(type,plan,stock,lod){
     }
     if(rem.length>=3)lane(rem)
  }
- return {vertices:data.subarray(0,at),count:at/12,part,cut,steel,origin:o,normal:n,tangent:u}
+ return {vertices:data.subarray(0,at),count:at/12,part,cut,steel,origin:o,normal:n,tangent:u,seam}
 }
 
 
@@ -25779,11 +25920,12 @@ function lowerChassis(type){
     // Finned transaxle and sump. The stage cars carry a replaceable
     // shield that protects the front differential and the sump together.
     for(let z of [1.39,-1.42]){
-       const f=z>0;
+       const f=z>0,unit=b.n;
        bevel(0,z,f?.654:.443,f?.826:.492,.097,.009,0x4c5051);
        bevel(0,z,f?.519:.358,f?.658:.412,.062,.016,0x797771);
        for(let j=-4;j<=4;j++)plate(j*(f?.044:.03),z,.014,(f?.553:.303)-abs(j)*.017,.022,0x393938);
-       for(let s of sides)for(let k of sides)fasten((f?.227:.148)*s,z+k*(f?.241:.13),.016)
+       for(let s of sides)for(let k of sides)fasten((f?.227:.148)*s,z+k*(f?.241:.13),.016);
+       if(f)for(let i=unit;i<b.n;i+=12)b.data[i+10]=-140
     }
     if(rally){
        const s0=type===10?.049:type===6?.039:.045,d=type===10?.743:type===3?.616:.675;
@@ -27523,8 +27665,30 @@ function compartment(type,tag,light=false){
           const a=s*(inline?.177:spaceFrame?.241:.314);
           for(let j=0;j<4;j++)bar(here(a,-.174-.026*j,-.496),here(a,-.174-.026*j,.469),.017,.009,gun,metal);
           if(spaceFrame)continue;
+          const harness=b.n;
           line(arc(C(s*.548,-.217,.089),C(s*.607,-.115,.274),C(s*.587,-.109,.627),C(s*.44,-.209,.812),15),.021,vinyl,loom,8,[2,11]);
-          for(let k=0;k<2;k++)line(arc(C(s*(.24+k*.051),-.143,.074),C(s*.477,-.084,.161),C(s*(.542+.049*k),-.118,.113),C(s*(.579+.031*k),-.087,.314)),.0054,k?steel:gun,metal,6,[5],coal)
+          for(let k=0;k<2;k++)line(arc(C(s*(.24+k*.051),-.143,.074),C(s*.477,-.084,.161),C(s*(.542+.049*k),-.118,.113),C(s*(.579+.031*k),-.087,.314)),.0054,k?steel:gun,metal,6,[5],coal);
+          moving(harness,s<0?-130:-131)
+       }
+       // The dry sump becomes visible when the mounts shear. Keep the
+       // flange, plug, cast ribs and block-side ears on the power unit.
+       const pan=here(inline?-.017:0,Math.max(-.408,.195-h),0),pw=inline?.163:.215,pd=zl*.436;
+       rolled(pan,pw*2,.032,pd*2,.031,steel,metal,.006,4);
+       rolled(add(pan,[0,-.041,.016]),pw*1.84,.065,pd*1.83,.036,gun,metal,.012,5);
+       for(let j=-3;j<=3;j++)box(add(pan,[pw*j*.201,-.075,.012]),.011,.013,pd*1.46,zinc,metal);
+       rod(add(pan,[pw*.74,-.084,pd*.56]),add(pan,[pw*.74,-.062,pd*.56]),.016,steel,metal,6);
+       for(const s of [-1,1]){
+          for(let i=-2;i<=2;i++)bolt(add(pan,[s*(pw-.017),-.017,i*.391*pd]),[0,-1,0],.0073);
+          const lug=here(s*(inline?.248:.357),Math.max(-.297,.239-h),-.172);
+          bar(mad(lug,X,-s*.092),lug,.052,.056,steel,metal);
+          rod(mad(lug,up,-.038),mad(lug,up,.031),.043,gun,metal,11);
+          bolt(mad(lug,up,.032),up,.012);
+          const pad=b.n;
+          const seat=mad(lug,up,-.064);
+          rod(mad(seat,up,-.029),mad(seat,up,.024),.055,coal,rubber,12,.041);
+          bar(mad(seat,up,-.03),add(seat,[s*.155,-.061,.023]),.081,.038,steel,metal);
+          rod(add(seat,[s*.105,-.086,.014]),add(seat,[s*.105,-.041,.014]),.023,gun,metal,8);
+          moving(pad,s<0?-130:-131)
        }
        // Form the two banks separately so the intake sits down in the V.
        for(let s of inline?[1]:[1,-1]){
@@ -27704,13 +27868,48 @@ function compartment(type,tag,light=false){
        for(let s of [-1,1]){
           const post=add(lid,[s*.067,.017,-.082]);
           rod(post,mad(post,up,.016),.014,zinc,metal,9);
-          line(arc(post,add(post,[s*.07,.03,0]),C(.539+s*.063,-.074,.373),C(.586+s*.056,-.131,.176)),.009,s===1?red:coal,rubber,7,[5],gun);
+          line(arc(post,add(post,[s*.07,.03,0]),C(.539+s*.063,-.074,.373),C(.586+s*.056,-.131,.176)),.009,s===1?red:coal,rubber,7,[5],gun,-138);
           rolled(add(post,[0,.009,0]),.051,.038,.056,.006,s===1?red:gun,polymer);
           box(add(post,[0,.029,0]),.025,.002,.004,silver,metal);
           if(s===1)box(add(post,[0,.029,0]),.004,.002,.025,silver,metal)
        }
        placard(add(lid,[.053,.021,.039]),.078,.092,amber);
        for(let j=0;j<5;j++)box(add(lid,[-.058,.022,.024*j-.021]),.069,.014,.008,smoke,polymer);
+       // Ribbed case, moulded foot, end labels and the remains of the
+       // woven battery leads. The labels stay visible if it lands on its lid.
+       const caseColour=0x303840;
+       for(const s of [-1,1]){
+          for(let k=-2;k<=2;k++){
+             const z=k*.039;
+             box(add(pack,[s*.099,-.002,z]),.008,.146,.008,caseColour,polymer);
+             box(add(pack,[0,-.087,z]),.173,.004,.008,caseColour,polymer)
+          }
+          box(add(pack,[s*.099,-.073,0]),.011,.012,.224,caseColour,polymer);
+          box(add(pack,[0,-.003,s*.123]),.16,.094,.003,0xcbd2cd,sticker);
+          box(add(pack,[0,.030,s*.125]),.16,.027,.002,s<0?red:amber,sticker);
+          for(let k=0;k<4;k++){
+             const w=(k===3?.064:.097)+(k&1)*.011;
+             box(add(pack,[s*(.072-w*.5),.002-k*.011,s*.125]),w,.005,.002,vinyl,sticker)
+          }
+          box(add(pack,[s*-.056,-.016,s*.125]),.028,.039,.002,smoke,sticker);
+          const stump=add(lid,[s*.067,.020,-.082]);
+          const end=add(stump,[s*.048,.012,.029]);
+          rod(stump,end,.008,s===1?red:coal,rubber,7);
+          rod(end,add(end,[s*.011,.004,.006]),.005,0xb06a42,metal,6)
+       }
+       moving(tank,-137);
+       // The battery, its two terminal covers and the broken centre
+       // strap leave as a unit. The stamped tray stays on the apron.
+       const bed=b.n;
+       rolled(add(pack,[0,-.097,0]),.234,.018,.279,.018,gun,metal,.005,4);
+       for(const s of [-1,1]){
+          box(add(pack,[s*.109,-.081,0]),.009,.033,.241,steel,metal);
+          for(const k of [-1,1])bolt(add(pack,[s*.098,-.084,k*.12]),up,.006);
+          const tab=add(pack,[0,-.077,s*.134]);
+          rod(tab,add(tab,[.009,.048,.008*s]),.0057,zinc,metal,6);
+          rod(tab,mad(tab,up,.014),.0093,gun,metal,6)
+       }
+       moving(bed,-131);
        const o=spaceFrame?[.229,.69,1.835]:C(.409,-.127,.727);
        rolled(o,.161,.117,.161,.047,0x827256,polymer,.022,5);
        rolled(add(o,[0,.043,0]),.175,.014,.173,.034,0xd2c5a1,polymer,.004,5);
@@ -27729,6 +27928,11 @@ function compartment(type,tag,light=false){
        rolled(P(0,-.057),V*1.617,.054,.093,.017,vinyl,polymer);
        for(let j=-15;j<=15;j++)box(P(j*V*.045,-.032),.009,.018,.062,gun,polymer);
        for(let s of [-1,1]){
+          // Join the top heat exchanger to the core behind the grille.
+          const stop=[G*s*.687,mix(lip,grille,.544),front-.068];
+          const brace=P(s*.688*G,-.156);
+          rod(brace,stop,.025,gun,metal,9);
+          rod(blend(brace,stop,.16),blend(brace,stop,.89),.019,coal,rubber,9);
           const lineA=C(s*.294,-.054,.852);
           line(arc(lineA,C(s*.253,.046,.798),C(s*.093,-.046,.841),here(s*.174,-.111,.512)),.024,coal,rubber,10,[1,10],silver,-132)
        }
@@ -28822,6 +29026,24 @@ function compartment(type,tag,light=false){
           // The original upper engine remains above these mounts. Close
           // the open bellhousing and the four suspension pick-up points.
           const boxStart=b.n;
+          // The visible heads are in the main car mesh. A cast bridge
+          // and the bell flange join them to the lower transaxle even
+          // when viewed on the road from below.
+          const cz=type===0?-1.101:-.998;
+          const casting=[0,h-.016,cz];
+          rolled(casting,.511,.296,.587,.063,gun,metal,.031,5);
+          rolled(add(casting,[0,-.161,0]),.418,.057,.498,.048,steel,metal,.014,4);
+          for(let i=-3;i<=3;i++)box(add(casting,[.051*i,-.192,0]),.016,.012,.394,gun,metal);
+          for(let s of [-1,1]){
+             rolled(add(casting,[s*.252,.063,-.011]),.174,.128,.527,.031,steel,metal,.019,4);
+             for(let j=-2;j<=2;j++)bolt(add(casting,[s*.181,-.19,j*.079]),[0,-1,0],.0079)
+          }
+          const neck=F(0,0,.259),hub=add(casting,[0,0,-.247]);
+          rod(neck,hub,.131,steel,metal,16,.19);
+          for(let j=0;j<4;j++){
+             const t=.176+j*.245;
+             rod(blend(neck,hub,t),blend(neck,hub,t+.057),.144+t*.059,gun,metal,16)
+          }
           const U=(t,w,y)=>loop((a,d)=>F(a,d,t),w,y,.041,5);
           const ribs=[[.266,.214,.124],[.171,.188,.131],[.124,.183,.13],[.095,.139,.105],[.021,.118,.096],[-.113,.09,.082],[-.187,.078,.061]];
           const rings=ribs.map(p=>U(...p));
@@ -28835,11 +29057,14 @@ function compartment(type,tag,light=false){
              bar(F(f,.103,.119),F(f,.069,-.169),.007,.012,silver,metal)
           }
           for(let s of [-1,1]){
+             const tower=b.n;
              const post=F(s*.305,.069,.136);
              rod(F(.281*s,-.213,.152),post,.086,smoke,bodyshell,13,.064);
              rod(post,mad(post,up,.016),.052,gun,metal,15);
              bolt(mad(post,up,.014),up,.015);
              for(let i=0;i<3;i++)bolt(add(post,[.038*cos(i*TAU/3),.015,.038*sin(i*TAU/3)]),up,.0069);
+             // The damper towers stay with the rear frame.
+             moving(tower,-139);
              const a=F(.098*s,-.009,.021),r=F(.429*s,-.019,-.004);
              rod(a,r,.043,gun,metal,11);
              for(let i=0;i<6;i++){
@@ -29408,6 +29633,41 @@ function discardSkins(){
  }
  damageStock.clear()
 }
+// Only the new vertices along the incision need a second position.
+ // The live body field still bends both edges in every rendering pass.
+function seamStroke(cut,index,vertices){
+ const raw=cut.seam,values=[],seen=new Uint8Array(vertices.length/12);
+ let first=vertices.length,last=0;
+ for(let k=0;k<raw.length;k+=8){
+    const i=index[raw[k]];
+    if(seen[i])continue;
+    seen[i]=1;
+    const o=i*12;
+    first=Math.min(first,o);last=Math.max(last,o+6);
+    values.push(o,raw[k+7]);
+    for(let j=0;j<6;j++)values.push(raw[k+1+j],vertices[o+j])
+ }
+ return {values:new Float32Array(values),data:vertices.slice(),first,last,prior:1}
+}
+function openSeam(q,t){
+ const w=q.seam;
+ if(!w||w.prior===t)return;
+ const {values:a,data,first,last}=w;
+ for(let k=0;k<a.length;k+=14){
+    const x=clamp((t-a[k+1])/(1-a[k+1])),rise=x*x*(3-2*x);
+    for(let j=0;j<6;j++){
+       const m=k+2+2*j;
+       data[a[k]+j]=mix(a[m],a[m+1],rise)
+    }
+ }
+ if(last>first){
+    gl.bindBuffer(gl.ARRAY_BUFFER,q.buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER,4*first,data,first,last-first);
+    gl.bindBuffer(gl.ARRAY_BUFFER,null)
+ }
+ w.prior=t;
+ if(t>=1)q.seam=null
+}
 function cutSkins(mesh,pose,range){
  const zones=mesh.stock,tears=pose.parts?.tears;
  if(!tears||!zones||pose.d>72&&!pose.isSubject)return null;
@@ -29420,11 +29680,13 @@ function cutSkins(mesh,pose,range){
     const plan=tears[i],stock=zones[i];
     if(!plan||!stock||limited>=0&&stock.part!==limited+1)continue;
     if(stock.part&&(pose.parts.shell?.gone&(1<<stock.part)))continue;
+    const gap=pose.parts.fracture?.[i]??1;
+    if(gap<=.001)continue;
     let book=damageStock.get(plan);
     if(!book)damageStock.set(plan,book=new Map());
     let q=book.get(stock);
     if(q===undefined){
-       const cut=tearGeometry(pose.type,plan,stock,lod);
+       const cut=tearGeometry(pose.type,plan,stock,lod,gap<1);
        if(cut.cut<2){book.set(stock,null);continue}
        const vao=gl.createVertexArray(),buf=gl.createBuffer();
        gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
@@ -29436,9 +29698,10 @@ function cutSkins(mesh,pose,range){
        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,index,gl.STATIC_DRAW);
        for(let j=0;j<4;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,gl.FLOAT,false,48,j*12)}
        q={vao,buf,elements,points:vertices.length/12,width:index.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT,count:index.length,part:stock.part};
+       if(cut.seam?.length)q.seam=seamStroke(cut,index,vertices);
        book.set(stock,q)
     }
-    if(q){draws.push(q);mask|=1<<i}
+    if(q){openSeam(q,gap);draws.push(q);mask|=1<<i}
  }
  return mask?{draws,mask}:null
 }
@@ -29446,7 +29709,7 @@ function displaySkins(patches,mesh,pose,p){
  // The moving fitting tag is constant for the entire replacement.
  // The lower bits keep the curled section on the part as it separates.
  for(const skin of patches.draws){
-    gl.bindVertexArray(pressedMetal(skin,pose,p));gl.vertexAttrib1f(5,skin.part>15?skin.part+32:skin.part);gl.drawElements(gl.TRIANGLES,skin.count,skin.width,0)
+    gl.bindVertexArray(skin.seam?skin.vao:pressedMetal(skin,pose,p));gl.vertexAttrib1f(5,skin.part>15?skin.part+32:skin.part);gl.drawElements(gl.TRIANGLES,skin.count,skin.width,0)
  }
  gl.vertexAttrib1f(5,0);gl.bindVertexArray(mesh.vao)
 }
@@ -29510,11 +29773,31 @@ function bindBay(p,pose,parts){
     gl.uniformMatrix3x4fv(p.pipeSeat,false,a)
  }
 }
-function installSeats(program,frame,type,post){
+const bayUpload=new Float32Array(12);
+function seatInBody(pose,a,baseline){
+ if(!a||a.gone)return baseline;
+ if(!a.free)return baySeat(pose,a);
+ // World-space loose poses are interpolated in displayParts. Convert
+ // once per upload. The car's press field never bends them afterwards.
+ const basis=[pose.r,pose.u,pose.f],delta=sub(a.p,pose.p);
+ for(let j=0;j<3;j++){
+    for(let k=0;k<3;k++)bayUpload[4*j+k]=footDot(basis[j],a.frame[k]);
+    bayUpload[4*j+3]=footDot(basis[j],delta)
+ }
+ return bayUpload
+}
+function installSeats(program,frame,type,post,pose){
+ const loose=pose.parts?.hardware;
+ if(loose||program.hadHardware){
+    const state=a=>a?.gone?3:a?.free?2:a?1:0;
+    gl.uniform3f(program.bayPhase,state(loose?.[0]),state(loose?.[1]),state(loose?.[2]));
+    program.hadHardware=!!loose
+ }
  if(!frame||!program.motorSeat)return;
- const m=fitMount(frame,type,post);
- gl.uniformMatrix3x4fv(program.motorSeat,false,m.motor);
- gl.uniformMatrix3x4fv(program.coolerSeat,false,m.cooler);
+ const m=fitMount(frame,type,post,pose.parts?.structure?.rearPost);
+ gl.uniformMatrix3x4fv(program.motorSeat,false,seatInBody(pose,loose?.[0],m.motor));
+ gl.uniformMatrix3x4fv(program.coolerSeat,false,seatInBody(pose,loose?.[1],m.cooler));
+ if(loose?.[2])gl.uniformMatrix3x4fv(program.cellSeat,false,seatInBody(pose,loose[2],m.cooler));
  gl.uniform2f(program.rackSeats,frame[0],frame[1])
 }
 function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
@@ -29602,10 +29885,10 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  if(frame||p.lastFrameLoad){
     gl.uniform4fv(p.railLoad,frame||intactParts,0,4);
     gl.uniform4fv(p.bodyLoad,frame||intactParts,frame?4:0,4);
-    installSeats(p,frame,pose.type,bits?.structure?.post);
+    installSeats(p,frame,pose.type,bits?.structure?.post,pose);
     p.lastFrameLoad=!!frame
  }
- if(loose||p.hasSheets){
+ if(loose||p.hasSheets||pose.solo){
     // An intact deck spoiler rides with its lid. If the feet sheared
     // first, keep the separate pose and lifetime of the torn wing.
     const follows=loose&&(loose.open&4096)&&!(loose.open&16)&&!isTruck(pose.type);
@@ -29613,7 +29896,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
     const gone=follows&&(loose.gone&4096)?loose.gone|16:loose?.gone||0;
     gl.uniform1i(p.liftedMask,open);
     if(p.releaseSky)gl.uniform4f(p.releaseSky,doorLight(loose,5),doorLight(loose,6),doorLight(loose,1),doorLight(loose,12));
-    gl.uniform1i(p.missingMask,gone);
+    gl.uniform1i(p.missingMask,gone|((pose.solo||0)<<20));
     if(loose&&open!==gone){
        // This scratch buffer belongs only to the program. Upload before
        // the next car, and leave all unchanged transforms out of the loop.
@@ -29631,7 +29914,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
     }
     const front=loose?.nodes[13],rear=loose?.nodes[14];
     gl.uniform2f(p.heldCorners,front?front.side*front.flex:0,rear?rear.side*rear.flex:0);
-    p.hasSheets=!!loose
+    p.hasSheets=!!loose||!!pose.solo
  }
  // The intact grid shares one clear value per shader. Only rewrite
  // it after a damaged car has been drawn with this same program.
@@ -29953,8 +30236,12 @@ function bindLooseContacts(cars,cam){
     const lane=road(a.link?o.station:a.s),u=lane.u;
     const shape=a.free?.shape||partShape[o.type][id],f=a.free?.frame||[0,4,8].map(k=>[a.m[k],a.m[k+1],a.m[k+2]]);
     const c=a.free?.center||add(a.p,bodyAxis(f,shape.center));
-    const h=dot(sub(c,lane.o),u);
-    if(h>2.47)return;
+    let h=dot(sub(c,lane.o),u);
+    if(a.free?.outside){
+       const bank=roadProbe(a.s,c[0],c[2],{},true);
+       h=c[1]-bank.y
+    }
+    if(h>2.47||h<-.8)return;
     // Use the principal direction of the projected shell, then measure
     // both spans from the compact hull, so a rotating lamp's shadow
     // stays narrow on edge. Height sets the radius of the penumbra.
@@ -29993,7 +30280,14 @@ function bindLooseContacts(cars,cam){
  };
  for(const car of cars){
     if(!car.parts)continue;
-    const {caps,lights,shell,pipe}=car.parts;
+    const {caps,lights,shell,pipe,hardware}=car.parts;
+    if(car.solo){
+       const id=car.solo,part=id<20?shell?.nodes[id]:id<23?hardware?.[id-20]:
+          id===23?pipe:id<28?lights?.[id-24]:caps?.[id-28];
+       if(part?.free)store(car,part,0);
+       continue
+    }
+    if(hardware)for(const a of hardware)if(a?.free&&!a.gone)store(car,a,0);
     if(pipe?.free&&!pipe.gone)store(car,pipe,0);
     if(shell)for(const q of shell.nodes)if(q?.free)store(car,q,0);
     for(let i=0;i<2;i++)if(caps[i])store(car,caps[i],i);
@@ -30053,7 +30347,7 @@ function bindRoadContacts(cars,inside){
  missingRubber.fill(0);
  groundCenters.fill(1e5);
  for(const o of cars){
-   if(o.d>145||n===maxRaceCars)continue;
+   if(o.solo||o.d>145||n===maxRaceCars)continue;
    const axis=o.axles||o.m,dim=floorShape[o.type]||floorShape[0];
    // The soft road shadow extends past the body. A side window
    // can still show it after the rival leaves the driver's view.
@@ -30367,7 +30661,7 @@ function render(cam,cars,chunks,distant,models){
  const startSignal=player.dragRun?(eventState.duel.early?4:eventState.duel.phase):captureMode==='count'?4-Math.ceil(lights):captureMode==='race'&&elapsed<5.5?-1:0;
  let countLights=0;
  for(let obj of cars){
-   if(obj.wetHull||obj.d>118||countLights>=maxRaceCars||(!lighting.air[3]&&!obj.brake))continue;
+   if(obj.solo||obj.wetHull||obj.d>118||countLights>=maxRaceCars||(!lighting.air[3]&&!obj.brake))continue;
    const i=4*countLights++;
    positions.set(obj.p,i);positions[i+3]=+obj.brake||0;
    writeStopLamps(obj,brakeCenter,brakeLateral,i);
@@ -30539,8 +30833,13 @@ function render(cam,cars,chunks,distant,models){
      // the mirror image directly under this car in both planar passes.
      if(cam.inside&&obj===car&&(pass===1||pass===3))continue;
      const beyond=pass===4?obj===car&&!c.wing||obj.d>106:pass===2?obj===car||obj.d>43||obj.directImage:obj.behind;
-     const outside=beyond||obj!==car&&!(obj.isSubject&&cam.loose)&&!seesVehicle(clip,obj);
-     const visible=outside?null:vehicleMesh(obj);
+     // A large assembly can remain in view after its parent car has
+     // left the shot. Select the original insert once, never a proxy.
+     const bayVisible=obj!==car&&obj.parts?.hardware&&(pass===0||pass===1||pass===4)&&
+        obj.parts.hardware.some(a=>a?.free&&!a.gone&&magSq(sub(c.p,a.free.center))<58*58&&
+           !clip.some(n=>{const d=dot(n,a.free.center)-n[3];return d<0&&d*d>1.76*dot(n,n)}));
+     const outside=!bayVisible&&(beyond||obj!==car&&!(obj.isSubject&&cam.loose)&&!seesVehicle(clip,obj));
+     const visible=outside?null:bayVisible?models[obj.type]:vehicleMesh(obj);
      // The low-detail shell has no detachable hardware. If it is too
      // far away or outside the shot, test each loose piece on its own.
      // A car just behind the eye stays excluded from the chase pass.
@@ -32418,7 +32717,7 @@ void main(){
     const relief=(m.steam||0)*split/Math.max(.012,m.leak||0);
     const pressure=split*(.96*Math.exp(-t*.83)+.22*Math.exp(-t*.23))+relief*(.55+.32*Math.pow(1-(m.release||0),4));
     if(pressure<.049)return;
-    const seat=fitMount(q.frame,car.type)[rear?'motor':'cooler'];
+    const seat=fitMount(q.frame,car.type,q.structure?.post,q.structure?.rearPost)[rear?'motor':'cooler'];
     let history=vents.get(d);
     const pivot=rear?(history?.pivot||chargeRoute(car.type).pivot):null;
     const x=rear?d.side*(Math.abs(pivot[0])+.153):d[0];
@@ -33512,7 +33811,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:118,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:119,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -74577,7 +74876,7 @@ function doorStep(sh,j){
 }
 function faultMessage(p){
  const m=p.parts?.mechanical,sh=p.parts?.shell;
- if(p.retired)return p.retired.derby?p.retired.reason:p.retired.off?'Off course':partShort[7+p.retired.wheel]+' lost';
+ if(p.retired)return p.retired.derby||p.retired.engine?p.retired.reason:p.retired.off?'Off course':partShort[7+p.retired.wheel]+' lost';
  const b=p.body;
  if(b?.dragHeat>.21*bearingLimit){
     const j=b.flank.indexOf(b.dragHeat);
@@ -77030,13 +77329,17 @@ const studio=(()=>{
 // debris pool in the same time domain, including paused single steps.
 const crashLab=(()=>{
  let car=null,mesh=null,age=0,acc=0,running=false,hidden=false,done=false;
+ let focus=null,rails=null,priorPose=null,solo=false;
+ let index=0,visited=0,contactStep=-1,seeking=false;
+ const items=new Map(),indicators=new Map();
  const dt=1/120;
  function isolate(fn){
-    const save=[player,rivals,elapsed,shake];
-    player=car;rivals=[];elapsed=age;
-    try{return fn()}finally{[player,rivals,elapsed,shake]=save}
+    const save=[player,rivals,elapsed,shake,trialRails];
+    player=car;rivals=[];elapsed=age;trialRails=rails;
+    try{return fn()}finally{[player,rivals,elapsed,shake,trialRails]=save}
  }
  function remove(){
+    if(car?.parts?.tears)discardSkins();
     if(mesh){
        gl.deleteBuffer(mesh.buf);gl.deleteVertexArray(mesh.vao);
        if(mesh.bends)gl.deleteBuffer(mesh.bends);
@@ -77064,97 +77367,431 @@ const crashLab=(()=>{
     }
     return batch.upload()
  }
+ function trolley(d,roll){
+    // One dynamic buffer throughout a launch. Wheel angles come from
+    // ground travel. Each face block shortens around its own back plate.
+    const b=new Batch(),turn=[],yellow=0xffb50e,white=0xe5ebf1,ink=0x18263b,
+          tread=0x141921,metal=0x8d98a7,chrome=0xc3d0dc,red=0xd13824;
+    const box=(x,y,z,w,h,l,c)=>b.box([x,y,z],w,h,l,c);
+    const tube=(a,v,r,c,n=9)=>b.tube(a,v,r,r,c,0,n,true);
+    const rack=(x,y,z,r,c)=>tube([x-.02,y,z],[x+.02,y,z],r,c,8);
+    const h=roll?-.821:-.534,w=roll?2.064:.741,radius=roll?.198:.266;
+    const cz=roll?.711:.867;
+    for(let sign of [-1,1]){
+       const z=sign*cz;
+       tube([-w,h+radius,z],[w,h+radius,z],.056,metal,12);
+       for(let hand of [-1,1]){
+          const x=hand*w,y=h+radius,start=b.n;
+          tube([x-.093,y,z],[x+.093,y,z],radius,tread,20);
+          const end=x+hand*.094;
+          tube([end,y,z],[end+.017*hand,y,z],radius*.778,ink,18);
+          tube([end+.017*hand,y,z],[end+.02*hand,y,z],radius*.678,metal,18);
+          tube([end+.02*hand,y,z],[end+.044*hand,y,z],radius*.248,ink,12);
+          for(let k=0;k<8;k++){
+             const a=TAU*k/8;
+             rack(end+.019*hand,y+.109*cos(a),z+.109*sin(a),.022,k===0?yellow:ink)
+          }
+          turn.push({start,end:b.n,y,z})
+       }
+    }
+    let pad=Infinity;
+    if(roll){
+       // Deck coordinates use the same 23 degree slope as the two
+       // contact patches on the downhill tyres. The underframe is level.
+       box(0,-.608,0,4.228,.102,1.918,ink);
+       for(const s of [-1,1]){
+          const x=s*2.16;
+          box(x,-.514,0,.135,.154,2.178,yellow);
+          for(const z of [-.9,.06,.9]){
+             const top=-.051-z*.42447;
+             box(x,(top-.55)*.5,z,.089,top+.55,.079,metal);
+             tube([x,-.552,z+.032],[x,top,z-.397],.036,ink)
+          }
+       }
+       const start=b.n;
+       box(0,-.058,0,4.933,.113,2.151,metal);
+       for(let i=-10;i<=10;i++)box(0,.0015,.097*i,4.81,.003,.014,ink);
+       for(let side of [-1,1]){
+          box(2.31*side,.004,0,.117,.009,2.15,yellow);
+          box(2.469*side,-.051,0,.017,.091,2.16,ink)
+       }
+       box(0,.049,1.008,4.923,.098,.112,yellow);
+       for(let i=-10;i<=10;i++){
+          box(i*.222,.055,1.068,.097,.081,.012,ink);
+          box(i*.222,.103,1.004,.097,.009,.107,ink)
+       }
+       const c=cos(23*PI/180),s=sin(23*PI/180);
+       for(let i=start;i<b.n;i+=12)for(let j of [i+1,i+4]){
+          const y=b.data[j],z=b.data[j+1];
+          b.data[j]=c*y-s*z;b.data[j+1]=s*y+c*z
+       }
+    }else{
+       box(0,-.227,-.026,1.357,.14,2.669,ink);
+       for(let i=-2;i<=2;i++){
+          box(i*.203,-.015,-.28,.19,.284,1.762,metal);
+          box(i*.203,.132,-.28,.167,.016,1.745,ink)
+       }
+       for(let side of [-1,1]){
+          const x=side*.699;
+          box(x,.065,-.053,.094,.104,2.705,yellow);
+          box(x,-.068,.06,.061,.165,2.434,ink);
+          tube([x,.028,.279],[x,.343,1.266],.046,chrome,10);
+          for(let i=-5;i<=5;i++){
+             box(x+side*.05,.069,i*.205,.008,.072,.099,ink);
+             rack(x+side*.025,-.071,i*.205,.017,metal)
+          }
+          for(let j of [-1,1])box(x,.014,j*.851,.314,.056,.77,ink);
+          box(x,-.076,-1.343,.117,.072,.033,red)
+       }
+       box(0,.035,-1.313,1.424,.146,.068,metal);
+       for(let k=-5;k<=5;k++)box(k*.122,.041,-1.354,.119,.105,.016,k%2?yellow:ink);
+       box(0,0,1.265,2*d.faceWidth+.054,.696,.091,ink);
+       box(0,.365,1.272,2*d.faceWidth+.055,.044,.134,yellow);
+       pad=b.n;
+       const width=d.faceWidth/4;
+       for(let i=0;i<8;i++)for(let j=0;j<3;j++){
+          const x=(i-3.5)*width,y=(j-1)*.207;
+          box(x,y,1.531,width-.006,.202,.438,((i+j)&1)?0xf2ad13:0xfbd451);
+          box(x,y,1.751,width-.006,.202,.006,j===1?(i%2?white:ink):j===0?0xf8ad1b:0xfacf53);
+          for(let k=0;k<4;k++)box(x,y-.07+.047*k,1.755,width-.015,.003,.002,j===1?metal:0xde921a)
+       }
+    }
+    const source=b.data.subarray(0,b.n),stream=source.slice(),out=b.upload();
+    const sample=(rig,t)=>{
+       const r=rig.r,u=roll?rig.axis:rig.u,f=roll?rig.dir:rig.f,o=rig.c;
+       const c=cos(t),s=sin(t);
+       let j=0;
+       for(let i=0;i<source.length;i+=12){
+          if(turn[j]&&i===turn[j].end)j++;
+          const wheel=turn[j];
+          for(let k=0;k<6;k+=3){
+             const at=i+k,x=source[at];
+             let y=source[at+1],z=source[at+2];
+             if(wheel&&i>=wheel.start){
+                const cy=k?0:wheel.y,cz=k?0:wheel.z,dy=y-cy,dz=z-cz;
+                y=cy+dy*c-dz*s;z=cz+dz*c+dy*s
+             }else if(i>=pad&&!k){
+                z-=rig.dent*clamp((z-1.312)/.441)
+             }
+             for(let axis=0;axis<3;axis++)stream[at+axis]=(k?0:o[axis])+r[axis]*x+u[axis]*y+f[axis]*z
+          }
+       }
+       gl.bindBuffer(gl.ARRAY_BUFFER,out.buf);
+       gl.bufferSubData(gl.ARRAY_BUFFER,0,stream);
+       gl.bindBuffer(gl.ARRAY_BUFFER,null)
+    };
+    let last=-1;
+    out.follow=(rig,time=age)=>{
+       if(last===time||roll&&last>=0&&rig.at!=null&&last>=rig.at)return;
+       sample(rig,rig.spin);last=time
+    };
+    out.follow(d);
+    return out
+ }
+ function railAvailable(){
+    return !!(breakawayRuns[settings.track]&&!rallyRoad&&!duelEvent()&&!derbyEvent()&&course?.terrain)
+ }
+ function resetLook(){
+    const name=$('benchTarget').value,wall=name.endsWith('wall');
+    const bank=name==='bank'||name==='angle';
+    garageAngle=bank?(car.testBank.side>0?2.66:.489):wall?1.255:2.02;
+    tilt=bank?.39:wall?.36:.264;zoom=bank?.83:.95;
+    if(car.testCart){garageAngle=car.testSide<0?1.108:-1.099;tilt=.331;zoom=.91}
+    if(car.testRoll){garageAngle=car.testRoll.side*1.166;tilt=.193;zoom=.89}
+    dirty=true
+ }
  function reset(){
-    remove();acc=age=0;running=done=hidden=false;
+    if(!seeking){visited=0;contactStep=-1}
+    index=0;
+    remove();priorPose=null;acc=age=0;running=done=hidden=false;rails=null;
     tyreWake.reset();resetRubber();
     const speed=+$('benchSpeed').value,target=$('benchTarget').value;
     car=freshVehicle();car.v=car.ride.lastSpeed=speed/3.6;
     for(let i=1;i<=6;i++)if(car.v>ratioSpeeds[car.type][i-1]*.964)car.shift.gear=i;
-    const obj=instrumentCar(car,speed,target==='wall',+target);
-    mesh=build(obj);dirty=true;readings()
+    if((target==='bank'||target==='angle')&&railAvailable()){
+       rails=instrumentBank(car,speed,target==='angle')
+    }else if(target==='rollL'||target==='rollR'){
+       mesh=trolley(instrumentRoll(car,speed,target==='rollR'?1:-1),true)
+    }else if(['left','right','tail','offset'].includes(target)){
+       mesh=trolley(instrumentDolly(car,speed,target),false)
+    }else{
+       const rear=target.startsWith('rear'),key=rear?target.slice(4):target;
+       const obj=instrumentCar(car,speed,key==='wall',Number(key)||0,rear);
+       mesh=build(obj)
+    }
+    focus=null;solo=false;items.clear();indicators.clear();
+    $('benchFocus').replaceChildren(new Option('Follow car',''));
+    $('benchMounts').replaceChildren();
+    $('benchMetric').textContent=rails?'Drop':car.testRoll?'Rollovers':car.testSide?'Side crush':car.testRear?'Rear crush':'Nose crush';
+    dirty=true;readings()
+ }
+ function brackets(){
+    const box=$('benchMounts');
+    const all=car.parts?.hardware;
+    box.hidden=!all;
+    if(!all)return;
+    for(let k=0;k<3;k++){
+       const a=all[k];
+       if(!a||a.strain<.01)continue;
+       let row=indicators.get(k);
+       if(!row){
+          const el=document.createElement('span'),title=document.createElement('b'),text=document.createElement('em');
+          title.textContent=a.legend;
+          el.append(title,text,document.createElement('i'));
+          box.appendChild(el);row={el,text};indicators.set(k,row)
+       }
+       const detached=!!a.free,failed=a.failed!=null,torn=Math.max(a.left,a.right)>.815;
+       const contained=detached&&a.k===0&&!a.free.clearOfMount&&a.free.settled&&
+          abs(footDot(sub(a.free.center,originOf(car.body)),car.body.f))<2.11;
+       const state=detached?(contained?'Loose in bay':'Detached'):failed?'Trapped':torn?'Mount torn':a.strain>.23?'Shifted':'Loaded';
+       if(row.text.textContent!==state){
+          row.text.textContent=state;
+          row.el.style.setProperty('--status',detached?'#ff956c':torn?'#ffda5e':'#d7e8ff')
+       }
+       const amount=Math.round(100*clamp(a.strain));
+       if(row.amount!==amount){row.amount=amount;row.el.style.setProperty('--load',amount+'%')}
+    }
+    box.hidden=!indicators.size
  }
  function readings(){
-    const hit=car.testHit,s=car.parts?.structure,x=s?.post?.[0]||0;
-    const loss=s?2.287-displacedPoint(s,x,.48,2.287)[2]:0;
-    const detached=car.parts?.shell?.nodes.filter(a=>a?.free)||[];
-    const label=detached.map(a=>a.legend||panelLabel(car.type,a.id));
-    const bits=car.parts;
-    if(bits?.pipe?.free)label.push('Charge pipe');
-    for(let i=0;i<2;i++)if(bits?.caps?.[i]?.free)label.push(i?'Right mirror':'Left mirror');
-    for(let i=0;i<(bits?.lights?.length||0);i++)if(bits.lights[i]?.free)label.push((i%2?'Right':'Left')+(i<2?' lamp':' tail lamp'));
+    const hit=car.testHit,s=car.parts?.structure,x=(car.testRear?s?.rearPost:s?.post)?.[0]||0;
+    const end=car.testRear?-1:1;
+    const side=car.testSide;
+    const loss=!s?0:side?1-side*displacedPoint(s,side,.522,.136)[0]:
+       2.287-end*displacedPoint(s,car.testCart&&$('benchTarget').value==='offset'?.611:x,.48,end*2.287)[2];
+    const bits=car.parts,select=$('benchFocus');
+    function record(a,name){
+       if(!a?.free||a.gone||items.has(a))return;
+       items.set(a,name||a.legend||panelLabel(car.type,a.id));
+       select.add(new Option(items.get(a),String(items.size)))
+    }
+    if(bits?.hardware)for(const a of bits.hardware)record(a);
+    record(bits?.pipe,'Charge pipe');
+    for(const a of bits?.shell?.nodes||[])record(a);
+    for(let i=0;i<2;i++)record(bits?.caps?.[i],i?'Right mirror':'Left mirror');
+    for(let i=0;i<(bits?.lights?.length||0);i++)record(bits.lights[i],(i%2?'Right':'Left')+(i<2?' lamp':' tail lamp'));
+    select.hidden=!items.size;
+    brackets();
     $('benchValue').textContent=car.testSpeed+' km/h';
-    $('benchModel').textContent=GARAGE[car.type].name;
+    $('benchModel').textContent=GARAGE[car.type].name+(rails?'  ·  '+railSiteNames[settings.track]:'');
     $('benchImpact').textContent=hit?Math.round(hit.speed*3.6)+' km/h':'—';
-    $('benchDepth').textContent=hit?Math.round(loss*100)+' cm':'—';
-    $('benchCount').textContent=String(label.length);
-    $('benchState').textContent=(!age?'Ready':done?'Complete':running?hit?'Impact':'Approach':'Paused')+'  ·  '+age.toFixed(2)+' s';
-    $('benchParts').textContent=label.join('  ·  ')||(hit?'No major parts detached':'Drag to orbit  ·  Scroll or pinch to zoom');
+    $('benchDepth').textContent=rails?Math.round(car.retired?.metres||0)+' m':car.testRoll?String(car.rollovers||0):hit?Math.max(0,Math.round(loss*100))+' cm':'—';
+    $('benchCount').textContent=String(items.size);
+    const state=!age?'Ready':done?'Complete':!running?'Paused':car.retired?.wave?'Splash':
+       car.retired?.off?'Descent':car.breaches?'Breach':hit?car.testRoll?'Released':'Impact':'Approach';
+    $('benchState').textContent=state+'  ·  '+age.toFixed(2)+' s';
+    const labels=Array.from(items.values());
+    let report=labels.slice(-4).join('  ·  ');
+    if(labels.length>4)report+='  +'+(labels.length-4);
+    if(car.testCart&&!age)report='Stationary car  ·  Moving barrier';
+    if(car.testRoll&&!age)report='23° tilt platform  ·  Sideways launch';
+    if(rails&&hit)report=(car.breaches?'Rail broken':'Rail held')+'  ·  '+(car.rollovers||0)+' '+(car.rollovers===1?'roll':'rolls');
+    if(focus){
+       const v=focus.free;
+       report=Math.round(len(sub(v.center,car.body.c))*10)/10+' m from car  ·  '+(v.settled?'At rest':Math.round(len(v.v)*3.6)+' km/h');
+       if(focus.hardware)report+='  ·  '+focus.failure+' at '+focus.released.toFixed(2)+' s'
+    }
+    $('benchParts').textContent=report||(hit?'No major parts detached':rails?'Launch across a live breakaway section':'Drag to orbit  ·  Scroll or pinch to zoom');
     $('benchGo').textContent=done?'Replay':running?'Pause':age?'Resume':'Launch';
+    $('benchSolo').hidden=!focus;
+    $('benchSolo').textContent=solo?'Show all':'Isolate';
+    $('benchSolo').setAttribute('aria-pressed',String(solo));
     $('benchStep').disabled=done;
-    $('benchHide').hidden=!hit;
+    $('benchPrev').disabled=index<=0;
+    const slider=$('benchSeek');
+    slider.max=String(visited||1);slider.value=String(index);slider.disabled=!visited;
+    const dtMs=Math.round((index-(contactStep<0?0:contactStep))*1000*dt);
+    $('benchDelta').textContent=(dtMs>0&&contactStep>=0?'+':'')+dtMs+' ms';
+    $('benchDelta').title=contactStep<0?'Since launch':'From first contact';
+    slider.setAttribute('aria-valuetext',dtMs+' milliseconds '+(contactStep<0?'since launch':'from first contact'));
+    $('benchJump').textContent=car.testRoll?'To trip':'To impact';
+    $('benchHide').hidden=!hit||!!rails;
     $('benchHide').textContent=hidden?'Show target':'Hide target'
  }
+ function sample(){
+    return running&&priorPose?{t:clamp(acc/dt),time:age+acc-dt}:null
+ }
  function step(){
-    testStep(car,dt);age=elapsed;
-    if(age>=(car.testHit?.time??2)+4){done=true;running=false}
+    priorPose=null;
+    if(running&&car.body.clock>0){
+       storePose(car);
+       const rig=car.testCart||car.testRoll;
+       priorPose={rig:rig?{...rig,c:rig.c.slice(),f:rig.f.slice(),r:rig.r.slice()}:null}
+    }
+    testStep(car,dt);age=elapsed;index++;
+    visited=Math.max(visited,index);
+    if(car.testHit&&contactStep<0)contactStep=index;
+    if(rails&&course.grove)canopyWorld.sweep(course.grove,rails,car,rivals,age);
+    if(rails?age>=((car.breaches||car.retired?.off)?11:4)||car.retired?.wave&&age-car.retired.wave.time>.31:age>=(car.testHit?.time??2)+(car.testRoll?7:4)){
+       done=true;running=false
+    }
  }
  function tick(delta){
     if(!running)return;
-    acc+=Math.min(delta,.1)*Number($('benchRate').value);
-    isolate(()=>{while(acc>=dt&&!done){acc-=dt;step()}});
+    // Spend wall time per physics step so a slow display cannot hurry
+    // past the first contact before automatic slow motion takes effect.
+    const rate=$('benchRate').value;
+    let budget=Math.min(delta,.1);
+    isolate(()=>{
+       while(budget>0&&!done){
+          const speed=rate==='auto'?(car.body.crushing?.length?.0625:car.testHit&&age-car.testHit.time<.57?.237:.831):Number(rate);
+          const spend=(dt-acc)/speed;
+          if(budget+1e-10<spend){acc+=budget*speed;break}
+          budget-=spend;acc=0;step()
+       }
+    });
     readings();dirty=true
  }
  function open(){
     if(mode!=='setup'||setupFromPause||car)return;
     clearInput();cancelRev();studio.stop();setInspect(true);
     $('setupPage').classList.add('testing');
+    const rail=railAvailable();
+    $('benchRails').hidden=$('benchRails').disabled=!rail;
+    if(rail)$('benchRails').label=railSiteNames[settings.track]+' · Breakaway rail';
+    if(!rail&&['bank','angle'].includes($('benchTarget').value))$('benchTarget').value='0';
     $('benchTarget').onchange();$('benchGo').focus()
  }
  function close(){
-    remove();car=null;running=false;
+    remove();car=null;running=false;focus=rails=null;
+    items.clear();indicators.clear();
     tyreWake.reset();resetRubber();clearInput();
     $('setupPage').classList.remove('testing');setInspect(false);resetOrbit();
     $('testImpact').focus();dirty=true
  }
  function toggle(){
-    if(done)reset();
-    running=!running;readings()
+    if(done){reset();resetLook()}
+    running=!running;priorPose=null;acc=0;dirty=true;readings()
  }
  function single(){
     if(done)return;
     running=false;acc=0;isolate(step);readings();dirty=true
  }
+ // Re-run the same 120 Hz test to an earlier step. There are no
+ // saved models to switch between. Preserve the chosen camera, pause
+ // cues and keep the furthest visited tick on the scrubber.
+ function seek(n){
+    const jump=n==null;
+    if(jump&&contactStep>=0)n=contactStep;
+    if(jump&&contactStep<0)n=4/dt;
+    n=clamp(Math.round(n),0,11/dt+1);
+    const name=focus&&items.get(focus),hide=hidden,soloBefore=solo;
+    running=false;acc=0;priorPose=null;seeking=true;
+    try{
+       if(n<index)reset();
+       isolate(()=>{
+          while(index<n&&!done){
+             step();
+             if(jump&&car.testHit)break
+          }
+       });
+       hidden=!!car.testHit&&hide;readings();
+       if(name){
+          const entry=[...items.keys()].findIndex(a=>items.get(a)===name);
+          if(entry>=0){
+             $('benchFocus').value=String(entry+1);focus=[...items.keys()][entry];solo=soloBefore;readings()
+          }else resetLook()
+       }
+    }finally{seeking=false;dirty=true}
+ }
  function install(){
+    $('benchPrev').onclick=()=>seek(index-1);
+    $('benchJump').onclick=()=>seek(null);
+    $('benchSeek').oninput=e=>seek(+e.target.value);
     $('testImpact').onclick=open;$('benchBack').onclick=close;
-    $('benchSpeed').oninput=reset;
-    $('benchTarget').onchange=()=>{
-       // The wall is wider than the car. Approach it from the rear
-       // quarter so the barrier never hides the moment of contact.
-       const wall=$('benchTarget').value==='wall';
-       garageAngle=wall?1.255:2.02;tilt=wall?.36:.264;zoom=.95;reset()
+    $('benchSpeed').oninput=()=>{const follow=focus;reset();if(follow)resetLook()};
+    $('benchTarget').onchange=()=>{reset();resetLook()};
+    $('benchSolo').onclick=()=>{solo=!solo;readings();dirty=true};
+    $('benchFocus').onchange=()=>{
+       solo=false;
+       focus=Array.from(items.keys())[+$('benchFocus').value-1]||null;
+       resetLook();if(focus)partAngle()
+       readings()
     };
-    $('benchReset').onclick=reset;$('benchGo').onclick=toggle;$('benchStep').onclick=single;
+    $('benchReset').onclick=()=>{reset();resetLook()};$('benchGo').onclick=toggle;$('benchStep').onclick=single;
     $('benchHide').onclick=()=>{hidden=!hidden;readings();dirty=true}
  }
  function key(e,down){
     if(!down||e.altKey||e.ctrlKey||e.metaKey)return; // Native range and select navigation stays available.
     if(e.code==='Escape')close();
     else if(e.code==='Period')single();
+    else if(e.code==='Comma')seek(index-1);
+    else if(e.code==='KeyI'&&!e.repeat)seek(null);
     else if(e.code==='Space'&&!e.target.matches?.('select')){if(!e.repeat)toggle()}
-    else if(e.code==='KeyR')reset();
+    else if(e.code==='KeyR'){reset();resetLook()}
     else return;
     e.preventDefault()
  }
- function view(subject){
-    const lane=road(car.s),a=garageAngle;
-    const aim=mad(mad(subject.p,up,.71),lane.f,.81+Math.max(0,4.1-car.s)*.37);
-    const reach=8.67*cos(tilt);
-    const eye=mad(mad(mad(aim,lane.r,reach*sin(a)),up,8.67*sin(tilt)),lane.f,-reach*cos(a));
-    const f=norm(sub(aim,eye)),r=norm(cross(up,f)),u=cross(f,r);
-    const scale=zoom*Math.min(W*1.02,H*1.35)*(.866+.13*panelRamp(0,4.1,car.s));
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*scale/W,2*scale/H],time:age,shift:[0,.055]}
+ function partAngle(){
+    const q=focus.free,point=q.center,track=road(focus.s);
+    const size=q.shape.size,dist=clamp(len(size)*5.52,1.27,7.59);
+    const blocks=boxesOf(car,car.body).concat(hidden?[]:car.testTarget||[])
+       .map(b=>({center:b.c,frame:b.axes,shape:b}));
+    for(const a of items.keys())if(a!==focus&&a.free&&!a.gone)blocks.push(a.free);
+    const rays=[point];
+    for(let i=0;i<3;i++)for(const k of [-.61,.61])rays.push(mad(point,q.frame[i],size[i]*k));
+    let best=Infinity;
+    // Pick a clear line to the released piece once. Leave the camera
+    // where the player steers it after the selection.
+    for(const pitch of [.374,.607,.841,1.078])for(let i=0;i<20;i++){
+       const a=2.597+PI*i*.1;
+       const v=mad(mul(track.f,-cos(a)),track.r,sin(a));
+       const d=mad(mul(v,cos(pitch)),up,sin(pitch));
+       const eye=mad(point,d,dist);
+       const top=dot(q.frame[1],d),front=dot(q.frame[2],d);
+       let score=.206*abs(pitch-.512)+.147*(1-cos(a-2.597));
+       if(focus.hardware){
+          if(focus.k===2)score-=.404*top+.191*abs(front);
+          else if(focus.k===1)score-=.245*abs(front);
+          else score-=.214*top+.111*abs(front)
+       }else{
+          const i=size.indexOf(Math.min(...size));
+          score-=.174*abs(dot(q.frame[i],d))
+       }
+       if(!rails&&abs(dot(sub(eye,track.o),track.r))>8.04)score+=1.44;
+       for(let j=0;j<rays.length;j++){
+          if(blocks.some(b=>partObscured(rays[j],eye,b)))score+=j?.786:2.672;
+          if(score>=best)break
+       }
+       if(score<best){best=score;garageAngle=a;tilt=pitch}
+    }
+    zoom=focus.hardware?(focus.k===2?1.437:1.093):1
  }
- return {install,open,close,key,tick,view,isolate,get active(){return !!car},get target(){return car&&!hidden?mesh:null},get subject(){return car}}
+ function view(subject){
+    const piece=focus?.free,station=piece?focus.s:car.s,lane=road(station),a=garageAngle;
+    if(piece&&solo)subject.solo=focus.hardware?20+focus.k:focus.pipe?23:focus.lamp?
+       24+car.parts.lights.indexOf(focus):focus.id||28+car.parts.caps.indexOf(focus);
+    const shot=sample(),t=shot?.t??1,center=subject.chassis?.c||car.body.c;
+    const saved=shot&&piece&&!piece.settled&&partHistory.get(focus)?.center;
+    const origin=saved?blend(saved,piece.center,t):piece?.center;
+    let aim=piece?origin:rails?center:mad(mad(subject.p,up,.71),lane.f,.81+Math.max(0,4.1-car.s)*.37);
+    let rig=car.testCart||car.testRoll;
+    if(mesh?.follow){
+       const before=shot&&priorPose.rig;
+       if(before)rig={...rig,c:blend(before.c,rig.c,t),r:norm(blend(before.r,rig.r,t)),
+          f:norm(blend(before.f,rig.f,t)),spin:mix(before.spin,rig.spin,t),dent:mix(before.dent||0,rig.dent||0,t)};
+       mesh.follow(rig,shot?.time??age)
+    }
+    if(!piece&&car.testCart){
+       const contact=car.testHit?.time;
+       const pull=contact==null?1:1-panelRamp(.034,.684,age-contact);
+       aim=blend(center,rig.c,.425*pull);
+       aim[1]+=.177
+    }
+    if(!piece&&car.testRoll)aim=mad(center,up,.161);
+    if(rails&&!piece&&car.body.c[1]<.15&&settings.track!==1)aim=[aim[0],.15,aim[2]];
+    const distance=piece?clamp(len(piece.shape.size)*5.52,1.27,7.59):car.testCart?mix(11.32,8.26,car.testHit?panelRamp(0,.612,age-car.testHit.time):0):car.testRoll?10.28:8.67;
+    const reach=distance*cos(tilt);
+    let arm=mad(mad(mul(lane.r,reach*sin(a)),up,distance*sin(tilt)),lane.f,-reach*cos(a));
+    if(rails&&course?.terrain&&abs(piece?focus.x:car.x)>9){
+       arm=shoreBoom(course.terrain,aim,arm,running?(piece||car.body):null,age)
+    }
+    const eye=add(aim,arm);
+    const f=norm(sub(aim,eye)),r=norm(cross(up,f)),u=cross(f,r);
+    const scale=zoom*Math.min(W*1.02,H*1.35)*(piece||rails?1:.866+.13*panelRamp(0,4.1,car.s));
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*scale/W,2*scale/H],time:age,shift:[0,.055],loose:piece?focus:null}
+ }
+ return {install,open,close,key,tick,sample,view,isolate,resetLook,get seeking(){return seeking},get active(){return !!car},get target(){return car&&!hidden?mesh:null},get subject(){return car}}
 })();
 function installSetup(){
  crashLab.install();
@@ -77233,8 +77870,7 @@ function installSetup(){
  stage.onlostpointercapture=stage.onpointerup=stage.onpointercancel=e=>{hands.delete(e.pointerId);anchor()};
  stage.ondblclick=()=>{
     if(!crashLab.active)return resetOrbit();
-    const wall=$('benchTarget').value==='wall';
-    garageAngle=wall?1.255:2.02;tilt=wall?.36:.264;zoom=.95;dirty=true
+    crashLab.resetLook()
  };
  stage.addEventListener('wheel',e=>{
     e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1)*.0018,-.35,.35)))
@@ -79524,13 +80160,18 @@ function looseObstacle(q,targets,rest,drag){
        const reach=Math.hypot(d[0],d[2]);
        if(reach>o.size[0]+1.64||reach<1e-5)continue;
        hit=Math.max(hit,touchHousing(q,[d[0]/reach,0,d[2]/reach],reach-o.size[0],rest,drag))
-    }else if(o.type==='wall'){
+    }else if(o.type==='wall'||o.type==='dolly'){
        let face=null,depth=-Infinity;
        for(let k=0;k<3;k++){
           const t=footDot(d,o.axes[k]),gap=abs(t)-o.size[k];
           if(gap>depth){depth=gap;face=mul(o.axes[k],t<0?-1:1)}
        }
-       if(depth<1.64)hit=Math.max(hit,touchHousing(q,face,depth,rest,drag))
+       if(depth<1.64){
+          const v=o.rig&&worldVelocity(o.rig,sub(q.center,o.rig.c));
+          if(v)q.v=sub(q.v,v);
+          hit=Math.max(hit,touchHousing(q,face,depth,rest,drag));
+          if(v)q.v=add(q.v,v)
+       }
     }
  }
  return hit
@@ -79612,6 +80253,29 @@ function looseCars(p,a,q,dt){
        q.clearOfMount=!!q.passes||len2>36||clear(b.r,1.165)||clear(b.f,2.627)||clear(b.u,1.104)
     }
     if(len2>36)return;
+    if(o===p&&q.hardware&&!q.clearOfMount){
+       // An open engine compartment is a void, not the solid collision
+       // box used by passing traffic. Keep a bulkhead behind the part
+       // while it exits. Resume full two-body contacts once clear.
+       const axes=[b.r,b.u,b.f],dir=a.end;
+       const wall=dir>0?.53:p.type===7?1.07:.49;
+       const c=worldAt(b,0,.536,dir*(wall-.208));
+       const parts=[{size:[.822,.39,.208],axes,c}];
+       const open=p.parts.shell?.open||0;
+       // A loose block can be pinned behind the bent crossmember. It
+       // cannot cross a tyre to reach the verge. The short rails stop
+       // before the bumper opening. A torn wheel opens a side exit.
+       for(let j=dir>0?0:2;j<(dir>0?2:4);j++){
+          if(open&(128<<j))continue;
+          const m=crashHulls[p.type][6+j],v=m.mount;
+          const lift=p.ride?.lift?.[j]||0;
+          const x=v[0],y=v[1]+lift,z=v[2],s=x>0?1:-1;
+          parts.push({size:[m.size[0],m.size[1]*.936,m.size[2]*.877],axes,c:worldAt(b,x,y,z)});
+          if(!q.core)parts.push({size:[.059,.174,.321],axes,c:worldAt(b,s*.774,.5,z-.126*dir)})
+       }
+       nearby.push({o,b,parts});
+       return
+    }
     const range=2.81+len(q.shape.size)+dt*(len(b.v)+len(q.v));
     if(len2>range*range||q.settled&&magSq(b.v)<.012&&magSq(b.w)<.02)return;
     const id=o.type,[rx,ry,,rh]=collisionBoxes[id][2],base=originOf(b);
@@ -79836,9 +80500,9 @@ function tumbleHousing(p,a,id,dt){
        if(q.metal){
           const flat=a.id===1?1:a.composite||a.id===5||a.id===6?0:2,n=q.frame[flat];
           const push=footDot(sub(q.v,drift),n);
-          const broad=q.wheel?.00191:q.silencer?.0035:q.fascia?.034:a.composite?.049:a.id===1?.0228:.0148;
+          const broad=q.heavy?.00087:q.core?.0256:q.hardware?.0037:q.wheel?.00191:q.silencer?.0035:q.fascia?.034:a.composite?.049:a.id===1?.0228:.0148;
           q.v=mad(q.v,n,-step*push*abs(push)*broad);
-          q.v=mul(q.v,Math.exp(-step*(.031+speed*(q.wheel?.0018:.0055))))
+          q.v=mul(q.v,Math.exp(-step*(.031+speed*(q.heavy?.00061:q.wheel?.0018:.0055))))
        }else{
           const rel=sub(q.v,drift);
           q.v=mad(drift,rel,Math.exp(-step*(.12+len(rel)*(a.pipe?.0216:a.lamp?.0111:.0163))))
@@ -79854,8 +80518,8 @@ function tumbleHousing(p,a,id,dt){
     lane=road(a.s);
     const info=sub(q.center,lane.o),x=footDot(info,lane.r);
     const sidewall=abs(x)>(q.metal?6.382:7.26);
-    const rest=q.wheel?.541:q.silencer?.194:q.fascia?.32:q.metal?.263:a.pipe?.397:a.lamp?.383:.461;
-    const drag=q.wheel?.89:q.silencer?.445:q.fascia?.69:a.pipe?.79:.61;
+    const rest=q.heavy?.113:q.core?.174:q.hardware?.242:q.wheel?.541:q.silencer?.194:q.fascia?.32:q.metal?.263:a.pipe?.397:a.lamp?.383:.461;
+    const drag=q.heavy?.722:q.wheel?.89:q.silencer?.445:q.fascia?.69:a.pipe?.79:.61;
     const stage=typeof rallyRoad!=='undefined'&&rallyRoad;
     if(p.testTarget||stage&&sidewall){
        const bounce=looseObstacle(q,p.testTarget||stage.cells.get(stageKey(q.center[0],q.center[2])),rest,drag);
@@ -79864,7 +80528,7 @@ function tumbleHousing(p,a,id,dt){
     let touch=sidewall&&typeof trialRails!=='undefined'&&trialRails?looseBank(p,a,q,lane,x,step,rest,drag):null;
     if(touch===null){
        if(derbyEvent())bowlDebris(q,.461,.49);
-       else if(sidewall&&!stage&&!p.testTarget){
+       else if(sidewall&&!stage&&(!p.testTarget||p.testRoll||p.testCart)){
           const normal=mul(lane.r,x<0?1:-1);
           touchHousing(q,normal,trimRailFace(a.s,Math.sign(x))-abs(x),.461,.49)
        }
@@ -79894,7 +80558,7 @@ function tumbleHousing(p,a,id,dt){
        }
     }else q.down=Math.max(0,q.down-step*2.1)
  }
- if(q.down&&q.metal&&(q.silencer||a.id===1||a.id===5||a.id===6||a.id===12||a.composite)&&
+ if(q.down&&q.metal&&(q.heavy||q.core||q.silencer||a.id===1||a.id===5||a.id===6||a.id===12||a.composite)&&
     typeof tyreWake!=='undefined'&&tyreWake.steelPiece)tyreWake.steelPiece(p,a,q,knock,dt);
  if(knock>1.12&&a.hops<=3&&a.age-(q.tapped||-1)>.106&&typeof sound!=='undefined'&&sound.cue&&typeof player!=='undefined'){
     const [dx,ds]=partSoundRay(a);
@@ -80073,7 +80737,8 @@ function settleWreckage(dt){
     if(parts.shell)for(const a of parts.shell.nodes)push(a);
     if(parts.caps)for(const a of parts.caps)push(a);
     if(parts.lights)for(const a of parts.lights)push(a);
-    push(parts.pipe)
+    push(parts.pipe);
+    if(parts.hardware)for(const a of parts.hardware)push(a)
  }
  gather(player.parts);
  for(const o of rivals)gather(o.parts);
@@ -80279,6 +80944,7 @@ function looseParts(p,dt){
  if(!parts)return;
  if(parts.shell)movePressings(p,parts.shell,dt);
  if(parts.pipe)movePipe(p,parts.pipe,dt);
+ if(parts.hardware)moveBay(p,parts.hardware,dt);
  if(parts.windowAge)for(let j=0;j<4;j++){
     if(parts.windows[j*4+2]>0&&parts.windowAge[j]<1)parts.windowAge[j]=Math.min(1,parts.windowAge[j]+dt)
  }
@@ -80288,7 +80954,7 @@ function looseParts(p,dt){
     if(!piece)continue;
     if(piece.link){swingPart(p,piece,dt);continue;}
     piece.age+=dt;
-    if(!p.testTarget&&(piece.age>3.6||abs(piece.s-p.s)>68)){
+    if(!p.testTarget&&!p.testBank&&!p.retired?.off&&(piece.age>3.6||abs(piece.s-p.s)>68)){
        if(lamp){parts.pods[i-2]=2;parts.lights[i-2]=null}
        else {parts.state[2+j]=2;parts.caps[j]=null}
        continue
@@ -80458,16 +81124,20 @@ function foldImpact(p,side,front,force,slide,other,offset,direct){
     const crush=clamp((load-5.32)/18.8)**.794;
     if(crush<.102)return;
     const sheets=brokenParts(p).folds??=new Float32Array(24);
-    const i=index*4,prior=sheets[i+2];
+    const i=index*4,prior=clamp(sheets[i+2]+(p.pressure?remainingStroke(p,'folds',i+2):0));
+    const seed=v=>{
+       if(p.pressure)addStroke(p,'folds',i+2,v-prior,.058);
+       else sheets[i+2]=v
+    };
     // Keep the deepest fold when contact continues for several physics
     // steps. A fresh strike can tighten an existing crease in the sheet.
     if(crush<=prior+.015){
        if(crush>prior*.72&&abs(sheets[i]-x)>.19)
-          sheets[i+2]=Math.min(1,prior+.091*crush*(1-prior));
+          seed(Math.min(1,prior+.091*crush*(1-prior)));
        return
     }
     sheets[i]=x;sheets[i+1]=y;
-    sheets[i+2]=Math.min(1,crush+prior*.21*(1-crush));
+    seed(Math.min(1,crush+prior*.21*(1-crush)));
     sheets[i+3]=shear
  };
  const h=clamp(.551-sign*(p.ride?.roll||0)-(p.ride?.heave||0),.407,.704);
@@ -80506,21 +81176,36 @@ function addDamage(p,side,front,amount,force,slide,other,offset,direct){
  if(amount<=0)return;
  const end=front?0:2,sideIdx=side>0?1:0,zone=sideIdx+end;
  const corners=p.dents||(p.wear??=[0,0,0,0]);
- const hurt=(i,v)=>corners[i]=clamp(corners[i]+v*(1-corners[i]*.66));
+ const hurt=(i,v)=>{
+    const old=clamp(corners[i]+(p.pressure?remainingStroke(p,'dents',i):0));
+    const amount=clamp(old+v*(1-old*.66));
+    if(p.pressure)addStroke(p,'dents',i,amount-old,i===zone?0:.137);
+    else corners[i]=amount
+ };
  hurt(zone,amount);
  const coverage=direct?clamp(1-abs(offset||0)*1.09):0;
  const otherEnd=.066+.34*clamp(amount);
  hurt(end+1-sideIdx,amount*mix(otherEnd,1,coverage));
  hurt(2-end+sideIdx,amount*.29*(1-.5*coverage));
  if(coverage>0)hurt(2-end+1-sideIdx,amount*.145*coverage);
- p.damage=clamp(corners.reduce((a,b)=>a+b,0)*.25);
+ p.damage=p.pressure||p.body?.crushing?impactDamage(p,corners):clamp(corners.reduce((a,b)=>a+b,0)*.25);
  // A panel can leave on this hit. Include the final folds and paint
  // exchange before capturing its shape.
  p.loadingPress=true;
- breakAt(p,side,front,force,slide,other,offset,direct);
- if(force>=5.22)breakPressings(p,side,front,force,slide,other,offset,direct);
+ if(p.pressure&&force>=5.22){
+    // Let the skins carry local load before releasing latches. The
+    // free piece snapshots its own shape on the actual separation tick.
+    const c=contactLoad(p,side,front,force,slide,other,offset,direct);
+    loadSkin(p,c,force,slide,offset);
+    chassisLoad(p,c,force);
+    p.pressure.latch={args:[side,front,force,slide,other,offset,direct],site:p.impactSite,
+       open:clamp(12.65/force,.236,.68)}
+ }else{
+    breakAt(p,side,front,force,slide,other,offset,direct);
+    if(force>=5.22)breakPressings(p,side,front,force,slide,other,offset,direct)
+ }
  if(force>=5.32)foldImpact(p,side,front,force,slide,other,offset,direct);
- if(force>=10.48)paneImpact(p,side,front,force,slide,other,offset,direct);
+ if(force>=10.48&&!p.pressure)paneImpact(p,side,front,force,slide,other,offset,direct);
  if(typeof recordWear==='function'){
     const a=p.impactSite;
     recordWear(p,side,front,force,slide,other,offset,direct,a&&[a.x,a.y,a.z],a?.axis)
@@ -80966,7 +81651,7 @@ function tearPanel(p,a,power=0){
  if(wheel&&p.body&&p.impactSite?.focus){
     // A sheared hub carries some forward momentum beyond the stopped
     // axle. Its side velocity and spin come from that wheel's own frame.
-    linearAdd(velocity,p.body.f,Math.min(9.8,.241*power)*p.impactSite.focus)
+    linearAdd(velocity,p.body.f,Math.min(9.8,.241*power)*p.impactSite.focus*(p.impactSite.z<0?-1:1))
  }
  if(a.knock)velocity=add(velocity,a.knock);
  if(p.body)angular=add(angular,p.body.w);
@@ -81643,6 +82328,13 @@ function contactLoad(p,side,front,force,slide,other,offset,direct){
 const skinNames=['','Hood','Left door','Right door','Left fender','Right fender',
  'Left quarter','Right quarter','Front left corner','Front right corner',
  'Rear left corner','Rear right corner','Roof','Left sill','Right sill'];
+function skinFitting(type,id){
+ if(id===1)return 1;
+ if(id===2||id===3)return id+3;
+ if(id>=4&&id<=7&&isTruck(type))return id+12;
+ if(id>=8&&id<=11)return id<=9?13:14;
+ return 0
+}
 function loadSkin(p,c,force,slide,offset){
  const {endLoad:e,sideLoad:d,sign,axial,isFront:nose,across,rim,wall,direct}=c;
  if(Math.max(e,d)<7.78)return;
@@ -81658,8 +82350,10 @@ function loadSkin(p,c,force,slide,offset){
  const again=now-(q.skinTime??-1)>.216;
  q.skinTime=now;
  const take=(i,v)=>{
-    const k=pack[i];
-    pack[i]=clamp(Math.max(k,v)+Math.min(k,v)*(again?.24:0)*(1-Math.max(k,v)))
+    const k=pack[i]+(p.pressure?remainingStroke(p,'frame',i):0);
+    const next=clamp(Math.max(k,v)+Math.min(k,v)*(again?.24:0)*(1-Math.max(k,v)));
+    if(p.pressure)addStroke(p,'frame',i,next-k,i>=6?.018:i===end+flank?.083:.142);
+    else pack[i]=next
  };
  const frontal=level(e,8.3,34.4)**.87;
  const flankLoad=level(d,8.2,31.4)**.91;
@@ -81671,6 +82365,8 @@ function loadSkin(p,c,force,slide,offset){
  take(6+(nose?0:1),frontal*(1-.688*skew));
  const split=(id,energy,threshold,at=0)=>{
     if(energy<threshold*.72)return;
+    const part=skinFitting(p.type,id);
+    if(part&&(q.shell?.open&(1<<part))&&q.shell.nodes[part]?.free)return;
     const strain=q.strain??=new Float32Array(15),prior=strain[id];
     const hit=energy/threshold;
     strain[id]=Math.min(2.47,Math.max(prior,hit)+(again?.36:0)*Math.min(hit,prior));
@@ -81686,6 +82382,14 @@ function loadSkin(p,c,force,slide,offset){
        const seed=Math.imul((p.type+1)*463+id*5011+(Math.round((p.s||0)*31)&65535),81631);
        tears[id]={id,side:sign,at:clamp(at,-1,1),shear,stage,seed}
     }
+    const gap=q.fracture??=new Float32Array(15);
+    // The strain threshold is crossed at a different point in each
+    // stroke. Propagate the cut outwards from the loaded fibres.
+    if(p.pressure){
+       const before=clamp(gap[id]+remainingStroke(p,'fracture',id));
+       const wait=clamp(.531/strain[id]-(id>=8?.113:0),.128,.583);
+       addStroke(p,'fracture',id,1-before,wait)
+    }else gap[id]=1;
     q.splitMask=(q.splitMask||0)|1<<id
  };
  if(e>9.42){
@@ -81709,7 +82413,7 @@ function loadSkin(p,c,force,slide,offset){
  }
 }
 
-function breakPressings(p,side,front,force,slide,other,offset,direct){
+function breakPressings(p,side,front,force,slide,other,offset,direct,loaded=false){
  if(!shutLines[p.type]||force<5.22)return;
  const load=contactLoad(p,side,front,force,slide,other,offset,direct);
  const {endLoad:e,sideLoad:d,isFront:nose,across,sign,axial,rim,wheelLoad:w}=load;
@@ -81746,12 +82450,12 @@ function breakPressings(p,side,front,force,slide,other,offset,direct){
  }
  hitCarrier(p,nose?13:14,load,force,slide,offset);
  if(!nose)hitCarrier(p,15,load,force,slide,offset);
- loadSkin(p,load,force,slide,offset);
+ if(!loaded)loadSkin(p,load,force,slide,offset);
  // Repeated damage at the same corner can break a previously bent
  // upright. Read the preload before this strike so a fresh hub retains
  // its full load rating on the first hit.
  const upright=derbyEvent()?p.parts?.mechanical?.spring[rim]||0:0;
- if(typeof chassisLoad==='function')chassisLoad(p,load,force);
+ if(!loaded&&typeof chassisLoad==='function')chassisLoad(p,load,force);
  if(typeof wheelFailure==='function')strikeFitting(p,7+rim,w,31.21-13.95*upright,sign)
 }
 // Check the trailing edge against the road surface, intact rails and
@@ -81898,7 +82602,7 @@ function movePressings(p,sh,dt){
     const a=sh.nodes[i];if(!a)continue;
     a.age+=dt;
     if(a.free){
-       if(a.age>5.6||abs(a.s-p.s)>97){
+       if(!p.testTarget&&!p.testBank&&!p.retired?.off&&(a.age>5.6||abs(a.s-p.s)>97)){
           sh.nodes[i]=null;sh.gone|=1<<i;
           continue
        }
@@ -81975,6 +82679,8 @@ function chassisLoad(p,c,impact){
  const coolingLoad=e*(nose?(front?1:.737):front?.074:aft?.914:.817)+(!front&&rim>=2?.466:.113)*d;
  const shaft=e*(nose?.19+.54*share:(aft?.611:.728)-.315*share)+w*(rim>1?.48*(1-share):.46*share);
  bayStrike(p,c,motorLoad,coolingLoad);
+ const site=p.impactSite;
+ if(site&&site.source!==-999999)loadBay(p,site,site.load);
  m.motor=feed(m.motor,stress(motorLoad,11.72,20.8));
  m.cooling=feed(m.cooling,stress(coolingLoad,8.76,17.17));
  if(!front&&!nose&&coolingLoad>15.38){
@@ -82017,8 +82723,9 @@ function coolantCycle(p,q,m,dt){
  const rev=clamp(v/ratioSpeeds[p.type][gear],.125,1);
  const water=typeof wetness==='function'?wetness():0;
  const air=clamp(v/51)*(.79+.21*cos(p.beta||0))*(p.flight?.83:1);
- const ram=air*(1-.84*crushed);
- const fan=.201*(1-.81*crushed);
+ const lost=!!q.hardware?.[1]?.free;
+ const ram=lost?0:air*(1-.84*crushed);
+ const fan=lost?0:.201*(1-.81*crushed);
  // On overrun, closed throttle and fuel cut leave a small friction
  // load. High revs under power shed much more heat into the coolant.
  const request=clamp((.081+.009*rev+gas*(.611+.459*rev)+(p.nitro?.273:0))*(p.retired?.72:1),0,1.37);
@@ -82026,7 +82733,7 @@ function coolantCycle(p,q,m,dt){
  m.soak+=(request-m.soak)*(1-Math.exp(-dt*(request>m.soak?.967:.527)));
  // Coolant lost through a cut hose never returns during this race.
  const pressure=.14+.49*m.soak+.37*m.temp;
- m.coolant=Math.max(.068,m.coolant-dt*leak*(.0019+.0151*pressure));
+ m.coolant=Math.max(.068,m.coolant-dt*leak*(lost?.104+.237*pressure:.0019+.0151*pressure));
  const missing=1-m.coolant;
  const demand=(.096+1.058*m.soak)*crushed+.51*missing*(.34+.66*m.soak);
  const cooling=(.052*water+.178*ram+.061*fan)*clamp(3.6*crushed+.683*missing);
@@ -82067,7 +82774,7 @@ function updateChassis(p,dt){
  const output=(1-.46*m.motor)*(1-.31*m.gear);
  m.power=clamp(output*(1-(m.cut||0)),.283,1);
  m.cut=1-m.power/output;
- if(p.retired?.derby)m.power=0;
+ if(p.retired?.derby||q.engineOut)m.power=0;
  const wing=mask&16?1:0,nose=mask&8?1:0,skirt=mask&2048?1:0;
  m.grip=clamp(1-.137*m.front-.104*m.rear-fast*fast*(.11*wing+.058*skirt+.043*nose+.048*m.aero),.575,1);
  let lift=0;
@@ -82081,7 +82788,7 @@ function updateChassis(p,dt){
 }
 function wheelFailure(p,i,force){
  if(p.retired)return;
- if(p.bout&&derbyEvent()&&!p.testTarget){
+ if(p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank){
     // The shell mask disconnects this corner in springLoads and
     // tireLoads. Give the driver control of all the surviving wheels.
     if(p===player&&typeof setMessage==='function')setMessage('WHEEL LOST',panelLabels[i+7].toUpperCase(),true,1.25);
@@ -82091,7 +82798,7 @@ function wheelFailure(p,i,force){
  p.retiredAt??=elapsed;
  p.retired={wheel:i,side,station:p.s,age:0,drop:0,reason:panelLabels[i+7],speed:p.v};
  p.rotation=null;p.drift=0;p.loss=0;p.nitro=false;p.gas=0;p.park=false;p.rearBrake=0;
- if(!p.testTarget&&typeof player!=='undefined'&&p===player&&typeof setMessage==='function'){
+ if(!p.testTarget&&!p.testBank&&typeof player!=='undefined'&&p===player&&typeof setMessage==='function'){
     setMessage('WHEEL LOST',panelLabels[i+7].toUpperCase(),true,2.42)
  }
 }
@@ -82100,22 +82807,22 @@ function wheelFailure(p,i,force){
 // the orthogonal frame across the colour, reflection and shadow passes.
 // xyz are rows of the rotation, w is the translation about the cradle.
 const engineSeats=new WeakMap();
-function fitMount(frame,type,post=null){
+function fitMount(frame,type,post=null,rear=null){
  const fore=frontMotors[type],index=fore?0:2,end=fore?1:-1;
  let m=engineSeats.get(frame);
  const a=frame[index],b=frame[index+1],direct=frame[fore?6:7];
  // The frontal cooling pack follows the front rails even when the
  // power unit lives behind the driver. The two mounts must cache and
  // move independently on a car with damage at both ends.
- const wrap=post?.[2]||0;
+ const wrap=post?.[2]||0,tail=rear?.[2]||0;
  if(m&&m.type===type&&m.a===a&&m.b===b&&m.direct===direct&&
-    m.left===frame[0]&&m.right===frame[1]&&m.cross===frame[6]&&m.wrap===wrap)return m;
+    m.left===frame[0]&&m.right===frame[1]&&m.cross===frame[6]&&m.wrap===wrap&&m.tail===tail)return m;
  if(!m){
     m={motor:new Float32Array(12),cooler:new Float32Array(12)};
     engineSeats.set(frame,m)
  }
  m.type=type;m.a=a;m.b=b;m.direct=direct;
- m.left=frame[0];m.right=frame[1];m.cross=frame[6];m.wrap=wrap;
+ m.left=frame[0];m.right=frame[1];m.cross=frame[6];m.wrap=wrap;m.tail=tail;
  const seat=(out,y,z,dx,dy,dz,rx,ry,rz)=>{
     const ca=cos(rx),sa=sin(rx),cb=cos(ry),sb=sin(ry),cc=cos(rz),sc=sin(rz);
     const row=(i,x0,y0,z0,t)=>{
@@ -82134,7 +82841,7 @@ function fitMount(frame,type,post=null){
  const dims=shutLines[type],span=dims[1]-dims[0],deck=rearDeck[type];
  const z=fore?dims[0]+.391*span:sealed?(type===0?-1.101:-.998):(deck[0]+deck[1])*.5;
  const y=fore?.556:.681;
- seat(m.motor,y,z,-.024*skew,-(sealed?.022:.035)*h,-end*run*h-(fore?.16*wrap:0),
+ seat(m.motor,y,z,-.024*skew,-(sealed?.022:.035)*h,-end*run*h-(fore?.16*wrap:-.153*tail),
       end*h*(short?.026:.049),end*skew*.092,-skew*.041);
  // Independent lower rubber saddles and frangible upper brackets.
  // Leave enough space behind the radiator for the drive pulleys.
@@ -82147,17 +82854,263 @@ function fitMount(frame,type,post=null){
 
 // A fin pack can deform long before a hose is ripped loose. Preserve
 // the strongest indentation and the scene clock of the escaping vapour.
+// Small rigid bodies inside the shell. Support vertices are in mm,
+// sampled from the car, the open deck and the grille (supports119.cjs).
+const baySupports=[
+ [[-422,674,-2091,-422,646,-2042,-243,663,-833,-422,701,-2102,-497,918,-989,-441,1049,-845,-445,909,-2018,-480,1036,-927,-429,1070,-841,247,661,-2084,-161,582,-1298,161,590,-866,247,715,-2108,-198,1018,-767,-437,909,-2023,-364,1094,-838,-305,1074,-799,422,664,-2081,422,646,-2028,243,663,-833,422,715,-2104,497,918,-989,441,1049,-845,445,909,-2018,480,1036,-927,429,1070,-841],[-495,236,1934,-485,254,2101,-494,432,1927,-501,421,2134,-497,421,2145,-495,529,1934,-485,509,2101,-145,236,1927,-480,229,1934,-378,254,2101,491,515,1923,-491,418,2146,29,530,1928,480,535,1934,-378,509,2101,495,236,1934,485,254,2101,501,515,1934,497,421,2145,495,529,1934,485,509,2101],null],
+ [[-422,570,-2015,-422,542,-1967,-243,559,-730,-422,597,-2027,-490,840,-884,-435,968,-746,-445,805,-1942,-477,954,-820,-425,986,-740,247,557,-2008,-161,478,-1195,161,486,-763,247,611,-2033,-127,937,-672,-437,805,-1947,-367,1010,-731,-307,988,-696,422,560,-2006,422,542,-1952,243,559,-730,422,611,-2029,490,840,-884,435,968,-746,445,805,-1942,477,954,-820,425,986,-740],[-493,205,1911,-484,223,2079,-499,491,1911,-499,395,2112,-495,395,2123,-493,506,1911,-484,486,2079,-29,204,1906,-478,199,1911,-377,223,2079,489,491,1901,-489,391,2124,-435,512,1911,478,512,1911,-377,486,2079,493,205,1911,484,223,2079,490,243,1902,499,391,2113,495,395,2123,493,506,1911,484,486,2079],null],
+ [[-313,340,1144,-525,425,1335,-525,425,1686,-467,581,1225,-535,456,1335,-535,456,1686,-310,747,1164,-308,760,1211,-310,747,1664,-271,321,1146,159,240,1527,162,250,1629,-271,340,1127,234,615,1870,160,747,1150,-51,802,1335,235,635,1862,313,340,1144,515,413,1335,515,413,1686,467,581,1225,532,440,1335,532,440,1686,310,747,1164,308,760,1219,264,628,1857],[-534,262,2023,-519,286,2190,-485,651,1899,-540,747,2023,-534,566,2234,-534,761,2023,-519,733,2190,-493,265,2013,-519,255,2023,-412,286,2190,-471,651,1894,-527,563,2235,319,691,1900,519,767,2023,-412,733,2190,534,262,2023,519,286,2190,485,651,1899,540,747,2023,534,566,2234,534,761,2023,519,733,2190],[379,539,1689,366,544,1698,366,544,1852,373,703,1685,342,752,1759,368,729,1908,378,758,1703,344,756,1760,373,734,1912,387,539,1687,384,534,1728,553,536,1856,461,734,1673,479,744,1941,461,744,1673,391,763,1726,561,539,1689,575,544,1698,575,544,1852,567,703,1685,598,752,1759,572,729,1908,562,758,1703,596,756,1760,567,734,1912]],
+ [[-601,320,1368,-601,320,1698,-610,351,1368,-610,351,1698,-258,805,1227,-252,817,1479,-378,641,1666,-162,146,1331,159,135,1551,162,146,1635,-231,725,1214,230,509,1803,-246,817,1233,-236,826,1254,52,734,1648,590,308,1368,590,308,1698,608,335,1368,608,335,1698,258,805,1227,252,817,1479,386,641,1658],[-578,277,1926,-557,301,2094,-575,729,1918,-584,779,1926,-575,591,2138,-578,793,1926,-557,765,2094,-417,347,1829,-563,271,1926,-450,301,2094,-399,547,1816,-569,588,2139,87,794,1921,563,799,1926,-450,765,2094,578,277,1926,557,301,2094,578,459,1920,584,779,1926,575,591,2138,578,793,1926,557,765,2094],[366,439,1687,366,439,1797,368,598,1683,342,647,1717,368,598,1801,344,651,1718,368,624,1801,387,431,1683,384,429,1702,553,431,1801,461,628,1673,479,640,1809,461,640,1673,391,658,1701,575,439,1687,575,439,1797,572,598,1683,598,647,1717,572,598,1801,596,651,1718,572,624,1801]],
+ [[-313,364,882,-595,449,1191,-595,449,1542,-538,604,1000,-604,480,1191,-604,480,1542,-191,1088,979,-204,1220,1584,-219,1195,1594,-271,345,884,159,264,1396,199,588,1871,-271,364,865,197,624,1879,120,1188,1038,171,1229,1566,-144,1214,1605,313,364,882,584,437,1191,584,437,1542,538,604,1000,602,464,1191,602,464,1542,191,1088,979,226,1197,1584,219,1195,1594],[-576,306,2063,-555,330,2231,-552,675,1913,-582,793,2063,-574,612,2275,-552,723,1913,-576,807,2063,-555,779,2231,-116,306,2057,-561,299,2063,-448,330,2231,-537,675,1908,-567,608,2276,-537,726,1910,561,813,2063,-448,779,2231,576,306,2063,555,330,2231,552,675,1913,582,793,2063,574,612,2275,552,723,1913,576,807,2063,555,779,2231],[379,563,1689,366,568,1698,366,568,1871,373,727,1685,342,776,1759,368,753,1891,378,782,1703,344,780,1760,373,758,1894,387,560,1690,384,558,1728,553,560,1876,461,757,1673,479,768,1920,461,768,1673,391,787,1726,561,563,1689,575,568,1698,575,568,1871,567,727,1685,598,776,1759,572,753,1891,562,782,1703,596,780,1760,567,758,1894]],
+ [[-272,483,-1715,-402,585,-1369,-281,483,-1182,-405,607,-1636,-411,608,-1359,-302,738,-1138,-299,765,-1654,-244,846,-1461,-302,744,-1140,-248,483,-1723,268,461,-1207,248,483,-1165,257,645,-1744,-245,742,-1122,-47,821,-1692,-219,855,-1356,-132,827,-1138,272,483,-1715,403,587,-1433,281,483,-1182,409,606,-1631,411,606,-1556,302,741,-1139,299,765,-1654,244,846,-1461],[-340,208,1918,-352,225,2085,-345,243,1917,-356,377,2118,-352,377,2129,-340,473,1918,-352,454,2085,-145,209,1910,-325,201,1918,-245,225,2085,336,458,1908,-345,374,2130,116,473,1911,325,479,1918,-245,454,2085,340,208,1918,352,225,2085,345,432,1916,355,373,2119,352,377,2129,340,473,1918,352,454,2085],null],
+ [[-209,363,1083,-155,273,1624,-209,363,1716,-360,707,1169,-369,708,1186,-355,705,1684,-341,788,1182,-334,825,1281,-331,788,1690,-168,344,1085,104,263,1533,97,285,1660,-168,363,1066,277,751,1911,-123,770,1092,175,363,1083,404,513,1630,324,436,1685,277,604,1183,445,578,1630,331,748,1876,119,770,1106,404,683,1630,305,754,1897],[-552,274,1977,-535,298,2144,-557,324,1976,-558,776,1977,-551,589,2188,-552,791,1977,-535,763,2144,-377,276,1968,-537,268,1977,-428,298,2144,-412,674,1855,-544,585,2189,377,720,1860,537,798,1977,-428,763,2144,552,274,1977,535,298,2144,554,594,1973,558,776,1977,551,589,2188,552,791,1977,535,763,2144],[379,562,1689,366,567,1698,366,567,1826,373,726,1685,342,775,1758,373,757,1894,378,781,1703,344,779,1760,387,562,1687,384,557,1728,553,559,1830,461,757,1673,479,767,1929,461,767,1673,391,786,1726,561,562,1689,575,567,1698,575,567,1826,567,726,1685,598,775,1758,567,757,1894,562,781,1703,596,779,1760]],
+ [[-281,626,-2042,-412,725,-1646,-272,626,-1509,-418,786,-1980,-427,762,-1784,-387,767,-1528,-376,908,-1983,-366,921,-1960,-369,908,-1532,-248,626,-2059,268,604,-1543,248,604,-1523,-245,885,-1458,-176,970,-1970,-177,975,-1953,245,889,-1460,281,626,-2042,410,723,-1800,272,626,-1509,412,781,-1986,427,763,-1956,387,767,-1528,376,908,-1983,366,921,-1953,369,908,-1532],[-495,236,1934,-485,254,2101,-494,432,1927,-501,421,2134,-497,421,2145,-495,529,1934,-485,509,2101,-145,236,1927,-480,229,1934,-378,254,2101,491,515,1923,-491,418,2146,29,530,1928,480,535,1934,-378,509,2101,495,236,1934,485,254,2101,501,515,1934,497,421,2145,495,529,1934,485,509,2101],null],
+ [[-209,333,1024,-155,243,1650,-222,333,1700,-361,678,1129,-369,678,1147,-331,757,1724,-341,757,1137,-334,795,1246,-168,314,1026,104,233,1545,97,243,1670,-168,333,1007,272,721,1914,-123,751,1048,175,333,1024,404,483,1644,324,406,1678,445,548,1644,331,718,1882,111,739,1043,404,653,1644],[-527,270,1916,-513,293,2083,-454,644,1807,-533,732,1916,-527,561,2127,-527,746,1916,-513,719,2083,-232,271,1908,-512,264,1916,-406,293,2083,-439,644,1803,-521,558,2128,87,673,1807,512,752,1916,-406,719,2083,527,270,1916,513,293,2083,454,644,1807,533,732,1916,527,561,2127,527,746,1916,513,719,2083],[366,537,1681,366,537,1790,342,745,1759,373,727,1914,378,751,1703,344,749,1760,387,529,1678,384,527,1696,553,529,1794,461,726,1673,479,738,1946,461,738,1673,391,756,1726,575,537,1681,575,537,1790,575,549,1681,598,745,1759,567,727,1914,562,751,1703,596,749,1760]],
+ [[-422,570,-2015,-422,542,-1967,-243,559,-730,-422,597,-2027,-490,840,-884,-435,968,-746,-445,805,-1942,-477,954,-820,-425,986,-740,247,557,-2008,-161,478,-1195,161,486,-763,247,611,-2033,-127,937,-672,-437,805,-1947,-367,1010,-731,-307,988,-696,422,560,-2006,422,542,-1952,243,559,-730,422,611,-2029,490,840,-884,435,968,-746,445,805,-1942,477,954,-820,425,986,-740],[-493,205,1911,-484,223,2079,-499,491,1911,-499,395,2112,-495,395,2123,-493,506,1911,-484,486,2079,-29,204,1906,-478,199,1911,-377,223,2079,489,491,1901,-489,391,2124,-435,512,1911,478,512,1911,-377,486,2079,493,205,1911,484,223,2079,490,243,1902,499,391,2113,495,395,2123,493,506,1911,484,486,2079],null],
+ [[-601,309,1365,-601,309,1706,-610,340,1365,-610,340,1706,-258,794,1224,-263,794,1476,-601,371,1706,-162,147,1316,159,124,1548,162,134,1632,-231,714,1211,230,498,1816,-246,805,1230,-236,815,1251,52,723,1645,590,297,1365,590,297,1706,608,324,1365,608,324,1706,258,794,1224,263,794,1476,590,383,1706],[-526,279,1946,-512,301,2113,-532,692,1946,-526,542,2157,-526,707,1946,-512,682,2113,-371,336,1843,-511,273,1946,-405,301,2113,-404,535,1835,-520,539,2158,58,708,1940,511,714,1946,-405,682,2113,526,279,1946,512,301,2113,525,405,1938,532,692,1946,526,542,2157,526,707,1946,512,682,2113],[366,428,1697,366,428,1812,373,587,1685,342,636,1729,368,587,1816,344,640,1731,368,613,1816,387,420,1690,384,418,1712,553,420,1816,461,618,1673,479,628,1825,461,628,1673,391,647,1714,575,428,1697,575,428,1812,567,587,1685,598,636,1729,572,587,1816,596,640,1731,572,613,1816]],
+ [[-272,483,-1724,-402,585,-1378,-272,483,-1182,-405,607,-1645,-411,608,-1368,-302,738,-1147,-305,765,-1656,-244,846,-1470,-302,744,-1149,-248,461,-1710,268,461,-1216,248,461,-1196,257,645,-1744,-245,742,-1131,-47,808,-1713,-219,855,-1365,-132,827,-1147,272,483,-1724,403,587,-1442,272,483,-1182,409,606,-1640,411,606,-1565,302,741,-1148,305,765,-1656,244,846,-1470],[-527,200,1934,-513,218,2101,-523,479,1923,-533,479,1934,-527,386,2145,-527,494,1934,-513,474,2101,-145,200,1927,-512,193,1934,-406,218,2101,523,479,1923,-521,382,2146,116,494,1927,512,501,1934,-406,474,2101,527,200,1934,513,218,2101,533,479,1934,527,386,2145,527,494,1934,513,474,2101],null],
+ [[-209,127,963,-207,108,1652,-209,127,1694,-361,472,1068,-369,472,1086,-239,335,1777,-341,552,1077,-334,589,1186,-331,552,1663,-168,108,965,173,108,1652,134,108,1691,-168,127,946,235,461,1979,-123,534,976,270,516,1961,175,127,963,404,277,1583,276,374,1926,445,342,1583,344,463,1918,119,534,990,404,447,1583,312,516,1943],[-579,226,2101,-558,245,2268,-585,243,2100,-585,557,2101,-576,441,2312,-579,571,2101,-558,549,2268,-367,238,1969,-564,220,2101,-451,245,2268,-399,438,1961,-570,438,2313,-399,489,1962,564,577,2101,-451,549,2268,579,226,2101,558,245,2268,582,459,2097,585,557,2101,576,441,2312,579,571,2101,558,549,2268],[379,326,1689,366,331,1698,366,331,1885,373,490,1685,342,539,1759,368,516,1900,378,545,1703,344,543,1760,373,521,1902,387,326,1687,384,321,1728,553,323,1889,461,521,1673,479,531,1925,461,531,1673,391,550,1726,561,326,1689,575,331,1698,575,331,1885,567,490,1685,598,539,1759,572,516,1900,562,545,1703,596,543,1760,567,521,1902]],
+ [[-530,588,873,-400,396,1189,-230,339,1598,-535,597,873,-539,600,891,-239,547,1670,-539,602,881,-271,746,1583,-189,320,978,159,239,1418,162,250,1532,533,592,872,197,783,1805,-135,826,983,300,866,1603,191,812,1797,400,396,1189,230,339,1598,538,600,876,540,602,886,229,779,1796,341,856,1606,334,849,1640],[-539,290,1969,-523,316,2137,-471,650,1839,-545,854,1969,-539,640,2181,-539,868,1969,-523,837,2137,232,286,1967,-524,283,1969,-416,316,2137,-456,650,1834,-532,637,2182,-522,874,1969,524,874,1969,-416,837,2137,539,290,1969,523,316,2137,471,650,1839,545,854,1969,539,640,2181,539,868,1969,523,837,2137],[351,609,1636,343,614,1639,343,614,1807,346,773,1630,320,822,1700,346,799,1815,359,828,1642,322,826,1701,351,804,1817,365,606,1631,361,604,1669,531,606,1811,439,803,1614,457,814,1840,439,814,1614,368,833,1667,545,609,1636,553,614,1639,553,614,1807,550,773,1630,576,822,1700,550,799,1815,538,828,1642,574,826,1701,545,804,1817]],
+ [[-530,588,873,-400,396,1189,-230,339,1598,-535,597,873,-539,600,891,-239,547,1670,-539,602,881,-271,746,1583,-189,320,978,159,239,1418,162,250,1532,533,592,872,197,783,1805,-135,826,983,300,866,1603,191,812,1797,400,396,1189,230,339,1598,538,600,876,540,602,886,229,779,1796,341,856,1606,334,849,1640],[-539,290,1969,-523,316,2137,-471,650,1839,-545,854,1969,-539,640,2181,-539,868,1969,-523,837,2137,232,286,1967,-524,283,1969,-416,316,2137,-456,650,1834,-532,637,2182,-522,874,1969,524,874,1969,-416,837,2137,539,290,1969,523,316,2137,471,650,1839,545,854,1969,539,640,2181,539,868,1969,523,837,2137],[351,609,1636,343,614,1639,343,614,1807,346,773,1630,320,822,1700,346,799,1815,359,828,1642,322,826,1701,351,804,1817,365,606,1631,361,604,1669,531,606,1811,439,803,1614,457,814,1840,439,814,1614,368,833,1667,545,609,1636,553,614,1639,553,614,1807,550,773,1630,576,822,1700,550,799,1815,538,828,1642,574,826,1701,545,804,1817]],
+ [[-530,588,873,-400,396,1189,-230,339,1598,-535,597,873,-539,600,891,-239,547,1670,-539,602,881,-271,746,1583,-189,320,978,159,239,1418,162,250,1532,533,592,872,197,783,1805,-135,826,983,300,866,1603,191,812,1797,400,396,1189,230,339,1598,538,600,876,540,602,886,229,779,1796,341,856,1606,334,849,1640],[-539,290,1969,-523,316,2137,-471,650,1839,-545,854,1969,-539,640,2181,-539,868,1969,-523,837,2137,232,286,1967,-524,283,1969,-416,316,2137,-456,650,1834,-532,637,2182,-522,874,1969,524,874,1969,-416,837,2137,539,290,1969,523,316,2137,471,650,1839,545,854,1969,539,640,2181,539,868,1969,523,837,2137],[351,609,1636,343,614,1639,343,614,1807,346,773,1630,320,822,1700,346,799,1815,359,828,1642,322,826,1701,351,804,1817,365,606,1631,361,604,1669,531,606,1811,439,803,1614,457,814,1840,439,814,1614,368,833,1667,545,609,1636,553,614,1639,553,614,1807,550,773,1630,576,822,1700,550,799,1815,538,828,1642,574,826,1701,545,804,1817]]
+];
+const bayNames=['Engine','Radiator','Battery'];
+const bayClouds=new Map();
+function bayShape(type,k){
+ const key=type*3+k;
+ if(bayClouds.has(key))return bayClouds.get(key);
+ const src=baySupports[type][k],lo=[99,99,99],hi=[-99,-99,-99];
+ const points=src.map((n,i)=>{
+    const j=i%3,v=n*.001;
+    lo[j]=Math.min(lo[j],v);hi[j]=Math.max(hi[j],v);
+    return v
+ });
+ const center=mul(add(lo,hi),.5),size=mul(sub(hi,lo),.5);
+ for(let j=0;j<points.length;j++)points[j]-=center[j%3];
+ const inertia=size.map((v,j)=>2.81/(size[(j+1)%3]**2+size[(j+2)%3]**2));
+ const shape={center,size,points,inertia};
+ bayClouds.set(key,shape);
+ return shape
+}
+function mounting(p,k){
+ const parts=brokenParts(p),all=parts.hardware??=[null,null,null];
+ parts.frame??=new Float32Array(8);
+ const motor=k===0,radiator=k===1,fore=!motor||frontMotors[p.type];
+ return all[k]??={
+    hardware:true,k,id:0,legend:bayNames[k],end:fore?1:-1,
+    shape:bayShape(p.type,k),mass:motor?(isTruck(p.type)?.244:p.type===4||p.type===11?.218:p.type===7?.163:.186):radiator?.0098:.0164,
+    mount:zero,axis:up,m:new Float32Array(16),seat:new Float32Array(12),
+    left:0,right:0,age:0,travel:0,rate:0,bank:0,hops:0,hit:0,
+    side:1,strength:0,delay:0,strain:0,shift:0,clock:-10,impulses:0
+ }
+}
+// Accumulate work at two sides of each assembly. The winning pulse in
+// one direction replaces earlier substeps, while a later roof strike
+// or the opposite face of a rock can immediately load another bracket.
+// Game tuning only. The speed is the normal at contact, never dash speed.
+function loadBay(p,site,speed,ground=false){
+ if(!site||speed<6.8||!baySupports[p.type])return;
+ const {x,y,z,axis}=site,[nx,ny,nz]=axis;
+ const now=p.body?.clock??elapsed;
+ const aft=p.type===7,post=site.post&&abs(nz)>.7,truck=isTruck(p.type);
+ for(let k=0;k<3;k++){
+    if(!baySupports[p.type][k]||p.parts?.hardware?.[k]?.free)continue;
+    const engine=!k,core=k===1,front=!engine||frontMotors[p.type],end=front?1:-1;
+    const face=end*z,axial=clamp(-nz*end),flank=abs(nx),drop=abs(ny);
+    const share=panelRamp(-.58,engine?.94:1.54,face);
+    const path=clamp(.132+(.868*axial+.57*flank+.673*drop)*share,0,1.12);
+    const reach=clamp(1-abs(x-(k===2?.469:0))*.24,.6,1);
+    const tilt=engine?(aft?1.092:front?1:.87):1;
+    // A broad face pins both tanks against their carrier. The fins
+    // buckle and leak well before both saddles shear off together.
+    const bias=post?(core?1.19:1.135):core&&!ground?.824:1;
+    const equivalent=speed*path*(.54+.46*reach)*tilt*bias*(truck?.939:1);
+    const dead=engine?10.6:core?7.7:8.4;
+    if(equivalent<=dead)continue;
+    const limit=engine?48.4:core?29.4:32.3;
+    const work=((equivalent-dead)/(limit-dead))**2;
+    const a=mounting(p,k);
+    const skew=clamp((x-(k===2?.47:0))*(core?.78:1.13),-1,1);
+    const local=1+abs(skew)*.142,remote=1-abs(skew)*.368;
+    const left=work*(skew<0?local:remote),right=work*(skew>0?local:remote);
+    const same=now-a.clock<.112&&a.normal&&footDot(a.normal,axis)>.616;
+    if(!same){
+       a.highL=a.highR=0;
+       a.impulses++
+    }
+    a.left=Math.min(2.5,a.left+Math.max(0,left-a.highL));
+    a.right=Math.min(2.5,a.right+Math.max(0,right-a.highR));
+    a.highL=Math.max(a.highL,left);a.highR=Math.max(a.highR,right);
+    const load=.62*Math.max(a.left,a.right)+.38*Math.min(a.left,a.right);
+    if(!same||work>=a.strength){
+       a.strength=work;a.normal=axis.slice();a.side=Math.sign(skew||-nx)||1;
+       a.dir=mul(axis,-1);a.launch=equivalent;
+       a.ground=ground;a.clock=now;
+       a.rate=Math.max(a.rate,Math.min(5.4,Math.max(0,equivalent-dead)*.166))
+    }
+    a.hit=Math.max(a.hit,equivalent);
+    a.strain=load;
+    if(load>=1&&Math.min(a.left,a.right)>=(engine?.654:.543)&&a.failed==null){
+       a.failed=now;
+       a.delay=engine?.106:core?.038:.068;
+       a.brokenAt=[x,y,z];
+       a.failure=ground?'Landing':post?'Post':'Impact'
+    }
+    // A hard second impact can tear the remaining cover fasteners.
+    // Leave sound and scoring on their original collision cooldowns.
+    if(ground&&face>.92&&load>.45&&equivalent>14.2&&!same){
+       const id=core?2:front?1:12;
+       const cover=p.parts.shell?.nodes[id];
+       if(cover&&!cover.free){
+          cover.strain+=clamp((equivalent-12)/26)*.554
+       }else if(!cover&&!(p.parts.shell?.gone&(1<<id))&&load>=1){
+          strikeFitting(p,id,equivalent*1.11,id===2?16.26:id===1?20.64:22.36,a.side)
+       }
+    }
+ }
+}
+// One transform serves rendering, collision support and the exact
+// handoff tick. Never modify the cached frame shared by the rail model.
+function atSeat(m,v,point=1){
+ return [0,4,8].map(i=>m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]+m[i+3]*point)
+}
+function baySeat(p,a){
+ const q=p.parts,k=a.k,seats=fitMount(q.frame,p.type,q.structure?.post,q.structure?.rearPost);
+ const base=k===0?seats.motor:k===1?seats.cooler:null;
+ const out=a.seat;
+ const t=a.travel,motor=!k,core=k===1;
+ const c=a.shape.center,lean=a.bank,skew=clamp(a.right-a.left,-1,1);
+ const rx=t*(motor?.14*a.end:core?-.297:.35),ry=lean*(motor?.196:.29),rz=-lean*(motor?.237:core?.306:.47);
+ const ca=cos(rx),sa=sin(rx),cb=cos(ry),sb=sin(ry),cc=cos(rz),sc=sin(rz);
+ const axes=[[cb*cc,cb*sc,-sb],[cc*sb*sa-sc*ca,sc*sb*sa+cc*ca,cb*sa],[cc*sb*ca+sc*sa,sc*sb*ca-cc*sa,cb*ca]];
+ const shell=q.frame[1];
+ const local=base?atSeat(base,c):add(c,[-.019*shell,-.023*shell,-.062*shell]);
+ const slide=motor?clamp((local[1]-a.shape.size[1]-.087)*.85,.012,.16):core?.084:.024;
+ const dest=add(local,[-skew*t*(motor?.078:.032),-t*slide+(k===2?.112*a.shift:0),-t*a.end*(motor?.092:core?.055:.038)]);
+ const [x,y,z]=base?axes.map(v=>atSeat(base,v,0)):axes;
+ const delta=sub(dest,bodyAxis([x,y,z],c));
+ for(let j=0;j<3;j++){
+    out[4*j]=x[j];out[4*j+1]=y[j];out[4*j+2]=z[j];out[4*j+3]=delta[j]
+ }
+ return out
+}
+function motorSeatFor(p){
+ const q=p.parts;
+ const a=q.hardware?.[0];
+ return a&&!a.free?baySeat(p,a):fitMount(q.frame,p.type,q.structure?.post,q.structure?.rearPost).motor
+}
+function bayEscape(p,a){
+ const shell=p.parts.shell;
+ if(!shell)return false;
+ const cleared=id=>!!(shell.gone&(1<<id)||shell.nodes[id]?.free);
+ const angle=id=>cleared(id)?2:shell.nodes[id]?.angle||0;
+ const nose=a.end>0,lid=nose?1:12,bar=nose?13:14;
+ // The header and hoses need a path past the upper latch. A battery
+ // needs an opening above its tray. A block needs a torn end frame,
+ // not merely an open service panel or a badly dented bonnet.
+ if(a.k===1)return cleared(2)&&(cleared(13)||angle(1)>.41)&&(!frontMotors[p.type]||angle(1)>.197);
+ if(a.k===2)return angle(1)>.48;
+ if(!cleared(bar)||angle(lid)<.634)return false;
+ if(nose&&(!cleared(2)||p.parts.hardware[1]&&!p.parts.hardware[1].free))return false;
+ return cleared(lid)||a.ground&&angle(lid)>.92||angle(lid)>1.08
+}
+function engineOut(p){
+ const m=p.parts.mechanical;
+ p.parts.engineOut=true;
+ if(m){m.motor=1;m.gear=1;m.power=0}
+ p.nitro=false;p.gas=0;p.reverse=false;
+ if(p.body)p.body.drive=0;
+ if(p.retired?.off||p.retired?.derby)return;
+ const derby=!!(p.bout&&derbyEvent()&&!p.testTarget);
+ p.retiredAt??=elapsed;
+ p.retired??={wheel:-1,side:0,station:p.s,age:0,drop:0,speed:p.v};
+ Object.assign(p.retired,{engine:true,derby,reason:'Engine separated'});
+ p.rotation=null;p.drift=p.loss=p.rearBrake=0;p.park=false;
+ if(!p.testTarget&&!p.testBank&&typeof player!=='undefined'&&p===player&&typeof setMessage==='function')
+    setMessage('ENGINE LOST','MOUNTS TORN FREE',true,2.42)
+}
+function releaseBay(p,a){
+ const b=p.body,motor=a.k===0,core=a.k===1,q=p.parts;
+ if(motor&&q.pipe&&!q.pipe.free&&!q.pipe.gone)throwPipe(p,q.pipe);
+ const [o,r,u,f]=wreckPose(p),world=[r,u,f],seat=baySeat(p,a);
+ const axes=[0,1,2].map(i=>bodyAxis(world,[seat[i],seat[i+4],seat[i+8]]));
+ const center=add(o,bodyAxis(world,atSeat(seat,a.shape.center)));
+ const arm=sub(center,b?.c||o),spin=b?.w||zero;
+ const lane=road(p.s),vel=b?.v||mad(mul(lane.f,p.v||0),lane.r,p.vx||0);
+ const now=b?.clock??elapsed;
+ const stored=clamp((a.launch-5)*Math.exp(-Math.max(0,now-a.clock-.076)*2.26)/33);
+ const side=a.k===2?1:-a.side,dir=a.dir;
+ // A frangible fitting keeps some of the velocity that the shell lost.
+ // Bias it away from the trapped side. Roof-first landings invert the
+ // release direction naturally. Do not give the block a vertical kick.
+ const impulse=motor?[side*3.91+dir[0]*1.48,-.92+dir[1]*1.28,a.end*4.93+dir[2]*1.98]:
+    core?[side*4.39+dir[0]*1.92,.57+dir[1]*2.71,4.51+dir[2]*2.87]:
+    [3.54+dir[0]*1.67,3.12+dir[1]*1.84,1.63+dir[2]*2.1];
+ const vRel=mad(cross(spin,arm),bodyAxis(world,impulse),stored);
+ const omega=motor?[1.37*a.end,-2.28*side,1.78*side]:
+    core?[-6.17,side*4.26,side*3.83]:[5.34,side*5.81,-6.12];
+ const w=mad(spin,bodyAxis(world,omega),stored);
+ const v=add(vel,vRel);
+ if(b&&b.mass>a.mass+.39){
+    // Share the separation impulse. Do not apply the original impact
+    // again. The solver stores inertia per unit chassis mass.
+    b.mass-=a.mass;
+    impulseAt(b,arm,vRel,-a.mass)
+ }
+ a.free={shape:a.shape,frame:axes,center,v,w,down:0,last:-1,settled:false,metal:true,
+    hardware:true,heavy:motor,core,outside:p.retired?.off?p.retired.side:0};
+ a.released=now;a.age=0;a.s=p.s;
+ syncLoose(a,a.free,lane);
+ if(motor)engineOut(p);
+ if(motor||core){
+    if(a.end>0)q.vent??=elapsed;
+    else q.hoseLeak={start:elapsed,side:a.side,size:1};
+    if(q.mechanical){q.mechanical.leak=1;if(core)q.mechanical.cooling=1}
+    pressSound(p,a,'vent',core?.69:.42)
+ }
+ pressSound(p,a,motor?'buckle':'clack',motor?.94:core?.68:.55)
+}
+function moveBay(p,all,dt){
+ // The light parts get first use of the aperture. The radiator cannot
+ // remain across the path of a departing front engine.
+ for(let j=1;j<=3;j++){
+    const a=all[j%3];
+    if(!a||a.gone)continue;
+    a.age+=dt;
+    if(a.free){
+       // The off-course camera may follow a long descent. Retain real
+       // physics and the resting position for the entire inspection.
+       if(!p.testTarget&&!p.retired?.off&&(a.age>12||abs(a.s-p.s)>132)){a.gone=true;continue}
+       tumbleHousing(p,a,0,dt);
+       continue
+    }
+    const k=a.k,torn=a.failed!=null;
+    const target=panelRamp(k===0?.019:.076,.91,a.strain);
+    const spring=k===0?193:339,drag=k===0?20.4:24.5;
+    a.rate+=(spring*(target-a.travel)-drag*a.rate)*dt;
+    a.travel=clamp(a.travel+dt*a.rate,0,1.083);
+    a.bank=mix(a.bank,clamp(.85*(a.right-a.left)+a.side*a.travel*(k===2?.51:.218),-1,1),1-Math.exp(-18*dt));
+    if(!torn)continue;
+    a.delay-=dt;
+    if(a.delay>0||!bayEscape(p,a))continue;
+    if(k===2&&(a.shift+=dt*17)<1)continue;
+    releaseBay(p,a)
+ }
+}
+
 function bayStrike(p,c,drive,cooling){
  const q=p.parts,front=frontMotors[p.type],load=c.endLoad;
  if(!q?.frame)return;
  if(c.isFront&&load>9.1){
     const strain=clamp((load-9.1)/21.6)*(1-.219*c.across);
     const dent=q.coreDent??=new Float32Array(4);
-    if(strain>dent[2]){
+    const previous=dent[2]+(p.pressure?remainingStroke(p,'coreDent',2):0);
+    if(strain>previous){
        const x=q.structure?.post?clamp(q.structure.post[0],-.451,.451):c.sign*(.045+.404*c.across);
        const height=shutLines[p.type];
        const y=mix(height[13],height[10],clamp(.604+.166*c.sign-.217*c.across,.23,.82));
-       dent.set([x,y,strain,c.sign*(.17+.23*c.across)]);
+       dent.set([x,y,p.pressure?dent[2]:strain,c.sign*(.17+.23*c.across)]);
+       if(p.pressure)addStroke(p,'coreDent',2,strain-previous,.142);
        if(strain>.412&&q.vent==null)q.vent=typeof elapsed==='number'?elapsed:0
     }
  }
@@ -82200,7 +83153,7 @@ function throwPipe(p,a){
  const [o,x,y,z]=wreckPose(p),world=[x,y,z],local=pipeBasis(a);
  // Bake the cradle offset and angular velocity into the loose piece
  // on the transfer tick. Its support hull runs along the actual bend.
- const seat=fitMount(p.parts.frame,p.type,p.parts.structure?.post).motor;
+ const seat=motorSeatFor(p);
  const at=([x,y,z],point=0)=>[0,4,8].map(j=>seat[j]*x+seat[j+1]*y+seat[j+2]*z+point*seat[j+3]);
  const axes=local.slice(1).map(v=>bodyAxis(world,at(v)));
  const t=add(o,bodyAxis(world,at(local[0],1)));
@@ -82240,7 +83193,7 @@ function movePipe(p,a,dt){
  if(a.gone)return;
  a.age+=dt;
  if(a.free){
-    if(a.age>5.6||abs(a.s-p.s)>97){a.gone=true;return}
+    if(!p.testTarget&&!p.testBank&&!p.retired?.off&&(a.age>5.6||abs(a.s-p.s)>97)){a.gone=true;return}
     tumbleHousing(p,a,0,dt);return
  }
  const sh=p.parts.shell,key=frontMotors[p.type]?1:12;
@@ -83799,12 +84752,15 @@ function freshVehicle(){
 }
 // The garage uses the actual stage sweep on a short straight. The test
 // obstacle belongs to this vehicle only, never the installed race map.
-function instrumentCar(p,speed,wall,offset){
+function instrumentCar(p,speed,wall,offset,rear=false){
+ // Roll backwards along the same line. Preserve physical wheel RPM,
+ // positive approach speed and the driver's left / right convention.
+ if(rear){p.angle=Math.PI;p.travel=0;p.testRear=true}
  p.v=p.ride.lastSpeed=speed/3.6;
  const b=bodyOf(p),lane=road(p.s),rad=wall?.35:.19;
- const forward=norm([b.f[0],0,b.f[2]]),right=cross(up,forward);
- const foot=mad(mad(lane.at(p.x,0),forward,6.4+rad),right,wall?0:offset);
- foot[1]+=6.4*b.f[1];
+ const dir=rear?-1:1,forward=norm([dir*b.f[0],0,dir*b.f[2]]),right=cross(up,forward);
+ const foot=mad(mad(lane.at(p.x,0),forward,6.4+rad),right,wall?0:dir*offset);
+ foot[1]+=6.4*dir*b.f[1];
  const stage={cells:new Map(),objects:[]};
  stageMember(stage,mad(foot,up,wall?.56:1.46),[right,up,forward],
     [wall?3:rad,wall?.94:1.84,rad],wall?'wall':'tree',{side:offset<0?-1:1,foot});
@@ -83812,11 +84768,153 @@ function instrumentCar(p,speed,wall,offset){
  p.testSpeed=speed;
  return stage.objects[0]
 }
+// Approach a real yield section on the loaded course. No scripted
+// kick, roll counter manipulation or success guarantee at low speeds.
+function instrumentBank(p,speed,oblique=false){
+ const track=settings.track;
+ const index=oblique?[0,4,6][track]:[0,2,1][track];
+ const [lo,hi,side]=breakawayRuns[track][index];
+ p.s=(lo+hi)*.5;p.x=side*2.12;
+ p.travel=p.angle=side*(Math.PI*.5+(oblique?-.408:0));
+ p.v=p.ride.lastSpeed=speed/3.6;p.testSpeed=speed;
+ p.testBank={side,index};
+ bodyOf(p);
+ return testRails()
+}
+// A rolling, yawing barrier carries a replaceable nose. The test car is
+// parked. The rig supplies all the approach momentum and receives the
+// opposite impulse at the very same world point. The four road wheels
+// constrain the rig against pitch and roll.
+function instrumentDolly(p,speed,kind){
+ const side=kind==='right'?1:kind==='left'?-1:0;
+ p.angle=side*Math.PI*.5;p.travel=0;
+ p.v=p.ride.lastSpeed=0;p.s=7.6;
+ p.testSide=side;p.testRear=!side;p.testSpeed=speed;
+ const b=bodyOf(p),g=road(p.s),r=g.r.slice(),u=g.u.slice(),f=g.f.slice();
+ const lane=side?.137*side:kind==='offset'?.594:0;
+ const c=mad(mad(g.at(0,.534),r,lane),f,-(side?6.77:8.01));
+ const cart=p.testCart={r,u,f,c,mass:1.905,spec:{inertia:[1,1.375,1],inv:[0,1/1.375,0]},
+    v:mul(f,speed/3.6),w:[0,0,0],L:[0,0,0],spin:0,axis:f.slice(),
+    dent:0,goal:0,peak:0,impact:0,normal:0,loss:0,time:0,s:p.s,side,faceWidth:side?.862:.825};
+ p.testTarget=[{type:'dolly',size:[cart.faceWidth,.312,.22],bound:1.02,rig:cart}];
+ dollyFace(p);
+ return cart
+}
+function dollyFace(p){
+ const d=p.testCart,h=p.testTarget[0];
+ h.axes=[d.r,d.u,d.f];
+ h.size[2]=.22-d.dent*.5;
+ h.c=mad(d.c,d.f,1.312+h.size[2])
+}
+function rollDolly(p,dt){
+ const d=p.testCart;
+ const f=1-Math.exp(-dt*31);
+ d.time+=dt;
+ if(p.testHit){
+    // As its foam face shortens the dolly rolls into the yielded
+    // space. Rebound still separates it at the solved relative speed.
+    const stroke=f*(d.goal-d.dent);
+    d.dent+=stroke;
+    linearAdd(d.c,d.f,stroke);
+    const side=footDot(d.v,d.r),speed=len(d.v);
+    const grip=clamp(7.64*dt,0,1);
+    d.v=mad(d.v,d.r,-grip*side);
+    d.v=mul(d.v,Math.max(0,1-(d.time-p.testHit.time>.117?7.1:.37)*dt/Math.max(.001,speed)));
+    d.L=mul(d.L,Math.exp(-3.91*dt))
+ }
+ d.spin+=dt*footDot(d.v,d.f)/.266;
+ integrateBody(d,dt);
+ dollyFace(p)
+}
+function dollyContact(p,b,dt,report){
+ const d=p.testCart,boxes=boxesOf(p,b),face=p.testTarget[0],v=sub(b.v,d.v);
+ let hit=report&&magSq(v)*dt*dt>.00001?sweptBoxes(boxes,[face],v,dt):null;
+ if(!hit)for(const box of boxes)hit=overlapBoxes(box,face,hit);
+ if(!hit)return false;
+ const back=hit.rewind||0;
+ if(back){
+    linearAdd(b.c,b.v,-back);linearAdd(d.c,d.v,-back);
+    linearAdd(hit.a.c,b.v,-back);linearAdd(face.c,d.v,-back)
+ }
+ const point=overlapPoint(hit),n=hit.n,arm=sub(point,b.c),other=sub(point,d.c);
+ const relative=contactVelocity(b,arm,d,other),speed=-vdot(relative,n);
+ const k=impactMass(b,arm,n),k2=impactMass(d,other,n);
+ const closing=Math.max(0,speed);
+ const shear=vdot(relative,cross(up,n));
+ const j=solveImpact(b,arm,d,other,n,.105,.238);
+ // The ground supports the cart. Keep all horizontal impulse and yaw.
+ d.v=mad(d.v,d.u,-vdot(d.v,d.u));
+ if(back){linearAdd(b.c,b.v,back);linearAdd(d.c,d.v,back)}
+ if(hit.depth>0){
+    const share=d.mass/(b.mass+d.mass);
+    linearAdd(b.c,n,hit.depth*share);linearAdd(d.c,n,-hit.depth*(1-share))
+ }
+ dollyFace(p);
+ if(report&&j>0&&closing>1.28&&(!p.testHit||closing>d.peak*1.13)){
+    const dissipated=j*Math.max(0,closing-.5*j*(k+k2));
+    d.peak=Math.max(d.peak,closing);
+    d.impact=vdot(other,d.r);
+    d.normal=j;d.loss=dissipated;
+    d.goal=Math.max(d.goal,.304*(1-Math.exp(-dissipated/77)));
+    p.testHit??={kind:'dolly',time:b.clock,speed:closing,side:d.side};
+    p.crashes++;p.contact=.84;
+    // Reserve some work for the barrier's crush cartridge. Keep the
+    // real overlap width for the side bar and its two neighbouring posts.
+    const load=sqrt(Math.max(0,2*dissipated*k*.831));
+    const span=clamp(hit.width||1.58,.187,2*d.faceWidth);
+    driveStrike(p,b,arm,n,load,shear,{index:15,color:[.905,.679,.171]},false,null,span,false);
+    if(typeof sound!=='undefined'&&sound.cue)sound.cue('buckle',clamp(closing*.046))
+ }
+ return true
+}
+// Rollover carriage. The car rides sideways on the 23 degree deck to
+// a fixed stop. Its lower tyres meet the trip edge. Only the impulse at
+// that line creates roll velocity. A gentle launch can stay upright.
+function instrumentRoll(p,speed,side){
+ p.s=.8;p.x=0;p.v=p.ride.lastSpeed=speed/3.6;
+ p.angle=-side*Math.PI*.5;p.travel=0;p.testSpeed=speed;p.testTarget=[];
+ const b=bodyOf(p),g=road(p.s),theta=23*Math.PI/180;
+ const u=mad(mul(g.u,cos(theta)),g.f,sin(theta));
+ const f=mad(mul(g.f,cos(theta)),g.u,-sin(theta));
+ const c=g.at(0,.821);
+ const rig=p.testRoll={side,r:g.r.slice(),u,f,c,dir:g.f.slice(),axis:g.u.slice(),v:p.v,run:0,spin:0};
+ b.r=mul(f,side);b.u=u.slice();b.f=mul(g.r,-side);b.tilt=u[1];
+ b.c=mad(mad(c,u,b.spec.height),b.f,b.spec.dz);b.v=mul(rig.dir,p.v);
+ for(let j=0;j<4;j++){b.wheels[j].spin=p.ride.rpm[j]=0}
+ return rig
+}
+function tripDolly(p,dt){
+ const tray=p.testRoll,b=p.body;
+ const step=Math.min(4.42-tray.run,tray.v*dt);
+ tray.run+=step;tray.spin+=step/.198;
+ tray.c=mad(tray.c,tray.dir,step);b.c=mad(b.c,tray.dir,step);
+ p.s+=step;b.clock+=dt;
+ if(tray.run<4.42-1e-6)return;
+ const side=tray.side,rim=isTruck(p.type)?.946:.859;
+ const pivot=mad(mad(tray.c,tray.f,rim),tray.u,.062);
+ const arm=sub(pivot,b.c),back=mul(tray.dir,-1);
+ // Stop only the leading tyre patch. The remaining linear energy and
+ // moment about the centre of mass carry the shell into its first landing.
+ const k=impactMass(b,arm,back);
+ // Compliance in the rubber and the edge pads reduces the impulse
+ // at low loads. At high speed the lip can only transmit a finite force.
+ const contact=Math.max(0,-vdot(worldVelocity(b,arm),back));
+ const grip=contact*contact/(contact*contact+5.23**2);
+ const j=Math.min(contact*grip/k,b.mass*9.72);
+ impulseAt(b,arm,back,j);
+ tray.kick=j;tray.at=b.clock;
+ p.testHit={time:b.clock,speed:tray.v,kind:'trip',side};
+ p.crashes++;
+ if(typeof sound!=='undefined'&&sound.cue)sound.cue('clack',.72)
+}
 function testStep(p,dt){
+ if(p.testRoll&&!p.testHit){tripDolly(p,dt);elapsed+=dt;return}
+ if(p.testCart)rollDolly(p,dt);
+ if(p.testBank&&trialRails?.scraps.length)looseSteel(dt);
  if(p.parts){looseParts(p,dt);updateChassis(p,dt);settleWreckage(dt)}
  if(p.retired)idleWreck(p,dt);
  else{
-    p.gas=0;p.handInput=0;p.braking=p.crashes?.72:0;
+    p.gas=0;p.handInput=0;p.braking=p.testBank?0:p.crashes?.72:0;
     steerInput(p,0,dt);steerCar(p,raceTrim(p.type),roadWet(p),false,dt)
  }
  updateGearbox(p,dt);updateRide(p,dt,roadWet(p));
@@ -83827,20 +84925,21 @@ function testStep(p,dt){
 // Leave the compound cab and detachable truck pieces on their own hulls.
 function stageShell(p,b){
  const boxes=boxesOf(p,b),s=p.parts?.structure;
- if(!s?.post||isTruck(p.type))return boxes;
+ if(!s?.post&&!s?.rearPost||isTruck(p.type))return boxes;
  const origin=originOf(b),out=[boxes[2]];
  for(let k=0;k<2;k++){
     const box=boxes[k],[w,h,d]=box.size,tip=collisionBoxes[p.type][k][2];
     const center=vdot(sub(box.c,origin),b.f),half=w/8;
     for(let j=0;j<8;j++){
        const x=(2*j-7)*half;
-       let front=-Infinity;
+       let front=-Infinity,rear=Infinity;
        for(const edge of [x-half,x,x+half]){
-          const z=displacedPoint(s,edge,.48,tip)[2];
-          front=Math.max(front,z)
+          if(s.post)front=Math.max(front,displacedPoint(s,edge,.48,tip)[2]);
+          if(s.rearPost)rear=Math.min(rear,displacedPoint(s,edge,.48,-tip)[2])
        }
-       const lost=clamp(d+center-front,0,.84);
-       out.push({axes:box.axes,size:[half,h,d-lost*.5],c:mad(mad(box.c,b.f,-lost*.5),b.r,x)})
+       const lost=s.post?clamp(d+center-front,0,.84):0;
+       const tail=s.rearPost?clamp(rear-center+d,0,.794):0;
+       out.push({axes:box.axes,size:[half,h,d-(lost+tail)*.5],c:mad(mad(box.c,b.f,(tail-lost)*.5),b.r,x)})
     }
  }
  return out
@@ -83896,15 +84995,7 @@ function stageContact(p,b,g,dt,report){
  }
  if(strike){
     const {q,normal,obj,shear,closing,impulse}=strike;
-    const before=p.parts?.structure?.post?.[2]||0;
     railFeedback(p,b,dt,g,q,normal,obj.side,shear,closing,impulse,null,obj);
-    const stroke=(p.parts?.structure?.post?.[2]||0)-before;
-    if(stroke>.012&&!isTruck(p.type)){
-       // Convert only newly spent stroke into forward travel. The solved
-       // exit velocity already includes rebound. Never add another kick.
-       const travel=stroke*1.23;
-       b.foldRun={normal,time:0,duration:clamp(2*travel/closing,.032,.079),travel}
-    }
     if(p.testTarget)p.testHit??={kind:obj.type,side:obj.side,time:b.clock,speed:closing};
     if(closing>2.84){
        b.vergeHit={kind:obj.type,side:obj.side,time:b.clock,speed:closing};
@@ -83922,12 +85013,15 @@ function resetBreakaways(){
  if(rallyRoad){rallyRoad.brush=null;return}
  if(derbyEvent()||!breakawayRuns[settings.track]||duelEvent()||!$('breakaway')?.checked||
     typeof paddock!=='undefined'&&paddock.round>=0)return;
+ trialRails=testRails()
+}
+function testRails(){
  const ds=line/25,n=Math.round(trackLen/ds),bays=new Map();
  for(let i=0;i<n;i++){
     const side=spanSide(i*ds);
     if(side)bays.set(i,{i,side,bend:0,open:false})
  }
- trialRails={n,ds,bays,strikes:0,breaches:0,scraps:[]}
+ return {n,ds,bays,strikes:0,breaches:0,scraps:[]}
 }
 function railBay(s){
  const trial=trialRails;
@@ -84113,7 +85207,7 @@ function coastExit(p,b,dt){
        p.retiredAt??=elapsed;
        p.retired={wheel:-1,off:true,station:p.retired?.station??p.s,side:Math.sign(p.x),age:0,drop:0,metres:0,speed:p.exitSpeed||p.v,reason:'Off course'};
        p.canRight=p.nitro=false;
-       if(p===player)setMessage('OFF COURSE','',true,1.38)
+       if(p===player&&!p.testBank)setMessage('OFF COURSE','',true,1.38)
     }
  }
 }
@@ -84689,6 +85783,7 @@ function raceDamper(spec,t,across,damage,split,dt,road){
 // tick. Photos, mirrors and shadows read these states without advancing them.
 // Loads are accelerations before multiplication by each corner's mass share.
 function springLoads(p,b,dt){
+ if(b.crushing)stepCrush(p,b,dt);
  let total=0,contacts=0,closest=100;
  const spec=b.spec,damage=p.parts?.mechanical;
  const split=(roadCompound(p.type)?.bar||0)*roadBlend(p.v);
@@ -85443,7 +86538,7 @@ function soffitContact(p,b){
  }
  b.c[1]-=lift;
  b.strike=Math.max(b.strike,strong.closing);
- shellStrike(p,b,strong,strong.closing)
+ groundStrike(p,b,strong,strong.closing)
 }
 
 // Contact impulses use the inverse effective mass at the actual point.
@@ -85539,6 +86634,166 @@ function shellPoint(b,arm,n){
  return {x:vdot(arm,b.r),y:vdot(arm,b.u)+b.spec.dy,z:vdot(arm,b.f)+b.spec.dz,
     axis:[vdot(n,b.r),vdot(n,b.u),vdot(n,b.f)]}
 }
+// Transient crushing is solved in the same 120 Hz world as the tyres.
+// A contact offers finite normal work at its actual lever arm. An ideal
+// plastic section with increasing resistance uses that work over a stroke.
+// Adjacent members start yielding later, after the nearer metal takes up
+// the slack. Each step changes the live hull used by the next collision.
+function crushContact(p,b,arm,n,speed,source,resolve){
+ if(speed<5.32||p.pressure)return resolve();
+ const site=shellPoint(b,arm,n),axis=site.axis;
+ const mass=1/impactMass(b,arm,n);
+ const incident=Math.min(58,speed)*sqrt(clamp(mass/b.mass,.12,1));
+ const end=abs(axis[2]),up=abs(axis[1]);
+ const reach=(isTruck(p.type)?.89:1)*(.548+.351*end-.061*up);
+ const stroke=reach*(1-Math.exp(-incident*incident/440))+.063;
+ // Only the deformable portion of the closing speed propagates inward.
+ // The rigid contact impulse already accounted for rebound and rotation.
+ const v=incident/(1+.025*incident),energy=.5*mass*v*v;
+ const q={site,source,mass,stroke,energy,velocity:v,distance:0,changes:[],nodes:[],
+    clock:0,normal:n.slice(),phase:0,load:speed};
+ p.pressure=q;
+ let result;
+ try{result=resolve()}finally{p.pressure=null}
+ if(q.nodes.length||q.changes.length||q.latch||q.post){
+    // The step that found the contact has already integrated the car.
+    // Start the local impression immediately without spending a full dt.
+    advanceCrush(p,b,q,.00145);
+    if(q.phase<1)(b.crushing??=[]).push(q)
+ }
+ return result
+}
+function driveStrike(p,b,arm,n,speed,shear,other,wall,site,width,post){
+ const source=post?'post':wall?'wall':'car';
+ return crushContact(p,b,arm,n,speed,source,()=>damageFromPoint(p,b,arm,n,speed,shear,other,wall,site,width,post))
+}
+function groundStrike(p,b,contact,speed){
+ if(!contact||speed<5.32)return shellStrike(p,b,contact,speed);
+ return crushContact(p,b,contact.arm,contact.n,speed,'ground',()=>shellStrike(p,b,contact,speed))
+}
+// Keep a reservation at each loaded node so a second solver sample can
+// spend only the remaining capacity. No reference to a rival, callback
+// or renderer object survives the contact, including in fall snapshots.
+function addStroke(p,key,index,delta,wait=0){
+ if(delta<=1e-7)return;
+ const q=p.pressure;
+ q.changes.push({key,index,delta,wait,used:0})
+}
+function remainingStroke(p,key,index){
+ let sum=0;
+ const read=q=>{
+    for(const c of q.changes)if(c.key===key&&c.index===index)sum+=c.delta*(1-c.used)
+ };
+ if(p.body?.crushing)for(const q of p.body.crushing)read(q);
+ if(p.pressure)read(p.pressure);
+ return sum
+}
+// Count work already committed in the score, including the short delay
+// while the resulting fold propagates across the visible corner.
+function impactDamage(p,corners){
+ let value=0;
+ for(let j=0;j<4;j++)value+=clamp(corners[j]+remainingStroke(p,'dents',j));
+ return value*.25
+}
+function advanceCrush(p,b,q,dt){
+ const parts=p.parts,s=parts?.structure;
+ const {x,y,z}=q.site;
+ // Integrate dW = (yield force + stiffness * stroke) dx. Solve the
+ // exit velocity from remaining work so no residual oscillation can
+ // uncrush a rail when the vehicle rebounds.
+ const r=q.distance/q.stroke;
+ const resistance=q.energy*(.68+.64*r)/q.stroke;
+ const a=resistance/q.mass;
+ const ds=Math.max(0,dt*(q.velocity-.5*a*dt));
+ q.distance=Math.min(q.stroke,q.distance+ds);
+ q.clock+=dt;
+ if(q.velocity<=a*dt||q.distance>q.stroke*.9996||q.clock>.157)q.distance=q.stroke;
+ const t=q.phase=q.distance/q.stroke;
+ q.velocity=sqrt(2*q.energy*Math.max(0,1-t*(.68+.32*t))/q.mass);
+ const stage=lag=>clamp((t-lag)/(1-lag));
+ const feed=(e,ratio)=>{
+    const f=ratio-e.used;e.used=ratio;
+    return f
+ };
+ const cart=p.testCart&&q.source==='car'&&!isTruck(p.type);
+ const press=(q.source==='post'||q.source==='wall')&&s&&abs(q.site.axis[2])>.71&&!isTruck(p.type)&&abs(z)>1.6;
+ const from=press||cart&&s?displacedPoint(s,x,y,z):null;
+ let changed=false;
+ for(const node of q.nodes){
+    const f=feed(node,stage(node.wait));
+    if(f<=0)continue;
+    const k=node.index*4,amount=f*node.d,w=s.field;
+    w[k]+=node.dx*amount;w[k+1]+=node.dy*amount;w[k+2]+=node.dz*amount;
+    w[k+3]=Math.min(1,w[k+3]+amount);
+    s.reserved[node.index]=Math.max(0,s.reserved[node.index]-amount);
+    if(w[k+3]>=s.depth){s.depth=w[k+3];s.worst=node.index}
+    changed=true
+ }
+ if(q.post){
+    const contact=q.post,post=s[contact.key];
+    const f=feed(contact,stage(.016));
+    if(f>0){
+       post[2]+=contact.depth*f;
+       post[3]=Math.min(1,post[3]+contact.wrap*f);
+       s[contact.reserve]=Math.max(0,s[contact.reserve]-contact.depth*f);
+       changed=true
+    }
+ }
+ for(const c of q.changes){
+    const f=feed(c,stage(c.wait));
+    if(f<=0)continue;
+    if(c.key==='fracture'){
+       const part=skinFitting(p.type,c.index);
+       if(part&&parts.shell?.nodes[part]?.free)continue
+    }
+    const arr=c.key==='dents'?p.dents||p.wear:c.key==='bands'?s.bands:
+       c.key==='spot'?bodyWear.get(p.dents||p.wear)?.spot:parts[c.key];
+    if(arr){
+       arr[c.index]=Math.min(1,arr[c.index]+c.delta*f);
+       if(c.key==='bands')changed=true
+    }
+ }
+ if(changed){
+    s.revision++;
+    carryPosts(parts,s);
+    if(from&&q.clock<.159){
+       const delta=sub(displacedPoint(s,x,y,z),from);
+       const crush=clamp(footDot(delta,q.site.axis),0,.16);
+       // Move into the newly yielded room only while the loaded end
+       // still points into the original contact plane.
+       if(cart&&footDot(q.normal,p.testCart.f)>.684){
+          linearAdd(p.testCart.c,q.normal,crush);dollyFace(p)
+       }else if(press&&crush&&footDot(q.normal,b.f)*Math.sign(z)<-.58)
+          linearAdd(b.c,q.normal,-crush)
+    }
+ }
+ const dents=p.dents||p.wear;
+ if(dents)p.damage=Math.max(p.damage||0,.25*(dents[0]+dents[1]+dents[2]+dents[3]));
+ if(q.latch&&t>=q.latch.open){
+    const l=q.latch;q.latch=null;
+    const prior=p.impactSite;p.impactSite=l.site;
+    p.loadingPress=true;
+    try{
+       breakAt(p,...l.args);
+       breakPressings(p,...l.args,true);
+       if(l.args[2]>=10.48)paneImpact(p,...l.args)
+    }finally{
+       closePress(p);p.impactSite=prior
+    }
+ }
+}
+function stepCrush(p,b,dt){
+ const list=b.crushing;
+ if(!list)return;
+ let n=0;
+ for(let i=0;i<list.length;i++){
+    const pulse=list[i];
+    advanceCrush(p,b,pulse,dt);
+    if(pulse.phase<1)list[n++]=pulse
+ }
+ list.length=n;
+ if(!n)b.crushing=null
+}
 function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
  if(!(speed>4.4))return false;
  const {x,y,z,axis:[nx,ny,nz]}=site;
@@ -85569,6 +86824,8 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
     pulses:new Float64Array(shellTerms).fill(-1),peaks:new Float32Array(shellTerms)
  };
  const {field,peaks,pulses}=shape;
+ const live=p.pressure;
+ if(live)shape.reserved??=new Float32Array(shellTerms);
  const now=b.clock||0;
  let changed=false,fresh=false;
  function yieldAt(i,w,dx,dy,dz){
@@ -85581,8 +86838,20 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
     // Resolve a stronger second solver sample against the same unspent
     // stroke. It must not count the first impulse twice.
     peaks[i]=add;
-    const k=i*4,d=(1-field[k+3])*(add-prior)/(1-prior);
+    const k=i*4,room=1-field[k+3]-(shape.reserved?.[i]||0);
+    const d=room*(add-prior)/(1-prior);
     if(d<.0005)return;
+    if(live){
+       // The cross member is loaded from the contact patch outwards.
+       // Posts and opposite rails take up slack through the sill first.
+       const flank=i&1?1:-1;
+       const remote=clamp(-flank*x);
+       const wait=(i<4?.092:i>=16?.058:.16)+.211*remote+.091*(1-w);
+       shape.reserved[i]+=d;
+       live.nodes.push({index:i,d,dx,dy,dz,wait,used:0});
+       changed=true;fresh||=start;
+       return
+    }
     field[k]+=dx*d;field[k+1]+=dy*d;field[k+2]+=dz*d;
     field[k+3]=Math.min(1,field[k+3]+d);
     changed=true;fresh||=start;
@@ -85594,12 +86863,18 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
  // A trunk fits between the longitudinal rails. The crossmember wraps
  // around the trunk before the outer rails have exhausted their stroke.
  // Store the deepest impression once, including its lateral position.
- const wrap=post&&fore&&shareEnd>.99?panelRamp(.63,.954,bearing)*panelRamp(7,25,incident):0;
+ const wrap=post&&shareEnd>.99?panelRamp(.63,.954,bearing)*panelRamp(7,25,incident)*(fore?1:frontMotors[p.type]?.88:.728):0;
  if(wrap>0){
-    const post=shape.post??=new Float32Array(4),depth=wrap*scale*(.409+.113*panelRamp(22,38,incident));
-    if(depth>post[2]+.0005){
+    const key=fore?'post':'rearPost',reserve=fore?'pendingWrap':'pendingRear';
+    const post=shape[key]??=new Float32Array(4),depth=wrap*scale*(.409+.113*panelRamp(22,38,incident));
+    const extra=depth-post[2]-(shape[reserve]||0);
+    if(extra>.0005){
        post[0]=clamp(x,-.958,.958);post[1]=clamp(width*.625,.083,.439);
-       post[2]=depth;post[3]=wrap;changed=true
+       if(live){
+          live.post={key,reserve,depth:extra,wrap:wrap*extra/depth,used:0};
+          shape[reserve]=(shape[reserve]||0)+extra
+       }else{post[2]=depth;post[3]=wrap}
+       changed=true
     }
  }
  for(let side of [-1,1]){
@@ -85686,7 +86961,7 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
     // and the unsupported span between two posts transfer that load.
     if(sideHit&&shareEnd<1){
        const band=shape.bands,k=x>0?4:0;
-       const prior=band[k+3],spread=panelRamp(.228,1.607,width);
+       const prior=band[k+3]+(live?remainingStroke(p,'bands',k+3):0),spread=panelRamp(.228,1.607,width);
        const press=amount*(1-shareEnd)*abs(nx)*(truck?.648:1)*(.711+.289*panelRamp(.256,.681,y));
        const extra=Math.max(0,press-prior)+(fresh?Math.min(prior,press)*.37*(1-Math.max(prior,press)):0);
        if(extra>.001){
@@ -85695,7 +86970,8 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
           band[k]=mix(band[k],z,blend);
           band[k+1]=mix(band[k+1],y,blend);
           band[k+2]=clamp(mix(band[k+2],spread,blend)+influence*blend);
-          band[k+3]=clamp(prior+extra)
+          if(live)addStroke(p,'bands',k+3,clamp(prior+extra)-prior,.038);
+          else band[k+3]=clamp(prior+extra)
        }
     }
     if(typeof carryPosts==='function')carryPosts(parts,shape);
@@ -85709,8 +86985,14 @@ function braceFlank(shape,x,y,z,move){
  // compliant stop. A hard release at the glass line can turn the edge
  // of the belt over when a low roof is hit after a lateral collision.
  const tall=panelRamp(1.53,1.68,shape.height);
- const lo=shape.inner+.024*panelRamp(.526,.706,y);
- const hi=shape.inner<.672?.319:.51;
+ // Once the outer sill has worked, a strong lateral impact drives
+ // the lower aperture inboard too. Ease out before the fixed floor
+ // centreline and the unsupported top of the window.
+ const j=x>0?4:0,b=shape.bands;
+ const load=b[j+3]*(1-panelRamp(.21+.253*b[j+2],.89+.289*b[j+2],abs(z-b[j])));
+ const collapse=load*panelRamp(.053,.446,load)*(shape.inner>.66?.213:.106);
+ const lo=shape.inner+.024*panelRamp(.526,.706,y)-collapse;
+ const hi=(shape.inner<.672?.319:.51)-collapse*.207;
  const limit=mix(lo,hi,panelRamp(.596+.096*tall,1.411+.087*tall,y));
  const excess=abs(x)-limit;
  const space=.5*(excess+sqrt(excess*excess+.000576));
@@ -85757,15 +87039,18 @@ function displacedPoint(shape,x,y,z){
     const glass=panelRamp(.431,shape.posts[3],y)*(1-panelRamp(shape.posts[3],shape.height*.959,y));
     const pinch=concave*spread*(1-.525*wide)*join;
     const e=panelRamp(.501,.857,X),r=panelRamp(.429,.805,X);
-    sink=-Math.sign(x)*pinch*(e*(.052*bottom+.071*glass)+r*.088*header);
-    crease=pinch*(e*(.053*bottom-.024*glass)-r*.093*header)
+    const bay=concave*spread*join*panelRamp(.046,.373,concave);
+    const buckle=bay*e*panelRamp(.034,.302,y)*(1-panelRamp(.737,1.324,y));
+    sink=-Math.sign(x)*(pinch*(e*(.052*bottom+.071*glass)+r*.088*header)+buckle*.198);
+    crease=pinch*(e*(.053*bottom-.024*glass)-r*.093*header)+buckle*(.036-.074*glass)
  }
  // Mirror wrapPost() in all three rendering passes. Retain a continuous
  // gradient into the bulkhead and a crown across the softer upper skin.
- const dx=x-(shape.post?.[0]||0),width=shape.post?.[1]||0,stroke=shape.post?.[2]||0;
- const arc=stroke*(.66*panelRamp(.62,2.35,z)+.34*clamp((z-.62)/1.73))*(1-panelRamp(width*.37,width+.63,abs(dx)));
+ const impact=z>=0?shape.post:shape.rearPost;
+ const dx=x-(impact?.[0]||0),width=impact?.[1]||0,stroke=impact?.[2]||0;
+ const arc=stroke*(.66*panelRamp(.62,2.35,Z)+.34*clamp((Z-.62)/1.73))*(1-panelRamp(width*.37,width+.63,abs(dx)));
  const curl=stroke*panelRamp(.42,.726,y)*(1-panelRamp(.812,1.59,y))*
-    (1-panelRamp(.034,.57,abs(z-1.51-.14*abs(dx))))*(1-panelRamp(.27,.87,abs(dx)));
+    (1-panelRamp(.034,.57,abs(Z-1.51-.14*abs(dx))))*(1-panelRamp(.27,.87,abs(dx)));
  function pair(i){return mix(field[i],field[i+4],t)}
  function row(a,b,c,j){return mix(mix(pair(c+j),pair(b+j),rear),pair(a+j),front)}
  function at(j){
@@ -85776,7 +87061,7 @@ function displacedPoint(shape,x,y,z){
     return (nose*end+(1-.84*between)*low*sill+waisted*waist+
        cap*header*(1-.51*between)*join+(j===0?sink:j===1?crease:0))*give
  }
- return [x+braceFlank(shape,x,y,z,at(0)+dx*arc*.39*give),y+at(1)+(.397*curl+.06*arc)*give,z+at(2)-arc*give]
+ return [x+braceFlank(shape,x,y,z,at(0)+dx*arc*.39*give),y+at(1)+(.397*curl+.06*arc)*give,z+at(2)-(z>=0?arc:-arc)*give]
 }
 function contactHull(p){
  const shape=p.parts?.structure,original=roadHulls[p.type];
@@ -85823,7 +87108,7 @@ function damageFromPoint(p,b,arm,inward,normalSpeed,shear,opponent,barrier,groun
  let amount=barrier?.0028*load+.00061*load*load:closing*(.0081+.00048*closing);
  // Translate concentrated work into local latch and suspension loads.
  // The rigid-body impulse and recorded impact speed remain unchanged.
- const focus=post&&direct&&front?panelRamp(.705,.97,abs(axis[2]))*panelRamp(8,23,load)*
+ const focus=post&&direct?(front?1:.697)*panelRamp(.705,.97,abs(axis[2]))*panelRamp(8,23,load)*
     sqrt(clamp(1/(impactMass(b,arm,inward)*b.mass),.08,1))*(isTruck(p.type)?.83:1):0;
  amount*=1+1.14*focus;
  if(amount>0){
@@ -85840,7 +87125,7 @@ function damageFromPoint(p,b,arm,inward,normalSpeed,shear,opponent,barrier,groun
     // Tag reports from the same rail scrape. Repeated solver impulses
     // may deepen the dent without acting like new blows to a latch.
     const source=barrier?-(b.brushId||1):opponent===player?1:2+(opponent?.index??8);
-    p.impactSite={x,y,z,axis,width,focus,normal:inward,source:ground?-999999:source};
+    p.impactSite={x,y,z,axis,width,focus,post,load,normal:inward,source:ground?-999999:source};
     addDamage(p,sign,front,amount,load*(1+.38*focus),shear,paint,extent,direct);
     p.impactSite=null
  }else if(!direct&&load>1.05&&abs(shear)>16){
@@ -85851,7 +87136,8 @@ function damageFromPoint(p,b,arm,inward,normalSpeed,shear,opponent,barrier,groun
 // Resolve the bumper and the rubbing strip separately from longitudinal
 // motion. The steel barrier has a lower strike face than the parapets.
 function railContact(p,b,dt,report=true){
- if(p.testTarget)return stageContact(p,b,b.road,dt,report);
+ if(p.testCart&&dollyContact(p,b,dt,report))return true;
+ if(p.testTarget&&!p.testCart&&!p.testRoll)return stageContact(p,b,b.road,dt,report);
  if(derbyEvent())return bowlContact(p,b,dt,report);
  const g=roadProbe(b.road.s,b.c[0],b.c[2],b.surface);
  if(rallyRoad)return stageContact(p,b,g,dt,report);
@@ -85926,6 +87212,7 @@ function solidWall(p,b,dt,report,g,q,n,site,side,cosR,depth,railTop){
  return railFeedback(p,b,dt,g,q,n,side,tangent,closing,j,null)
 }
 function railFeedback(p,b,dt,g,q,n,side,tangent,closing,j,tear,obstacle=null){
+ if(p.testBank&&closing>.42)p.testHit??={time:b.clock,speed:closing,kind:'rail',side};
  const speed=abs(tangent);
  if(b.brushSide!==side||b.clock-b.lastBrush>.221)b.brushId=p.railCycle=(p.railCycle||0)+1;
  b.lastBrush=b.clock;b.brushSide=side;
@@ -85958,7 +87245,7 @@ function railFeedback(p,b,dt,g,q,n,side,tangent,closing,j,tear,obstacle=null){
     // The leading corner of a car reaches the beam first. A
     // parallel strike can engage a longer run of intact barrier.
     const width=obstacle?.post?obstacle.size[0]*1.6:obstacle?.type==='rock'?obstacle.size[0]*1.33:tear?.294:.287+1.264*panelRamp(.673,.991,abs(vdot(n,b.r)));
-    damageFromPoint(p,b,q,n,severity,tangent,null,true,null,width,!!obstacle?.post);
+    driveStrike(p,b,q,n,severity,tangent,null,true,null,width,!!obstacle?.post);
     b.railUntil=b.clock+.117;b.railLoad=severity
  }
  return true
@@ -86180,7 +87467,7 @@ function floorContact(p,b,dt){
     b.strike=Math.max(b.strike,h.closing)
  }
  b.c[1]+=Math.max(0,deepest-.00042);
- shellStrike(p,b,contact,hardest);
+ groundStrike(p,b,contact,hardest);
  const scrape=contact||impact.find(q=>q&&!q.tyre);
  if(scrape){
     if(typeof tyreWake!=='undefined')tyreWake.floor?.(p,scrape.arm,hardest,dt);
@@ -86200,6 +87487,8 @@ function shellStrike(p,b,contact,hardest){
  // Sound and fitting release have a cooldown. The next surface still
  // has to take a load if a tumbling car hits it within that interval.
  loadStructure(p,b,site,arm,n,hardest,contact.width||0);
+ // A landing loads the mounts even while a previous hit is audible.
+ loadBay(p,site,hardest,true);
  if(b.shock)return;
  b.shock=.176;p.crashes++;p.contact=.91;
  if(roof){
@@ -86207,8 +87496,12 @@ function shellStrike(p,b,contact,hardest){
     paneImpact(p,side,front,hardest*1.63+4,p.v,[.33,.34,.36],lead*.38,true);
     paneImpact(p,side,front,hardest*1.41+3,p.v,[.33,.34,.36],lead*.48,false);
     const dents=p.dents||(p.wear??=[0,0,0,0]);
-    for(let j=0;j<4;j++)dents[j]=clamp(dents[j]+hardest*(j%2===+(side>0)?.014:.005));
-    p.damage=.25*(dents[0]+dents[1]+dents[2]+dents[3]);
+    for(let j=0;j<4;j++){
+       const d=hardest*(j%2===+(side>0)?.014:.005);
+       if(p.pressure)addStroke(p,'dents',j,d,.071);
+       else dents[j]=clamp(dents[j]+d)
+    }
+    p.damage=impactDamage(p,dents);
     if(typeof recordWear==='function')recordWear(p,side,front,hardest,p.v,[.32,.294,.259],z,false,[x,y,z],axis)
  }else damageFromPoint(p,b,arm,n,hardest*1.28,p.v,{color:[.195,.19,.193]},false,site,contact.width||0);
  if(p===player)hit(clamp(hardest*.081),{side,front,slide:p.v})
@@ -86584,7 +87877,7 @@ function impactLand(p,b,field,dt,from){
  // dust burst. This never gates a structural hit or damper impulse.
  const audible=worst&&worst.closing>2.84&&!b.shock&&
     (b.clock>=(b.rockCueUntil||0)||worst.closing>(b.lastRock||0)*1.81);
- if(contact)shellStrike(p,b,contact,contact.closing);
+ if(contact)groundStrike(p,b,contact,contact.closing);
  if(audible){
     b.rockHits=(b.rockHits||0)+1;
     b.rockCueUntil=b.clock+.156;b.lastRock=worst.closing;
@@ -87063,8 +88356,8 @@ function pairDuel(a,b,dt,report=true,sweep=true){
     if(closing>1.04){
        const bodyLoad=clamp(.48*(closing-reserve)+j/(u.mass+v.mass),0,closing);
        const direction=vdot(initial,cross(n,up))<0?-1:1;
-       damageFromPoint(a,u,ar,n,bodyLoad*(.74+.52*ratio),direction*shear,b,false,null,q.width);
-       damageFromPoint(b,v,br,mul(n,-1),bodyLoad*(1.26-.52*ratio),-direction*shear,a,false,null,q.width)
+       driveStrike(a,u,ar,n,bodyLoad*(.74+.52*ratio),direction*shear,b,false,null,q.width);
+       driveStrike(b,v,br,mul(n,-1),bodyLoad*(1.26-.52*ratio),-direction*shear,a,false,null,q.width)
     }
  }
  for(const p of [a,b]){
@@ -87268,13 +88561,6 @@ function stepChassis(p,vehicle,wet,nitro,dt){
  airLoads(p,b,dt);
  const ref=originOf(b),beforeFall=p.retired?.off?b.c.slice():null;
  b.refX=ref[0];b.refZ=ref[2];integrateBody(b,dt);
- if(b.foldRun){
-    const run=b.foldRun,start=1-run.time/run.duration;
-    run.time=Math.min(run.duration,run.time+dt);
-    const end=1-run.time/run.duration;
-    linearAdd(b.c,run.normal,-run.travel*(start*start-end*end));
-    if(!end)b.foldRun=null
- }
  const driving=frameSlice?.mark(3);
  staticContacts(p,b,dt,beforeFall);
  frameSlice?.mark(driving);
@@ -87625,6 +88911,7 @@ function idleWreck(p,dt){
     return
  }
  if(state.derby)return;
+ if(state.wheel<0){if(p!==player&&state.age>6.2&&p.v<2)p.done=true;return}
  state.drop=clamp(state.age*4);
  if(p.v>1&&p.body.shellOnGround&&typeof tyreWake!=='undefined')tyreWake.hub?.(p,state.wheel,dt);
  if(!derbyEvent()&&p!==player&&state.age>6.2&&p.v<2)p.done=true
@@ -87708,7 +88995,11 @@ function subjectFaults(){
 function bayFaults(p){
  const q=p.parts,open=q?.shell?.open||0,out=[];
  if(q?.pipe&&open&(1<<(frontMotors[p.type]?1:12)))out.push(46);
- if(q?.coreDent&&open&4)out.push(47);
+ if(q?.coreDent&&open&4&&!q.hardware?.[1]?.free)out.push(47);
+ if(q?.hardware)for(const a of q.hardware){
+    if(!a||a.gone)continue;
+    if(a.free||a.k!==1&&a.strain>.112&&open&(1<<(a.end>0?1:12)))out.push(55+a.k)
+ }
  return out
 }
 function tearName(p,key){
@@ -87763,9 +89054,36 @@ function inspectSection(index){
  $('frameChoice').textContent=['Front rails','Rear rails','Sills','Roof'][index];
  conditionSheet(false);dirty=true
 }
+function partObscured(point,eye,box){
+   let a=.028,b=.985;
+   const ray=sub(eye,point),offset=sub(point,box.center);
+   for(let k=0;k<3;k++){
+      const axis=box.frame[k],width=box.shape.size[k]*.921;
+      const start=dot(offset,axis),move=dot(ray,axis);
+      if(abs(move)<.0001){
+         if(abs(start)>width)return false;
+         continue
+      }
+      const t=(-width-start)/move,u=(width-start)/move;
+      a=Math.max(a,Math.min(t,u));b=Math.min(b,Math.max(t,u));
+      if(a>=b)return false
+   }
+   return true
+}
 function inspectBay(id){
- const p=photoSubject(),engine=id===46,front=!engine||frontMotors[p.type];
+ const p=photoSubject(),engine=id===46,front=id===55?frontMotors[p.type]:!engine||frontMotors[p.type];
  setFrame(front?9:10,1);still.bay=id;
+ if(id>=55){
+    const a=p.parts.hardware[id-55];
+    still.angle=front?2.27:.86;still.tilt=.904;
+    still.zoom=(a.k===2?3.96:2.96)*clamp(W/H*1.12,.64,1.);
+    still.findAngle=true;
+    $('frameChoice').previousElementSibling.textContent=a.free?'Detached':'Mounts';
+    $('frameChoice').textContent=a.legend;
+    conditionSheet(false);dirty=true;
+    if(a.free&&!a.gone)looseView(p);
+    return
+ }
  const pipe=p.parts.pipe;
  still.angle=engine?(front?1.997:.902):2.887;
  still.tilt=engine?.819:.218;
@@ -87776,6 +89094,7 @@ function inspectBay(id){
  conditionSheet(false);dirty=true
 }
 function partAtFrame(p){
+ if(still.bay>=55)return p.parts?.hardware?.[still.bay-55];
  if(still.bay===46)return p.parts?.pipe?.gone?null:p.parts?.pipe;
  if(still.pressId)return p.parts?.shell?.nodes[still.pressId];
  const j=still.side>0?1:0;
@@ -87797,7 +89116,7 @@ function looseView(p){
     const path=item.spec.path,root=path[0];
     return norm(cross(sub(path.at(-1),root),sub(path[path.length>>1],root)))
  };
- const axis=item.pipe?bendAxis():item.lamina?(item.id===1||item.id===12&&p.type!==3?[0,1,0]:isRim(item.id)||item.id===5||item.id===6?[item.side,0,0]:[0,0,item.id===4||item.id===11||item.id>=14?-1:1]):
+ const axis=item.hardware?item.k===1?[0,0,1]:[0,1,0]:item.pipe?bendAxis():item.lamina?(item.id===1||item.id===12&&p.type!==3?[0,1,0]:isRim(item.id)||item.id===5||item.id===6?[item.side,0,0]:[0,0,item.id===4||item.id===11||item.id>=14?-1:1]):
     still.preset===6?driverRigs[p.type].wings[+(still.side>0)].axis:[0,0,still.preset===7?-1:1];
  const line=bodyAxis(frame,axis),high=dot(line,roadFrame.u);
  const face=high<(item.pipe?0:-.42)?mul(line,-1):line;
@@ -87862,7 +89181,7 @@ function inspectFault(){
  for(const id of currentSplits())faults.push(27+id);
  const current=still.section||still.bay|| (still.rip?27+still.rip.key:still.pressId?inspectionCode(still.pressId):still.preset>=12?still.preset+2:still.preset>=5?(still.preset-5)*2+(still.side===1?1:0):-1);
  const i=faults[(faults.indexOf(current)+1)%faults.length];
- if(i>=60)inspectSection(i-60);else if(i>=48)pressFrame(i-35);else if(i>=46)inspectBay(i);else if(i>27)inspectSplit(i-27);else if(i>15)pressFrame(i-15);else if(i>=14)setFrame(i-2);else setFrame(5+(i>>1),i%2?1:-1)
+ if(i>=60)inspectSection(i-60);else if(i>=55)inspectBay(i);else if(i>=48)pressFrame(i-35);else if(i>=46)inspectBay(i);else if(i>27)inspectSplit(i-27);else if(i>15)pressFrame(i-15);else if(i>=14)setFrame(i-2);else setFrame(5+(i>>1),i%2?1:-1)
 }
 function flipFrame(){
  if(doorPart(still.pressId)&&!isTruck(photoSubject().type)&&!still.loose&&looseBody(photoSubject().parts?.shell,still.pressId)){
@@ -87929,6 +89248,11 @@ function captureFall(final=false){
     else if(s.impact&&elapsed-s.impact>.067)label='Impact';
     else if(!s.impact&&!s.wave&&q.age>.444)label='Midair'
  }
+ // Keep one additional instant when a mount tears on a later landing.
+ // The other saved shots retain their original rail and body state.
+ if(label&&s.frames.some(f=>f.label===label))label='';
+ if(!label&&!q?.submerged&&(!q?.wave||q.immersion<.11)&&
+    p.parts?.hardware?.some(a=>a?.free&&(a.age>.136||q?.wave)))label='Parts';
  if(!label||s.frames.some(f=>f.label===label))return;
  const rail={...trialRails,wave:q?.wave||trialRails.wave,bays:new Map(),scraps:[]};
  // The marks are immutable world-space strokes. A later landing
@@ -88006,7 +89330,10 @@ function openPhoto(){
  still.which=0;
  still.shutter=settings.blur;still.focus=1;setFrame(0);stillTools();
  show('photo');showFallFrames();
- if(still.afterRace&&player.retired&&!player.retired.off&&!player.retired.derby)pressFrame(player.retired.wheel+7)
+ if(still.afterRace&&player.retired&&!player.retired.off&&!player.retired.derby){
+    if(player.retired.engine&&player.parts?.hardware?.[0]?.free&&!player.parts.hardware[0].gone)inspectBay(55);
+    else if(player.retired.wheel>=0)pressFrame(player.retired.wheel+7)
+ }
 }
 function closePhoto(play){
  if(mode!=='photo')return;
@@ -88050,6 +89377,10 @@ function photoCamera(){
     const z=i===3?-.205:i===2?0:i?-1.82:1.82;
     const target=[(i===2?.845:.43)*side,i===3?crownHeight[p.type]-.115:i===2?.39:.523,z];
     focus=local(...(shape?displacedPoint(shape,...target):target))
+ }
+ else if(still.bay>=55){
+    const a=p.parts.hardware[still.bay-55];
+    focus=local(...atSeat(baySeat(p,a),a.shape.center))
  }
  else if(still.bay===46){
     const a=p.parts.pipe.spec.pivot;
@@ -88114,29 +89445,13 @@ function photoCamera(){
     const i=q.shape.size.indexOf(Math.max(...q.shape.size));
     rays.push(focus,mad(focus,q.frame[i],q.shape.size[i]*.692),mad(focus,q.frame[i],-q.shape.size[i]*.692));
     const gather=a=>{
-       if(a&&a!==loose&&a.free?.shape&&magSq(sub(a.free.center,focus))<30)blockers.push(a.free)
+       if(a&&!a.gone&&a!==loose&&a.free?.shape&&magSq(sub(a.free.center,focus))<30)blockers.push(a.free)
     };
     for(const o of [player,...rivals]){
        const b=o.parts;
        if(!b)continue;
-       b.shell?.nodes.forEach(gather);b.caps?.forEach(gather);b.lights?.forEach(gather);gather(b.pipe)
+       b.shell?.nodes.forEach(gather);b.caps?.forEach(gather);b.lights?.forEach(gather);b.hardware?.forEach(gather);gather(b.pipe)
     }
- }
- function obscured(point,eye,box){
-    let a=.028,b=.985;
-    const ray=sub(eye,point),offset=sub(point,box.center);
-    for(let k=0;k<3;k++){
-       const axis=box.frame[k],width=box.shape.size[k]*.921;
-       const start=dot(offset,axis),move=dot(ray,axis);
-       if(abs(move)<.0001){
-          if(abs(start)>width)return false;
-          continue
-       }
-       const t=(-width-start)/move,u=(width-start)/move;
-       a=Math.max(a,Math.min(t,u));b=Math.min(b,Math.max(t,u));
-       if(a>=b)return false
-    }
-    return true
  }
  function vantage(angle){
     const azimuth=angle-(loose?0:p.angle);
@@ -88170,7 +89485,7 @@ function photoCamera(){
        if(derbyEvent()){if(Math.hypot(actual[0],actual[2])>derbyRadius-.36)score+=6.3}
        else if(x>7.78)score+=3.71+Math.min(3,x-7.78);
        if(blockers.length)for(let i=0;i<rays.length;i++){
-          if(blockers.some(b=>obscured(rays[i],actual,b)))score+=i?.435:1.51
+          if(blockers.some(b=>partObscured(rays[i],actual,b)))score+=i?.435:1.51
        }
     }
     return {h,eye,score,angle}
@@ -88384,7 +89699,7 @@ function conditionSheet(open){
  addRow(row,'strong','Car condition');
  const hide=addRow(row,'button','×');hide.title='Close (I)';hide.ariaLabel='Close condition panel';hide.onclick=()=>conditionSheet(false);
  addRow(sheet,'small',motorLayout(p.type));
- if(p.retired)label('Retired',p.retired.derby?p.retired.reason:p.retired.off?'Off course':axleNames[p.retired.wheel]+' lost',1);
+ if(p.retired)label('Retired',p.retired.derby||p.retired.engine?p.retired.reason:p.retired.off?'Off course':axleNames[p.retired.wheel]+' lost',1);
  addRow(sheet,'h3','Performance');
  scale('Power',m?.power);scale('Braking',1-(m?.brake||0));scale('Grip at speed',m?.grip);
  label('Tracking',abs(m?.pull||0)>.0014?(m.pull>0?'Pulls right':'Pulls left'):'Straight',abs(m?.pull||0)>.0014?.45:0);
@@ -88392,7 +89707,7 @@ function conditionSheet(open){
  scale('Engine',1-(m?.motor||0));scale('Cooling',1-(m?.cooling||0));
  scale('Gearbox',1-(m?.gear||0));
  const tube=p.parts?.pipe,core=p.parts?.coreDent;
- if(tube||core){
+ if(tube||core||p.parts?.hardware){
     const visible=bayFaults(p);
     const inspectPart=(row,id,title)=>{
        if(!visible.includes(id))return;
@@ -88401,7 +89716,12 @@ function conditionSheet(open){
        b.onclick=()=>{inspectBay(id);if(id===46&&tube?.free&&!tube.gone)looseView(p)}
     };
     if(tube)inspectPart(label('Pressure pipe',tube.free?'Detached':tube.loose?'Loose':'Clip broken',tube.free?1:.46),46,'pressure pipe');
-    if(core)inspectPart(label('Radiator',p.parts.vent!=null?'Leaking':'Bent',core[2]),47,'radiator');
+    if(core&&!p.parts.hardware?.[1]?.free)inspectPart(label('Radiator',p.parts.vent!=null?'Leaking':'Bent',core[2]),47,'radiator');
+    for(const a of p.parts.hardware||[]){
+       if(!a||!a.free&&(a.k===1||a.strain<.112))continue;
+       const status=a.free?'Detached':a.failed!=null?'Mounts broken':a.strain>.6?'Mount torn':'Shifted';
+       inspectPart(label(a.k===0?'Engine mounts':a.legend,status,clamp(a.strain)),55+a.k,a.legend.toLowerCase())
+    }
  }
  if(p.parts?.hoseLeak)label('Rear hose','Leaking',.75);
  if(m?.leak)scale('Coolant left',m.coolant);
@@ -89300,7 +90620,7 @@ function syncWreckView(next){
  const active=!!(player?.retired&&!derbyEvent());
  document.body.classList.toggle('wreckView',active&&next==='race');
  $('pausedResult').hidden=!(active&&next==='pause');
- if(active)$('wreckReason').textContent=player.retired.off?'Off course':partShort[7+player.retired.wheel]+' lost'
+ if(active)$('wreckReason').textContent=player.retired.engine?player.retired.reason:player.retired.off?'Off course':partShort[7+player.retired.wheel]+' lost'
 }
 function show(next){
  if(compactGraphics&&models?.traffic){
@@ -89751,6 +91071,40 @@ const roadChannels=['s','x','rx','rz','nx','ny','nz','y'];
 const viewChannels=['rise','bank','height','wide','offset'];
 const headChannels=['x','y','z','glance','nod','bank'];
 const wheelChannels=['camber','steer','lift','spin','planes','rubberGap','load'];
+// Keep the previous solved sheet values only while metal is working.
+// The render sample is read-only. Neither contacts nor the material law
+// ever see an interpolated displacement or a guessed future target.
+function recordStroke(p){
+ const parts=p.parts,shape=parts?.structure,dents=p.dents||p.wear;
+ if(!parts)return null;
+ const h=typeof bodyWear==='undefined'?null:bodyWear.get(dents);
+ return {dents:dents?.slice(),spot:h?.spot.slice(),frame:parts.frame?.slice(),
+    folds:parts.folds?.slice(),coreDent:parts.coreDent?.slice(),fracture:parts.fracture?.slice(),
+    field:shape?.field.slice(),bands:shape?.bands.slice(),post:shape?.post?.slice(),
+    rearPost:shape?.rearPost?.slice(),revision:shape?.revision||0}
+}
+function sampleStroke(p,frame,parts){
+ const q=lastPose.get(p.body),prev=q?.stroke;
+ if(!prev||q.tick!==lastDriveTick)return;
+ const t=frame.t;
+ function draw(old,current,offset=0,stride=1){
+    if(!current)return;
+    const a=current.slice();
+    for(let j=offset;j<current.length;j+=stride)a[j]=mix(old?.[j]||0,current[j],t);
+    return a
+ }
+ const out={...parts,frame:draw(prev.frame,parts.frame),folds:draw(prev.folds,parts.folds,2,4),
+    coreDent:draw(prev.coreDent,parts.coreDent,2,4),fracture:draw(prev.fracture,parts.fracture)};
+ const s=parts.structure;
+ if(s&&s.revision!==prev.revision){
+    out.structure={...s,field:draw(prev.field,s.field),bands:draw(prev.bands,s.bands,3,4),
+       post:draw(prev.post,s.post,2),rearPost:draw(prev.rearPost,s.rearPost,2),
+       revision:s.revision+t-1,packed:null,packedAt:-1,roofRevision:-1}
+ }
+ const src=p.dents||p.wear,dents=draw(prev.dents,src),h=typeof bodyWear!=='undefined'&&bodyWear.get(src);
+ if(h)bodyWear.set(dents,{...h,spot:draw(prev.spot,h.spot,3,4)});
+ return {parts:out,dents}
+}
 function storePose(p){
  const b=p.body;
  if(!b?.clock)return;
@@ -89761,6 +91115,7 @@ function storePose(p){
     for(const k of wheelChannels)q[k]=new Float32Array(p.ride[k].length);
     lastPose.set(b,q)
  }
+ q.stroke=b.crushing?.length?recordStroke(p):null;
  storeParts(p.parts);
  if(b.pedals)Object.assign(q.pedals??={},b.pedals);
  q.tick=lastDriveTick;
@@ -89841,7 +91196,7 @@ function samplePose(p,frame){
 const partHistory=new WeakMap();
 function storeParts(parts){
  if(!parts)return;
- for(const list of [parts.caps,parts.lights,parts.shell?.nodes,parts.pipe?[parts.pipe]:null])if(list)for(const piece of list){
+ for(const list of [parts.caps,parts.lights,parts.shell?.nodes,parts.hardware,parts.pipe?[parts.pipe]:null])if(list)for(const piece of list){
     if(!piece||piece.free?.settled)continue;
     let q=partHistory.get(piece);
     if(!q){q={};partHistory.set(piece,q)}
@@ -89849,6 +91204,8 @@ function storeParts(parts){
     if(piece.free){
        const a=piece.free;
        q.center=a.center.slice();q.r=a.frame[0].slice();q.f=a.frame[2].slice()
+    }else if(piece.hardware){
+       q.travel=piece.travel;q.shift=piece.shift;q.bank=piece.bank
     }else if(piece.link){
        q.local=piece.link.local.slice();q.turn=piece.turn
     }else{
@@ -89862,7 +91219,7 @@ function storeParts(parts){
 function displayParts(parts,chassis,r,u,f,frame){
  if(!parts)return;
  const sh=parts.shell;
- if(!sh?.open&&!parts.pipe&&!parts.caps?.some(Boolean)&&!parts.lights?.some(Boolean))return parts;
+ if(!sh?.open&&!parts.pipe&&!parts.hardware&&!parts.caps?.some(Boolean)&&!parts.lights?.some(Boolean))return parts;
  const t=frame?.t??1;
  function place(a,m){
     if(!a)return null;
@@ -89885,6 +91242,8 @@ function displayParts(parts,chassis,r,u,f,frame){
        orientLink(out,chassis,r,u,f);
        return out
     }
+    if(a.hardware&&q?.travel!=null)return {...a,seat:new Float32Array(12),
+       travel:mix(q.travel,a.travel,t),shift:mix(q.shift,a.shift,t),bank:mix(q.bank,a.bank,t)};
     if(a.pipe)return q?.angle!=null?{...a,angle:mix(q.angle,a.angle,t),twist:mix(q.twist,a.twist,t)}:a;
     if(!a.id)return a;
     const out={...a,m,angle:q?.angle!=null?mix(q.angle,a.angle,t):a.angle};
@@ -89900,6 +91259,7 @@ function displayParts(parts,chassis,r,u,f,frame){
  const cables=pair=>pair?.map(o=>o?place(o,new Float32Array(16)):null);
  const copy={...parts,caps:cables(parts.caps),lights:cables(parts.lights)};
  if(parts.pipe)copy.pipe=place(parts.pipe,new Float32Array(16));
+ if(parts.hardware)copy.hardware=cables(parts.hardware);
  if(sh?.open){
     // The shader reads the entire palette at once. Every sampled panel
     // must write into its own slice of this same buffer.
@@ -90025,11 +91385,14 @@ function pose(p,frame){
     const b=samplePose(p,frame),{r,u,f}=b,chassis=originOf(b),ride=b.ride||p.ride;
     const joints=p===player?rigPose(p.type,ride.rack,p.bodyRate,p.shift,b.pedals):null;
     const m=basis(r,u,f);
-    const parts=displayParts(p.parts,chassis,r,u,f,frame);
+    const drawn=displayParts(p.parts,chassis,r,u,f,frame);
+    const stroke=frame&&drawn&&sampleStroke(p,frame,drawn);
+    const parts=stroke?.parts||drawn;
     return {joints,wetHull:!!p.retired?.wave,clearance:Math.max(0,b.height),rotating:!!(p.rotation||p.retired||p.slip>.39),
        boost:p.nitro&&!p.retired,station:p.s,travel:p.travel,lateral:p.vx,pedals:b.pedals,crewShift:p!==player?p.shift:null,
        tandem:p.tandem,lift:ride.lift,aero:p.aero,speed:b.speed??p.v,p:chassis,m,axles:m,ride,deposits:roadFilm.get(p.ride),contacts:tireContacts(p,b,ride),
-       color:p.color,spin:ride.spin[2],steer:ride.rack,dents:p.dents,wear:p.wear,parts,brake:p.braking,
+       color:p.color,spin:ride.spin[2],steer:ride.rack,dents:p.dents&&stroke?stroke.dents:p.dents,
+       wear:p.wear&&stroke?stroke.dents:p.wear,parts,brake:p.braking,
        type:p.type,serial,d:abs(gap(player.s,p.s)),r,u,f,chassis:b,reverse:p.reverse}
  }
 
@@ -90386,7 +91749,7 @@ function hud(){
 function paintScene(dt,frame=null){
  if(prizeUI.active())return prizeUI.draw();
  if(standingsUI.active())return standingsUI.draw();
- if(mode==='setup'&&crashLab.active)return crashLab.isolate(()=>paintView(dt,null));
+ if(mode==='setup'&&crashLab.active)return crashLab.isolate(()=>paintView(dt,crashLab.sample()));
  const preview=mode==='setup'&&studio.preview();
  if(!preview)return paintView(dt,frame);
  // Lighting, spray and reflections need the same road station as the
