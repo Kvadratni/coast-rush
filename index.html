@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 124</title>
+<title>Coast Rush · 125</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -2956,6 +2956,23 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #benchBody th:first-child{width:31%;text-align:left}
 #benchBody p{font-size:.95em;line-height:1.4;color:#b1cbe9;margin:.52em .19em .12em}
 #benchBody #benchWeld{color:#ffda80}
+#impactLab #benchCurve{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:.51em;border-radius:.6em;background:#09182bd9;border:1px solid #7f9ec440;padding:.76em .68em;margin:.15em .3em 1em;line-height:1.23;font-variant-numeric:tabular-nums}
+#impactLab #benchCurve label,#benchCurve .readCurve{display:flex;align-items:center;justify-content:space-between;gap:.46em;font-size:1em;line-height:1.24;letter-spacing:0}
+#impactLab #benchCurve label{font-weight:800;color:#edf6ff;text-transform:none}
+#impactLab #curveChannel{font-size:1em;max-width:73%;height:2.27em;padding:.12em .57em;letter-spacing:0}
+#benchCurve .readCurve{flex-wrap:wrap}
+#benchCurve .readCurve span{font-weight:600;font-size:.94em}
+#benchCurve .readCurve span:first-child,#impactLab #curvePeak{color:#ffdc66}
+#benchCurve .readCurve span:last-child,#impactLab #curveAfter{color:#61e4d6}
+#impactLab #curvePlot{position:static;inset:auto;width:100%;min-width:0;max-width:100%;display:block;aspect-ratio:652/154;height:auto;cursor:crosshair;touch-action:manipulation;pointer-events:auto}
+#impactLab #curvePlot[aria-disabled=true]{height:0;cursor:default}
+#impactLab #curveSpan{white-space:normal;text-align:left;color:#a9bfdb;letter-spacing:0;font-size:.91em;line-height:1.2;text-transform:none;display:block}
+#benchCurve .curveJumps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.56em}
+#impactLab #benchCurve .curveJumps label{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;line-height:1.12;gap:.22em;padding:.4em;font-size:.93em;background:#244061;border-radius:.45em;border:1px solid #95c0e448;cursor:pointer}
+#impactLab #benchCurve .curveJumps input{width:100%;min-width:0;margin:0;display:block;text-align:center;padding:.18em .12em;border-radius:.25em;border:0;background:#071b33;cursor:pointer;font:800 1.14em/1.25 Arial,sans-serif}
+#impactLab #benchCurve .curveJumps label:has(:disabled){opacity:.63;cursor:default}
+#impactLab #benchCurve .curveJumps label:hover,#impactLab #benchCurve .curveJumps label:focus-within{background:#335a84;border-color:#bfe0ff}
+#impactLab #benchCurve .curveJumps input:disabled{cursor:default}
 #benchRoof{border-bottom:1px solid #91b4df33;color:#dcf0ff;font-size:.92em}
 #benchRoof summary{cursor:pointer;color:#ffe078;padding:1em .5em;letter-spacing:.018em}
 #benchBrace{float:right;color:#bfddf8;font-size:.94em}
@@ -3773,6 +3790,20 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <aside id="benchList" aria-label="Parts and joints" hidden><div class="rack"><b>Damage &amp; parts</b><button id="benchWhole">Follow car</button><button id="benchClose" aria-label="Close parts list">✕</button></div><div id="benchEntries">
  <details id="benchRoof">
  <summary>Roof &amp; pillars<span id="benchBrace"></span></summary>
+ <section id="benchCurve" aria-label="Roof movement">
+  <label>History<select id="curveChannel" aria-label="Roof reading">
+    <option value="0">Vertical crush</option><option value="1">Panel bend</option><option value="2">Post travel</option>
+  </select></label>
+  <section class="readCurve">
+   <span>Now <b id="curveLoad">—</b></span><span>Permanent <b id="curveSet">—</b></span>
+  </section>
+  <canvas width="652" height="154" id="curvePlot" role="slider" tabindex="-1" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-label="Seek through the roof impact" title="Select an instant. Use the arrow keys to step."></canvas>
+  <small id="curveSpan">Waiting for roof contact</small>
+  <section class="curveJumps">
+   <label>Peak<input type="button" id="curvePeak" value="—" disabled></label>
+   <label>After load<input type="button" id="curveAfter" value="—" disabled></label>
+  </section>
+ </section>
  <p>Vertical crush · cm</p>
  <table id="benchMap" aria-label="Largest vertical crush in each section in centimetres"><thead><tr><th></th><th>Left</th><th>Centre</th><th>Right</th></tr></thead>
  <tbody><tr><th scope="row">Front</th><td></td><td></td><td></td></tr><tr><th scope="row">Middle</th><td></td><td></td><td></td></tr><tr><th scope="row">Rear</th><td></td><td></td><td></td></tr></tbody></table>
@@ -3784,6 +3815,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <table id="benchGlazing" aria-label="Glass damage by window"><tbody>
  <tr><th>Front</th><td></td><th>Rear</th><td></td></tr>
  <tr><th>Left</th><td></td><th>Right</th><td></td></tr></tbody></table>
+ <div>Peak (K) returns to the largest reading reached. After load (Shift + K) finds the first unloaded sample after that peak. Keep playing if the second button is dimmed.</div>
  <div>Panel bend is measured from the supports. Post movement includes sideways travel. A dash marks an unsampled span.</div>
  <div>Before (C) shows the intact car from this angle. Step or resume to return to the test.</div>
  </details>
@@ -16702,6 +16734,20 @@ float crownSink(vec3 p){
  float centre=grade==5.?0.:-.363;
  float space=smoothstep(.101,.371,length(vec2(p.x-centre,(p.z-.5*(posts.x+posts.y)+.064)*.863)));
  float limit=mix(tall?.173:grade==5.?.127:.091,topless?.114:grade==4.?.103:.294,space);
+ if(grade==2.||grade==3.||tall){
+    float braceZ=grade==3.?-.498:grade==6.?-.693:grade==2.?-.669:-.793;
+    float head=grade==3.?.1220:grade==6.?.1280:grade==2.?.1170:.1640;
+    limit=mix(min(limit,head),limit,smoothstep(.0510,.2980,abs(p.z-braceZ)));
+    if(grade==3.||grade==6.){
+       float row=p.z+(grade==3.?-.008:.091);
+       float path=abs(row)*(row>0.?1.283:grade==3.?.276:.921);
+       float pad=max(abs(abs(p.x)-path),abs(row)*.62);
+       limit=mix(min(limit,.1520),limit,smoothstep(.0640,.2690,pad));
+    }
+ }else if(grade==4.){
+    float bar=min(abs(p.z-.182),abs(p.z+.841));
+    limit=mix(.0760,limit,smoothstep(.0900,.259,bar));
+ }
  float bend=smoothstep(.023,.217,panel);
  float lineZ=p.z-posts.y+p.x*.206;
  float ridge=(1.-smoothstep(.014,.153,abs(lineZ-.233)))+
@@ -34603,7 +34649,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:124,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:125,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -78779,6 +78825,7 @@ const crashLab=(()=>{
        visited=0;contactStep=-1;stand=false;savedOrbit=null;
        if(exhibit){partStand.dispose();exhibit=null}
     }
+    if(!seeking)clearCurve();
     index=0;clean=false;slowUntil=-1;
     if(!seeking)releaseStep.clear();
     remove();priorPose=null;acc=age=0;running=done=hidden=false;rails=null;
@@ -78862,7 +78909,137 @@ const crashLab=(()=>{
     seek(moment);
     if(focus&&!exhibit){partAngle();dirty=true}
  }
+ // Store readings, never car models. Revisiting a point still uses
+ // the fixed-step collision solver with the identical launch conditions.
+ const roofCurve=[],stationMax=[0,0,0],originCurve=[0,0,0,0,0,0,false];
+ let firstRoof=-1,graphLo=0,graphHi=0,chartStamp='';
+ function clearCurve(){
+    roofCurve.length=0;stationMax.fill(0);firstRoof=-1;chartStamp=''
+ }
+ function logRoof(){
+    if(index<=visited)return;
+    const s=car.parts?.structure;
+    if(!s?.revision)return;
+    const a=measureRoof(car),e=s.spring;
+    if(firstRoof===-1){
+       if(a.shift<.0001&&a.deepest<.0001&&a.skin<.0001)return;
+       firstRoof=index
+    }
+    const base=e?measureRoof({type:car.type,parts:{structure:{...s,field:e.field,skin:e.skin,spring:null}}}):a;
+    const row=roofCurve[index]=[a.deepest,a.skin,a.shift,base.deepest,base.skin,base.shift,
+       !!e||!!car.body.crushing?.some(q=>q.apertures)];
+    for(let j=0;j<3;j++){
+       const high=stationMax[j];
+       if(row[j]>.0001&&(!high||row[j]>roofCurve[high][j]))stationMax[j]=index
+    }
+ }
+ function loadedSteps(){
+    const j=+$('curveChannel').value,peak=stationMax[j];
+    let after=0;
+    if(peak)for(let k=peak;k<=visited;k++)if(roofCurve[k]&&!roofCurve[k][6]){after=k;break}
+    return {j,peak,after}
+ }
+ function curveTime(k){
+    const t=Math.round((k-Math.max(0,contactStep))*1000*dt);
+    return (t>0?'+':'')+t+' ms'
+ }
+ function inspectCurve(at){
+    if(at==null||at<0||!loadedSteps().peak)return;
+    if(focus){
+       followPiece(null);openList(true)
+    }
+    seek(at)
+ }
+ function traceRoof(){
+    const {j,peak,after}=loadedSteps();
+    const stamp=[index,visited,peak,after,j].join(',');
+    if(chartStamp===stamp)return;
+    chartStamp=stamp;
+    const screen=$('curvePlot'),g=screen.getContext('2d');
+    const W=screen.width,H=screen.height;
+    const fmt=x=>(100*x).toFixed(1)+' cm';
+    const current=roofCurve[index]||originCurve;
+    const point=(name,k,none)=>{
+       const btn=$(name),label=k?fmt(roofCurve[k][j]):none;
+       btn.disabled=!k;
+       btn.value=label;
+       btn.setAttribute('aria-label',(name==='curvePeak'?'Peak ':'After load ')+label);
+       btn.title=k?curveTime(k)+' from impact · '+label:'Play through a roof impact to see this reading'
+    };
+    point('curvePeak',peak,'—');
+    point('curveAfter',after,peak?'In motion':'—');
+    $('curveLoad').textContent=fmt(current[j]);
+    $('curveSet').textContent=fmt(current[j+3]);
+    const note=$('curveSpan');
+    screen.disabled=!peak;screen.tabIndex=peak?0:-1;
+    screen.setAttribute('aria-disabled',String(!peak));
+    g.clearRect(0,0,W,H);
+    if(!peak){
+       note.textContent=firstRoof<0?'Waiting for roof contact':'No movement on this channel';
+       screen.setAttribute('aria-valuemin','0');screen.setAttribute('aria-valuenow','0');screen.setAttribute('aria-valuemax','0');
+       screen.setAttribute('aria-valuetext',note.textContent);return
+    }
+    // Keep the working span easy to read on an eleven-second descent.
+    // The full time scrubber remains available below the car.
+    graphLo=Math.max(0,firstRoof-3);
+    graphHi=Math.max(graphLo+1,Math.min(visited,Math.max(peak+9,after||visited)));
+    if(graphHi-graphLo>120){
+       graphLo=Math.max(graphLo,peak-29);
+       graphHi=Math.min(visited,Math.max(peak+48,after||visited))
+    }
+    const height=H-34,span=graphHi-graphLo;
+    const high=Math.max(.001,roofCurve[peak][j],...roofCurve.slice(graphLo,graphHi+1).map(r=>r?.[j+3]||0).filter(Number.isFinite));
+    const x=k=>10+(W-20)*(k-graphLo)/span,y=v=>H-12-height*v/high;
+    g.strokeStyle='#87a2bd40';g.lineWidth=1.6;g.beginPath();
+    for(let k=0;k<=4;k++){g.moveTo(8,y(high*k*.25));g.lineTo(W-8,y(high*k*.25))}
+    for(let k=Math.ceil(graphLo/6)*6;k<=graphHi;k+=6){g.moveTo(x(k),10);g.lineTo(x(k),H-10)}
+    g.stroke();
+    function line(i,color){
+       g.lineWidth=4;g.strokeStyle=color;g.beginPath();
+       for(let k=graphLo;k<=graphHi;k++){
+          const v=roofCurve[k]?.[i]||0;
+          if(k===graphLo)g.moveTo(x(k),y(v));else g.lineTo(x(k),y(v))
+       }
+       g.stroke()
+    }
+    line(j,'#ffdc66');g.setLineDash([11,6]);line(j+3,'#61e4d6');g.setLineDash([]);
+    if(index>=graphLo&&index<=graphHi){
+       g.lineWidth=2.4;g.strokeStyle='#fff';g.beginPath();
+       g.moveTo(x(index),5);g.lineTo(x(index),H-7);g.stroke()
+    }
+    const pin=(k,color)=>{
+       if(k<graphLo||k>graphHi||!k)return;
+       g.beginPath();g.fillStyle=color;g.arc(x(k),y(roofCurve[k][j]),6.6,0,2*Math.PI);g.fill()
+    };
+    pin(peak,'#ffdc66');pin(after,'#61e4d6');
+    note.textContent=curveTime(graphLo)+' to '+curveTime(graphHi)+' · 120 Hz';
+    screen.setAttribute('aria-valuemax',String(graphHi));
+    screen.setAttribute('aria-valuemin',String(graphLo));
+    screen.setAttribute('aria-valuenow',String(clamp(index,graphLo,graphHi)));
+    screen.setAttribute('aria-valuetext',curveTime(index)+' · '+fmt(current[j])+' now, '+fmt(current[j+3])+' permanent')
+ }
+ function installCurve(){
+    const plot=$('curvePlot');
+    $('curvePeak').onclick=()=>inspectCurve(loadedSteps().peak);
+    $('curveAfter').onclick=()=>inspectCurve(loadedSteps().after);
+    $('curveChannel').onchange=traceRoof;
+    plot.onclick=e=>{
+       if(plot.disabled)return;
+       const r=plot.getBoundingClientRect();
+       const f=clamp(((e.clientX-r.left)*plot.width/r.width-10)/(plot.width-20));
+       inspectCurve(Math.round(mix(graphLo,graphHi,f)))
+    };
+    plot.onkeydown=e=>{
+       if(plot.disabled)return;
+       const code=e.code;
+       if(!['ArrowLeft','ArrowRight','Home','End','ArrowUp','ArrowDown'].includes(code))return;
+       e.stopPropagation();e.preventDefault();
+       const add=code==='ArrowLeft'||code==='ArrowDown'?-1:1;
+       inspectCurve(code==='Home'?graphLo:code==='End'?graphHi:clamp(index+add,graphLo,graphHi))
+    }
+ }
  function roofDetails(){
+    traceRoof();
     const m=measureRoof(car),rows=$('benchMap').tBodies[0].rows;
     const cm=x=>Math.round(x*1000)/10+' cm';
     const put=(o,t)=>{if(o.textContent!==t)o.textContent=t};
@@ -79250,7 +79427,7 @@ const crashLab=(()=>{
        const rig=car.testCart||car.testRoll;
        priorPose={rig:rig?{...rig,c:rig.c.slice(),f:rig.f.slice(),r:rig.r.slice()}:null}
     }
-    testStep(car,dt);age=elapsed;index++;stampTest();
+    testStep(car,dt);age=elapsed;index++;stampTest();logRoof();
     visited=Math.max(visited,index);
     if(car.testHit&&contactStep<0)contactStep=index;
     if(rails&&course.grove)canopyWorld.sweep(course.grove,rails,car,rivals,age);
@@ -79332,6 +79509,7 @@ const crashLab=(()=>{
     }finally{seeking=false;dirty=true}
  }
  function install(){
+    installCurve();
     $('benchInventory').onclick=()=>openList($('benchList').hidden);
     $('benchWhole').onclick=()=>followPiece(null);
     $('benchClose').onclick=()=>openList(false);
@@ -79373,6 +79551,11 @@ const crashLab=(()=>{
     else if(e.code==='Comma')seek(index-1);
     else if(e.code==='KeyI'&&!e.repeat)seek(null);
     else if(e.code==='KeyJ'&&!e.repeat)jumpPart();
+    else if(e.code==='KeyK'&&!e.repeat){
+       const {peak,after}=loadedSteps();
+       if(peak)inspectCurve(e.shiftKey&&after?after:peak);
+       $('benchRoof').open=true;openList(true)
+    }
     else if(e.code==='Space'&&!e.target.matches?.('select')){if(!e.repeat)toggle()}
     else if(e.code==='KeyR'){reset();resetLook()}
     else return;
@@ -79453,7 +79636,12 @@ const crashLab=(()=>{
     const eye=add(aim,arm);
     const f=norm(sub(aim,eye)),r=norm(cross(up,f)),u=cross(f,r);
     const scale=zoom*Math.min(W*1.02,H*1.35)*(piece||rails?1:.866+.13*panelRamp(0,4.1,car.s));
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*scale/W,2*scale/H],time:age,shift:[0,.055],
+    // Room for the graph beside the car. Moving the principal point
+    // keeps the orbit axis and perspective unchanged on comparisons.
+    const drawer=$('benchList');
+    const inset=!piece&&!drawer.hidden&&innerWidth>=900&&innerWidth>=innerHeight?
+       clamp(1-drawer.getBoundingClientRect().left/innerWidth,0,.335):0;
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*scale/W,2*scale/H],time:age,shift:[-inset,.055],
        sight:rails&&!mounted&&car.retired?.off?[...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):2.34,len(arm)]:null,
        loose:piece?(focus.free?focus:{free:piece}):null}
  }
@@ -89010,7 +89198,10 @@ function raceDamper(spec,t,across,damage,split,dt,road){
 // tick. Photos, mirrors and shadows read these states without advancing them.
 // Loads are accelerations before multiplication by each corner's mass share.
 function springLoads(p,b,dt){
- if(b.crushing)stepCrush(p,b,dt);
+ if(b.crushing||p.parts?.structure?.spring){
+    if(b.crushing)stepCrush(p,b,dt);
+    stepRoof(p,b,dt)
+ }
  let total=0,contacts=0,closest=100;
  const spec=b.spec,damage=p.parts?.mechanical;
  const split=(roadCompound(p.type)?.bar||0)*roadBlend(p.v);
@@ -90093,6 +90284,7 @@ function crushContact(p,b,arm,n,speed,source,resolve,other=null){
        q.rate=Math.min(1,stroke/Math.max(.001,spread*v));
        if(source==='ground'&&axis[1]<-.35)q.crown=true
     }
+    if(q.apertures)elasticLoad(q,p.parts?.structure);
     advanceCrush(p,b,q,.00145);
     if(q.phase<1)(b.crushing??=[]).push(q)
  }
@@ -90251,7 +90443,7 @@ function advanceCrush(p,b,q,dt){
  for(const node of q.nodes){
     const f=feed(node,stage(node.wait));
     if(f<=0)continue;
-    const k=node.index*4,amount=f*node.d,w=s.field;
+    const k=node.index*4,amount=f*node.d,w=s.spring?.field||s.field;
     w[k]+=node.dx*amount;w[k+1]+=node.dy*amount;w[k+2]+=node.dz*amount;
     w[k+3]=Math.min(1,w[k+3]+amount);
     s.reserved[node.index]=Math.max(0,s.reserved[node.index]-amount);
@@ -90272,7 +90464,7 @@ function advanceCrush(p,b,q,dt){
     const f=feed(c,stage(c.wait));
     if(f<=0)continue;
     if(c.key==='strut'){yieldCorner(p,c,f);continue}
-    if(c.key==='skin'){s.skin[c.index]+=f*c.delta;changed=true;continue}
+    if(c.key==='skin'){(s.spring?.skin||s.skin)[c.index]+=f*c.delta;changed=true;continue}
     if(c.key==='fracture'){
        const part=skinFitting(p.type,c.index);
        if(part&&parts.shell?.nodes[part]?.free)continue
@@ -90285,6 +90477,7 @@ function advanceCrush(p,b,q,dt){
     }
  }
  if(changed){
+    if(s.spring)loadedRoof(s);
     s.revision++;
     if(old!==null){
        const travel=clamp(reach()-old,0,ds*1.33);
@@ -90319,6 +90512,88 @@ function advanceCrush(p,b,q,dt){
        closePress(p);p.impactSite=prior
     }
  }
+}
+// A section under load has a permanent set and a recoverable part.
+// The normal work in a contact, its spread over the loaded supports
+// and the local direction of each bend drive the springs. No countdown
+// or target shape is associated with a car, test mode or camera.
+const roofTips=[8,9,14,15,10,11,16,17,18,19,20,21];
+function pressElement(q,i,wait,u,v=0,w=0){
+ if(Math.abs(u)+Math.abs(v)+Math.abs(w)<.00013)return;
+ (q.sections??=[]).push({i,wait,u,v,w})
+}
+// Spring rates in kN/m, speeds in m/s, mass in tonnes. Use only a
+// fraction of the work outside the plastic stroke. Do not spend it
+// again as a restitution impulse. The springs are internal to the shell.
+function elasticLoad(q,s){
+ if(!q.sections||!s?.skin)return;
+ const force=q.energy/q.stroke,scale=.342*force/(force+78);
+ const spare=Math.max(0,.5*q.mass*q.load*q.load-q.energy);
+ let work=0;
+ for(const {i,u,v,w} of q.sections){
+    const stiffness=i<15?188:i<33?417:664;
+    work+=.5*stiffness*(u*u+v*v+w*w)
+ }
+ const gain=Math.min(scale,sqrt(Math.min(.124*q.energy,.182*spare)/Math.max(work,.00001)));
+ if(gain>.001)q.compliance=gain
+}
+// Keep the plastic field separate to the last bit. The live collision
+// hull, glass, rig, headlights, body and shadows all use the loaded
+// values. The old arrays remain the permanent record after unloading.
+function loadedRoof(s){
+ const a=s.spring;
+ if(!a)return;
+ s.skin.set(a.skin);s.field.set(a.field);
+ const x=a.position;
+ for(let i=0;i<15;i++)s.skin[i]+=x[i];
+ for(let i=0;i<12;i++){
+    const j=15+i*3,k=4*roofTips[i];
+    s.field[k]+=x[j];s.field[k+1]+=x[j+1];s.field[k+2]+=x[j+2]
+ }
+}
+function stepRoof(p,b,dt){
+ const s=p.parts?.structure;
+ if(!s)return;
+ let a=s.spring;
+ if(b.crushing)for(const q of b.crushing){
+    if(!q.compliance)continue;
+    const load=q.compliance*(.68+.64*q.phase)*(1-panelRamp(.767,1,q.phase));
+    if(!(load>.00001))continue;
+    if(!a)a=s.spring={skin:s.skin.slice(),field:s.field.slice(),
+       position:new Float64Array(51),velocity:new Float64Array(51),force:new Float64Array(51)};
+    for(const {i,wait,u,v,w} of q.sections){
+       const pressure=load*panelRamp(wait,wait+.167,q.phase);
+       a.force[i]+=pressure*u;
+       if(i>=15){a.force[i+1]+=pressure*v;a.force[i+2]+=pressure*w}
+    }
+ }
+ if(!a)return;
+ const x=a.position,v=a.velocity,f=a.force;
+ let moving=false;
+ // Solve x'' + 2 omega x' + omega^2 (x - F/k) = 0 exactly for this
+ // step's load. Taper simultaneous loads rather than clipping a node
+ // on a hard stop. Each station has its own type of reinforcement.
+ for(let k=0;k<15;k++){
+    const panel=k<3,post=k>=9;
+    const brace=roofBrace(s.model,panel?k:Math.floor(((k-3)%6)/2));
+    const omega=(panel?62:post?58:46)*(1+.26*brace);
+    const max=(panel?.087:post?.039:.076)*(1-(panel?.18:.35)*brace);
+    const damp=Math.exp(-omega*dt);
+    const start=panel?k*5:15+(k-3)*3,end=start+(panel?5:3);
+    for(let i=start;i<end;i++){
+       const aim=max*Math.tanh(f[i]/max),z=x[i]-aim,r=v[i]+omega*z;
+       x[i]=aim+(z+r*dt)*damp;
+       v[i]=(v[i]-omega*r*dt)*damp;
+       f[i]=0;
+       if(Math.abs(x[i])>.000006||Math.abs(v[i])>.00017)moving=true
+    }
+ }
+ if(!moving){
+    s.skin=a.skin;s.field=a.field;s.spring=null
+ }else loadedRoof(s);
+ s.revision++;
+ carryPosts(p.parts,s);
+ glassFromSet(p,s)
 }
 function stepCrush(p,b,dt){
  const list=b.crushing;
@@ -90358,7 +90633,7 @@ function roofPress(p,b,shape,site,incident,width){
  const strength=clamp(.28+.72*down+.462*edge);
  const energy=clamp(1-Math.exp(-Math.max(0,incident*incident-8.42)*strength/91));
  if(energy<.008)return false;
- const skin=shape.skin??=new Float32Array(15);
+ const skin=shape.spring?.skin||(shape.skin??=new Float32Array(15));
  const last=shape.skinTime??=new Float64Array(15).fill(-1);
  const high=shape.skinLoad??=new Float32Array(15);
  const now=b.clock||0;
@@ -90381,11 +90656,16 @@ function roofPress(p,b,shape,site,incident,width){
        if(pulse<=prior+.001)continue;
        high[k]=pulse;
        const rail=abs(col-2)*.5;
-       const room=(open?.107:(.304-.144*rail**2)*(1-.519*brace))*(1-.121*(row!==1));
+       // Free spans continue to dish around a stiff upper joint. Bracing
+       // ties the edge to the post more strongly than it ties the centre.
+       const tied=.152+.372*rail*rail+(row!==1?.127:0)*(1-rail*rail);
+       const room=(open?.107:(.304-.144*rail**2)*(1-brace*tied))*(1-.121*(row!==1));
        const working=skin[k]+(p.pressure?remainingStroke(p,'skin',k):0);
        const delta=(room-working)*(pulse-prior)/(1-prior);
+       const wait=clamp(.009+.062*Math.sqrt(d),.012,.421);
+       if(p.pressure)pressElement(p.pressure,k,wait,.76*delta+.24*room*(pulse-prior));
        if(delta<=.00017)continue;
-       if(p.pressure)addStroke(p,'skin',k,delta,clamp(.009+.062*Math.sqrt(d),.012,.421));
+       if(p.pressure)addStroke(p,'skin',k,delta,wait);
        else skin[k]+=delta;
        changed=true
     }
@@ -90412,7 +90692,30 @@ function foldCrown(s,x,y,z){
  const open=code>=8,centre=code===5?0:-.363;
  const space=panelRamp(.101,.371,Math.hypot(x-centre,(z-.5*(A+B)+.064)*.863));
  const tall=code===6||code===7;
- const limit=mix(tall?.173:code===5?.127:.091,open?.114:code===4?.103:.294,space);
+ // The transverse tube is a straight chord between welds. A narrow
+ // strip bears on that chord first. Use the same stations as the actual
+ // main hoops in interior.js, at the seat minus .217 or .26 m.
+ const span=mix(tall?.173:code===5?.127:.091,open?.114:code===4?.103:.294,space);
+ let limit=span;
+ if(code===2||code===3||code===6||code===7){
+    const braceZ=code===3?-.498:code===6?-.693:code===2?-.669:-.793;
+    const head=code===3?.1220:code===6?.1280:code===2?.1170:.1640;
+    limit=mix(Math.min(span,head),span,panelRamp(.0510,.2980,abs(z-braceZ)))
+    if(code===3||code===6){
+       // A pair of tubes meets just aft of the windscreen. The coupe
+       // has inboard rear welds. Follow their projected axes as the
+       // sheet lays down over the padded joint and the upper V.
+       const row=z+(code===3?-.008:.091);
+       const path=abs(row)*(row>0?1.283:code===3?.276:.921);
+       const pad=Math.max(abs(ox-path),abs(row)*.62);
+       limit=mix(Math.min(limit,.1520),limit,panelRamp(.0640,.2690,pad))
+    }
+ }else if(code===4){
+    // A welded truck header spans the two forward posts. The rear
+    // crossbar shares its load with the diagonal under the roof.
+    const bar=Math.min(abs(z-.182),abs(z+.841));
+    limit=mix(.0760,limit,panelRamp(.0900,.259,bar))
+ }
  const bend=panelRamp(.023,.217,panel);
  const lineZ=z-B+x*.206;
  const ridge=(1-panelRamp(.014,.153,abs(lineZ-.233)))+
@@ -90523,7 +90826,7 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
     field:new Float32Array(4*shellTerms),bands:new Float32Array(8),model:p.type,posts:sideRails[p.type],height:roof,extent:roofExtent[p.type],inner:p.type===5?0.61:truck?0.746:0.778,events:0,revision:0,depth:0,worst:0,
     pulses:new Float64Array(shellTerms).fill(-1),peaks:new Float32Array(shellTerms)
  };
- const {field,peaks,pulses}=shape;
+ const {peaks,pulses}=shape,field=shape.spring?.field||shape.field;
  const live=p.pressure;
  if(live)shape.reserved??=new Float32Array(shellTerms);
  const now=b.clock||0;
@@ -90545,13 +90848,21 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
     peaks[i]=add;
     const k=i*4,room=1-field[k+3]-(shape.reserved?.[i]||0);
     const d=room*(add-prior)/(1-prior);
-    if(d<.0005)return;
+    if(!live&&d<.0005)return;
     if(live){
        // The cross member is loaded from the contact patch outwards.
        // Posts and opposite rails take up slack through the sill first.
        const flank=i&1?1:-1;
        const remote=clamp(-flank*x);
        const wait=(i<4?.092:i>=16?.058:.16)+.211*remote+.091*(1-w);
+       if(live.apertures&&i>=8){
+          const joint=roofTips.indexOf(i);
+          if(joint!==-1){
+             const strain=.72*d+.28*(add-prior);
+             pressElement(live,15+joint*3,wait,dx*strain,dy*strain,dz*strain)
+          }
+       }
+       if(d<.0005)return;
        shape.reserved[i]+=d;
        live.nodes.push({index:i,d,dx,dy,dz,wait,used:0});
        changed=true;fresh||=start;
@@ -90663,6 +90974,7 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
     }
  }
  if(changed){
+    if(shape.spring&&!live)loadedRoof(shape);
     shape.revision++;
     if(fresh)shape.events++;
     // Store a permanent impression in the struck side. Post strokes
@@ -90807,8 +91119,9 @@ function cabinFit(s,rig){
     return clamp(fold(n+.029,padClearance[id]),0,id===4?.267:.234)
  }
  const near=drop(x,z);
- const high=Math.max(drop(x-.063,z),drop(x+.063,z),drop(x,z+.063),drop(x,z-.063));
- const tuck=clamp(fold(Math.max(near,high-.007)+.024,headClearance[id]),0,.112);
+ const high=Math.max(drop(x-.063,z),drop(x+.063,z),drop(x,z+.063),drop(x,z-.063),
+    drop(x-.096,z+.105)-.016,drop(x+.096,z+.105)-.016,drop(x,z+.112)-.012);
+ const tuck=clamp(fold(Math.max(near,high-.007)+.0330,headClearance[id]),0,.112);
  const values=new Float32Array([tuck,seat(x),x===0||id===9?0:seat(-x)]);
  cabinFits.set(s,{rev:s.revision,values});
  return values
@@ -95396,7 +95709,7 @@ function storePose(p){
     for(const k of wheelChannels)q[k]=new Float32Array(p.ride[k].length);
     lastPose.set(b,q)
  }
- q.stroke=b.crushing?.length?recordStroke(p):null;
+ q.stroke=b.crushing?.length||p.parts?.structure?.spring?recordStroke(p):null;
  storeParts(p.parts);
  if(b.pedals)Object.assign(q.pedals??={},b.pedals);
  q.tick=lastDriveTick;
