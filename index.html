@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 121</title>
+<title>Coast Rush · 122</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -13952,6 +13952,36 @@ const greenhouse=(()=>{
     if(group){
        const {hub,radius}=group;
        gl.uniform4fv(program['sleeveShape[0]'],points);
+       // Start at the most distant pair of hand or sleeve centres.
+       // Expand towards each outlier while retaining the previous ball.
+       let lo=0,hi=4,span=-1;
+       for(let i=0;i<20;i+=4)for(let j=i+4;j<24;j+=4){
+          const dx=points[i]-points[j],dy=points[i+1]-points[j+1],dz=points[i+2]-points[j+2];
+          const length2=dx*dx+dy*dy+dz*dz;
+          if(length2>span){lo=i;hi=j;span=length2}
+       }
+       let x=.5*(points[lo]+points[hi]),y=.5*(points[lo+1]+points[hi+1]),
+           z=.5*(points[lo+2]+points[hi+2]),reach=.5*Math.sqrt(span);
+       for(let i=0;i<24;i+=4){
+          const dx=points[i]-x,dy=points[i+1]-y,dz=points[i+2]-z;
+          const length2=dx*dx+dy*dy+dz*dz;
+          if(length2<=reach*reach)continue;
+          const d=Math.sqrt(length2),delta=.5*(d-reach);
+          x+=dx*(delta/d);y+=dy*(delta/d);z+=dz*(delta/d);reach+=delta
+       }
+       const rim=Math.max(.084,radius+.026);
+       // Largest sleeve radius (.05) plus the contact margin (.004).
+       // Enclose the steering rim and hub as well. The final 5 mm
+       // covers float roundoff, including near-unit shader directions.
+       reach+=.054;
+       const dx=hub[0]-x,dy=hub[1]-y,dz=hub[2]-z;
+       const dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+       if(dist+reach<=rim){x=hub[0];y=hub[1];z=hub[2];reach=rim}
+       else if(dist+rim>reach){
+          const add=(dist+rim-reach)*.5,s=add/dist;
+          x+=dx*s;y+=dy*s;z+=dz*s;reach+=add
+       }
+       gl.uniform4f(program.driverReach,x,y,z,reach+.005);
        gl.uniform4f(program.columnCenter,hub[0],hub[1],hub[2],radius)
     }else gl.uniform4f(program.columnCenter,0,0,0,0)
  }
@@ -13984,6 +14014,18 @@ const canopyLightGLSL=`
 #ifdef UPHOLSTERY
 uniform vec4 columnCenter;
 uniform vec4 sleeveShape[6];
+uniform vec4 driverReach;
+// A cone centred on p + t*ray grows by t*scatter, t >= 0.
+// Every palm or wheel hit must intersect the enclosing ball.
+// Minimise |delta - t*ray|^2 - (R + t*scatter)^2 over that interval.
+// If the direction is long or the cone grows too fast, do all tests.
+bool litSleeve(vec3 p,vec3 ray,float scatter){
+   vec3 delta=driverReach.xyz-p;
+   float len2=dot(ray,ray);
+   float q=len2-scatter*scatter;
+   float t=max(.0,dot(delta,ray)+driverReach.w*scatter);
+   return len2>1.000004||q<=.0||t*t>=q*(dot(delta,delta)-driverReach.w*driverReach.w);
+}
 // Soft occlusion from the driver, local to the receiving point. Each
 // opening has finite angular size. The transmitted light therefore
 // rolls off over a much larger area than a beam from a passing headlamp.
@@ -13993,6 +14035,7 @@ float gloveMask(vec3 p,vec3 d,float scatter){
    if(dot(fromWheel,fromWheel)>.713)return 1.;
    int tag=int(abs(uv.x)+.5);
    float cover=0.;
+   if(!litSleeve(p,d,scatter))return 1.;
    ${sleeveShadowGLSL(0,'tag==82||tag==83||tag==86')}
    ${sleeveShadowGLSL(3,'tag==84||tag==85||tag==87')}
    // A ray crossing the wheel plane sees either the hub or the thin
@@ -34228,7 +34271,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:121,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:122,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -86100,7 +86143,10 @@ function stageGuard(s,side){
 function stageKey(x,z){return Math.floor(x/12)*65536+Math.floor(z/12)}
 function stageMember(stage,p,axes,size,type,extra){
  const member={c:p,axes,size,type,bound:sqrt(magSq(size)),...extra};
- if(type==='tree')member.post={axes:[up,axes[0],axes[2]]};
+ // The cylinder solver expects the axial half-length first. A tree
+ // stands on its Y axis, while a tyre uses X. Move the dimensions
+ // with the axes so both end caps participate in a tyre strike.
+ if(type==='tree')member.post={axes:[up,axes[0],axes[2]],size:[size[1],size[0],size[2]]};
  const radius=3.78+Math.hypot(size[0],size[2]);
  const x0=Math.floor((p[0]-radius)/12),x1=Math.floor((p[0]+radius)/12);
  const z0=Math.floor((p[2]-radius)/12),z1=Math.floor((p[2]+radius)/12);
