@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 126</title>
+<title>Coast Rush · 127</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -1383,8 +1383,13 @@ body.newKeys #home .instructions{display:none}
 }
 #controlsPanel #ultraOptions button{transition:none}
 
-#ultraOptions>div.outputPick{grid-template-columns:1.55fr repeat(4,.717fr)}
-@media(max-width:740px),(max-height:600px){#ultraOptions>div.outputPick{grid-template-columns:1.29fr repeat(4,.70fr)}}
+#ultraOptions>div.outputPick{grid-template-columns:1.02fr .69fr .69fr .69fr .45fr 1.18fr}
+#ultraOptions>div.outputPick button{padding:.16em .18em;line-height:1.04;align-self:stretch}
+#controlsPanel #resolutionLock:disabled{opacity:1;cursor:default;background:#051129eb;border-color:#526582;color:#fff}
+@media(max-width:1050px),(max-height:660px){
+ #ultraOptions>div.outputPick{grid-template-columns:repeat(3,1fr) .63fr 1.49fr}
+ #ultraOptions>div.outputPick span{display:none}
+}
 
 /* The monitor is opt-in, and never receives input while driving. */
 #performanceReadout{position:fixed;inset:calc(var(--edge) + clamp(66px,9vmin,112px)) auto auto var(--edge);width:min(347px,31vw,49vh);height:auto;pointer-events:none;z-index:12;box-shadow:0 5px 20px #0003;border-radius:9px}
@@ -4567,6 +4572,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
       <button type="button" data-pixels="native" title="Use display pixels up to the 4K budget">Native</button>
       <button type="button" data-pixels="qhd" title="Render at 2560 × 1440 on a 16:9 display">1440p</button>
       <button type="button" data-pixels="uhd" title="Render at 3840 × 2160 on a 16:9 display" aria-label="4K UHD">4K</button>
+      <button type="button" data-pixels="up4k" title="Render 2560 × 1440 and reconstruct 3840 × 2160 on a 16:9 display. Keep the HUD at output resolution." aria-label="Upscaled 4K">4K Upscaled</button>
      </div>
      <div role="group" aria-label="Anti-aliasing">
       <span>Anti-aliasing</span>
@@ -14851,19 +14857,28 @@ const gfx=(()=>{
  for(const name of [...presets,'fast'])if(typeof saved?.locks?.[name]==='boolean')locks[name]=saved.locks[name];
  // Only desktop Ultra opts into a custom framebuffer. A shared site
  // preference must never override the touch or recovery memory budget.
- const choices={pixels:['preset','native','qhd','uhd'],edge:['taa','msaa','off']};
+ let scaleFailed=false;
+ const choices={pixels:['preset','native','qhd','uhd','up4k'],edge:['taa','msaa','off']};
  const pixels=choices.pixels.includes(saved?.pixels)?saved.pixels:'preset';
  const edge=choices.edge.includes(saved?.edge)?saved.edge:'taa';
  return {quality,fast,presets,pixels,edge,
     get advanced(){return this.level===3&&!compactGraphics&&(typeof crLoad==='undefined'||!crLoad.compatible)},
+    get upscale(){return this.advanced&&this.pixels==='up4k'&&!scaleFailed},
+    get scaleFailed(){return scaleFailed},
+    scaleUnavailable(){
+       scaleFailed=true;
+       previewGraphics=true;
+       return false
+    },
+    internal(dimension){return this.upscale?Math.max(1,Math.round(dimension*2/3)):dimension},
     get taa(){return this.advanced&&this.edge==='taa'&&temporal.available},
     configure(name,value){
        if(!this.advanced||!(name==='edge'||name==='pixels')||!choices[name].includes(value))return;
        this[name]=value;
-       if(name==='pixels'&&value!=='preset')locks.ultra=true;
+       if(name==='pixels'&&value!=='preset'&&value!=='up4k')locks.ultra=true;
        this.remember();resetDetail();scale=1;resize();dirty=true
     },
-    get locked(){return locks[this.fast?'fast':this.quality]??(!compactGraphics&&this.level===3)},
+    get locked(){if(this.advanced&&this.pixels==='up4k')return true;return locks[this.fast?'fast':this.quality]??(!compactGraphics&&this.level===3)},
     get lastStep(){
        if(this.locked)return 0;
        if(compactGraphics||this.level<2)return 6;
@@ -14890,12 +14905,12 @@ const gfx=(()=>{
     ratio(w,h){
        const photo=mode==='photo';
        const stillView=!cockpitTest&&(mode==='menu'||mode==='setup'&&!setupFromPause);
-       if(this.advanced&&(!photo||this.pixels==='qhd'||this.pixels==='uhd')){
+       if(this.advanced&&(!photo||this.pixels==='qhd'||this.pixels==='uhd'||this.pixels==='up4k')){
           // The 4K setting fixes the number of rendered pixels, preserving
           // the actual viewport. A 16:9 canvas gets exactly 3840 by 2160.
           const ceiling=Math.min(Math.sqrt(8294400/(w*h)),renderLimit/w,renderLimit/h);
           if(this.pixels==='qhd')return Math.min(ceiling,Math.sqrt(3686400/(w*h)));
-          if(this.pixels==='uhd')return ceiling;
+          if(this.pixels==='uhd'||this.pixels==='up4k')return ceiling;
           const screen=devicePixelRatio||1;
           return Math.min(ceiling,this.pixels==='native'?screen:Math.max(screen,stillView?2:1.4))
        }
@@ -15003,10 +15018,12 @@ function describeUltra(){
  for(const b of row.querySelectorAll('button')){
     const n=b.dataset.pixels?'pixels':'edge',v=b.dataset[n];
     const value=n==='edge'&&gfx.edge==='taa'&&!temporal.available?'msaa':gfx[n];
-    b.disabled=v==='taa'&&!temporal.available;
+    b.disabled=v==='taa'&&!temporal.available||v==='up4k'&&gfx.scaleFailed;
     b.setAttribute('aria-pressed',String(v===value))
  }
- const target=gfx.pixels==='uhd'?(gfx.locked?'4K adjusts to your aspect ratio.':'Adaptive can scale down from 4K.'):
+ const target=gfx.pixels==='up4k'?(gfx.scaleFailed?'Filter unavailable. Using full resolution.':
+    gfx.internal(canvas.width)+' × '+gfx.internal(canvas.height)+' → '+canvas.width+' × '+canvas.height+' · Bicubic.'):
+    gfx.pixels==='uhd'?(gfx.locked?'4K adjusts to your aspect ratio.':'Adaptive can scale down from 4K.'):
     gfx.pixels==='qhd'?(gfx.locked?'1440p fits your aspect ratio.':'Adaptive can scale down from 1440p.'):
     gfx.pixels==='native'?'Display pixels up to 4K.':'';
  const help=gfx.taa?'TAA reduces shimmer in motion.':gfx.edge==='off'?'Single sample per pixel.':
@@ -15027,11 +15044,12 @@ function showGraphics(){
  $('graphicsTier').textContent=gfx.name;
  $('resolutionLock').setAttribute('aria-checked',String(gfx.locked));
  $('lockMode').textContent=gfx.locked?'Fixed':'Adaptive';
- $('resolutionLock').title=gfx.locked?'Use adaptive resolution to help frame rate':'Hold full preset resolution in motion. May reduce frame rate.';
+ $('resolutionLock').disabled=gfx.advanced&&gfx.pixels==='up4k';
+ $('resolutionLock').title=$('resolutionLock').disabled?'Upscaled 4K uses a fixed scene size. Choose another resolution for Adaptive.':gfx.locked?'Use adaptive resolution to help frame rate':'Hold full preset resolution in motion. May reduce frame rate.';
  $('graphicsReflection').textContent=['Sky only','Live','Live','Enhanced'][gfx.level];
  $('graphicsShadow').textContent=mapSize+' px';
  $('graphicsMotion').textContent=gfx.fast?'Off':['Off','Light','Strong'][settings.blur];
- $('graphicsPixels').textContent=canvas.width+' × '+canvas.height;
+ $('graphicsPixels').textContent=gfx.internal(canvas.width)+' × '+gfx.internal(canvas.height);
  $('graphicsBadge').textContent=mode==='pause'?'Paused race':mode==='setup'?'Race setup':'Preview';
  $('blurLabel').textContent=gfx.fast?'Performance mode':'Motion blur';
  for(const [i,b] of Array.from($('shutter').children).entries()){
@@ -15048,7 +15066,7 @@ function grabGraphics(){
  const screen=$('graphicsPreview'),s=Math.min(1,1152/Math.max(canvas.width,canvas.height));
  screen.width=Math.max(1,Math.round(canvas.width*s));screen.height=Math.max(1,Math.round(canvas.height*s));
  screen.getContext('2d',{alpha:false}).drawImage(canvas,0,0,screen.width,screen.height);
- $('graphicsPixels').textContent=canvas.width+' × '+canvas.height
+ $('graphicsPixels').textContent=gfx.internal(canvas.width)+' × '+gfx.internal(canvas.height)
 }
 function installGraphics(){
  phoneStats?.install();raceTiming.install();
@@ -19646,6 +19664,10 @@ vec3 paintReflection(vec3 dir,float lod){
 ${sweptGlass()}
 #endif
 uniform vec4 slipstream,residue;
+// Wet details on sloped car glass otherwise disappear when the shader
+// measures its pixel footprint in scene pixels. Include the final
+// reconstruction ratio for the main view only.
+uniform float filmFootprint;
 vec3 filmDrops(vec2 uv,vec2 pull,float size,float pitch,float mobile){
   float aa=size*pitch;
   if(aa>.68)return vec3(0.);
@@ -19680,7 +19702,7 @@ vec4 surfaceDrops(vec3 p,vec3 dir){
  vec3 w=dir*dir;w*=w;w*=w;
  w/=max(.01,dot(w,vec3(1.)));
  vec3 slope=slipstream.xyz-dir*dot(dir,slipstream.xyz);
- float pitch=max(length(dFdx(p)),length(dFdy(p)));
+ float pitch=filmFootprint*max(length(dFdx(p)),length(dFdy(p)));
  vec4 drops=vec4(0.);
  if(w.z>.012){
    vec3 a=filmDrops(p.xy,slope.xy,31.,pitch,1.)+.78*filmDrops(p.xy+3.29,slope.xy,79.,pitch,0.);
@@ -23401,7 +23423,7 @@ void main(){
    if(own>.0&&passID==0&&moisture>.02&&(code==4||code==45&&!(uv.x>=7.5&&uv.x<9.5)||code==5)){
      damp=panelWater(localPos,localNormal,moisture*own,waterTrace);
      if((!eyeView||nearby>.0)&&(code==4||code==45)){
-        float pitch=max(length(dFdx(localPos)),length(dFdy(localPos)));
+        float pitch=filmFootprint*max(length(dFdx(localPos)),length(dFdy(localPos)));
         waterDetail=(1.-smoothstep(.0019,.0058,pitch))*own;
         if(waterDetail>.006){
            coarseWater=smoothstep(.00051,.0021,pitch);
@@ -30742,6 +30764,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
        gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_3D,models[pose.type].field);
        if(lighting.climate[3]>.01){
           const f=pose.windLoad??=rainLoad(pose);
+          gl.uniform1f(p.filmFootprint,scene?.scaled?2/3:1);
           gl.uniform4fv(p.residue,pose.film??=exteriorFilm(pose));
           gl.uniform4f(p.slipstream,f[0],f[1],f[2],sceneClock*.349+pose.station*.013)
        }
@@ -32061,15 +32084,17 @@ function render(cam,cars,chunks,distant,models){
  if(gfx.level>=2)passingViews(cam,models,cars,center,liveImages);
  streamingWater.refresh(cam,models[car.type].wiper);
  frameSlice?.mark(10,true);
- let w=canvas.width,h=canvas.height;
+ let w=gfx.internal(canvas.width),h=gfx.internal(canvas.height);
+ const scaled=finalScale.prepare(w,h);
+ if(!scaled){w=canvas.width;h=canvas.height}
  // A device texture limit can clamp Photo and Race to exactly the same
  // size. Try HDR once on entry even if the old target happens to fit.
  const exposureTarget=mode==='photo'&&gfx.level===3&&!compactGraphics&&filmCap;
  const choice=filmChoice();
- if(!scene||scene.choice!==choice||scene.w!==w||scene.h!==h||scene.photoOnly&&!exposureTarget||
+ if(!scene||scene.choice!==choice||!!scene.scaled!==scaled||scene.w!==w||scene.h!==h||scene.photoOnly&&!exposureTarget||
     exposureTarget&&!hdr&&!scene.triedHDR){
     photoFilm.dispose();disposeTarget(scene);scene=makeFilm(w,h,choice);scene.choice=filmChoice();
-    scene.triedHDR=exposureTarget
+    scene.triedHDR=exposureTarget;scene.scaled=scaled
  }
  cam=photoFilm.begin(cam);
  const stableCam=cam;
@@ -32110,6 +32135,7 @@ function render(cam,cars,chunks,distant,models){
  gl.uniform4f(post.weather,cam.time,cam.inside?0:wetness()*(1.-lighting.tunnel)*(.59+.41*clamp(player.v/62)),w/h,cam.lens[1]*.5);
  shutterHistory.upload(cam,cars,exposure);
  if(photoFilm.active)photoFilm.draw();
+ else if(scaled)finalScale.draw();
  else gl.drawArrays(gl.TRIANGLES,0,3);
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,mirror.texture);
  if(haze){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,textures[3])}
@@ -34088,8 +34114,13 @@ const photoFilm=(()=>{
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D,texture);
     gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,w,h);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    const sampling=finalScale.active?gl.LINEAR:gl.NEAREST;
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,sampling);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,sampling);
+    if(finalScale.active){
+       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+    }
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
     gl.bindTexture(gl.TEXTURE_2D,scene.texture);
     const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
@@ -34123,6 +34154,7 @@ const photoFilm=(()=>{
     return {...cam,shift:[s[0]+q[0]*span/scene.w,s[1]+q[1]*span/scene.h]}
  }
  function present(){
+    if(finalScale.active)return finalScale.present(plate.texture);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,plate.texture);
     gl.useProgram(filmOut.id);gl.uniform1i(filmOut.result,6);
@@ -34155,6 +34187,112 @@ const photoFilm=(()=>{
     get pending(){return number<limit},
     due(now){return number<limit&&now>=deadline}
  }
+})();
+
+// Only the optional desktop mode allocates an extra colour target.
+// HUD and menu stay in the output coordinate system. Both anti-aliasing
+// and post processing sample the scene at the same internal resolution.
+const finalScale=(()=>{
+ let pass=null,buffer=null;
+ function dispose(){
+    if(buffer){disposeTarget(buffer);buffer=null}
+ }
+ function unavailable(){
+    checkDisplay();
+    return gfx.scaleUnavailable()
+ }
+ function prepare(w,h){
+    if(!gfx.upscale){dispose();return false}
+    if(buffer&&buffer.w===w&&buffer.h===h)return true;
+    dispose();
+    if(!pass){
+       const test={id:gl.createProgram()};
+       if(!test.id)return unavailable();
+       let linked=false;
+       try{
+          linkProgram(test,screenVS,`
+// Reconstruct the finished 3D exposure at the output resolution. Adjacent
+// positive Catmull-Rom coefficients share one bilinear sample on each
+// axis. Negative side lobes restore thin details, including fence wires.
+// The clamped footprint keeps the screen border from wrapping.
+in vec2 tc;
+uniform highp sampler2D exposed;
+out vec4 outc;
+vec3 pixel(vec2 uv){return textureLod(exposed,uv,0.).rgb;}
+void main(){
+ vec2 size=vec2(textureSize(exposed,0));
+ vec2 pos=(tc*.5+.5)*size-.5;
+ vec2 ij=floor(pos),f=pos-ij,t=1.-f;
+ vec2 a=-.5*f*t*t,b=1.-f*f*(2.5-1.5*f);
+ vec2 c=f*(.5+f*(2.-1.5*f)),d=-.5*t*f*f;
+ vec2 inner=b+c;
+ vec2 u=(ij-.5)/size,v=(ij+.5+c/inner)/size,w=(ij+2.5)/size;
+ vec3 nearL=pixel(vec2(u.x,v.y)),nearR=pixel(vec2(w.x,v.y));
+ vec3 nearD=pixel(vec2(v.x,u.y)),nearU=pixel(vec2(v.x,w.y));
+ vec3 center=pixel(v);
+ vec3 low=a.x*pixel(u)+inner.x*nearD+d.x*pixel(vec2(w.x,u.y));
+ vec3 mid=a.x*nearL+inner.x*center+d.x*nearR;
+ vec3 high=a.x*pixel(vec2(u.x,w.y))+inner.x*nearU+d.x*pixel(w);
+ vec3 color=a.y*low+inner.y*mid+d.y*high;
+ // Limit halos around very bright lamps while retaining local contrast.
+ vec3 contrast=max(max(abs(center-nearL),abs(center-nearR)),max(abs(center-nearD),abs(center-nearU)));
+ // A gentle local contrast correction after TAA. Align the two
+ // opposite samples to the same point even at fractional offsets.
+ // A linear ramp stays linear. Keep differences within a few levels.
+ vec2 w13=(1.+c/inner)/3.;
+ vec3 coarse=.5*(mix(nearL,nearR,w13.x)+mix(nearD,nearU,w13.y));
+ vec3 gain=min(vec3(.031),contrast*.137);
+ color+=clamp(0.15*(center-coarse),-gain,gain);
+ vec3 bound=min(vec3(.045),contrast*.35+.006);
+ outc=vec4(center+clamp(color-center,-bound,bound),1.);
+}
+`);
+          linked=bindProgram(test)
+       }catch(e){
+          // Losing the context requires the normal recovery flow.
+          if(e?.contextLost)throw e;
+          if(e?.message!=='Cannot allocate shader'&&!e?.message?.startsWith('Unable to read uniform '))throw e
+       }finally{
+          if(!linked)gl.deleteProgram(test.id)
+       }
+       if(!linked)return unavailable();
+       pass=test
+    }
+    const texture=gl.createTexture(),fb=gl.createFramebuffer();
+    if(!texture||!fb){
+       gl.deleteTexture(texture);gl.deleteFramebuffer(fb);
+       return unavailable()
+    }
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+    const valid=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.bindTexture(gl.TEXTURE_2D,scene?.texture||null);
+    buffer={texture,fb,w,h};
+    if(!valid){dispose();return unavailable()}
+    return true
+ }
+ function draw(){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,buffer.fb);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    present(buffer.texture)
+ }
+ function present(texture){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.useProgram(pass.id);gl.uniform1i(pass.exposed,6);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.bindTexture(gl.TEXTURE_2D,scene.texture)
+ }
+ return {prepare,present,draw,get active(){return !!buffer},get target(){return buffer}}
 })();
 
 // Meter a small grid on the existing mip pyramid. Keep the history on
@@ -34397,7 +34535,9 @@ void main(){
     return texture
  }
  const two=filmCap&&depthSamples.includes(2)&&sampleCounts(gl.RGBA16F).includes(2);
- function make(w,h,ms=two&&(w*h>6080000||!halfMS)?2:halfMS?4:0){
+ // Preserve Ultra's native 4K coverage count when reconstructing a
+ // 4K image, so only the resolution and final filter differ.
+ function make(w,h,ms=two&&((gfx.upscale?canvas.width*canvas.height:w*h)>6080000||!halfMS)?2:halfMS?4:0){
     // Resolve polygon coverage before accumulating shading over time.
     // A single-sample path is available without float MSAA support.
     gl.activeTexture(gl.TEXTURE6);
@@ -34693,7 +34833,8 @@ const raceTiming=(()=>{
     }
     const ms=(x)=>x===null?'—':x.toFixed(1);
     text((t.fps!==null?ms(1000/t.fps):'—')+' ms',94,25,white,12);
-    text(canvas.width+' × '+canvas.height+'  '+(gfx.advanced?scene?.choice||'':gfx.name).toUpperCase(),w-14,25,white,11,true);
+    const pixelLabel=gfx.upscale&&scene?scene.w+'×'+scene.h+' → '+canvas.width+'×'+canvas.height:canvas.width+' × '+canvas.height;
+    text(pixelLabel+'  '+(gfx.advanced?scene?.choice||'':gfx.name).toUpperCase(),w-14,25,white,11,true);
     const period=t.wall?ms(t.wall.p95):'—';
     text('FRAME P95 '+period+' ms',14,45,'#b6c6da',10);
     text(history.length+' FRAMES  ·  ms',w-14,45,'#b6c6da',10,true);
@@ -34763,6 +34904,8 @@ const raceTiming=(()=>{
     if(!row)return;
     if(row.view){
        row.view.resolution=[canvas.width,canvas.height];
+       row.view.internal=[scene?.w||canvas.width,scene?.h||canvas.height];
+       row.view.filter=gfx.upscale?'bicubic':'none';
        row.view.target=gfx.advanced?gfx.pixels:'preset';
        row.view.adaptive=!gfx.locked;
        row.view.aa=scene?.choice||'standard';
@@ -34774,7 +34917,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:126,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:127,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
