@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 146</title>
+<title>Coast Rush · 147</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -6216,7 +6216,7 @@ class Batch {
     }
     return {min,max}
  }
- upload(variant,low,drawDetail=false){
+ upload(variant,low,drawDetail=false,deferCarUpload=false){
     // Split at the body joints before sorting glass and merging vertices.
     const marks=Number.isInteger(variant)?makePressings(this,variant,low):null;
     let panes=0,projectors=0;
@@ -6256,8 +6256,8 @@ class Batch {
        if(sheet.length)backGrid=new Float32Array(sheet)
     }
     const smallVolume=compactGraphics&&this.middle;
-    const field=Number.isInteger(variant)&&(!low||smallVolume)?bodyField(this.data,this.n-panes*12,marks,smallVolume?4:1):null;
-    if(typeof document==='undefined'&&Number.isInteger(variant)){
+    const field=Number.isInteger(variant)&&(!low||smallVolume)?bodyField(this.data,this.n-panes*12,marks,smallVolume?4:1,deferCarUpload):null;
+    if((deferCarUpload||typeof document==='undefined')&&Number.isInteger(variant)){
        const car=indexedBody(this,marks,variant,panes,drawDetail,low);
        const driverRange=!low&&panes?driverElements(car,panes,driverRigs[variant].eye,this.guardCount||0,variant):null;
        return {count:car.opaque,parked:car.parked,panes,projectors,driverRange,backGrid,field,stock:car.stock,skin:car.skin,panels:car.panels,vertices:car.vertices,indices:car.index}
@@ -6840,7 +6840,7 @@ const identity={p:zero,m:I};
 
 // Freeze the body shell into a local opacity field once per car. Its mip
 // levels approximate the amount of nearby geometry blocking a cone of light.
-function bodyField(d,end,marks,step=1){
+function bodyField(d,end,marks,step=1,deferCarUpload=false){
  const w=128/step,h=96/step,l=256/step,grid=new Uint8Array(w*h*l),pitch=43/step;
  for(let i=0;i<end;i+=36){
    if(marks?.[i/36]>=16&&marks?.[i/36]<48||d[i+9]===6.0625||d[i+9]===6.1875||d[i+9]===6.4375)continue;
@@ -6859,7 +6859,7 @@ function bodyField(d,end,marks,step=1){
      }
    }
  }
- return typeof document==='undefined'?grid:uploadField(grid)
+ return deferCarUpload||typeof document==='undefined'?grid:uploadField(grid)
 }
 function uploadField(grid){
  const step=grid.length===32*24*64?4:1,w=128/step,h=96/step,l=256/step;
@@ -41585,6 +41585,12 @@ function canopySample(group,c,center,cast,centers,fixtures){
 function render(cam,cars,chunks,distant,models){
  beginMetalFrame(cars);
  passID=0;
+ // Include every visible partner and debris owner before shadows,
+ // mirror passes and the body draw all request their own resolution.
+ if(models.low&&models.mid)for(const o of cars){
+    if(models.low[o.type].reserve)openRoadMesh(models.low[o.type]);
+    if(models.mid[o.type].reserve)openRoadMesh(models.mid[o.type])
+ }
  prepareRivals(cam,cars,models);
  if(!compactGraphics)residentBodies(cars,models,cam);
  if(stockSet)stockForView(cars);
@@ -44971,7 +44977,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:146,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:147,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -58227,7 +58233,7 @@ const CAR_FX=[
 let spareBody=null;
 // Authoring tools read the original support vertices. The renderer
 // asks for extra samples between them on bendable surfaces.
-function coupe(carId=0,low=false,mid,omitFull=false,drawDetail=false){
+function coupe(carId=0,low=false,mid,omitFull=false,drawDetail=false,deferCarUpload=false){
  const summit=carId===10,caldera=carId===11,marlin=carId===12;
  const openTop=carId===7,sora=carId===8,trackR=carId===9,variant=openTop?0:shellType(carId);
  const b=new Batch(),gt=variant===0,xcar=variant===1,rs=variant===2;
@@ -60890,7 +60896,7 @@ function coupe(carId=0,low=false,mid,omitFull=false,drawDetail=false){
      }
    }
    if(!low)hardware();
-   if(mid&&!low)mid[carId]=rivalBody(b,carId,patches,drawDetail);
+   if(mid&&!low)mid[carId]=rivalBody(b,carId,patches,drawDetail,deferCarUpload);
    for(const finish of lampFinishes)finish();
    for(const [a,d,s] of spans)markUnit(a,d,s);
    const beforeGuard=b.n;
@@ -60898,8 +60904,8 @@ function coupe(carId=0,low=false,mid,omitFull=false,drawDetail=false){
    b.guardCount=(b.n-beforeGuard)/12;
    if(!low&&driverRigs[carId]){driverRigs[carId].wings=wings;driverRigs[carId].units=units;driverRigs[carId].tails=tails}
    if(omitFull){spareBody=b.data;return null}
-   const model=b.upload(carId,low,drawDetail);
-   if(!low&&model&&glassRows&&typeof installWipers==="function")model.wiper=installWipers(glassRows,carId);
+   const model=b.upload(carId,low,drawDetail,deferCarUpload);
+   if(!low&&model&&glassRows&&typeof installWipers==="function")model.wiper=deferCarUpload?glassRows:installWipers(glassRows,carId);
    if(model&&b.guardCount){
       // Only for the opaque pass. A rear camera between the two duct
       // screens is behind both opaque cooling matrices and their seals.
@@ -72601,7 +72607,7 @@ function rivalWheel(out,panes,type,side,z){
 // body loft. Preserve source normals, paint, markings and sharp joins.
 // Each nonempty cell records one plus its offset in the original vertex
 // buffer. Zero represents a cut-out, such as a side intake or wheel arch.
-function rivalBody(b,v,patches,drawDetail){
+function rivalBody(b,v,patches,drawDetail,deferCarUpload=false){
  const d=b.data,body=new Batch(),glass=new Batch();
  // Preserve sewn-on trim for the reduced car as well. Source offsets
  // are in floats. Track complete triangles after dropping small sections.
@@ -72721,7 +72727,7 @@ function rivalBody(b,v,patches,drawDetail){
  for(let i=0;i<glass.n;i+=12)emit(body,i,glass.data);
  // Share the indexed VAO between shell and glass. Rivals do not need
  // a second cavity texture or any reconfiguration of the driver rig.
- const mesh=body.upload(v,true,drawDetail);
+ const mesh=body.upload(v,true,drawDetail,deferCarUpload);
 
  return mesh
 }
@@ -72729,6 +72735,49 @@ function rivalBody(b,v,patches,drawDetail){
 // Every car owns a complete body, glass and its detached-part index
 // ranges. The extra driver/lining/mirror passes repeat exact triangles
 // from that body. Keep the order as runs into the original indices.
+// Reuse the same delta stream for the driver index prefix and the
+// complete triangle order at the two lower levels of detail.
+function packElementRuns(a,keep){
+ const packed=new Uint8Array(keep*2+6);
+ let last=0,at=0;
+ for(let i=0;i<keep;i++){
+    const delta=a[i]-last;last=a[i];
+    let v=(delta<<1)^(delta>>31);
+    while(v>=128){packed[at++]=128|(v&127);v>>>=7}
+    packed[at++]=v;
+    if(at>keep*2)return
+ }
+ return packed.buffer.transferToFixedLength?
+   new Uint8Array(packed.buffer.transferToFixedLength(at)):packed.slice(0,at);
+}
+// An unused road mesh owns no VAO. It has no extra camera passes.
+// Move the original finish and the exact triangle order to WebGL on
+// first use, then drop the reserve so a crowded grid pays only once.
+function reserveRoad(mesh,buffers){
+ const {vertices,indices,skin,field}=mesh;
+ const keep=indices.length,stride=indices.BYTES_PER_ELEMENT;
+ if(!keep||vertices.length%12||vertices.length>=12*1048576||mesh.slim)return false;
+ const main=packElementRuns(indices,keep);
+ if(!main)return false;
+ const data=foldBody(vertices);
+ mesh.reserve={...data,main,keep,stride,skin,field};
+ mesh.vertices=mesh.indices=mesh.field=mesh.skin=mesh.panels=null;
+ buffers.push(main.buffer,data.mask.buffer,data.stream.buffer,skin.buffer);
+ if(field)buffers.push(field.buffer);
+ return true
+}
+function roadTransfer(r){
+ return {vertices:unfoldBody(r),indices:readViewList(r,r.stride===4,false),
+    skin:r.skin,field:r.field,consumable:true}
+}
+function openRoadMesh(mesh){
+ const saved=mesh.reserve;
+ if(!saved)return;
+ const data=roadTransfer(saved);
+ bindBody(mesh,data,false);
+ mesh.reserve=null;
+ if(mesh.straight)mesh.centerView={...mesh,count:mesh.straight}
+}
 function parkViews(mesh){
  const head=mesh.count+mesh.panes,keep=mesh.driverRange?.start;
  const a=mesh.indices,n=a.length,points=mesh.vertices.length/12;
@@ -72752,18 +72801,8 @@ function parkViews(mesh){
  // Preserve a small, lossless copy of the resident prefix. That lets
  // a change of driver resize the existing WebGL buffer without GPU
  // readback or rebuilding the meshes and collision shapes.
- const packed=new Uint8Array(keep*2+6);
- let last=0,at=0;
- for(let i=0;i<keep;i++){
-    const delta=a[i]-last;last=a[i];
-    let v=(delta<<1)^(delta>>31);
-    while(v>=128){packed[at++]=128|(v&127);v>>>=7}
-    packed[at++]=v;
-    if(at>keep*2)return
- }
- if(at+orders.length*4>=(n-keep)*a.BYTES_PER_ELEMENT)return;
- const main=packed.buffer.transferToFixedLength?
-   new Uint8Array(packed.buffer.transferToFixedLength(at)):packed.slice(0,at);
+ const main=packElementRuns(a,keep);
+ if(!main||main.byteLength+orders.length*4>=(n-keep)*a.BYTES_PER_ELEMENT)return;
  mesh.views={n,keep,main,order:new Uint32Array(orders)};
  mesh.indices=a.subarray(0,keep)
 }
@@ -72864,9 +72903,13 @@ function selectViewList(mesh){
 // Run the same procedural builders used by the main thread. A job owns
 // one full, one medium and one distant car. The buffers move to WebGL
 // on the page without cloning their contents or sharing mutable state.
-function garageWorker(drawDetail=false){
- self.onmessage=({data:{i,omitFull,driverOnly,singleUse=false}})=>{
-    const mid=[],full=coupe(i,false,driverOnly?null:mid,omitFull,drawDetail),low=driverOnly?null:coupe(i,true,null,false,drawDetail);
+function garageWorker(drawDetail=false,localJob=null){
+ // Keep the packer inside the serialized worker. A blocked worker runs
+ // the same job on the page without posting a message or copying a car.
+ function packCar({i,omitFull,driverOnly,singleUse=false,delayRoad=false}){
+    const mid=[],deferCarUpload=!!localJob;
+    const full=coupe(i,false,driverOnly?null:mid,omitFull,drawDetail,deferCarUpload);
+    const low=driverOnly?null:coupe(i,true,null,false,drawDetail,deferCarUpload);
     const buffers=[];
     for(const mesh of [full,mid[i],low])if(mesh){
        if(mesh.centerView)mesh.centerView={count:mesh.centerView.count};
@@ -72888,13 +72931,14 @@ function garageWorker(drawDetail=false){
        }
        // The drawing prefix already lives in views.main. Keep just
        // that copy until this car needs its own WebGL allocation.
+       const parked=delayRoad&&mesh!==full&&reserveRoad(mesh,buffers);
        if(singleUse&&mesh===full&&!compactGraphics&&mesh.views&&mesh.field?.length===128*96*256){
           const fold=mesh.fold=foldBody(mesh.vertices);
           fold.stride=mesh.indices.BYTES_PER_ELEMENT;
           fold.field=foldField(mesh.field);fold.skin=mesh.skin;
           mesh.indices=mesh.vertices=mesh.field=mesh.skin=null;
           buffers.push(fold.mask.buffer,fold.stream.buffer,fold.field.buffer,fold.skin.buffer)
-       }else{
+       }else if(!parked){
           buffers.push(mesh.vertices.buffer,mesh.indices.buffer,mesh.skin.buffer);
           if(mesh.field)buffers.push(mesh.field.buffer)
        }
@@ -72902,7 +72946,12 @@ function garageWorker(drawDetail=false){
        for(const zone of mesh.stock)if(zone)buffers.push(zone.v.buffer,zone.i.buffer);
     }
     buffers.push(driverRigs[i].imprint.texels.buffer);
-    self.postMessage({i,full,mid:mid[i],low,rig:driverRigs[i],mirror:CAR_FX[i].mirror},buffers)
+    return {car:{i,full,mid:mid[i],low,rig:driverRigs[i],mirror:CAR_FX[i].mirror},buffers}
+ }
+ if(localJob)return packCar(localJob).car;
+ self.onmessage=({data})=>{
+    const {car,buffers}=packCar(data);
+    self.postMessage(car,buffers)
  }
 }
 // Only the phone renderer receives this layout. Position, material,
@@ -72955,11 +73004,13 @@ function bindBody(model,data,expanded){
  }
 }
 function mountCar(data,i){
- const {vertices,indices,count,panes,projectors,driverRange,fold}=data;
+ const {vertices,indices,count,panes,projectors,driverRange}=data;
+ const fold=data.fold||data.reserve;
  const model={views:data.views,points:fold?fold.mask.length:vertices.length/(data.slim?9:12),
     count,panes,projectors,driverRange,stock:data.stock,parked:data.parked,bends:null,
     straight:data.centerView?.count,stride:fold?fold.stride:indices.BYTES_PER_ELEMENT};
- if(fold)model.fold=fold;
+ if(data.reserve)model.reserve=data.reserve;
+ else if(fold)model.fold=fold;
  else bindBody(model,data,false);
  if(data.wiper)model.wiper=installWipers(data.wiper,i);
  if(data.backGrid)model.backWiper=installRearBlade(data.backGrid,i);
@@ -72996,6 +73047,9 @@ function parkBody(mesh){
  mesh.vao=mesh.buf=mesh.elements=mesh.marksBuffer=mesh.field=mesh.centerView=null;
  if(mesh===currentViews)currentViews=null
 }
+// A touch Mac identifier is also used by iPadOS. Leave its prepared
+// WebKit cache and grid streaming policy alone.
+const macGarage=typeof navigator!=='undefined'&&navigator.maxTouchPoints<2&&/^Mac/.test(navigator.platform||'');
 let garageRecipe=null;
 function garageJobs(target=-1,first,single=false){
  if(first===undefined&&compactGraphics&&typeof preparedCars==='function'&&/^https?:$/.test(location.protocol)){
@@ -73003,6 +73057,7 @@ function garageJobs(target=-1,first,single=false){
     if(prepared)return prepared
  }
  const driverOnly=target>=0;
+ const trimStartup=macGarage&&!driverOnly&&!single;
  if(typeof Worker==='undefined')return null;
  const workers=[],jobs=new Map();
  let failed=false,url;
@@ -73027,7 +73082,7 @@ function garageJobs(target=-1,first,single=false){
     garageRecipe=new Blob([parts.join('\n;\n')],{type:'text/javascript'})
     }
     url=URL.createObjectURL(garageRecipe);
-    const lanes=!driverOnly&&navigator.hardwareConcurrency>=6&&!touchUI.matches&&!compactGraphics?2:1;
+    const lanes=!macGarage&&!driverOnly&&navigator.hardwareConcurrency>=6&&!touchUI.matches&&!compactGraphics?2:1;
     function openLane(n){
        const w=workers[n]=new Worker(url);
        w.onmessage=({data:car})=>{
@@ -73051,16 +73106,20 @@ function garageJobs(target=-1,first,single=false){
        const promise=new Promise(resolve=>{
           const timer=setTimeout(stop,15000);
           jobs.set(i,{timer,resolve});
-          workers[i%lanes].postMessage({i,singleUse:!compactGraphics,omitFull:single||!driverOnly&&compactGraphics&&i!==settings.car,driverOnly})
+          workers[i%lanes].postMessage({i,delayRoad:trimStartup&&i!==settings.car,singleUse:!compactGraphics,omitFull:single||!driverOnly&&compactGraphics&&i!==settings.car,driverOnly})
        });
        jobs.get(i).promise=promise
     }
-    for(let i=0;i<lanes;i++)request(driverOnly?target:(first||0)+i);
+    if(!trimStartup)for(let i=0;i<lanes;i++)request(driverOnly?target:(first||0)+i);
     return {close,async next(i){
        if(failed)return null;
+       if(trimStartup){
+          try{request(i)}catch{stop()}
+          if(failed)return null
+       }
        const data=await jobs.get(i).promise;
        jobs.delete(i);
-       if(!driverOnly&&!single)request(i+lanes);
+       if(!driverOnly&&!single&&!trimStartup)request(i+lanes);
        return data
     }}
  }catch{stop();return null}
@@ -73191,7 +73250,10 @@ async function makeModels(progress,jobs){
  decals();
  const models={low:[],mid:[]};
  for(let i=0;i<CAR_FX.length;i++){
-    const car=jobs&&await jobs.next(i);
+    let car=jobs&&await jobs.next(i);
+    if(!car&&macGarage)car=garageWorker(true,{
+       i,singleUse:!compactGraphics,omitFull:compactGraphics&&i!==settings.car,delayRoad:i!==settings.car
+    });
     if(car){
        driverRigs[i]=car.rig;
        CAR_FX[i].mirror=car.mirror;
@@ -113647,7 +113709,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
 // fast machines can skip straight past intermediate progress updates.
 async function buildGrid(){
  crLoad.runStart();
- let jobs=compactGraphics?null:garageJobs();
+ let jobs=compactGraphics||macGarage?null:garageJobs();
  // Each worker holds one car. Drain its transfer while the course
  // generator yields, without accumulating a second copy of the fleet.
  let scenery=5,garage=0,stage='Preparing road surfaces';
@@ -113703,8 +113765,12 @@ async function buildGrid(){
        await Promise.all([finishPrograms(startPrograms()),prepareTrim()])
     }else{
        const upholstery=prepareTrim(),programs=startPrograms();
+       // Mac GPUs share memory with the CPU. Reuse one construction
+       // lane alongside the track and release it after the last upload.
+       if(macGarage)jobs=garageJobs();
        if(jobs)await Promise.all([prepareTrack(),prepareGarage()]);
        else{await prepareTrack();await prepareGarage()}
+       jobs?.close();jobs=null;
        await Promise.all([finishPrograms(programs),upholstery])
     }
  }finally{jobs?.close()}
