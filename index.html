@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 136</title>
+<title>Coast Rush · 137</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3114,6 +3114,28 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #benchParts{max-width:min(48em,46vw);text-wrap:balance;min-width:0}
 #impactLab #benchFocus{color:#ffdd66;border-color:#feb731a8;font-weight:800;height:2.34em;max-width:13em;text-overflow:ellipsis;font-size:.97em}
 #benchMetric{font:inherit!important;letter-spacing:inherit!important}
+#benchAir{position:absolute;top:4.8em;left:0;width:15.65em;padding:.94em 1.04em 1.04em;box-sizing:border-box;border:1px solid #96b5d54a;border-radius:.65em;text-align:left;background:linear-gradient(139deg,#102847f7,#06172be0);box-shadow:0 6px 18px #02091b2b;font-variant-numeric:tabular-nums}
+#benchAir b{display:block;color:#ffe477;font-size:.86em;letter-spacing:.125em;text-transform:uppercase}
+#benchAir small{display:block;font-size:.83em;margin:.38em 0 1.04em;color:#bdd4ed}
+#benchAir div{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:.32em;margin-top:.72em;--hue:#e4f2ff;--level:0%}
+#benchAir div span{font-size:.9em}
+#benchAir strong{color:var(--hue);font-size:1.13em;font-weight:800}
+#benchAir i{display:block;grid-column:1/-1;height:.4em;border-radius:1em;background:linear-gradient(90deg,transparent calc(50% - 1px),#d7e8ffb0 calc(50% - 1px),#d7e8ffb0 calc(50% + 1px),transparent calc(50% + 1px)),#8eafd539;overflow:hidden}
+#benchAir i:before{content:"";display:block;background:var(--hue);width:var(--level);height:100%;margin-left:var(--start,50%)}
+#impactLab:has(#benchAir:not([hidden])) #benchMounts{display:none}
+@media(max-width:930px),(max-height:560px){
+ #benchAir{font-size:.87em;padding:.75em .84em;top:5.2em}
+ #benchAir div{margin-top:.38em}
+ #benchAir small{margin-bottom:.4em}
+}
+@media(max-height:444px),(max-width:640px){
+ #benchAir{width:auto;top:4.8em;padding:.54em .91em}
+ #benchAir div{display:flex;justify-content:space-between;gap:1em}
+ #benchAir small,#benchAir i{display:none}
+}
+@media(max-height:410px){#benchAir{display:none}}
+@media(max-width:700px) and (orientation:portrait){#benchAir{top:9.6em}}
+@media(max-width:890px){#impactLab:has(#benchList:not([hidden])) #benchAir{display:none}}
 #benchMounts{position:absolute;top:4.6em;left:0;display:grid;gap:.48em;min-width:11em;max-width:21vw;text-align:left;text-shadow:0 1px 3px #03091f;pointer-events:none}
 #benchMounts span{background:linear-gradient(100deg,#091a30eb,#0c1e39ba);box-shadow:0 2px 8px #0002;border-left:.26em solid var(--status);padding:.6em .84em;border-radius:.18em .48em .48em .18em;line-height:1.26;color:white}
 #benchMounts b{display:block;text-transform:uppercase;font-size:.76em;letter-spacing:.09em;color:var(--status)}
@@ -4119,6 +4141,12 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    <button id="railUse" type="button">Use rail</button>
   </div>
  </dialog>
+ <aside id="benchAir" aria-label="Aerodynamic forces" hidden>
+  <b>Air loads</b><small>Change from intact at this speed</small>
+  <div><span>Front</span><strong id="benchFrontForce">0 N</strong><i></i></div>
+  <div><span>Rear</span><strong id="benchRearForce">0 N</strong><i></i></div>
+  <div><span>Drag</span><strong id="benchDragForce">0 N</strong><i></i></div>
+ </aside>
  <aside id="benchMounts" aria-label="Mount condition" hidden></aside>
  <aside id="benchList" aria-label="Parts and joints" hidden><div class="rack"><b>Damage &amp; parts</b><button id="benchWhole">Follow car</button><button id="benchClose" aria-label="Close parts list">✕</button></div><div id="benchEntries">
  <details id="bendLog" hidden>
@@ -4258,6 +4286,11 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <optgroup label="Rear first"><option value="rear0">Rear centre</option><option value="rear-.53">Rear left</option><option value="rear.53">Rear right</option><option value="rearwall">Rear wall</option></optgroup>
  <optgroup label="Two cars"><option value="pairHead">Head-on</option><option value="pairOffset">Offset head-on</option><option value="pairRear">Rear-end</option><option value="pairSide">T-bone</option></optgroup>
  <optgroup label="Moving dolly"><option value="left">Dolly · Left</option><option value="right">Dolly · Right</option><option value="tail">Dolly · Rear</option><option value="offset">Dolly · Offset</option></optgroup>
+ <optgroup label="At speed">
+  <option value="airClean">Clean coast</option><option value="airHood">Loose bonnet</option>
+  <option value="airSplitter">Lose splitter</option>
+  <option value="airLeft" data-stay>Left wing mount</option><option value="airRight" data-stay>Right wing mount</option><option value="airWing" data-stay>Lose rear wing</option>
+ </optgroup>
  <optgroup label="Wheel loss"><option value="hub1">Front left wheel</option><option value="hub2">Front right wheel</option><option value="hub3">Rear left wheel</option><option value="hub4">Rear right wheel</option></optgroup>
  <optgroup label="Tilt platform"><option value="rollL">Roll · Left</option><option value="rollR">Roll · Right</option></optgroup>
  <optgroup label="End over end"><option value="flipF">Flip · Nose</option><option value="flipB">Flip · Tail</option></optgroup>
@@ -10404,7 +10437,33 @@ class RaceAudio {
        }
        const plate=['edge','sweep','drop'][pick];
        const shift=[1,.914,1.071][pick];
-       if(part==='stud'){
+       if(part==='latch'){
+          // The spring clears its hook before the keeper hits the stop.
+          // A much lighter, shorter sound than crumpling sheet metal.
+          for(let j=0;j<v.length;j++)v[j]*=.18;
+          const gap=[.021,.032,.015][pick];
+          spot('snap',0,.77,1.233/shift,.002,.024);
+          spot('lug',.006,.414,1.417*shift,.019,.024);
+          flange(.002,.43,1.328*shift);
+          spot('key',gap,.713,1.043*shift,.005,.03);
+          spot('edge',gap+.004,.314,.91/shift,.003,.041);
+          flange(gap,.39,.746*shift);
+          spot('key',gap+.035,.303,1.597/shift,.008,.016)
+       }else if(part==='strain'){
+          // A bracket squeals as the pin drags across its bearing.
+          // Uneven stick and release excite the same resonating flange.
+          for(let j=0;j<v.length;j++)v[j]*=.085;
+          let step=.001,delay=.0104*shift;
+          for(let j=0;j<9;j++){
+             const force=Math.sin(.314*(j+1));
+             flange(step,.194*force,.773*shift+.018*j);
+             spot('seam',step,.354*force,.93*shift,.033+.014*j,.007);
+             step+=delay*(1+.214*Math.sin(j*5.31+pick));
+             delay*=.936
+          }
+          spot('key',step,.54,.719*shift,.003,.026);
+          flange(step,.384,.97*shift)
+       }else if(part==='stud'){
           // A slotted rim coming clear of its fasteners, followed by
           // the much lighter washer strikes on the road.
           for(let i=0;i<v.length;i++)v[i]*=.136;
@@ -10472,7 +10531,9 @@ class RaceAudio {
       hub:[.328,.032,[97,156,222,317,486,659,1033,1703,2537,3622]],
       rubber:[.263,.03,[54,83,119,164,217,323,457,731]],
       shell:[.527,.047,[46,71,93,141,166,224,312,418,641,973,1591,2562]],
-      stud:[.244,.012,[233,484,815,1281,1756,3524,5165]]
+      stud:[.244,.012,[233,484,815,1281,1756,3524,5165]],
+      latch:[.166,.013,[275,531,1391,2644,4731,5818]],
+      strain:[.184,.014,[313,758,1237,1567,2351,3357]]
     };
     for(const [name,[seconds,life,tones]] of Object.entries(stock))for(let pick=0;pick<3;pick++){
       const b=make(seconds),v=b.getChannelData(0);
@@ -10563,7 +10624,7 @@ class RaceAudio {
       }
       scatter(v,name,pick);
       // Reject DC, soften sample edges, retain low body pressure.
-      const cutoff=name==='stud'?.059:name==='tear'?.065:name==='sheet'?.031:name==='clip'||name==='fitting'?.083:name==='hub'?.019:.007;
+      const cutoff=name==='latch'||name==='strain'?.054:name==='stud'?.059:name==='tear'?.065:name==='sheet'?.031:name==='clip'||name==='fitting'?.083:name==='hub'?.019:.007;
       let mean=0;
       for(let i=0;i<v.length;i++){
         mean+=cutoff*(v[i]-mean);
@@ -10884,12 +10945,13 @@ class RaceAudio {
       strength=(contact.raw??strength)/(1+.011*dist*dist)
     }
     const release=name==='rend'||!!a?.free&&(name==='clack'||name==='buckle');
-    const kind=name==='window'?'pane':name==='crack'?'fissure':name==='shatter'?'lens':
+    const latch=name==='buckle'&&!release&&(a?.lamina||a?.stays)&&(a.id===1||a.id===12||a.id===4&&a.stays||a.id===5||a.id===6);
+    const kind=latch?'latch':name==='window'?'pane':name==='crack'?'fissure':name==='shatter'?'lens':
       name==='snap'||name==='tap'?'clip':name==='rip'?'loom':name==='hit'?'shell':
       name==='buckle'&&!release?(!a&&strength>.71?'shell':'dent'):
       !a&&name==='clack'&&strength>.62?'hub':this.partTimbre(a,release);
     const heavy=kind==='mount'||kind==='shell'||kind==='hub';
-    const scale=kind==='pane'?.59:kind==='lens'?.43:kind==='fissure'?.361:kind==='shell'?.68:
+    const scale=latch?.431:kind==='pane'?.59:kind==='lens'?.43:kind==='fissure'?.361:kind==='shell'?.68:
       kind==='mount'?.71:kind==='tear'?.346:kind==='hub'?.49:kind==='dent'?.44:kind==='loom'?.29:
       kind==='stud'?.236:kind==='fitting'?.366:name==='tap'?.21:.34;
     const level=scale*this.unit(strength);
@@ -11607,13 +11669,101 @@ class RaceAudio {
       }
     }
   }
+  // Route only the wind to the test listener. There is no engine in
+  // this mix. Reuse the noise loop and the same two filters through
+  // repeated launches and seeks. Let the pause button cut their tails.
+  benchFlow(p,now){
+    let q=this.testAir;
+    if(!p?.testAero||!crashLab.playback||!this.fxLevel||this.muted||document.hidden){
+       if(q?.running){
+          this.aim(q.level.gain,0,.009);q.running=false;
+          this.panelFlow=null
+       }
+       return
+    }
+    if(!q){
+       const pan=this.pan(this.mix),level=this.gain(pan);
+       const bottom=this.gain(level),top=this.gain(level);
+       const roll=this.filter(bottom,'bandpass',94,1.38),edge=this.filter(top,'bandpass',1210,.86);
+       this.hiss.connect(roll);this.hiss.connect(edge);
+       q=this.testAir={pan,level,bottom,top,roll,edge,running:false,next:0}
+    }
+    if(q.running&&q.next>now)return;
+    q.next=now+.012;
+    const pace=crashLab.playback,seat=crashLab.driving,r=this.unit(p.v/75);
+    const time=p.body.clock,s=this.panelAir(p,now,true),lift=s?.lift||0;
+    const surge=1+.085*Math.sin(time*11.31)+.057*Math.sin(time*4.33);
+    const wobble=.92+.08*Math.cos(time*25.1);
+    const speed=.58+.42*pace;
+    this.aim(q.roll.frequency,speed*(81+23*r+11*lift),.079);
+    this.aim(q.edge.frequency,speed*(seat?924:1310)*(1+.46*r-.17*lift),.09);
+    this.aim(q.bottom.gain,(seat?.61:.38)*r*r+.265*lift*wobble,.039);
+    this.aim(q.top.gain,(seat?.066:.098)*r*r+.05*lift,.038);
+    const side=s?.side||0;
+    const ray=side&&crashLab.pairRay(mad(p.body.c,p.body.r,side));
+    this.aim(q.pan.pan,.23*(seat?side:ray?ray[0]:0),.069);
+    this.aim(q.level.gain,speed*surge*(seat?.76:.96),q.running?.067:.026);
+    q.running=true
+  }
+  // The two lids and a wing on one foot disturb the existing wind bed.
+  // Keep travel markers on the sound engine, never on the simulated car.
+  panelAir(p,now,bench=false){
+    const s=p?.parts?.shell,b=p?.body;
+    if(!s?.nodes||!b||!(p.v>7)||p.retired||p.done||
+       !bench&&(p.testTarget||typeof mode==='undefined'||mode!=='race')||this.muted||!this.fxLevel||
+       typeof document!=='undefined'&&document.hidden){
+      this.panelFlow=null;return null
+    }
+    const speed=this.unit((.77*Math.abs(b.forward??p.v)+.23*p.v-7)/40);
+    const pressure=speed*(.32+.68*speed);
+    let h=this.panelFlow;
+    if(h?.shell!==s)h=this.panelFlow={shell:s,next:now+.12};
+    let load=0,bias=0;
+    for(let j=0;j<3;j++){
+      const wing=j===2,id=wing?4:j?12:1,a=s.nodes[id],q=wing?s.stays:a?.pivots;
+      if(!a||a.free||(s.gone&(1<<id))||q?.mask===3||wing&&
+         (!q?.mask||typeof wingCarrier==='function'&&wingCarrier(s)?.free)){
+        h[id]=null;continue
+      }
+      const angle=(wing?q.flex:a.angle)||0,twist=wing?0:q?.roll||0;
+      const side=(wing?-q.survivor:q?.breakSide)||0;
+      const motion=Math.abs((wing?q.speed:a.rate)||0)+.72*Math.abs(q?.rate||0);
+      const shake=this.unit(motion/4);
+      const open=wing ? .12+.31*this.unit(Math.abs(angle)*3.2):
+        (j?.68:1)*this.unit(Math.sin(angle-.033)+.59*Math.abs(twist));
+      const wake=open*(1+.38*shake)*pressure;
+      load+=wake;bias+=side*wake;
+      // A hard stop and the first tear already have physics cues.
+      // Only substantial travel between those events gets a hinge sound.
+      const turn=angle+.72*twist;
+      if(h[id]==null)h[id]=turn;
+      if(Math.abs(turn-h[id])<(wing ? .097 : q?.mask ? .17 : .29))continue;
+      h[id]=turn;
+      if(now<h.next||wake<.031||motion<.48||!wing&&(angle<.085||angle>(j?1.13:1.28)))continue;
+      const m=this.fractureMix();
+      if(!m||m.bench!==bench||m.ear!==p||m.queue.length||m.voices.size>=7||
+         now-(m.gates.get(a)?.load?.at??-1)<.18)continue;
+      const seat=bench?crashLab.driving:this.seated;
+      const level=(.076+.089*shake)*(.59+.41*speed)*(seat?1:j?.72:.85);
+      const ray=bench&&!seat&&crashLab.pairRay(a.p);
+      const pan=ray?Math.tanh(.41*ray[0]):side*(seat?.37:.25);
+      this.queueBreak(m,a,'strain',pan,j?1.86:1.32,level,.7*level,wing?1.15:.817,
+        wing?1.6:4,'hinge',undefined,.003+.002*j);
+      h.next=now+.27+.085*j
+    }
+    const phase=bench?b.clock*13.7:this.phase;
+    const pulse=.85+.18*Math.sin(phase*1.73)+.12*Math.cos(phase*2.94);
+    h.lift=this.unit(load*pulse);
+    h.side=Math.max(-1,Math.min(1,bias));
+    return h
+  }
   tick(speedKmh,rpm01,throttle01,boost,skid01,active,dt){
     if(!this.ctx)return;
     const entering=active&&!this.active;
     if(this.active!==active){
       this.active=active;this.aim(this.car.gain,active?1:0,.026);
       this.lastGas=0;this.nextUpdate=0;
-      if(!active){this.listeningBody=null;this.unload()}
+      if(!active){this.listeningBody=null;this.panelFlow=null;this.unload()}
     }
     const now=this.ctx.currentTime;
     let grid;
@@ -11625,6 +11775,9 @@ class RaceAudio {
       else if(active&&g.at===null)this.rollStarter(g,now)
     }
     if(this.launch&&typeof mode!=='undefined'&&(mode==='menu'||mode==='setup'&&active))this.launch=null;
+    if(this.testAir?.running||!active&&typeof mode!=='undefined'&&mode==='setup')
+       this.benchFlow(active?null:this.benchEar(),now);
+    const panels=active&&now>=this.nextUpdate?this.panelAir(this.road,now):null;
     if(this.breaking)this.fractureTick(now);
     if(!active&&this.scraping)this.stopScrape();
     if(!active&&this.verge?.live)this.vergeTick(null,0,now);
@@ -11750,9 +11903,10 @@ class RaceAudio {
     const air=(1+.061*breeze+.51*this.gust)*(this.inside?.63:1)*(1-.14*view)*(openTop?.954+.143*spill:seat?.53:1);
     this.aim(this.wind.gain,(.289*rate*rate+.037*spill+.098*gust+(boost?.141:0))*air,.094);
     this.aim(this.air.frequency,(273+rate*780+172*gust+75*breeze+(boost?705:0))*(openTop?1.041:seat?.72:1),.098);
-    this.aim(this.buffet.gain,(rate*rate+.383*gust)*(.364+.529*Math.abs(cross)+.213*spill)*air*(openTop?1.147:seat?1.46:1),.083);
-    this.aim(this.buffetPan.pan,(openTop?.746:seat?.43:.6)*cross,.084);
-    this.aim(this.stream.gain,(rate**(openTop?1.892:2.4)+.341*gust)*(.117+.068*Math.abs(cross)+.07*wet+.047*spill)*air,.096);
+    const liftAir=panels?.lift||0;
+    this.aim(this.buffet.gain,((rate*rate+.383*gust)*(.364+.529*Math.abs(cross)+.213*spill)+.134*liftAir)*air*(openTop?1.147:seat?1.46:1),liftAir ? .046 : .083);
+    this.aim(this.buffetPan.pan,(openTop?.746:seat?.43:.6)*cross+.19*(panels?.side||0),.084);
+    this.aim(this.stream.gain,((rate**(openTop?1.892:2.4)+.341*gust)*(.117+.068*Math.abs(cross)+.07*wet+.047*spill)+.031*liftAir)*air,.096);
     this.aim(this.turbulence.frequency,(1280+v*832+315*cross+118*breeze)*(openTop?1.031:seat?.63:1),.136);
     if(this.verge?.live||typeof rallyRoad!=='undefined'&&rallyRoad)this.vergeTick(p,wet,now);
     this.tireTick(speedKmh,skid01,wet,step,now);
@@ -44037,7 +44191,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:136,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:137,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -84010,8 +84164,8 @@ function judgeEntry(a,duel,near,later,grip,hazard){
 function planLine(a){
  const v=a.v,section=mod(a.s,trackLen),tunnel=settings.track===0&&section>1930&&section<2090;
  const m=a.parts?.mechanical;
- const water=tunnel?0:wetness(),grip=a.grip*(1-.237*water)*(m?.grip??1)*(isTruck(a.type)?.679-.067*water:1);
- const brake=a.stop*(1-.21*water)*(1-(m?.brake||0))*(isTruck(a.type)?.775:1);
+ const water=tunnel?0:wetness(),grip=a.grip*(1-.237*water)*(m?.grip??1)*(a.body?.airLoss?.balance??1)*(isTruck(a.type)?.679-.067*water:1);
+ const brake=a.stop*(a.body?.airLoss?.braking??1)*(1-.21*water)*(1-(m?.brake||0))*(isTruck(a.type)?.775:1);
  const cruise=a.cruise*(1-.046*water)*(.67+.33*(m?.power??1));
  const nose=clamp(v*(.556+.094*a.nerve-(a.exit?.068:0)),10,48);
  const near=(bend(a.s+nose-12)+2*bend(a.s+nose)+bend(a.s+nose+12))*.25;
@@ -84391,7 +84545,7 @@ function raceDriver(a,dt){
     const damage=a.parts?.mechanical;
     const rated=raceTrim(a.type);
     const available=18.4*rated.grip*(1-.237*wet)*(damage?.grip??1)*(settings.track===7||trophyRound()?gravelFriction(a.s,a.x,wet):1);
-    const limit=gripLimit(v,available,a.type);
+    const limit=gripLimit(v,available,a.type)*(a.body?.airLoss?.balance??1);
     const evade=!!a.avoid,attack=a.pass||evade||abs(x)>5.16;
     const response=clamp(.118+v*.00088,.105,.21);
     const k=bend(a.s+v*response);
@@ -84446,11 +84600,12 @@ function raceDriver(a,dt){
     a.nitro=!!(a.nitro&&error>1&&a.fuel>0&&!a.delay&&!a.flight&&abs(skid)<.086&&abs(effort)<.67);
     // Estimate the available acceleration in the selected gear. Use
     // it only to decide pedal pressure. The tyres determine the result.
-    const roadLoad=rollingLoss+drivetrain[a.type].drag*v*v;
+    const airLoad=a.body?.airLoss;
+    const roadLoad=rollingLoss+drivetrain[a.type].drag*v*v+Math.max(0,airLoad?.drag||0);
     const drag=roadLoad+engineBrake(a.type,selected,v);
     const peak=wheelPull(a.type,selected,v,a.nitro)*power-roadLoad;
     const ceiling=Math.max(0,peak)*clamp((a.thrust??13)/(14.05*rated.power));
-    const brakeForce=brakeCapacity(a.type,v,wet)*(1-(damage?.brake||0));
+    const brakeForce=brakeCapacity(a.type,v,wet)*(1-(damage?.brake||0))*(airLoad?.braking??1);
     let force=Math.min(error*4.1,(a.nitro?peak:ceiling)*reserve);
     if(road){
        // Read the growth of the slip as well as its magnitude. Feed
@@ -84511,7 +84666,7 @@ function raceDriver(a,dt){
      !a.flight&&!a.rotation&&!a.contact&&!a.turnOut&&!flip&&!a.nitro&&
      abs(a.gripSlip||0)<.062&&elapsed>=(a.attempt||0)){
     const arc=bend(a.s+v*.218),dir=Math.sign(arc);
-    const margin=gripLimit(v,18.4*raceTrim(a.type).grip*(1-.237*wet),a.type);
+    const margin=gripLimit(v,18.4*raceTrim(a.type).grip*(1-.237*wet),a.type)*(a.body?.airLoss?.balance??1);
     if(abs(arc)>0.0082-.0028*bold&&abs(arc)*v*v>margin*(.903-.144*bold)&&dir*rack>.047-.018*bold&&
        dir*(target-x-a.vx*.239)>.52-.43*bold&&dir*x<2.18+1.56*bold&&dir*(x+.28*a.vx)>-5.35){
        // Use the projected miss and the load on the front axle to
@@ -88752,7 +88907,42 @@ const crashLab=(()=>{
  function railAvailable(){
     return !!(breakawayRuns[settings.track]&&!rallyRoad&&!duelEvent()&&!derbyEvent()&&course?.terrain)
  }
+ let movingEye=null;
+ function leaveSeat(){
+    if(!movingEye)return;
+    [garageAngle,tilt,zoom]=movingEye;movingEye=null
+ }
+ function seatView(){
+    if(!car.testAero||stand||showFrame||focus)return;
+    if(movingEye)leaveSeat();
+    else{
+       movingEye=[garageAngle,tilt,zoom];
+       garageAngle=0;tilt=-.116;zoom=1
+    }
+    readings();dirty=true
+ }
+ function showLoads(){
+    const card=$('benchAir');
+    card.hidden=!car.testAero||!!focus||stand||showFrame;
+    if(card.hidden)return;
+    const forces=car.body.airLoss;
+    const put=(id,value,limit)=>{
+       const n=Math.round((value||0)*car.body.mass*1000);
+       const field=$(id),style=field.parentNode.style;
+       const word=(n<0?'−':n>0?'+':'')+abs(n)+' N';
+       if(field.textContent===word)return;
+       field.textContent=word;
+       const loss=(id==='benchDragForce'?n:-n)>0;
+       const pct=50*clamp(abs(n)/limit);
+       style.setProperty('--hue',n===0?'#e4f2ff':loss?'#ffac81':'#63ead1');
+       style.setProperty('--start',(n<0?50-pct:50)+'%');style.setProperty('--level',pct+'%')
+    };
+    put('benchFrontForce',forces?.deltaF,1450);
+    put('benchRearForce',forces?.deltaR,1450);
+    put('benchDragForce',forces?.drag,3700)
+ }
  function resetLook(){
+    leaveSeat();
     if(exhibit){partStand.dispose();exhibit=null}
     const name=$('benchTarget').value,wall=name.endsWith('wall');
     const bank=name==='bank'||name==='angle';
@@ -88766,6 +88956,11 @@ const crashLab=(()=>{
     if(car.testWheel){
        garageAngle=(car.testWheel%2?-1:1)*(car.testWheel>2?.988:2.177);
        tilt=.197;zoom=.99
+    }
+    if(car.testAero){
+       const way=car.testAero,front=way==='Hood'||way==='Splitter'||way==='Clean';
+       garageAngle=front?2.302:way==='Right'?.724:-.724;
+       tilt=front?.274:.239;zoom=1.148
     }
     if(stand&&!focus)inspectionAngle()
     dirty=true
@@ -88789,6 +88984,8 @@ const crashLab=(()=>{
        if(watch)[car,peer]=[peer,car]
     }else if((target==='bank'||target==='angle')&&railAvailable()){
        rails=instrumentBank(car,speed,target==='angle',pickedSite.get(sectionKey()))
+    }else if(target.startsWith('air')){
+       instrumentAero(car,speed,target.slice(3))
     }else if(target.startsWith('hub')){
        instrumentWheel(car,speed,+target.slice(3))
     }else if(postTests[target]){
@@ -89602,6 +89799,7 @@ const crashLab=(()=>{
  }
  function nextLayer(){
     if(focus)return;
+    leaveSeat();
     layer=showFrame?layer%3+1:2;
     $('benchLayers').value=String(layer);showFrame=true;
     readings();dirty=true
@@ -89626,6 +89824,7 @@ const crashLab=(()=>{
  }
  function toggleFrame(){
     if(focus)return;
+    leaveSeat();
     showFrame=!showFrame;
     readings();dirty=true
  }
@@ -89672,6 +89871,7 @@ const crashLab=(()=>{
  function standUp(){
     if(focus)return inspectPiece();
     if(!stand&&!car.testHit&&!car.testDrop&&!car.testRoll)return;
+    leaveSeat();
     stand=!stand;
     if(stand){
        savedOrbit=[garageAngle,tilt,zoom];
@@ -90013,24 +90213,34 @@ const crashLab=(()=>{
     if((focus?.joint||focus?.arch||focus?.pivots||focus?.stays)&&focus.free&&+select.value===0)select.value=String([...items.keys()].indexOf(focus)+1);
     if(running||!hit||focus)clean=false;
     const reference=$('benchCompare');
-    reference.hidden=!!focus;reference.disabled=!hit;
+    reference.hidden=!!focus||car.testAero==='Clean';reference.disabled=!hit;
     reference.setAttribute('aria-pressed',String(clean));
     reference.textContent=clean?'After · C':'Before · C';
     bendReadings();
     if(!$('benchList').hidden)refreshList();
     brackets();
+    showLoads();
     $('benchValue').textContent=(watch?peer:car).testSpeed+' km/h';
     $('benchImpact').textContent=hit?Math.round(hit.speed*3.6)+' km/h':'—';
     const tyre=car.testWheel&&bits?.shell?.nodes?.[6+car.testWheel],wheel=tyre?.free;
-    $('benchDepth').textContent=car.testWheel?(wheel?Math.round(3.6*len(wheel.v))+' km/h':'—'):rails?Math.round(car.retired?.metres||0)+' m':car.testRoll?String(car.rollovers||0):hit?Math.max(0,Math.round(loss*100))+' cm':'—';
+    $('benchDepth').textContent=car.testAero?(car.v*3.6).toFixed(1)+' km/h':car.testWheel?(wheel?Math.round(3.6*len(wheel.v))+' km/h':'—'):rails?Math.round(car.retired?.metres||0)+' m':car.testRoll?String(car.rollovers||0):hit?Math.max(0,Math.round(loss*100))+' cm':'—';
     $('benchCount').textContent=String(items.size);
     const state=turnCut&&running?(priorRate==null?'Replay':bendCut?'Replay ⅛×':'Replay ¼×'):beforeBend?'Release shape':clean?'Before':!age?'Ready':done?'Complete':!running?'Paused':car.retired?.wave?'Splash':
-       car.retired?.off?'Descent':car.breaches?'Breach':hit?car.testRoll||car.testWheel?'Released':'Impact':'Approach';
+       car.retired?.off?'Descent':car.breaches?'Breach':car.testAero?(hit?'Coasting':'Launch'):hit?car.testRoll||car.testWheel?'Released':'Impact':'Approach';
     $('benchState').textContent=state+'  ·  '+age.toFixed(2)+' s';
     const labels=Array.from(items.values());
     let report=labels.slice(-4).join('  ·  ');
     if(labels.length>4)report+='  +'+(labels.length-4);
     if(peer&&!hit)report='A · '+(watch?peer:car).testSpeed+' km/h   /   B · '+(watch?car:peer).testSpeed+' km/h';
+    if(car.testAero&&!focus){
+       const mode=car.testAero,s=bits?.shell;
+       const part=s?.nodes[mode==='Hood'?1:mode==='Splitter'?3:4];
+       report=mode==='Clean'?'Intact car  ·  Coasting':!hit?'Fasteners release at 0.20 s':
+          part?.free?'Detached  ·  '+(part.legend||panelLabel(car.type,part.id)):
+          mode==='Hood'?'Bonnet open  ·  '+Math.round(180*(part?.angle||0)/Math.PI)+'°':
+          mode==='Splitter'?'Splitter peeling':s?.stays?.mask===3?'Both mounts released':
+          'One mount  ·  '+Math.round(100*(1-(car.body.airLoss?.wing||0)))+'% wing load'
+    }
     if(car.testWheel&&!focus){
        const corner=panelLabel(car.type,car.testWheel+6);
        const state=wheel?.settled?'At rest':!wheel?.down?'Airborne':
@@ -90133,9 +90343,9 @@ const crashLab=(()=>{
     slider.max=String(visited||1);slider.value=String(index);slider.disabled=!visited;
     const dtMs=Math.round((index-(contactStep<0?0:contactStep))*1000*dt);
     $('benchDelta').textContent=(dtMs>0&&contactStep>=0?'+':'')+dtMs+' ms';
-    $('benchDelta').title=contactStep<0?'Since launch':car.testWheel?'From wheel release':'From first contact';
+    $('benchDelta').title=contactStep<0?'Since launch':car.testAero==='Clean'?'From coast mark':car.testAero?'From release':car.testWheel?'From wheel release':'From first contact';
     slider.setAttribute('aria-valuetext',dtMs+' milliseconds '+$('benchDelta').title.toLowerCase());
-    $('benchJump').textContent=car.testWheel?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
+    $('benchJump').textContent=car.testAero==='Clean'?'To 0.20 s':car.testWheel||car.testAero?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
     liftPart.hidden=!focus;
     $('benchTurnbar').hidden=!focus||!exhibit;
     $('benchSlice').hidden=!focus?.rotor||!solo||!!exhibit;
@@ -90152,6 +90362,11 @@ const crashLab=(()=>{
     $('benchHide').textContent=level?(mounted?'Test view':'Upright'):hidden?'Show target':'Hide target';
     if(peer&&!level)$('benchHide').textContent=(hidden?'Show ':'Hide ')+(watch?'A':'B');
     $('benchHide').title=level?(mounted?'Restore the test and loose parts (U)':'Inspect attached parts upright (U)'):'Toggle obstacle visibility';
+    if(car.testAero&&!level){
+       $('benchHide').textContent=movingEye?'Exterior · D':'Driver · D';
+       $('benchHide').title=movingEye?'Restore the exterior view (D)':'Sit in the driver’s seat (D). Drag to look around.';
+       $('benchHide').hidden=!!focus||showFrame
+    }
     if(car.testWheel&&!level){
        $('benchHide').textContent='Follow wheel';
        $('benchHide').title='Move the camera to the detached wheel';
@@ -90202,12 +90417,17 @@ const crashLab=(()=>{
     clearInput();cancelRev();studio.stop();setInspect(true);
     $('setupPage').classList.add('testing');
     const rail=railAvailable();
+    for(const item of $('benchTarget').querySelectorAll('[data-stay]')){
+       item.disabled=item.hidden=isTruck(settings.car);
+       if(item.disabled&&item.selected)$('benchTarget').value='airClean'
+    }
     $('benchRails').hidden=$('benchRails').disabled=!rail;
     if(rail)$('benchRails').label=railSiteNames[settings.track]+' · Breakaway rail';
     if(!rail&&['bank','angle'].includes($('benchTarget').value))$('benchTarget').value='0';
     $('benchTarget').onchange();$('benchGo').focus()
  }
  function close(){
+    leaveSeat();
     finishSite(false,true);
     partStand.dispose();exhibit=null;
     endClip();remove();car=peer=pairListener=null;watch=0;setPeerModel();spareLog=null;currentLog={};
@@ -90303,9 +90523,9 @@ const crashLab=(()=>{
  function identify(){
     const row=$('benchTwins');
     row.hidden=!peer;
-    $('benchImpact').parentNode.firstChild.textContent=peer?'Closing':car.testWheel?'Release':'Impact';
+    $('benchImpact').parentNode.firstChild.textContent=peer?'Closing':car.testAero==='Clean'?'At 0.20 s':car.testWheel||car.testAero?'Release':'Impact';
     $('benchValue').parentNode.firstChild.textContent=peer?'Launch A ':'Launch ';
-    $('benchMetric').textContent=car.testWheel?'Wheel speed':car.testDrop?'Roof crush':rails?'Drop':car.testRoll?.flip?'Inversions':car.testRoll?'Rollovers':car.testSide?'Side crush':car.testRear?'Rear crush':'Nose crush';
+    $('benchMetric').textContent=car.testAero?'Car speed':car.testWheel?'Wheel speed':car.testDrop?'Roof crush':rails?'Drop':car.testRoll?.flip?'Inversions':car.testRoll?'Rollovers':car.testSide?'Side crush':car.testRear?'Rear crush':'Nose crush';
     $('benchModel').textContent=(peer?(watch?'B · ':'A · '):'')+GARAGE[car.type].name+(rails?'  ·  '+railSiteNames[settings.track]:'');
     if(!peer)return;
     for(let i=0;i<2;i++){
@@ -90389,6 +90609,7 @@ const crashLab=(()=>{
     $('benchCompare').onclick=compareBody;
     $('benchHide').onclick=()=>{
        if(car.testDrop||car.testRoll||stand)return standUp();
+       if(car.testAero)return seatView();
        if(car.testWheel)return followPiece(car.parts?.shell?.nodes?.[6+car.testWheel]);
        hidden=!hidden;readings();dirty=true
     }
@@ -90397,6 +90618,9 @@ const crashLab=(()=>{
     if(!down||e.altKey||e.ctrlKey||e.metaKey)return; // Native range and select navigation stays available.
     if(survey)return selectSiteKey(e);
     if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchTwins,#benchRotation,#benchBend,#bendLog'))return;
+    if(car.testAero&&e.code==='KeyD'&&!e.target.matches?.('select')){
+       e.preventDefault();if(!e.repeat)seatView();return
+    }
     if(e.code==='KeyY'&&!focus&&!e.target.matches?.('select')){
        e.preventDefault();if(!e.repeat)nextLayer();return
     }
@@ -90473,6 +90697,11 @@ const crashLab=(()=>{
  function view(subject){
     const piece=subjectPart(focus),station=piece?(focus.s??car.s):car.s,lane=road(station),a=garageAngle;
     subject.testShutter=shutter();
+    if(movingEye&&!piece&&!stand&&!showFrame){
+       const cam=cabinInspection(subject);
+       cam.time=age;pairListener={aim:cam.p,r:cam.r};
+       return cam
+    }
     if(piece&&solo)subject.solo=isolateCode(car,focus);
     if(piece&&beforeBend)subject.parts={...subject.parts,asReleased:beforeBend};
     if(piece&&solo&&!exhibit&&focus.rotor)subject.rimSlice=+$('benchReveal').value*.01;
@@ -90588,8 +90817,9 @@ const crashLab=(()=>{
        [garageAngle,tilt,zoom]=partStand.initial(isolateCode(car,focus),focus);
        dirty=true
     }else if(focus){partAngle();dirty=true}
+    else if(movingEye){garageAngle=0;tilt=-.116;zoom=1;dirty=true}
     else resetLook()
- },get playback(){return car&&running?shutter():0},get seeking(){return seeking},get active(){return !!car},get target(){return car&&!exhibit&&!hidden&&!clean&&(!stand||focus)?mesh:null},get subject(){return car}}
+ },get driving(){return !!movingEye},get playback(){return car&&running?shutter():0},get seeking(){return seeking},get active(){return !!car},get target(){return car&&!exhibit&&!hidden&&!clean&&(!stand||focus)?mesh:null},get subject(){return car}}
 })();
 // Measure the same points the folded rail and the carrier actually use.
 // The labels stay on a fixed station while scrubbing through first contact.
@@ -90680,7 +90910,7 @@ function installSetup(){
    if(!drag||!hands.has(e.pointerId))return;
    hands.set(e.pointerId,{x:e.clientX,y:e.clientY});
    if(drag.span){zoom=clamp(drag.zoom*span()/drag.span,.72,2.6)}
-   else if(service.mode===6){
+   else if(service.mode===6||crashLab.driving){
      scanCabin(drag.angle-(e.clientX-drag.x)*2.58/stage.clientWidth,drag.tilt+(e.clientY-drag.y)*1.54/Math.min(W,H))
    }else{
      garageAngle=drag.angle-(e.clientX-drag.x)*(focusPart||service.mode?2.54:5.15)/stage.clientWidth;
@@ -97895,8 +98125,7 @@ function coolantCycle(p,q,m,dt){
 function updateChassis(p,dt){
  const q=p.parts,m=q?.mechanical;
  if(!m)return;
- const mask=q.shell?.open||0;
- const v=p.v||0,fast=clamp(v/62);
+ const v=p.v||0;
  coolantCycle(p,q,m,dt);
  // A damaged arena car still needs torque to back out of a pile and
  // make another run. Keep the heat cut, charge loss and broken hubs.
@@ -97905,16 +98134,10 @@ function updateChassis(p,dt){
  m.power=clamp(output*(1-(m.cut||0)),.283,1);
  m.cut=1-m.power/output;
  if(p.retired?.derby||q.engineOut)m.power=0;
- const wing=mask&16?1:0,nose=mask&8?1:0,skirt=mask&2048?1:0;
- m.grip=clamp(1-.137*m.front-.104*m.rear-fast*fast*(.11*wing+.058*skirt+.043*nose+.048*m.aero),.575,1);
- let lift=0;
- const sh=q.shell;
- if(sh)for(const j of [1,5,6,12]){
-    if(!(mask&(1<<j)))continue;
-    const item=sh.nodes[j];
-    lift+=item&&!item.free?Math.max(.11,sin(item.angle))*(j===1?5.83:4.43):j===1?1.73:1.21
- }
- m.drag=(.78*m.front+.63*m.rear)*clamp(v/7)+(lift+2.52*m.aero+.79*skirt+.76*nose+.67*wing+.167*(mask&4?1:0))*fast*fast
+ // Only the damaged running gear rolls against the road. Pressure on
+ // exposed bodywork is applied directly at the frame in airLoads.
+ m.grip=clamp(1-.137*m.front-.104*m.rear,.575,1);
+ m.drag=(.78*m.front+.63*m.rear)*clamp(v/7)
 }
 function wheelFailure(p,i,force){
  // The next spring pass will see the shell mask. The remainder
@@ -100994,6 +101217,26 @@ function instrumentPair(a,model,target,speed,pace){
 }
 // Remove the fasteners on one rolling wheel. The remaining axle and
 // the loose tyre use the same loads, floor probes and spin as a race.
+// Coast down from the selected speed with no driver correction.
+// Use the live fasteners so the part keeps its mass, hinges and contacts.
+function instrumentAero(p,speed,mode){
+ p.testAero=mode;p.testSpeed=speed;p.testTarget=[];
+ p.v=p.ride.lastSpeed=speed/3.6;
+ bodyOf(p)
+}
+function releaseAero(p,dt){
+ const mode=p.testAero;
+ p.testHit={kind:'air',time:p.body.clock+dt,speed:len(p.body.v)};
+ if(mode==='Hood'){
+    const limit=p.type===4?22.4:20.64;
+    strikeFitting(p,1,1.02*limit,limit,1)
+ }else if(mode==='Splitter'){
+    strikeFitting(p,3,27.5,13.68,1)
+ }else if(!isTruck(p.type)&&mode!=='Clean'){
+    const side=mode==='Left'?-1:mode==='Right'?1:0;
+    stayLoad(p,side*aeroFeet[p.type][0],side?9.3:15,'edge')
+ }
+}
 function instrumentWheel(p,speed,corner){
  p.testWheel=corner;p.testSpeed=speed;p.testTarget=[];
  p.v=p.ride.lastSpeed=speed/3.6;
@@ -101340,6 +101583,7 @@ function fixtureStep(p,dt){
  if(p.testRoll&&!p.testHit){tripDolly(p,dt);elapsed+=dt;return}
  if(p.testRoll?.flip)returnPlatform(p.testRoll,elapsed+dt);
  if(p.testCart)rollDolly(p,dt);
+ if(p.testAero&&!p.testHit&&p.body.clock+dt>=.2-1e-8)releaseAero(p,dt);
  if(p.testWheel&&!p.testHit&&p.body.clock+dt>=.2-1e-8){
     const i=p.testWheel-1;
     p.testHit={kind:'wheel',side:i&1?1:-1,time:p.body.clock+dt,speed:len(p.body.v)};
@@ -106334,6 +106578,109 @@ function closeField(dt,includeDriver){
  frameSlice?.mark(driving)
 }
 
+// Lost downforce acts where the component used to load the chassis.
+// A hinged surface still has area, orientation and a centre of pressure.
+// Units are m/s, tonnes and kN. These are reduced game coefficients.
+function airOpening(s,id){
+ if(!(s.open&1<<id))return 0;
+ const a=s.nodes[id];
+ if(!a||a.free||s.gone&1<<id)return 1;
+ const tilt=Math.max(abs(a.tip||0),abs(a.angle||0),abs(a.flex||0)*.36);
+ return .122+.878*panelRamp(.015,.819,tilt)
+}
+function wingDeficit(p,s){
+ if(!s||isTruck(p.type))return 0;
+ const spar=s.stays,blade=s.nodes[4];
+ if(s.gone&16||blade?.free||spar?.mask===3)return 1;
+ const lid=wingCarrier(s);
+ if(wingOnCover(p.type)&&(s.gone&4096||lid?.free))return 1;
+ if(!spar&&!blade&&!lid)return s.open&16?1:0;
+ const pitch=abs(lid?.angle||0)+abs(spar?.fold||0);
+ const lean=abs(spar?.flex||0)+abs(lid?.pivots?.roll||0);
+ const release=spar?.mask ? .223 : blade?.angle ? .142 : 0;
+ return clamp(release+1.43*pitch+.838*lean+.575*abs(spar?.yaw||0))
+}
+function openAir(p,b,dt,base,forward,wake){
+ const parts=p.parts,s=parts?.shell,mask=s?.open||0;
+ const loss=parts?.mechanical?.aero||0;
+ const reacting=mask&6270; // bonnet, grille, splitter, wing, doors, diffuser and lid
+ if(!loss&&!reacting&&!s?.stays?.fold&&!s?.stays?.yaw){
+    if(b.airLoss)b.airLoss=null;
+    return
+ }
+ const rec=b.airLoss??={};
+ const id=p.type,wing=wingDeficit(p,s);
+ const a=mask?airOpening(s,3):0,d=mask?airOpening(s,11):0;
+ const scale=wing ? .192+.213*aeroLeverage(p) : 0;
+ const nose=.224*a,tail=scale*wing+.187*d;
+ const speed2=magSq(b.v),speed=sqrt(speed2);
+ const rev=clamp(forward/8);
+ const front=base*nose*rev,back=base*tail*rev;
+ const split=b.spec.dz,fore=axleZ[0]-split,aft=axleZ[2]-split;
+ const keep=1-.49*wake;
+ const wind=typeof windAt==='function'&&speed2>1?windAt(b.c):zero;
+ const rel=sub(b.v,wind),x=vdot(rel,b.f);
+ const pressure=.0006125*keep*clamp(speed*.216)/b.mass;
+ const push=clamp(x,-112,112);
+ // Pressure loss from open cavities still resists the chassis in air.
+ let area=.826*loss+.15*a+.113*d+.043*wing+(mask?.055*airOpening(s,2):0);
+ let yaw=0,lift=0,drag=0,torque=0;
+ const loose=s?.stays;
+ if(wing&&wing<1&&loose?.mask){
+    const sign=loose.mask===1?-1:1;
+    const side=sign*aeroFeet[id][0]*.651;
+    angularAdd(b.L,b.r,b.u,dt*side*base*scale*wing*rev);
+    // Exposed side of the bent wing trails the supporting side.
+    const peel=(.042+abs(loose.flex)*.184)*pressure*push*abs(push);
+    yaw+=side*peel;
+    angularAdd(b.L,b.r,b.f,-dt*side*peel);linearAdd(b.v,b.f,-dt*peel);
+    drag+=peel
+ }
+ // Moving skins transmit normal pressure at their own lever arms.
+ // Projection handles reverse travel, crosswind and an airborne car.
+ if(mask&4194){
+    for(const n of [1,5,6,12]){
+       if(!(mask&1<<n))continue;
+       const h=s.nodes[n],hood=n===1,door=n===5||n===6;
+       const attached=h&&!h.free&&!(s.gone&1<<n);
+       const hinge=attached?abs(h.angle):0;
+       const exposed=attached?panelRamp(.008,.473,hinge):1;
+       area+=exposed*(hood?.403:door?.186:.273);
+       if(!attached||!h.frame||exposed<.0001)continue;
+       const shape=hood?shutLines[id]:rearDeck[id],arm=sub(h.p,b.c);
+       const width=shape[2]+shape[3],depth=abs(shape[0]-shape[1]);
+       const surface=door?1.115:clamp(width*depth,.678,1.98);
+       const normal=h.frame[door?0:1];
+       const air=add(rel,cross(b.w,arm));
+       const flow=clamp(vdot(air,normal),-103,103);
+       const push=-pressure*surface*1.22*flow*abs(flow)*exposed;
+       const vertical=push*vdot(normal,b.u),brake=-push*vdot(normal,b.f);
+       const couple=cross(arm,normal);
+       linearAdd(b.v,normal,dt*push);linearAdd(b.L,couple,dt*push);
+       lift+=vertical;drag+=brake;
+       torque+=push*vdot(couple,b.r);yaw+=push*vdot(couple,b.u)
+    }
+ }
+ const extra=pressure*push*abs(push)*area;
+ linearAdd(b.v,b.f,-dt*extra);
+ // Subtract the lost front and rear contributions from the previous
+ // central load. Apply the resulting moment just once, before integration.
+ linearAdd(b.v,b.u,dt*(front+back));
+ angularAdd(b.L,b.f,b.u,dt*(front*fore+back*aft));
+ rec.wing=wing;rec.splitter=a;rec.diffuser=d;
+ rec.forward=forward;rec.drag=drag+extra;rec.yaw=yaw;
+ rec.front=front+(lift*(-aft)-torque)/(fore-aft);
+ rec.rear=back+(lift*fore+torque)/(fore-aft);
+ rec.down=base-rec.front-rec.rear;
+ rec.total=base/(1-.58*loss);
+ // Forecast only. The actual brake torque and contact patches remain
+ // in the wheel solver. Negative change means less load at this speed.
+ rec.braking=clamp((gravity+rec.down)/(gravity+rec.total),.736,1);
+ const shared=base-rec.total;
+ rec.deltaF=shared*(-aft)/(fore-aft)-rec.front;
+ rec.deltaR=shared*fore/(fore-aft)-rec.rear;
+ rec.balance=clamp(1-Math.max(0,rec.total-base+2*Math.max(rec.front,rec.rear))/(gravity+rec.total),.735,1)
+}
 function airLoads(p,b,dt){
  const forward=vdot(b.v,b.f),side=vdot(b.v,b.r),rise=vdot(b.v,b.u);
  const speed=sqrt(magSq(b.v));
@@ -106344,6 +106691,7 @@ function airLoads(p,b,dt){
  linearAdd(b.v,b.v,-drag*dt);
  b.v[1]-=gravity*dt;
  linearAdd(b.v,b.u,-wing*dt);
+ openAir(p,b,dt,wing,forward,wake);
  // Aerodynamic resistance to angular motion. It has no preferred yaw.
  linearAdd(b.L,b.L,-dt*(.011+.0014*speed))
 }
