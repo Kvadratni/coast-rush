@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 144</title>
+<title>Coast Rush · 145</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3247,6 +3247,15 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #impactLab #bendMark svg{width:1.46em;height:1.22em;flex:none}
 #impactLab #bendMark strong{font-size:1.22em;color:white}
 #impactLab #bendMark:disabled{opacity:1}
+#impactLab #benchBend:not([data-core]) .coreOnly,#impactLab #benchBend[data-core] #bendPlain{display:none}
+#impactLab #benchBend[data-core] #bendMark{
+ display:grid;grid-template-columns:1.46em max-content 1fr;grid-template-rows:1fr 1fr;
+ gap:0 .32em;text-align:left;line-height:1.04
+}
+#impactLab #benchBend[data-core] #bendMark svg{grid-row:1/3}
+#impactLab #benchBend[data-core] #bendMark :is(.coreOnly,#bendAmount){font-size:.94em}
+#impactLab #benchBend[data-core] #bendMark strong{justify-self:end}
+#impactLab #benchBend[data-core] #bendRelease{color:#80eeff}
 #impactLab #bendMark #bendGlass{color:#83e4ff;font-size:.83em;margin-left:auto}
 #impactLab #benchBend #bendMark[aria-pressed=true]{border-color:#6ae7ff;box-shadow:inset 0 0 0 1px #6ae7ff}
 #impactLab #benchBend #bendBefore[aria-pressed=true]{background:#92deef;color:#06132a}
@@ -4190,7 +4199,8 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <div id="benchBend" role="group" aria-label="Changes after release" hidden>
   <button id="bendMark" type="button" title="Mark the greatest movement since release (G). Cyan ring at release, yellow dot now." aria-keyshortcuts="G" aria-pressed="false">
    <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M6 14 18 6" stroke="currentColor" fill="none" stroke-width="2"/><circle cx="6" cy="14" r="4" fill="#12233a" stroke="#80eeff" stroke-width="2"/><circle cx="18" cy="6" r="4" fill="#ffd352"/></svg>
-   Bend <strong id="bendAmount">0 mm</strong><span id="bendGlass" hidden></span>
+   <span class="coreOnly">Release</span><strong class="coreOnly" id="bendRelease" title="Core movement at the strike centre when the radiator came free"></strong>
+   <span class="coreOnly">Added</span><span id="bendPlain">Bend</span><strong id="bendAmount">0 mm</strong><span id="bendGlass" hidden></span>
   </button>
   <button id="bendBefore" type="button" title="Compare with this part when it first came free (C)" aria-keyshortcuts="C" aria-pressed="false">At release · C</button>
   <select id="bendEvent" aria-label="Replay an impact, timed from release" title="Choose a hit by its time after release" hidden></select>
@@ -4403,6 +4413,11 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
   <option value="airLeft" data-stay>Left wing mount</option><option value="airRight" data-stay>Right wing mount</option><option value="airWing" data-stay>Lose rear wing</option>
  </optgroup>
  <optgroup label="Wheel loss"><option value="hub1">Front left wheel</option><option value="hub2">Front right wheel</option><option value="hub3">Rear left wheel</option><option value="hub4">Rear right wheel</option></optgroup>
+ <optgroup id="benchFlights" label="Wheel launch · 40°">
+  <option value="throwFan">Jet fan</option><option value="throwRoof">Tunnel roof</option>
+  <option value="throwLight">Tunnel lights</option><option value="throwBeam">Bridge beam</option>
+  <option value="throwGate">Finish gantry</option><option value="throwClear">Open sky</option>
+ </optgroup>
  <optgroup label="Tilt platform"><option value="rollL">Roll · Left</option><option value="rollR">Roll · Right</option></optgroup>
  <optgroup label="End over end"><option value="flipF">Flip · Nose</option><option value="flipB">Flip · Tail</option></optgroup>
  <optgroup label="Side pole"><option value="pillarL">Pole · Left side</option><option value="pillarR">Pole · Right side</option></optgroup>
@@ -11355,7 +11370,7 @@ class RaceAudio {
     // a heavy part comes to rest on successively smaller contacts.
     const load=this.unit(Math.log1p(work/(.88+.44*mass))/5.61);
     const material=this.partTimbre(a,false);
-    const hard=surface==='debris'||surface==='rail'||surface==='car';
+    const hard=surface==='debris'||surface==='rail'||surface==='car'||!!overheadFaces[surface];
     const kind=material==='rubber'&&hard?'hub':material;
     const gain=kind==='mount'?.72:kind==='clip'?.29:kind==='fitting'?.358:.498;
     let level=gain*load**.714*(hard?1.12:surface==='slope'?.69:1)/(1+.013*dist*dist);
@@ -11489,7 +11504,7 @@ class RaceAudio {
       const s=q.surface;
       let key=landing;
       if(block){
-        if(s==='rail'||s==='sled')key='rail';
+        if(s==='rail'||s==='sled'||s==='fan'||s==='tray'||s==='cabinet'||s==='gantry'||s==='cable')key='rail';
         else if(s==='car'||s==='cowl')key='panel';
         else if(s==='slope')key='earth';
         else if(q.trim&&s==='ground')key='rock'
@@ -17562,6 +17577,7 @@ uniform bool eyeView;
 uniform vec3 sun,eye,skyFill,beam,horizon;
 uniform vec4 climate,air,plane;
 uniform vec4 mouthA,mouthB,boreSide,boreLevel;
+uniform vec3 lampWorld[4];
 uniform float brake,streetPower,clock;
 uniform highp sampler2DShadow shadow;
 uniform highp samplerCube envMap;
@@ -17580,6 +17596,36 @@ out vec4 outc;
 float sq(float a){return a*a;}
 float noise(vec2 p){return texture(noiseTex,p/256.).r;}
 float tunnel,lamps;
+// A pair of 3.14 m diffusers repeats every three tunnel bays. Use the
+// same two rows as the full headlight pass, in the local road frame.
+// Mirror around the nearest bay so there is no cut at a camera handoff.
+vec3 tunnelWash(vec3 n,vec3 ray,float d,out float glint){
+   glint=0.;
+   vec3 forward=(lampWorld[1]-lampWorld[0]+lampWorld[3]-lampWorld[2])*.5;
+   vec3 across=lampWorld[2]-lampWorld[0];
+   float span=length(forward);
+   vec3 fill=vec3(.327,.311,.301)*(.89-.12*n.y);
+   if(span<5.||span>11.||dot(across,across)<10.)return fill;
+   forward/=span;
+   vec3 reflected=reflect(ray,n);
+   float radius=0.;
+   for(int side=0;side<2;side++){
+      vec3 arm=lampWorld[0]+float(side)*across-world;
+      float w=dot(arm,forward);
+      float off=span*floor(w/span+.5);
+      arm-=forward*(off+clamp(w-off,-1.57,1.57));
+      float r2=dot(arm,arm);
+      vec3 dir=arm*inversesqrt(max(.0001,r2));
+      float angle=max(dot(dir,n),0.);
+      float pool=1./(1.+.104*r2);
+      radius+=pool*(.254+angle*.938);
+      float l=max(0.,dot(reflected,dir));
+      float z=l*l;z*=z;z*=z;z*=z;
+      glint+=z*z*pool*smoothstep(.0,.27,angle);
+   }
+   glint*=1.-smoothstep(14.,58.,d);
+   return fill+vec3(1.,.866,.701)*radius;
+}
 ${o.smoothIDs?'in highp float materialID;':'flat in int code;'}
 ${o.vehicle?compatibleCar(o):compatibleLand()}
 void main(){
@@ -17612,6 +17658,24 @@ void main(){
     }
     vec3 fill=skyFill*(.746+.254*n.y);
     vec3 shade=mix(fill,vec3(.187,.152,.129),tunnel)+beam*direct*max(0.,dot(n,sun));
+    float band=0.;
+    if(tunnel>.001&&dist<117.){
+       vec3 bounce=tunnelWash(n,ray,dist,band);
+       float gain=tunnel*(1.-smoothstep(74.,117.,dist));
+       shade+=(bounce-vec3(.187,.152,.129))*gain;
+       band*=gain;
+       if(m==41||m==42){
+          vec2 p=uv*vec2(3.42,1.83);
+          p.y+=.5*floor(p.x);
+          vec2 edge=abs(fract(p)-.5);
+          float seam=smoothstep(.433,.497,max(edge.x,edge.y));
+          float skin=1.-smoothstep(.111,.547,length(fwidth(p)));
+          float tile=m==41?(1.-smoothstep(3.93,4.13,uv.x)):0.;
+          vec3 raw=texture(terrain,uv*vec2(.147,.193)).rgb;
+          float stain=.64+.238*raw.r+.25*raw.g+.114*raw.b;
+          shade*=mix(1.,stain*(1.-.28*tile*skin*seam),gain);
+       }
+    }
     if(dist<131.){
        for(int i=0;i<${maxRaceCars};i++){
           if(i>=lightsOnRoad)break;
@@ -17625,6 +17689,10 @@ void main(){
        }
     }
     ${o.vehicle?'vec4 color=finishCar(m,n,ray,shade,direct);':'vec4 color=finishLand(m,n,ray,shade,direct,dist);'}
+    if(band>0.){
+       float gloss=m==44?.64:m==4||m==6||m==47?.74:m==41?.092:m==46?.087:.032;
+       color.rgb+=band*gloss*vec3(1.,.906,.734);
+    }
     float fog=1.-exp(-(mist+.00000045*dist)*max(0.,dist-6.));
     color.rgb=mix(color.rgb,horizon,fog*(1.-tunnel));
     if(passID==2)color.a=8./(8.+dist);
@@ -41470,7 +41538,7 @@ function render(cam,cars,chunks,distant,models){
  if(Math.max(lighting.air[3],lighting.beams)>.03){
     const tube=lighting.tunnel>=.5,ds=tube?period*3/16:period;
     const slot=tube?0:.5;
-    const s=mod(cam.exhibit?car.station:player.s,trackLen),a=(Math.floor(s/ds-slot)+slot)*ds;
+    const s=mod(cam.exhibit?car.station:(cam.flightStation??player.s),trackLen),a=(Math.floor(s/ds-slot)+slot)*ds;
     const behind=road(a),ahead=road(a+ds);
     const lamps=derbyEvent()?bowlLightPair(cam.p):settings.track===8?mirageLampPair(s):tube?[...behind.at(-4,6.73),...ahead.at(-4,6.73),...behind.at(4,6.73),...ahead.at(4,6.73)]:
        settings.track===5?[...downsLampPoint(behind,a),...downsLampPoint(ahead,a+ds)]:
@@ -44801,7 +44869,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:144,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:145,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -80924,25 +80992,25 @@ function tunnelMouth(B,J,dir){
     B.quad(w(10.39,-.51,8.13),w(10.39,2.03,8.13),w(10.96,2.03,8.13),w(10.96,-.51,8.13),0xb4ad9f,120)
  }
 }
+function tunnelProfile(L,at){
+   const edge=clamp(Math.min(at-1931,2091-at)/33),center=terrainField(.036*at,45);
+   const y=9.18+edge*(18.24+16.15*center+6.13*sin(at*.063));
+   const reach=16.845+edge*(5.77+6.441*terrainField(.074*at,14.7));
+   const row=[];
+   for(const [x,h] of [[-12,-.46],[-reach,-5.5],[-reach-.82,1.86],[-reach+1.94,4.16],[-13.42,6.84],[-11.72,7.637],[-10.89,8.99],
+      [-9.731,9.32],[-8.26,9.29],[-5.06,9.232],[-3.781,9.211],[.433,9.274],[2.19,9.396],[5.512,9.317],[9.37,9.228],[11.794,8.7],
+      [15.51,6.854],[17.235,5.76],[23.24,2.2],[28.3,-.31]]){
+      const f=terrainField(.123*at,x*.126),q=terrainField(.171*x,.049*at);
+      const j=row.length,crest=clamp((j-1)/7)*clamp((19-j)/6);
+      const crown=crest*(.974+.113*cos(x*.412)+.209*q+.205*f);
+      const p=L.at(x+edge*(f*1.75+.637*sin(.331*at+.168*x)),h+(y-9.18)*crown);
+      row.push(p)
+   }
+   return row
+}
 function tunnelRidge(B,J,K,s,t){
  const r=rng(Math.round(s*71));
- function bench(L,at){
-    const edge=clamp(Math.min(at-1931,2091-at)/33),center=terrainField(.036*at,45);
-    const y=9.18+edge*(18.24+16.15*center+6.13*sin(at*.063));
-    const reach=16.845+edge*(5.77+6.441*terrainField(.074*at,14.7));
-    const row=[];
-    for(const [x,h] of [[-12,-.46],[-reach,-5.5],[-reach-.82,1.86],[-reach+1.94,4.16],[-13.42,6.84],[-11.72,7.637],[-10.89,8.99],
-       [-9.731,9.32],[-8.26,9.29],[-5.06,9.232],[-3.781,9.211],[.433,9.274],[2.19,9.396],[5.512,9.317],[9.37,9.228],[11.794,8.7],
-       [15.51,6.854],[17.235,5.76],[23.24,2.2],[28.3,-.31]]){
-       const f=terrainField(.123*at,x*.126),q=terrainField(.171*x,.049*at);
-       const j=row.length,crest=clamp((j-1)/7)*clamp((19-j)/6);
-       const crown=crest*(.974+.113*cos(x*.412)+.209*q+.205*f);
-       const p=L.at(x+edge*(f*1.75+.637*sin(.331*at+.168*x)),h+(y-9.18)*crown);
-       row.push(p)
-    }
-    return row
- }
- const a=bench(J,s),b=bench(K,t);
+ const a=tunnelProfile(J,s),b=tunnelProfile(K,t);
  for(let i=1;i<a.length;i++){
     const n=norm(cross(sub(b[i],a[i]),sub(a[i],a[i-1])));
     const face=(p,q,v)=>{
@@ -89363,6 +89431,36 @@ const crashLab=(()=>{
     }
     return batch.upload()
  }
+ function launcher(rig){
+    const B=new Batch(),{base,f,r,u}=rig;
+    const navy=0x172334,steel=0x8f9aa6,orange=0xffae21,black=0x202532;
+    const pt=(x,h,z)=>mad(mad(mad(base,r,x),u,h),f,z);
+    const deck=(x,h,z,w,t,d,col)=>{
+       const p=(a,b,c)=>pt(x+a*w*.5,h+b*t*.5,z+c*d*.5);
+       const a=p(-1,-1,-1),b=p(1,-1,-1),c=p(1,-1,1),e=p(-1,-1,1);
+       const A=p(-1,1,-1),C=p(1,1,1),D=p(1,1,-1),E=p(-1,1,1);
+       B.quad(a,b,c,e,col);B.quad(A,E,C,D,col);
+       B.quad(a,A,D,b,col);B.quad(e,c,C,E,col);
+       B.quad(a,e,E,A,col);B.quad(b,D,C,c,col)
+    };
+    const lane=road(rig.s),floor=(x,z)=>lane.at(rig.x+x,.056,z);
+    const rod=(x,h,z,y,d,g,c)=>B.tube(pt(x,h,z),pt(y,d,g),.023,.023,c,0,8,true);
+    B.box(lane.at(rig.x,.06,-.209),.897,.087,1.61,navy,0,lane.yaw);
+    deck(0,-.094,-.352,.67,.141,.962,navy);
+    deck(0,-.018,-.352,.651,.036,.962,steel);
+    for(let j=0;j<7;j++)deck(0,.003,-.784+j*.134,.442,.005,.05,black);
+    for(const d of [-1,1]){
+       const x=d*.321;
+       deck(x,.028,-.352,.091,.146,.98,orange);
+       for(let j=0;j<4;j++)deck(x,.102,-.757+j*.261,.095,.006,.086,black);
+       B.tube(floor(x,.225),pt(x,-.12,.055),.053,.041,steel,0,10,true);
+       B.tube(floor(x,-.599),pt(x,-.12,.055),.058,.036,navy,0,10,true);
+       B.tube(floor(x,-.599),floor(x,.225),.051,.051,orange,0,8,true);
+       rod(x,.106,-.747,x,.106,-.282,steel);
+       for(let j=0;j<3;j++)rod(x,.103,-.74+j*.27,d*.383,.103,-.74+j*.27,steel)
+    }
+    return B.upload()
+ }
  function trolley(d,roll){
     // One dynamic buffer throughout a launch. Wheel angles come from
     // ground travel. Each face block shortens around its own back plate.
@@ -90017,6 +90115,7 @@ const crashLab=(()=>{
        garageAngle=(car.testWheel%2?-1:1)*(car.testWheel>2?.988:2.177);
        tilt=.197;zoom=.99
     }
+    if(car.testFlight){garageAngle=-1.074;tilt=.192;zoom=.953}
     if(car.testAero){
        const way=car.testAero,front=way==='Hood'||way==='Splitter'||way==='Clean';
        garageAngle=front?2.302:way==='Right'?.724:-.724;
@@ -90055,6 +90154,8 @@ const crashLab=(()=>{
        rails=instrumentBank(car,speed,railApproach(),pickedSite.get(sectionKey()))
     }else if(target.startsWith('air')){
        instrumentAero(car,speed,target.slice(3))
+    }else if(flightSites[target]&&settings.track===0&&!rallyRoad&&!duelEvent()&&!derbyEvent()){
+       mesh=launcher(instrumentFlight(car,speed,target))
     }else if(target.startsWith('hub')){
        instrumentWheel(car,speed,+target.slice(3))
     }else if(postTests[target]){
@@ -90150,7 +90251,7 @@ const crashLab=(()=>{
     if(q.loosePane?.state[2]>=.78&&q.loosePane?.start[2]<.78)log.shattered=true
  }
  function bendWord(b){
-    return ({debris:'Part',car:'Car',seal:'Seal',rail:'Rail',post:'Post',slope:'Slope',wall:'Wall',sled:'Dolly'})[b.kind]||'Ground'
+    return ({debris:'Part',car:'Car',seal:'Seal',rail:'Rail',post:'Post',slope:'Slope',wall:'Wall',sled:'Dolly'})[b.kind]||overheadFaces[b.kind]||'Ground'
  }
  function bendKey(){
     if(!focus?.free||focus.gone||!focus.free.alloy&&!focus.free.loosePane)return 0;
@@ -90190,6 +90291,19 @@ const crashLab=(()=>{
        }
     }
  }
+ // Local movement of the cooling matrix at the strike centre when
+ // the mounts let go. The sparse collision hull samples mostly edges.
+ // Match buckleCore at y=cy, stopping at the edge of the flat cap.
+ function releaseCoreMM(dent){
+    const f=dent[2];
+    if(!(f>0))return 0;
+    const edge=shutLines[car.type][11]*1.0055-.01;
+    const x=clamp(dent[0],-edge,edge),u=x-dent[0];
+    const dx=u/(.176+.222*f),dy=-.165*dent[3]*u/(.087+.112*f);
+    const spot=Math.max(0,1-dx*dx-dy*dy),depth=f*(.048+.015*f)*spot*spot;
+    const rib=.47*Math.sin(x*126)+.53*Math.sin(x*48);
+    return Math.round(1000*depth*Math.hypot(.92+.12*rib,.082*rib-.26*dy))
+ }
  function bendReadings(){
     const id=bendKey(),bar=$('benchBend');
     if(running||id!==beforeBend)beforeBend=0;
@@ -90199,7 +90313,13 @@ const crashLab=(()=>{
     const set=q.plastic,pane=q.loosePane;
     const mm=Math.round((set?.peak||0)*1000);
     const glass=bentWindow(q);
-    const changed=!!set||glass;
+    const core=focus.coreAtRelease;
+    bar.toggleAttribute('data-core',!!core);
+    if(core){
+       const out=$('bendRelease'),text=releaseCoreMM(core)+' mm';
+       if(out.textContent!==text)out.textContent=text
+    }
+    const changed=!!set||glass||core?.[2]>0;
     if(beforeBend&&!changed)beforeBend=0;
     if(list.record!==log||list.options.length!==(log?.hits.length||0)){
        list.record=log;
@@ -90227,7 +90347,7 @@ const crashLab=(()=>{
  }
  function compareBend(){
     const id=bendKey();
-    if(!id||!focus.free.plastic&&!bentWindow(focus.free))return;
+    if(!id||!focus.free.plastic&&!bentWindow(focus.free)&&!(focus.coreAtRelease?.[2]>0))return;
     endClip();
     running=false;acc=0;priorPose=null;
     beforeBend=beforeBend?0:id;dirty=true;readings()
@@ -90313,6 +90433,7 @@ const crashLab=(()=>{
  }
  const cueFrames=new WeakMap();
  function stampPart(a){
+    if(a?.free?.flight&&!car.testHit)return;
     if(a&&!a.gone&&(a.free||a.joint&&a.active||a.arch||a.pivots||a.stays)){
        let mark=cueFrames.get(a);
        if(!mark)cueFrames.set(a,mark={start:index});
@@ -90954,7 +91075,7 @@ const crashLab=(()=>{
  // Independent of the sound fader. Count fresh blows, keeping the peak
  // closing speed from nearby solver steps on one continuous contact.
  let strikes=null;
- const faces={post:'Post',wall:'Wall',slope:'Bank',ground:'Ground',car:'Car',
+ const faces={...overheadDictionary(),post:'Post',wall:'Wall',slope:'Bank',ground:'Ground',car:'Car',
     cowl:'Cowl',sled:'Dolly',rail:'Rail',debris:'Part'};
  function noteContact(q,speed,surface){
     if(!pickup||!strikes||seeking||speed<.8)return;
@@ -91544,6 +91665,13 @@ const crashLab=(()=>{
           frameTravel(car).map(([label,x])=>label+' '+(100*x).toFixed(1)+' cm').join('  ·  ')
     }
     if(visible&&layer>1&&!clean)report=hit?axleReading():'Y changes layers  ·  Drag to orbit';
+    if(car.testFlight&&(!focus||focus===tyre)){
+       const rig=car.testFlight,contact=rig.first;
+       const peak='Peak '+rig.peak.toFixed(2)+' m';
+       report=!hit?'40° wheel launch  ·  '+rig.title+'  ·  Try 84 km/h':
+          !contact?'In flight  ·  '+peak:
+          (faces[contact.surface]||'Contact')+'  ·  '+contact.speed.toFixed(1)+' m/s  ·  '+peak
+    }
     $('benchParts').textContent=report||(hit?'No major parts detached':rails?'Launch across a live breakaway section':'Drag to orbit  ·  Scroll or pinch to zoom');
     $('benchGo').textContent=done?'Replay':running?'Pause':age?'Resume':'Launch';
     $('benchCue').hidden=!focus||cueTime(focus)==null;
@@ -91577,7 +91705,7 @@ const crashLab=(()=>{
     $('benchDelta').textContent=(dtMs>0&&contactStep>=0?'+':'')+dtMs+' ms';
     $('benchDelta').title=contactStep<0?'Since launch':car.testAero==='Clean'?'From coast mark':car.testAero?'From release':car.testWheel?'From wheel release':'From first contact';
     slider.setAttribute('aria-valuetext',dtMs+' milliseconds '+$('benchDelta').title.toLowerCase());
-    $('benchJump').textContent=car.testAero==='Clean'?'To 0.20 s':car.testWheel||car.testAero?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
+    $('benchJump').textContent=car.testFlight?'To strike':car.testAero==='Clean'?'To 0.20 s':car.testWheel||car.testAero?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
     liftPart.hidden=!focus||!!focus.beam;
     $('benchTurnbar').hidden=!focus||!exhibit;
     $('benchSlice').hidden=!focus?.rotor||!solo||!!exhibit;
@@ -91598,7 +91726,7 @@ const crashLab=(()=>{
     if(car.testWheel&&!level){
        $('benchHide').textContent='Follow wheel';
        $('benchHide').title='Move the camera to the detached wheel';
-       $('benchHide').hidden=!wheel||!!focus||clean
+       $('benchHide').hidden=!wheel||!!focus||clean||!hit
     }
  }
  function sample(){
@@ -91649,6 +91777,9 @@ const crashLab=(()=>{
        item.disabled=item.hidden=isTruck(settings.car);
        if(item.disabled&&item.selected)$('benchTarget').value='airClean'
     }
+    const available=settings.track===0&&!rallyRoad&&!duelEvent()&&!derbyEvent();
+    $('benchFlights').hidden=$('benchFlights').disabled=!available;
+    if(!available&&flightSites[$('benchTarget').value])$('benchTarget').value='0';
     $('benchRails').hidden=$('benchRails').disabled=!rail;
     if(rail)$('benchRails').label=railSiteNames[settings.track]+' · Breakaway rail';
     if(!rail&&['bank','angle','sweep'].includes($('benchTarget').value))$('benchTarget').value='0';
@@ -91684,8 +91815,9 @@ const crashLab=(()=>{
     fullSound();
     beforeBend=0;endClip();
     const jump=n==null;
-    if(jump&&contactStep>=0)n=contactStep;
-    if(jump&&contactStep<0)n=4/dt;
+    const hunt=jump&&car.testFlight;
+    if(hunt)n=car.testFlight.first?.step??Math.ceil(4.2/dt);
+    else if(jump)n=contactStep>=0?contactStep:4/dt;
     n=clamp(Math.round(n),0,11/dt+1);
     const name=focus&&(items.get(focus)||focus.legend),hide=hidden,soloBefore=solo;
     running=false;acc=0;priorPose=null;clean=false;seeking=true;
@@ -91694,7 +91826,7 @@ const crashLab=(()=>{
        isolate(()=>{
           while(index<n&&!done){
              step();
-             if(jump&&car.testHit)break
+             if(jump&&(hunt?car.testFlight.first:car.testHit))break
           }
        });
        hidden=!!car.testHit&&hide;readings();
@@ -91787,7 +91919,7 @@ const crashLab=(()=>{
     focus=null;solo=false;items.clear();indicators.clear();
     for(const r of movingItems.values())r.el.remove();
     movingItems.clear();
-    $('benchFocus').replaceChildren(new Option('Follow car',''));
+    $('benchFocus').replaceChildren(new Option(car?.testFlight?'Flight view':'Follow car',''));
     $('benchMounts').replaceChildren()
  }
  function inspectOther(n){
@@ -91966,7 +92098,7 @@ const crashLab=(()=>{
     subject.testShutter=shutter();
 
     if(piece&&solo)subject.solo=isolateCode(car,focus);
-    if(piece&&beforeBend)subject.parts={...subject.parts,asReleased:beforeBend};
+    if(piece&&beforeBend&&(!focus.coreAtRelease||focus.free?.plastic))subject.parts={...subject.parts,asReleased:beforeBend};
     if(piece&&solo&&!exhibit&&focus.rotor)subject.rimSlice=+$('benchReveal').value*.01;
     if(exhibit&&piece){
        const cam=partStand.view(subject,subject.solo,garageAngle,tilt,zoom,age);
@@ -91976,6 +92108,13 @@ const crashLab=(()=>{
     const saved=shot&&piece&&!piece.settled&&partHistory.get(focus)?.center;
     const origin=saved?blend(saved,piece.center,t):piece?.center;
     let aim=piece?origin:rails?center:mad(mad(subject.p,up,.71),lane.f,.81+Math.max(0,4.1-car.s)*.37);
+    const rigWheel=car.testFlight&&!piece&&!stand&&!clean&&!tracking&&!showFrame&&car.parts.shell.nodes[8];
+    if(rigWheel){
+       const q=rigWheel.free,prev=shot&&partHistory.get(rigWheel)?.center;
+       const pos=prev?blend(prev,q.center,t):q.center;
+       const path=road(rigWheel.s),progress=panelRamp(.19,.54,age);
+       aim=mad(mad(pos,path.u,.059),path.f,mix(-.92,.112,progress))
+    }
     let rig=car.testCart||car.testRoll;
     if(mesh?.follow){
        const before=shot&&priorPose.rig;
@@ -92061,6 +92200,27 @@ const crashLab=(()=>{
        const side=focus.beam.length>3.5?.619:.739;
        framing*=side
     }
+    if((rigWheel||piece)&&car.testFlight&&!mounted&&!solo){
+       const path=road(rigWheel?rigWheel.s:station),d=sub(aim,path.o);
+       if(rigWheel){
+          const near=mix(7.54,4.28,panelRamp(.19,.51,age));
+          arm=mad(mad(mul(path.r,near*cos(tilt)*sin(a)),path.u,near*sin(tilt)),path.f,-near*cos(tilt)*cos(a))
+       }
+       const x=footDot(d,path.r),side=footDot(arm,path.r);
+       const limit=side<0?x+7.83:7.83-x;
+       if(abs(side)>limit){
+          const factor=clamp(limit/abs(side),.17,1);
+          arm=mul(arm,factor);framing*=factor
+       }
+       // Stay inside the bore on the ascent. Pitch the eye underneath
+       // the lamp or fan as a wheel reaches the top of its flight.
+       const at=footDot(d,path.u),axis=footDot(arm,path.u);
+       const s=mod((rigWheel?rigWheel.s:station)+footDot(arm,path.f),trackLen);
+       const high=inBore(s,rideSections().ds)?4.84:s>58&&s<67?4.97:s>1030&&s<1060?7.89:Infinity;
+       const height=rigWheel?at+axis-2.36*panelRamp(1.3,5.25,at):at+axis;
+       const limitY=clamp(height,.29,high);
+       arm=mad(arm,path.u,limitY-(at+axis))
+    }
     const eye=add(aim,arm);
     const f=norm(sub(aim,eye)),r=norm(cross(up,f)),u=cross(f,r);
     const scale=framing*zoom*Math.min(W*1.02,H*1.35)*(piece||rails||duoRange?1:.866+.13*panelRamp(0,4.1,car.s));
@@ -92071,7 +92231,7 @@ const crashLab=(()=>{
        clamp(1-drawer.getBoundingClientRect().left/innerWidth,0,.335):0;
     pairListener={aim,r};
     const depth=duoRange?scale*focal*(1-inset)*Math.min(1,.95+.23*(W/H-1.48)):scale;
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,shift:[-inset,focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
        sight:!mounted&&(peer||rails&&car.retired?.off||car.testRoll)?
           [...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):duoRange?Math.max(3.84,duoRange*.628):2.34+spread*.275,len(arm)]:null,
        loose:piece?(focus.free?focus:{free:piece}):null}
@@ -94488,6 +94648,7 @@ function touchHousing(q,n,depth,rest,friction,point=null,limitStep=Infinity,surf
  const a=point||(q.wheel?treadToe(q,n):supportToe(q.shape,q.frame,n));
  const distance=depth+a.h;
  if(distance>.00001)return -1;
+ if(q.above&&n[1]>.54)q.onRoof=true;
  q.center=mad(q.center,n,Math.min(limitStep,-distance));
  q.toe=a.r;
  const v=add(q.v,cross(q.w,a.r)),approach=-footDot(v,n);
@@ -94510,8 +94671,18 @@ function touchHousing(q,n,depth,rest,friction,point=null,limitStep=Infinity,surf
  const angular=len(q.w);
  const limit=q.wheel||q.disc?149:52;
  if((approach>.41||speed>1.3)&&typeof sound!=='undefined')sound.piecePulse?.(q,approach,approach*spring.frac,speed,force,surface);
- if(q.clamped)flangeBlow(q,n,a.r,approach,bounce,'Ground');
- if(q.heavy)blockBlow(q,n,a.r,approach,bounce,'Ground');
+ if(q.flight&&!q.flight.first&&approach>.8){
+    const point=add(q.center,a.r),lane=road(q.flight.station);
+    const altitude=footDot(sub(q.center,lane.o),lane.u);
+    q.flight.peak=Math.max(q.flight.peak,altitude-treadToe(q,mul(lane.u,-1)).h);
+    q.flight.first={surface,step:Math.round(elapsed*120)+1,speed:approach,
+       height:footDot(sub(point,lane.o),lane.u)}
+ }
+ if(q.clamped||q.heavy){
+    const site=overheadFaces[surface]||(surface==='wall'?'Wall':'Ground');
+    if(q.clamped)flangeBlow(q,n,a.r,approach,bounce,site);
+    if(q.heavy)blockBlow(q,n,a.r,approach,bounce,site)
+ }
  if(q.alloy||q.loosePane?.cloud)freeImpact(q,a.r,n,approach,bounce,rest*clamp((approach-.61)/2.53),surface);
  if(angular>limit)q.w=mul(q.w,limit/angular);
  return approach
@@ -95716,17 +95887,219 @@ function checkSupport(q){
 // A small link can cross a post or the cut end of a beam between
 // the normal debris samples. Bound the travel of the fastest tip, but
 // only if the swept reach overlaps a static fixture in this cell.
+function overheadDictionary(){return {ceiling:'Ceiling',portal:'Portal',beam:'Beam',gantry:'Gantry',
+   fan:'Fan',cable:'Conduit',tray:'Lights',cabinet:'Cabinet'}}
+const overheadFaces=overheadDictionary();
+// Finite overhead fixtures for loose parts. Build just the few rows
+// within reach of a high trajectory. rideSections owns the cache so it
+// expires with the course, and a wheel can enter or leave either end.
+function overheadRow(path,i){
+ const cells=path.roofCells??=new Map();
+ let line=cells.get(i);
+ if(line)return line;
+ line=[];cells.set(i,line);
+ const J=path.row(i),axes=[J.r,J.u,J.f];
+ const box=(x,y,z,w,h,d,kind,level=false)=>{
+    let c=J.at(x,y,z),frame=axes;
+    if(level){
+       const f=norm(cross(J.r,up));
+       c=mad(mad(mad(J.o,J.r,x),up,y),f,z);
+       frame=[J.r,up,f]
+    }
+    const item={c,axes:frame,size:[w*.5,h*.5,d*.5],kind};
+    item.bound=len(item.size);line.push(item);
+    return item
+ };
+ // Use the existing convex contact planes for a round finite fan drum
+ // including both end caps. A square box would snag a passing wheel.
+ const fan=(x,r=.512,z=1.911)=>{
+    const o=box(x,6.16,0,2*r,2*r,2*z,'fan');
+    const points=[],body={center:o.c,frame:axes,shape:{points},planes:[]};
+    for(let k=0;k<24;k++){
+       const a=TAU*k/24;
+       for(const d of [-z,z])points.push(sin(a)*r,cos(a)*r,d)
+    }
+    for(let k=0;k<12;k++){
+       const a=TAU*(k+.5)/24,n=mad(mul(J.r,sin(a)),J.u,cos(a));
+       body.planes.push([n,stoneSpan(body,n)])
+    }
+    o.stone=true;stoneBodies.set(o,body)
+ };
+ if(coastTunnel(i*path.ds)){
+    for(const sign of [-1,1]){
+       if(boreFans.includes(i))fan(sign*.751);
+       if(i%3===0){
+          box(4*sign,6.862,0,.61,.197,3.56,'tray');
+          box(4*sign,6.769,0,.526,.144,3.493,'tray');
+          box(4*sign,6.692,0,.432,.073,3.28,'tray');
+          box(4*sign,6.648,0,.383,.052,3.139,'tray');
+          for(const j of [-1,1]){
+             box(4*sign,6.714,j*1.67,.527,.123,.088,'tray');
+             box(4*sign,6.623,j*.764,.452,.035,.048,'tray')
+          }
+       }
+       if((i+3*(sign+1))%12===0){
+          box(8.5*sign,2.511,0,.19,1.291,.919,'cabinet');
+          box(8.409*sign,2.511,0,.061,1.221,.888,'cabinet');
+          box(8.348*sign,2.519,.129,.076,.847,.416,'cabinet');
+          box(8.51*sign,3.319,0,.23,.258,.683,'cabinet');
+          box(8.398*sign,3.914,0,.414,.295,.673,'cabinet')
+       }
+       if(i%2){
+          box(8.472*sign,4.311,0,.268,.562,.163,'cable');
+          box(1.56*sign,6.706,0,.793,.084,.128,'tray');
+          box(5.19*sign,6.706,0,.509,.084,.128,'tray')
+       }
+    }
+ }else if(viaductPiers.includes(i)){
+    for(const h of [9.74,28.81]){
+       box(0,h+.051,0,19.72,1.642,2.457,'beam',true);
+       for(let j=1;j<4;j++)for(const sign of [-1,1])
+          box(2.11*sign*j,h-.822,0,.814,.13,.79,'beam',true)
+    }
+ }else if(i===25&&!duelEvent())box(0,6.652,0,19.91,2.744,1.27,'gantry');
+ // Face of a cast entrance. A part can strike the lip on approach,
+ // or fly above the coping. Neither side has an infinite end stop.
+ const first=Math.ceil(1930/path.ds),last=Math.ceil(2090/path.ds);
+ if(i===first||i===last){
+    const d=i===first?-1:1;
+    box(0,7.285,d*.62,17.24,.65,1.46,'portal');
+    box(0,8.54,-d*.63,24.22,1.88,3.52,'portal');
+    box(0,9.603,d*.193,24.46,.296,2.546,'portal');
+    for(const s of [-1,1]){
+       // Tilt the lip around the road tangent to follow each chamfer.
+       for(const [x,y,w,fall]of [[6.23,6.96,1.69,.89],[7.92,6.07,.7,1.03]]){
+          const l=Math.hypot(w,fall),c=w/l,k=s*fall/l;
+          const item=box(s*(x+w*.5)+k*.33,y-fall*.5+c*.33,d*.62,l,.66,1.46,'portal');
+          item.axes=[mad(mul(J.r,c),J.u,-k),mad(mul(J.r,k),J.u,c),J.f]
+       }
+    }
+ }
+ return line
+}
+// A ceiling strike is not a landing. Never mark the underside of a
+// bridge as a resting surface or give the wheel rolling grip on it.
+// A throw over the portal can land on the ridge. Reuse the rows
+// generated for the render mesh and the same two triangles per cell.
+// No additional geometry is retained on an ordinary drive.
+function looseRidge(path,q,i,t,span,rest,drag){
+ const ds=path.ds;
+ if(typeof terrainField!=='function'||t<1930-span||t>2092+span)return -1;
+ const rows=path.ridgeProfiles??=new Map();
+ const row=j=>{
+    if(!rows.has(j))rows.set(j,tunnelProfile(path.row(j),j*ds));
+    return rows.get(j)
+ };
+ let best=null;
+ const facet=(o,b,c)=>{
+    const g=sub(q.center,o),u=sub(b,o),v=sub(c,o);
+    const normal=norm(cross(u,v)),along=footDot(g,normal);
+    if(along>span||along<-.08)return;
+    const near=terrainFoot(g,u,v),off=sub(g,near),d2=magSq(off);
+    if(d2>span*span||best&&d2>=best.d2)return;
+    const d=sqrt(d2);
+    const n=along<=0||d<.00001?normal:mul(off,1/d);
+    const toe=q.wheel?treadToe(q,n):supportToe(q.shape,q.frame,n);
+    const gap=along<=0?along:d;
+    if(gap+toe.h<=0)best={n,gap,toe,d2}
+ };
+ for(let j=i-2;j<=i+2;j++){
+    if(!coastTunnel(j*ds))continue;
+    const a=row(j),b=row(j+1);
+    const x=footDot(sub(q.center,path.row(j).o),path.row(j).r);
+    for(let k=6;k<16;k++){
+       const left=footDot(sub(a[k-1],path.row(j).o),path.row(j).r);
+       const right=footDot(sub(a[k],path.row(j).o),path.row(j).r);
+       if(x<left-span-1.67||x>right+span+1.67)continue;
+       facet(a[k-1],b[k-1],a[k]);facet(b[k-1],b[k],a[k])
+    }
+ }
+ if(!best)return -1;
+ const {n,gap,toe}=best;
+ return touchHousing(q,n,gap,rest*.64,Math.max(.55,drag),toe,.085,'slope')
+}
+function looseSoffit(q,s,x,lane,step,rest,drag){
+ const path=rideSections(),ds=path.ds,t=mod(s,trackLen),i=Math.floor(t/ds);
+ const radius=len(q.shape.size),height=footDot(sub(q.center,lane.o),lane.u);
+ const span=radius+.017;
+ const under=inBore(t,ds);
+ if(height+span<4.91&&(!under||abs(x)+span<8.18||height+span<1.81))return -1;
+ let hit=-1;
+ const bounce=Math.min(rest,q.wheel?.462:.27),rub=Math.min(drag,.368);
+ if(height>8.07&&t>1925&&t<2098)hit=looseRidge(path,q,i,t,span,bounce,rub);
+ if(under&&height<7.39){
+    // The five smooth ceiling panels are continuous along the road.
+    // Their common cross-section avoids false strikes at mesh seams.
+    const plane=(at,slope,h)=>{
+       const k=1/sqrt(1+slope*slope);
+       const n=mad(mul(lane.r,slope*k),lane.u,-k);
+       const d=sub(q.center,lane.o);
+       const gap=k*(h+slope*(footDot(d,lane.r)-at)-footDot(d,lane.u));
+       if(gap>span)return;
+       const toe=q.wheel?treadToe(q,n):supportToe(q.shape,q.frame,n);
+       if(gap+toe.h>0)return;
+       if(!inBore(t+footDot(toe.r,lane.f),ds))return;
+       hit=Math.max(hit,touchHousing(q,n,gap,bounce,rub,toe,.11,'ceiling'))
+    };
+    const y=footDot(sub(q.center,lane.o),lane.u);
+    const sign=x<0?-1:1;
+    if(abs(x)+span>7.92)plane(sign*7.92,-sign*1.03/.70,6.07);
+    if(abs(x)+span>6.23)plane(sign*6.23,-sign*.9/1.69,6.97);
+    plane(0,0,6.96);
+    // A cable run is continuous through several bays. Project the
+    // moving convex body into its cross section, avoiding an end cap
+    // every two metres. The least overlap determines the contact.
+    const cable=(at,h,r,kind)=>{
+       const o=lane.at(at*sign,h);
+       const d=sub(q.center,o),u=footDot(d,lane.r),v=footDot(d,lane.u);
+       if(u*u+v*v>(span+r)**2)return;
+       let gap=-Infinity,n,toe;
+       for(let j=0;j<16;j++){
+          const a=TAU*j/16,s=sin(a),c=cos(a);
+          const axis=mad(mul(lane.r,s),lane.u,c);
+          const tip=q.wheel?treadToe(q,axis):supportToe(q.shape,q.frame,axis);
+          const g=u*s+v*c+tip.h-r;
+          if(g>0)return;
+          if(g>gap){gap=g;n=axis;toe=tip}
+       }
+       hit=Math.max(hit,touchHousing(q,n,gap-toe.h,bounce,rub,toe,.06,kind))
+    };
+    if(y+span>6.74)for(const at of [1.43,1.8,5.2])if(abs(abs(x)-at)<span+.085)cable(at,6.84,.084,'cable');
+    if(abs(x)+span>8.39){
+       if(y+span>4.21&&y-span<4.49){
+          cable(8.477,4.294,.061,'cable');cable(8.452,4.429,.056,'cable')
+       }
+    }
+ }
+ for(let j=i-2;j<=i+2;j++){
+    if(!coastTunnel(j*ds)&&j!==Math.ceil(2090/ds)&&!viaductPiers.includes(j)&&j!==25)continue;
+    if(abs(j*ds-t)>span+2.81)continue;
+    for(const obj of overheadRow(path,j)){
+       const d=sub(q.center,obj.c);
+       if(abs(footDot(d,obj.axes[1]))>obj.size[1]+span||
+          abs(footDot(d,obj.axes[0]))>obj.size[0]+span||
+          abs(footDot(d,obj.axes[2]))>obj.size[2]+span)continue;
+       hit=Math.max(hit,fixtureTouch(q,obj,bounce,rub,step,obj.kind))
+    }
+ }
+ return hit
+}
+function overheadZone(s){
+ return s>1926&&s<2098||s>1040&&s<1428||s>56&&s<69
+}
 function fixtureTicks(p,a,q,dt){
  if(q.settled)return 0;
  const stage=typeof rallyRoad!=='undefined'&&rallyRoad;
  const set=p.testTarget?.[0]?.post?p.testTarget:stage&&stage.cells.get(stageKey(q.center[0],q.center[2]));
  const rail=finiteLooseSpan(q,a.s,a.x);
- if(!rail&&!set?.length)return 0;
+ const roof=!p.testTarget&&!stage&&settings.track===0&&!derbyEvent()&&overheadZone(mod(a.s,trackLen));
+ if(!rail&&!set?.length&&!roof)return 0;
  const radius=len(q.shape.size),travel=dt*len(q.v);
  const motion=travel+dt*len(q.w)*radius;
  if(motion<.077)return 0;
  const extent=radius+travel+.025;
  const count=Math.min(24,Math.ceil(motion/.038));
+ if(roof&&(abs(a.x)>8.11-extent||q.center[1]+extent-road(a.s).o[1]>4.86))return Math.min(count,18);
  if(rail&&abs(abs(a.x)-8.5)<extent+.415){
     const y=q.center[1]-road(a.s).o[1];
     if(y>-.23-extent&&y<.9+extent)return count
@@ -95843,11 +96216,22 @@ function tumbleHousing(p,a,id,dt){
     const ds=forward/clamp(1-bend(a.s)*(a.x||0),.685,1.35);
     a.s+=q.outside?clamp(ds,-1.25,1.25):ds;
     lane=road(a.s);
-    const info=sub(q.center,lane.o),x=footDot(info,lane.r);
-    const sidewall=abs(x)>(q.metal?6.382:7.26);
+    if(q.flight)q.flight.station=a.s;
+    let info=sub(q.center,lane.o),x=footDot(info,lane.r);
     const rest=q.heavy?.113:q.core?.174:q.hardware?.242:q.wheel?.541:q.silencer?.194:q.fascia?.32:q.metal?.263:a.pipe?.397:a.lamp?.383:.461;
     const drag=q.heavy?.722:q.wheel?.89:q.silencer?.445:q.fascia?.69:a.pipe?.79:.61;
     const stage=typeof rallyRoad!=='undefined'&&rallyRoad;
+    const coast=!stage&&!p.testTarget&&settings.track===0&&!derbyEvent();
+    if(coast&&(info[1]>2.23||abs(x)>6.42&&info[1]>.81)&&overheadZone(mod(a.s,trackLen))){
+       q.above=info[1]>4.3;q.onRoof=false;
+       const hit=looseSoffit(q,a.s,x,lane,step,rest,drag);
+       q.above=false;
+       if(hit>=0){
+          knock=Math.max(knock,hit);
+          info=sub(q.center,lane.o);x=footDot(info,lane.r)
+       }
+    }
+    const sidewall=abs(x)>(q.metal?6.382:7.26);
     let pinned=false;
     if(p.testTarget||stage&&(sidewall||q.blade||cowl)){
        const bounce=looseObstacle(q,p.testTarget||stage.cells.get(stageKey(q.center[0],q.center[2])),rest,drag,step);
@@ -95861,7 +96245,14 @@ function tumbleHousing(p,a,id,dt){
        if(derbyEvent())bowlDebris(q,.461,.49);
        else if(sidewall&&!stage&&(!p.testTarget||p.testRoll||p.testCart)&&!finiteLooseSpan(q,a.s,x)){
           const normal=mul(lane.r,x<0?1:-1);
-          touchHousing(q,normal,trimRailFace(a.s,Math.sign(x))-abs(x),.461,.49,null,Infinity,'rail')
+          const height=footDot(info,lane.u);
+          // The low parapet stands proud of the concrete lining.
+          // A high part can reach the mounted signs and power rails.
+          if(coast&&height>1.17&&inBore(mod(a.s,trackLen),rideSections().ds)){
+             const bottom=height+(q.wheel?treadToe(q,lane.u):supportToe(q.shape,q.frame,lane.u)).h;
+             const edge=bottom<=1.17?8.349:bottom<=1.77?8.56:8.62;
+             if(bottom<6.96)knock=Math.max(knock,touchHousing(q,normal,edge-abs(x),.378,.49,null,.085,'wall'))
+          }else touchHousing(q,normal,trimRailFace(a.s,Math.sign(x))-abs(x),.461,.49,null,Infinity,'rail')
        }
        const skin=q.metal?.0061:.00337;
        let ground=lane.u,floor=footDot(info,lane.u);
@@ -95877,6 +96268,7 @@ function tumbleHousing(p,a,id,dt){
        }
        if(touch===null)touch=touchHousing(q,ground,floor-skin,rest,drag)
     }
+    if(q.onRoof){touch=Math.max(touch,knock);q.onRoof=false}
     if(touch>=0){
        knock=Math.max(knock,touch);
        if(q.down<=0&&a.age-q.last>.049){q.last=a.age;a.hops++}
@@ -95895,6 +96287,7 @@ function tumbleHousing(p,a,id,dt){
  }
  if(q.blade&&q.down)settleBlade(q);
  if(q.wheel)q.jointHit=knock;
+ if(q.flight)q.flight.peak=Math.max(q.flight.peak,footDot(sub(q.center,lane.o),lane.u)-treadToe(q,mul(lane.u,-1)).h);
  if(a.id===12&&knock>2.3)q.deckKnock=knock;
  if(q.down&&q.metal&&(q.heavy||q.disc||q.core||q.silencer||a.id===1||a.id===5||a.id===6||a.id===12||a.composite)&&
     typeof tyreWake!=='undefined'&&tyreWake.steelPiece)tyreWake.steelPiece(p,a,q,knock,dt);
@@ -98128,7 +98521,7 @@ function tearPanel(p,a,power=0){
  if(wheel){
     const speed=clamp(p.ride?.rpm?.[id-7]??v/.376,-234,234);
     if(a.bearing&&p.body){
-       const i=id-7,t=p.body.wheels[i],axle=contactAxle(p,p.body,i,t.hub);
+       const i=id-7,t=p.body.wheels[i],axle=contactAxle(p,p.body,i,t.hub??0);
        const up=norm(cross(p.body.f,axle)),forward=cross(axle,up);
        const phase=p.ride.spin[i],c=cos(phase),s=sin(phase);
        a.frame=[axle,mad(mul(up,c),forward,s),mad(mul(forward,c),up,-s)];
@@ -102694,6 +103087,40 @@ function releaseAero(p,dt){
     stayLoad(p,side*aeroFeet[p.type][0],side?9.3:15,'edge')
  }
 }
+// A stationary donor supplies the same wheel and tyre as a race.
+// The disc stays behind when the fasteners are removed. The rig sets
+// initial velocity. A slow shot can miss high fixtures or land short of them.
+const flightSites={
+   throwRoof:[1996,2.84,'Roof'],throwFan:[1956.04,.751,'Fan'],
+   throwLight:[1979.73,4,'Lights'],throwBeam:[1036.02,3,'Beam'],
+   throwGate:[56.9,2.84,'Gantry'],throwClear:[150,.9,'Open road']
+};
+function instrumentFlight(p,speed,key){
+ const [s,x,title]=flightSites[key];
+ p.s=s-4.4;p.x=x;p.v=p.ride.lastSpeed=0;p.shift.gear=1;
+ p.testWheel=2;p.testSpeed=speed;
+ const b=bodyOf(p),lane=road(s),angle=40*PI/180;
+ const f=mad(mul(lane.f,cos(angle)),lane.u,sin(angle)),u=cross(f,lane.r);
+ releaseWheel(p,1);
+ b.v=[0,0,0];angularSet(b,[0,0,0]);
+ const a=p.parts.shell.nodes[8],q=a.free;
+ q.frame=[lane.r,lane.u,lane.f];q.w=[0,0,0];q.v=[0,0,0];
+ const radius=-treadToe(q,u).h;
+ const base=lane.at(x,.634),center=mad(base,u,radius+.004);
+ const rig=p.testFlight=q.flight={s,x,title,f,u,r:lane.r,base,radius,peak:0,first:null};
+ q.center=center;q.clearOfMount=true;q.settled=false;
+ a.s=s+footDot(sub(center,lane.o),lane.f);a.x=x;
+ syncLoose(a,q,road(a.s));
+ return rig
+}
+function fireWheel(p,dt){
+ const rig=p.testFlight;
+ const speed=p.testSpeed/3.6;
+ const q=p.parts.shell.nodes[8].free;
+ q.w=mul(rig.r,speed/rig.radius);
+ q.v=mul(rig.f,speed);q.settled=false;
+ p.testHit={kind:'launch',side:1,time:elapsed+dt,speed}
+}
 function instrumentWheel(p,speed,corner){
  p.testWheel=corner;p.testSpeed=speed;p.testTarget=[];
  p.v=p.ride.lastSpeed=speed/3.6;
@@ -103185,6 +103612,12 @@ function fixtureStep(p,dt){
  if(p.testRoll?.flip)returnPlatform(p.testRoll,elapsed+dt);
  if(p.testCart)rollDolly(p,dt);
  if(p.testAero&&!p.testHit&&p.body.clock+dt>=.2-1e-8)releaseAero(p,dt);
+ if(p.testFlight&&!p.testHit){
+    // While latched the whole test stays in its initial configuration.
+    // This is a fixed wait measured in physics steps, even on rewind.
+    if(elapsed+dt<.2-1e-8){elapsed+=dt;return}
+    fireWheel(p,dt)
+ }
  if(p.testWheel&&!p.testHit&&p.body.clock+dt>=.2-1e-8){
     const i=p.testWheel-1;
     p.testHit={kind:'wheel',side:i&1?1:-1,time:p.body.clock+dt,speed:len(p.body.v)};
@@ -105287,35 +105720,59 @@ function finiteSteel(p,b,g,dt,report){
 // Signed clearance under the concrete haunches, light trays, ventilation
 // housings and bridge crossbeams, in the same road frame as the hubs.
 const boreFans=[785,810,827],viaductPiers=[419,469,523,568];
+// The concrete, lamp trays, conduit and fan drums occupy different
+// heights. Between fittings the clear height is that of the lining.
+function boreRoof(x){
+ const a=abs(x);
+ return Math.min(6.96,6.97-.9/1.69*(a-6.23),6.07-1.03/.70*(a-7.92))
+}
+function inBore(t,ds){
+ // The cast lips run 1.35 m past the first and last lining panels.
+ return t>=Math.ceil(1930/ds)*ds-1.35&&t<=Math.ceil(2090/ds)*ds+1.35
+}
 function overheadLimit(s,x){
  const ds=rideSections().ds;
  const a=abs(x),t=mod(s,trackLen),index=t/ds;
  if(t>1928&&t<2094){
-    if(t<=Math.ceil(1930/ds)*ds-1.35||t>=Math.ceil(2090/ds)*ds+1.35)return Infinity;
-    const wall=6.96-.89/1.69*(a-6.23);
-    const side=6.07-1.03/.70*(a-7.92);
-    let top=Math.min(a<5.52?6.62:6.96,wall,side);
-    if(a<1.29){
-       for(const i of boreFans){
-          const off=Math.max(0,abs(index-i)*ds-1.881);
-          const gap=(a-.751)**2+off*off;
-          if(gap<.278)top=Math.min(top,6.16-sqrt(.278-gap))
-       }
+    if(!inBore(t,ds))return Infinity;
+    let top=boreRoof(a);
+    for(const z of [1.43,1.8,5.2]){
+       const dx=a-z;
+       if(abs(dx)<.084)top=Math.min(top,6.84-sqrt(.084**2-dx*dx))
+    }
+    const odd=2*Math.round((index-1)*.5)+1;
+    if(coastTunnel(odd*ds)&&abs(index-odd)*ds<.064&&(abs(a-1.56)<.397||abs(a-5.19)<.255))top=Math.min(top,6.664);
+    const light=3*Math.round(index/3),offset=abs(index-light)*ds;
+    if(coastTunnel(light*ds)&&offset<1.78&&abs(a-4)<.305){
+       const lip=abs(a-4)<.215&&offset<1.571;
+       top=Math.min(top,lip?6.622:offset<1.71&&abs(a-4)<.263?6.653:6.763)
+    }
+    if(a<1.29)for(const i of boreFans){
+       const z=abs(index-i)*ds;
+       if(z>1.911)continue;
+       const radius=z>1.848?.512:z>1.519&&z<1.777?.518:.504;
+       const d=a-.751;
+       if(abs(d)<radius)top=Math.min(top,6.16-sqrt(radius*radius-d*d))
     }
     return top
  }
+ if(t>56&&t<69&&!duelEvent()&&abs(t-ds*25)<.635&&a<9.955)return 5.28;
  if(t>970&&t<1470){
     for(const i of viaductPiers){
-       if(abs(index-i)*ds<1.274)return 8.914-.894*Math.max(0,a-8.042)
+       const gap=abs(index-i)*ds;
+       if(gap>1.274)continue;
+       // Clearance under each finite crossbeam, including the three
+       // service boxes per side and outriggers near the bridge piers.
+       if(gap<.395&&a<6.751&&a>1.7&&abs(a-2.11*Math.round(a/2.11))<.407)return 8.853;
+       if(gap<1.229)return 8.97-.934*Math.max(0,a-8.13)
     }
  }
  return Infinity
-}
-function soffitContact(p,b){
+}function soffitContact(p,b){
  // This is a rare contact. Grounded cars and ordinary crest jumps
  // avoid all the vertex work.
  const g=b.road,s=mod(g.s,trackLen);
- if(!(s>1923&&s<2100||s>965&&s<1476))return;
+ if(!(s>1923&&s<2100||s>965&&s<1476||s>54&&s<71))return;
  const surf=b.hull,contacts=[];
  let lift=0,strong=null;
  for(const vertex of contactHull(p)){
