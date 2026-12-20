@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 138</title>
+<title>Coast Rush · 139</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -5896,89 +5896,9 @@ function driverElements(car,panes,eye,guards,variant){
     else if(variant!==5&&v[a+9]!==4&&v[a+1]<.293)active[j]=0
  }
  let write=ix.length;
- function append(){
-   const start=write;
-   let count=0,parked=0;
-   for(let i=0;i<ix.length;i+=3){
-      if(i===split)count=write-start;
-      if(i>=split-guards&&i<split)continue;
-      const a=ix[i],b=ix[i+1],c=ix[i+2];
-      if(active[a]|active[b]|active[c]){
-         if(i<car.parked)parked+=3;
-         out[write++]=a;out[write++]=b;out[write++]=c
-      }
-   }
-   if(!panes)count=write-start;
-   return {start,count,parked,panes:write-start-count}
- }
- const view=append();
- // A reflected chase camera looks up at the undertray from behind.
- // Keep the complete rear section, wheel casings, skirts and silhouette
- // in their original order. Omit enclosed cabin and nose hardware and
- // the fine rim assembly screened by the outboard tyre shoulders.
- for(let a=0,j=0;a<v.length;a+=12,j++){
-    const tag=v[a+10],z=v[a+2],y=v[a+1],x=abs(v[a]),m=v[a+9];
-    active[j]=+(abs(tag)===9?m===46:
-      z< -1.74||y<.259||x>1.025||z<.56&&(m===4||x>.89||y>1.04))
- }
- view.reflected=append();
- // Keep the cabin as it is visible through the back and quarter glass.
- // The rear tyre shoulders and the main body silhouette remain intact.
- for(let a=0,j=0;a<v.length;a+=12,j++){
-    const x=abs(v[a]),y=v[a+1],z=v[a+2],m=v[a+9],tag=v[a+10];
-    if(abs(tag)===9)active[j]=+(m===46);
-    else active[j]=+(variant===5||z<1.86||y>.492||x>.78||m===4||m===11)
- }
- view.chase=append();
- // Convex mirrors can see the door handle, rear quarter and wing.
- // Exclude their own housing and support by starting behind the mount.
- const stop=driverRigs[variant].wings[0].c[2]-.087;
- for(let a=0,j=0;a<v.length;a+=12,j++){
-    active[j]=+(v[a+2]<stop&&abs(v[a])>.61&&v[a+1]>.484&&v[a+10]>-79&&Math.round(v[a+9])!==57)
- }
- view.flanks=append();
- // Statically attached outer skin only. The span shares the primary
- // geometry, so there is no proxy mesh against a window or an inlet.
- const start=write;
- for(let i=0;i<split-guards;i+=3){
-    const k=ix[i]*12,tag=v[k+10];
-    if(v[k+9]!==4||abs(tag)===9||tag<=-79)continue;
-    out[write++]=ix[i];out[write++]=ix[i+1];out[write++]=ix[i+2]
- }
- view.skin={start,count:write-start};
- // The cloth, trim and instruments have no translucent pixels. Give
- // them a single run for a cheaper opaque material program. Reuse
- // the temporary index buffer as scratch now that the regular and
- // reflected streams have all been copied. Preserve the order of
- // each material group, including the parts behind the driver.
- function upholstered(i){
-    const k=i*12,m=v[k+9],tag=v[k+10];
-    return tag<=-79.5&&tag>=-102.5&&(m===0||m===93||m>=95&&m<=99||m>=142&&m<=161)
- }
- function partition(first,last,at){
-    let a=at,b=0;
-    for(let i=first;i<last;i+=3){
-       const x=out[i],y=out[i+1],z=out[i+2];
-       if(upholstered(x)){
-          out[a++]=x;out[a++]=y;out[a++]=z
-       }else{
-          ix[b++]=x;ix[b++]=y;ix[b++]=z
-       }
-    }
-    out.set(ix.subarray(0,b),a);
-    return {lining:{start:at,count:a-at},other:{start:a,count:b}}
- }
- // The forward view already has its own span. When looking to
- // either side reuse the main index stream before and after the
- // interior assembly, copying just the interleaved section.
- view.facing=partition(view.start,view.start+view.count,view.start);
- view.facing.other.parked=view.parked;view.parked=0;
- let first=0,last=split;
- while(first<last&&!upholstered(out[first]))first+=3;
- while(last>first&&!upholstered(out[last-3]))last-=3;
- view.turn=partition(first,last,write);
- view.turn.other.outer=[first,last,split-last];
- write+=last-first;
+ const view={};
+ // Keep all rival and loose-part ranges in the resident prefix.
+ // The camera-specific ranges that follow only serve the viewed car.
  // A wheel-to-wheel hit can leave a lamp in shot after the other
  // car drives off screen. Reuse its exact triangles without submitting
  // its whole interior, through the same opaque and clear passes.
@@ -6038,12 +5958,95 @@ function driverElements(car,panes,eye,guards,variant){
        const at=offsets[j];offsets[j]+=3;out[at]=out[i];out[at+1]=out[i+1];out[at+2]=out[i+2]
     }
  }
+ // Statically attached outer skin only. The span shares the primary
+ // geometry, so there is no proxy mesh against a window or an inlet.
+ const start=write;
+ for(let i=0;i<split-guards;i+=3){
+    const k=ix[i]*12,tag=v[k+10];
+    if(v[k+9]!==4||abs(tag)===9||tag<=-79)continue;
+    out[write++]=ix[i];out[write++]=ix[i+1];out[write++]=ix[i+2]
+ }
+ view.skin={start,count:write-start};
+ function append(){
+   const start=write;
+   let count=0,parked=0;
+   for(let i=0;i<ix.length;i+=3){
+      if(i===split)count=write-start;
+      if(i>=split-guards&&i<split)continue;
+      const a=ix[i],b=ix[i+1],c=ix[i+2];
+      if(active[a]|active[b]|active[c]){
+         if(i<car.parked)parked+=3;
+         out[write++]=a;out[write++]=b;out[write++]=c
+      }
+   }
+   if(!panes)count=write-start;
+   return {start,count,parked,panes:write-start-count}
+ }
+ Object.assign(view,append());
+ // A reflected chase camera looks up at the undertray from behind.
+ // Keep the complete rear section, wheel casings, skirts and silhouette
+ // in their original order. Omit enclosed cabin and nose hardware and
+ // the fine rim assembly screened by the outboard tyre shoulders.
+ for(let a=0,j=0;a<v.length;a+=12,j++){
+    const tag=v[a+10],z=v[a+2],y=v[a+1],x=abs(v[a]),m=v[a+9];
+    active[j]=+(abs(tag)===9?m===46:
+      z< -1.74||y<.259||x>1.025||z<.56&&(m===4||x>.89||y>1.04))
+ }
+ view.reflected=append();
+ // Keep the cabin as it is visible through the back and quarter glass.
+ // The rear tyre shoulders and the main body silhouette remain intact.
+ for(let a=0,j=0;a<v.length;a+=12,j++){
+    const x=abs(v[a]),y=v[a+1],z=v[a+2],m=v[a+9],tag=v[a+10];
+    if(abs(tag)===9)active[j]=+(m===46);
+    else active[j]=+(variant===5||z<1.86||y>.492||x>.78||m===4||m===11)
+ }
+ view.chase=append();
+ // Convex mirrors can see the door handle, rear quarter and wing.
+ // Exclude their own housing and support by starting behind the mount.
+ const stop=driverRigs[variant].wings[0].c[2]-.087;
+ for(let a=0,j=0;a<v.length;a+=12,j++){
+    active[j]=+(v[a+2]<stop&&abs(v[a])>.61&&v[a+1]>.484&&v[a+10]>-79&&Math.round(v[a+9])!==57)
+ }
+ view.flanks=append();
+ // The cloth, trim and instruments have no translucent pixels. Give
+ // them a single run for a cheaper opaque material program. Reuse
+ // the temporary index buffer as scratch now that the regular and
+ // reflected streams have all been copied. Preserve the order of
+ // each material group, including the parts behind the driver.
+ function upholstered(i){
+    const k=i*12,m=v[k+9],tag=v[k+10];
+    return tag<=-79.5&&tag>=-102.5&&(m===0||m===93||m>=95&&m<=99||m>=142&&m<=161)
+ }
+ function partition(first,last,at){
+    let a=at,b=0;
+    for(let i=first;i<last;i+=3){
+       const x=out[i],y=out[i+1],z=out[i+2];
+       if(upholstered(x)){
+          out[a++]=x;out[a++]=y;out[a++]=z
+       }else{
+          ix[b++]=x;ix[b++]=y;ix[b++]=z
+       }
+    }
+    out.set(ix.subarray(0,b),a);
+    return {lining:{start:at,count:a-at},other:{start:a,count:b}}
+ }
+ // The forward view already has its own span. When looking to
+ // either side reuse the main index stream before and after the
+ // interior assembly, copying just the interleaved section.
+ view.facing=partition(view.start,view.start+view.count,view.start);
+ view.facing.other.parked=view.parked;view.parked=0;
+ let first=0,last=split;
+ while(first<last&&!upholstered(out[first]))first+=3;
+ while(last>first&&!upholstered(out[last-3]))last-=3;
+ view.turn=partition(first,last,write);
+ view.turn.other.outer=[first,last,split-last];
+ write+=last-first;
  if(write>out.length)throw Error('Car ranges overflow');
  car.index=out.subarray(0,write);
  return view
 }
 class Batch {
- constructor(){this.data=new Float32Array(12*2048);this.n=0}
+ constructor(work=null){this.data=work||new Float32Array(12*2048);this.n=0}
  pt(p,n,c,m,u=0,v=0){
    if(this.n+12>this.data.length){const a=new Float32Array(this.data.length*2);a.set(this.data);this.data=a}
    c=rgb(c);let d=this.data,i=this.n;
@@ -27241,7 +27244,7 @@ function makeFractures(){
     const a=draw()*TAU,r=draw()**2*23;
     fissure(r*sin(a),r*cos(a),a+draw(),1.1+draw()**3*22,2)
  }
- texture(21,ctx.canvas)
+ texture(21,ctx.canvas);ctx.canvas.width=ctx.canvas.height=1
 }
 makeFractures();
 let noiseCtx=surface(256,256), noisePix=noiseCtx.createImageData(256,256),randNoise=rng(564);
@@ -27739,11 +27742,11 @@ function addDepth(w,h){
  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,buffer);return buffer
 }
 sizeProbes();
-function target(w,h,unit,offscreen){
+function target(w,h,unit,offscreen,mips=true){
  const texture=gl.createTexture();
  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);
- gl.texStorage2D(gl.TEXTURE_2D,1+Math.floor(Math.log2(Math.max(w,h))),gl.RGBA8,w,h);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texStorage2D(gl.TEXTURE_2D,mips?1+Math.floor(Math.log2(Math.max(w,h))):1,gl.RGBA8,w,h);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  let fb,rb;
@@ -40959,6 +40962,7 @@ function canopySample(group,c,center,cast,centers,fixtures){
  gl.useProgram(solid.id)
 }
 function render(cam,cars,chunks,distant,models){
+ if(!compactGraphics)selectViewList(models[cars[0].type]);
  beginMetalFrame(cars);
  passID=0;
  prepareRivals(cam,cars,models);
@@ -41653,8 +41657,7 @@ void main(){
 }`);
 let airFilm,airRaw;
 function airTarget(w,h){
- const t=target(w,h,3,false);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ const t=target(w,h,3,false,false);
  t.fb=gl.createFramebuffer();
  gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.texture,0);
@@ -44326,7 +44329,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:138,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:139,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -44843,7 +44846,9 @@ function leafMaterials(src){
     detailUpload(8+j,buildDetail(c.getImageData(0,0,N,N).data,8))
  }
  crownDetail=null;
- if(compactGraphics){src.width=src.height=1;c.canvas.width=c.canvas.height=1}
+ // Keep the atlas until both uploads are complete, including a
+ // deferred detail upload when the road material arrives second.
+ src.width=src.height=1;c.canvas.width=c.canvas.height=1;
  gl.generateMipmap(target);gl.activeTexture(was)
 }
 function barkDetail(){
@@ -47683,6 +47688,8 @@ function canopyAtlas(){
     place(5,518,552,500,432,11,14,490,484);
     place(1,1028,180,502,216,9,123,494,278);
     a.drawImage(c.canvas,1536,512,512,512,1536,512,512,512);
+    // The last original cell is now in the replacement atlas.
+    c.canvas.width=c.canvas.height=1;
     // The frond bends in three dimensions along its central rib. Trace
     // its curved midline so both halves touch along the folded mesh.
     for(let i=0;i<480;i++){
@@ -47725,7 +47732,6 @@ function canopyAtlas(){
     a.fillStyle='rgba(75,103,56,.043)';a.fillRect(0,0,2048,1536);
     texture(8,a.canvas);
     leafMaterials(a.canvas);
-    if(compactGraphics)c.canvas.width=c.canvas.height=1;
     const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
     if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
  };
@@ -49142,6 +49148,7 @@ const canopyWorld=(()=>{
  const green=Array.from({length:kinds},(_,k)=>k<7||k>=10&&(parts[k-10].wind||parts[k-10].fixedNature||fixtureNames[k-10]==='flowerbox'));
  let planting=null,active=null;
  function begin(){
+   active=null;
    planting={walls:[],bins:new Map(),used:new Set(),count:0,invalid:0,merged:0,kinds:new Uint32Array(kinds)}
  }
  // Choose a tree's mesh when the course is assembled. Its maximum
@@ -72077,24 +72084,117 @@ function rivalBody(b,v,patches,drawDetail){
  return mesh
 }
 
+// Every car owns a complete body, glass and its detached-part index
+// ranges. The extra driver/lining/mirror passes repeat exact triangles
+// from that body. Keep the order as runs into the original indices.
+function parkViews(mesh){
+ const head=mesh.count+mesh.panes,keep=mesh.driverRange?.start;
+ const a=mesh.indices,n=a.length,points=mesh.vertices.length/12;
+ if(!(keep>=head&&keep<n&&points<1048576))return;
+ const bucket=new Uint32Array(points),link=new Uint32Array(head/3);
+ for(let i=head-3;i>=0;i-=3){
+    const v=a[i];link[i/3]=bucket[v];bucket[v]=i+3
+ }
+ const orders=[];
+ let from=0,end=0;
+ for(let i=keep;i<n;i+=3){
+    const v=a[i],w=a[i+1],u=a[i+2];
+    if(end<head&&a[end]===v&&a[end+1]===w&&a[end+2]===u){end+=3;continue}
+    if(end>from)orders.push(from,end);
+    let found=bucket[v];
+    while(found&&(a[found-2]!==w||a[found-1]!==u))found=link[found/3-1];
+    if(!found||orders.length>n/8)return;
+    from=found-3;end=found
+ }
+ if(end>from)orders.push(from,end);
+ // Preserve a small, lossless copy of the resident prefix. That lets
+ // a change of driver resize the existing WebGL buffer without GPU
+ // readback or rebuilding the meshes and collision shapes.
+ const packed=new Uint8Array(keep*2+6);
+ let last=0,at=0;
+ for(let i=0;i<keep;i++){
+    const delta=a[i]-last;last=a[i];
+    let v=(delta<<1)^(delta>>31);
+    while(v>=128){packed[at++]=128|(v&127);v>>>=7}
+    packed[at++]=v;
+    if(at>keep*2)return
+ }
+ if(at+orders.length*4>=(n-keep)*a.BYTES_PER_ELEMENT)return;
+ const main=packed.buffer.transferToFixedLength?
+   new Uint8Array(packed.buffer.transferToFixedLength(at)):packed.slice(0,at);
+ mesh.views={n,keep,main,order:new Uint32Array(orders)};
+ mesh.indices=a.subarray(0,keep)
+}
+function readViewList(views,wide,full){
+ const {main,keep,order,n}=views;
+ const a=wide?new Uint32Array(full?n:keep):new Uint16Array(full?n:keep);
+ let at=0,last=0;
+ for(let i=0;i<keep;i++){
+    let v=main[at++];
+    if(v>=128){
+       v=(v&127)|(main[at++]<<7);
+       if(v>=16384)v=(v&16383)|(main[at++]<<14)
+    }
+    last+=(v>>>1)^-(v&1);
+    a[i]=last
+ }
+ if(full){
+    let j=keep;
+    for(let k=0;k<order.length;k+=2){
+       const start=order[k],end=order[k+1];
+       if(end-start<=15){
+          for(let i=start;i<end;i++)a[j++]=a[i]
+       }else{
+          a.copyWithin(j,start,end);j+=end-start
+       }
+    }
+    if(j!==n)throw Error('Invalid camera range')
+ }
+ return a
+}
+// The mesh, its centre view, and the dented VAO reference the same
+// element buffer. Resize it in place only when the viewed car changes.
+let currentViews=null;
+function selectViewList(mesh){
+ if(mesh===currentViews)return;
+ function move(src,full){
+    const values=readViewList(src.views,src.stride===4,full);
+    gl.bindVertexArray(src.vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,src.elements);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,values,gl.STATIC_DRAW);
+    if(values.buffer.transferToFixedLength)values.buffer.transferToFixedLength(0)
+ }
+ if(currentViews?.views)move(currentViews,false);
+ currentViews=mesh;
+ if(mesh?.views)move(mesh,true)
+}
 // Run the same procedural builders used by the main thread. A job owns
 // one full, one medium and one distant car. The buffers move to WebGL
 // on the page without cloning their contents or sharing mutable state.
 function garageWorker(drawDetail=false){
- self.onmessage=({data:{i,omitFull,driverOnly}})=>{
+ self.onmessage=({data:{i,omitFull,driverOnly,singleUse=false}})=>{
     const mid=[],full=coupe(i,false,driverOnly?null:mid,omitFull,drawDetail),low=driverOnly?null:coupe(i,true,null,false,drawDetail);
     const buffers=[];
     for(const mesh of [full,mid[i],low])if(mesh){
        if(mesh.centerView)mesh.centerView={count:mesh.centerView.count};
-       if(compactGraphics)for(const key of ['vertices','indices','panels','skin']){
+       // Only a page upload consumes the worker's private arrays.
+       // Inspection and the phone cache still request the source tags.
+       if(singleUse){
+          if(mesh===full&&mesh.driverRange)parkViews(mesh);
+          if(mesh.views)buffers.push(mesh.views.main.buffer,mesh.views.order.buffer);
+          mesh.consumable=true;
+          mesh.panels=null
+       }
+       if(compactGraphics||singleUse)for(const key of ['vertices','indices','panels','skin']){
           const span=mesh[key];
-          if(span.buffer.byteLength>span.byteLength*1.16){
+          if(span&&!span.byteOffset&&span.buffer.byteLength>span.byteLength*(singleUse?1:1.16)){
              const raw=span.buffer;
              mesh[key]=raw.transferToFixedLength?
                 new span.constructor(raw.transferToFixedLength(span.byteLength)):span.slice()
           }
        }
-       buffers.push(mesh.vertices.buffer,mesh.indices.buffer,mesh.panels.buffer,mesh.skin.buffer);
+       buffers.push(mesh.vertices.buffer,mesh.indices.buffer,mesh.skin.buffer);
+       if(mesh.panels)buffers.push(mesh.panels.buffer);
        for(const zone of mesh.stock)if(zone)buffers.push(zone.v.buffer,zone.i.buffer);
        if(mesh.field)buffers.push(mesh.field.buffer)
     }
@@ -72139,9 +72239,9 @@ function mountCar(data,i){
  if(slim)readFinish();
  else for(let k=0;k<4;k++)gl.vertexAttribPointer(k,3,gl.FLOAT,false,48,12*k);
  const marksBuffer=data.skin?mountPressings(data.skin):null;
- const model={vao,buf,elements,slim,marksBuffer,points:vertices.length/(data.slim?9:12),count,panes,projectors,driverRange,field,stock:data.stock,parked:data.parked,bends:null,stride:indices.BYTES_PER_ELEMENT};
- // Only the local site's independent, single-use upload arrays may be
- // released here. Driver bones, damage stock and glass rows stay live.
+ const model={vao,buf,elements,slim,views:data.views,marksBuffer,points:vertices.length/(data.slim?9:12),count,panes,projectors,driverRange,field,stock:data.stock,parked:data.parked,bends:null,stride:indices.BYTES_PER_ELEMENT};
+ // WebGL has consumed these private upload arrays synchronously.
+ // Driver bones, tear stock, view ranges and glass rows stay live.
  if(data.consumable)for(const a of [vertices,indices,data.skin,data.field]){
     if(a?.buffer.transferToFixedLength)a.buffer.transferToFixedLength(0)
  }
@@ -72205,7 +72305,7 @@ function garageJobs(target=-1,first,single=false){
        const promise=new Promise(resolve=>{
           const timer=setTimeout(stop,15000);
           jobs.set(i,{timer,resolve});
-          workers[i%lanes].postMessage({i,omitFull:single||!driverOnly&&compactGraphics&&i!==settings.car,driverOnly})
+          workers[i%lanes].postMessage({i,singleUse:!compactGraphics,omitFull:single||!driverOnly&&compactGraphics&&i!==settings.car,driverOnly})
        });
        jobs.get(i).promise=promise
     }
@@ -82685,8 +82785,7 @@ function* buildCourseSteps(){
   let s=i*ds,s1=(i+1)*ds,cur=road(s1),bridge=isBridge(s),tunnel=isTunnel(s);
   if(i%16===0){
     if(i%64===0)yield .29+.68*i/n;
-    B=new Batch();
-    if(compactGraphics&&scratch){B.data=scratch;scratch=null}
+    B=new Batch(scratch);scratch=null;
   }
   let strip=(x,y,x2,y2,c,m=0)=>{
     let a=old.at(x,y), b=old.at(x2,y2), d=cur.at(x2,y2), e=cur.at(x,y);
@@ -82870,7 +82969,7 @@ function* buildCourseSteps(){
   }
   if(i%16===15){
     terrain?.add(B);
-    if(compactGraphics)scratch=B.data;
+    scratch=B.data;
     const bounds=B.bounds(),mesh=uploadScenery(B,true);
     chunks.push({s:s1-8*ds,p:point(s1-8*ds),bounds,mesh});
     if(B.beams)for(const strip of B.beams){
@@ -88153,7 +88252,9 @@ const studio=(()=>{
        await paintBeat();
        if(kind==='event')selectVenueMode(n);else settings[kind]=n;
        buildSpline();
-       if(compactGraphics)releaseCourse();
+       // The cover parks the frame loop until installCourse.
+       // Drop the outgoing WebGL buffers before building a second map.
+       releaseCourse();
        const batches=buildCourseSteps();
        let tick=performance.now();
        for(;;){
@@ -91229,11 +91330,10 @@ function garageCamera(track,aspect,subject){
 
 function rebuildTrack(){
     buildSpline();
-    if(compactGraphics)releaseCourse();
+    releaseCourse();
     installCourse(makeCourse())
  }
-// While the venue cover is visible, mobile can drop the previous map
-// before the next set of mountains, road chunks and guardrails arrives.
+// Called behind the venue cover or inside a synchronous track change.
 function releaseCourse(){
     if(!course)return;
     for(let part of [course.distant,course.distant.relief,...course.chunks.map(i=>i.mesh)]){
@@ -109583,11 +109683,17 @@ function balanceDetail(dt){
  q.mean=.0204;
  sizeScene()
 }
+// Shrink first so switching between portrait and landscape never
+// needs a square canvas with the longer dimension on both axes.
+function sizeBacking(node,w,h){
+ if(node.height>h)node.height=h;
+ if(node.width!==w)node.width=w;
+ if(node.height!==h)node.height=h
+}
 function sizeScene(){
  const px=ratio*(mode==='photo'?1:scale);
  const w=Math.max(1,Math.round(W*px)),h=Math.max(1,Math.round(H*px));
- if(canvas.width!==w)canvas.width=w;
- if(canvas.height!==h)canvas.height=h;
+ sizeBacking(canvas,w,h);
  dirty=true
 }
 
@@ -109597,7 +109703,11 @@ function resize(){
  W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);
  ratio=displayRatio();
  sizeScene();
- fx.canvas.width=Math.round(W*ratio);fx.canvas.height=Math.round(H*ratio);fx.setTransform(ratio,0,0,ratio,0,0);
+ const w=Math.round(W*ratio),h=Math.round(H*ratio);
+ if(fx.canvas.width===w&&fx.canvas.height===h){
+    if(fx.reset)fx.reset();else fx.canvas.width=w
+ }else sizeBacking(fx.canvas,w,h);
+ fx.setTransform(ratio,0,0,ratio,0,0);
  dirty=true;
 }
 window.addEventListener('resize',resize);resize();
