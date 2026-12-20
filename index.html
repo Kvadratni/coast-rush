@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 137</title>
+<title>Coast Rush · 138</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3114,6 +3114,23 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #benchParts{max-width:min(48em,46vw);text-wrap:balance;min-width:0}
 #impactLab #benchFocus{color:#ffdd66;border-color:#feb731a8;font-weight:800;height:2.34em;max-width:13em;text-overflow:ellipsis;font-size:.97em}
 #benchMetric{font:inherit!important;letter-spacing:inherit!important}
+#impactLab #benchDriver{font-size:.93em;height:2.3em;color:#d0e5ff}
+#impactLab #benchDriver[aria-pressed=true]{color:#ffdd69;border-color:#fbda5e99;background:#0a2138}
+#impactLab #benchSight{position:absolute;top:4.7em;left:0;text-align:left;width:16.2em;pointer-events:auto;border:1px solid #a3ccee57;border-radius:.64em;padding:.65em;background:linear-gradient(134deg,#102941ed,#07152ada);box-sizing:border-box;box-shadow:0 .31em 1.05em #04091646;font-variant-numeric:tabular-nums}
+#benchLooks{display:flex;gap:.28em}
+#impactLab #benchSight button{background:#142c47;font-size:.89em;flex:1;min-width:0;padding:0 .36em;height:2.3em}
+#impactLab #benchSight button[aria-pressed=true]{background:#ffd743;color:#102034;border-color:#ffea96}
+#impactLab #benchGlass{width:100%;display:block}
+#impactLab #benchGlass:disabled{display:none}
+#benchPaneView,#benchTuck{font-size:.92em;margin:.65em .14em .35em}
+#benchPaneView[data-cracked=true]{color:#ffce75}
+#benchTuck{color:#d3e3fd;margin-top:.4em}
+#impactLab:has(#benchSight:not([hidden])) #benchMounts{display:none}
+@media(max-width:1010px){#impactLab:has(#benchDriver:not([hidden])) #benchParts{max-width:27vw}#impactLab #benchSight{font-size:.89em;top:5.3em}}
+@media(max-width:860px){#impactLab:has(#benchDriver:not([hidden])) #benchReport{gap:.48em}#impactLab:has(#benchList:not([hidden])) #benchSight{display:none}}
+@media(max-width:700px) and (orientation:portrait){#impactLab #benchSight{top:9.7em}}
+@media(max-height:440px){#impactLab #benchSight{top:4.9em;font-size:.82em}#benchTuck{display:none}}
+@media(max-height:360px){#impactLab #benchSight{display:none}}
 #benchAir{position:absolute;top:4.8em;left:0;width:15.65em;padding:.94em 1.04em 1.04em;box-sizing:border-box;border:1px solid #96b5d54a;border-radius:.65em;text-align:left;background:linear-gradient(139deg,#102847f7,#06172be0);box-shadow:0 6px 18px #02091b2b;font-variant-numeric:tabular-nums}
 #benchAir b{display:block;color:#ffe477;font-size:.86em;letter-spacing:.125em;text-transform:uppercase}
 #benchAir small{display:block;font-size:.83em;margin:.38em 0 1.04em;color:#bdd4ed}
@@ -4141,6 +4158,16 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    <button id="railUse" type="button">Use rail</button>
   </div>
  </dialog>
+ <aside id="benchSight" aria-label="Driver’s view" hidden>
+  <div id="benchLooks" aria-label="Look" role="group">
+   <button title="Look left" aria-label="Look left">‹ Left</button>
+   <button title="Look forward" aria-label="Look forward">Ahead</button>
+   <button title="Look right" aria-label="Look right">Right ›</button>
+  </div>
+  <div id="benchPaneView"></div>
+  <div id="benchTuck" hidden></div>
+  <button id="benchGlass" title="Pause where a new glass crack starts" aria-keyshortcuts="N" disabled>Glass intact</button>
+ </aside>
  <aside id="benchAir" aria-label="Aerodynamic forces" hidden>
   <b>Air loads</b><small>Change from intact at this speed</small>
   <div><span>Front</span><strong id="benchFrontForce">0 N</strong><i></i></div>
@@ -4271,7 +4298,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  </details>
  <div id="benchStraps" hidden></div><span id="benchEmpty">Parts appear here once they can move separately.</span></div>
  <button id="benchStand" title="Inspect the vehicle upright (U)" aria-pressed="false" hidden>Inspect upright · U</button></aside>
- <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><select id="benchLayers" aria-keyshortcuts="Y" title="Cycle visible mechanical parts (Y)" aria-label="Structure layers" hidden><option value="1">Frame only</option><option value="2">Running gear</option><option value="3">Wheels off</option></select><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchHide" hidden>Hide target</button><button id="benchInspect" hidden aria-pressed="false" title="Switch between the stand and the scene (U)">Stand · U</button></div>
+ <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><select id="benchLayers" aria-keyshortcuts="Y" title="Cycle visible mechanical parts (Y)" aria-label="Structure layers" hidden><option value="1">Frame only</option><option value="2">Running gear</option><option value="3">Wheels off</option></select><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchDriver" aria-pressed="false" aria-keyshortcuts="D" hidden>Driver · D</button><button id="benchHide" hidden>Hide target</button><button id="benchInspect" hidden aria-pressed="false" title="Switch between the stand and the scene (U)">Stand · U</button></div>
  <div id="benchReview" aria-label="Inspect impact">
  <button id="benchJump" title="Pause at first contact (I)">Impact</button>
  <input id="benchSeek" type="range" min="0" max="1" step="1" value="0" aria-label="Scrub the test by physics step" disabled>
@@ -7260,6 +7287,12 @@ function makePressings(b,type,low){
        const side=u>1.5,index=side?+(x>0):u>.5?2:3;
        const g=grids[index],across=side?z:x;
        g.samples.push(across,v,x,y,z);
+       if(index===2){
+          // Keep the actual front triangles for continuous contact
+          // coordinates, avoiding a snap to a triangle's centroid.
+          const face=g.screen??=[];
+          for(let j=i;j<i+36;j+=12)face.push(d[j],d[j+11],d[j+1],d[j+2])
+       }
        // The small fixed quarter light shares the door's side index.
        // Keep the exact boundary of glass owned by a removable panel.
        const owner=ids[i/36];
@@ -7273,7 +7306,7 @@ function makePressings(b,type,low){
      if(driverRigs[type])driverRigs[type].glass=grids.map(g=>{
        if(!g.samples.length)return null;
        const height=len(sub(g.top.pt,g.base.pt))/Math.max(.35,g.base.v-g.top.v);
-       return {height:clamp(height,.31,1.44),samples:new Float32Array(g.samples),moving:new Uint8Array(g.moving)}
+       return {height:clamp(height,.31,1.44),samples:new Float32Array(g.samples),screen:g.screen?new Float32Array(g.screen):null,moving:new Uint8Array(g.moving)}
      })
  }
  // Keep the guarded end of the buffer last for cockpit draws. Copy
@@ -10507,13 +10540,21 @@ class RaceAudio {
           spot('pane',.006,.891,.899*shift,0,.451);
           spot('chip',.088,.593,1.114/shift);
           spot('snap',0,.509,.778*shift)
+       }else if(part==='fissure'){
+          // Cracked laminate keeps its web. A small succession of
+          // high, dry failures dies away without a shower of fragments.
+          for(let j=0;j<v.length;j++)v[j]*=.394;
+          spot('snap',0,.813,1.187*shift,.002,.033);
+          spot('pane',.004,.774,.861/shift,.014,.037);
+          spot('chip',.031,.444,1.152/shift,.008,.024);
+          spot('snap',.058+.011*pick,.387,1.387/shift,.001,.013);
+          spot('pane',.087+.009*pick,.366,1.29*shift,.033,.021)
        }else if(part==='lens'){
           spot('chip',0,.815,1.027*shift,0,.244);
           spot('pane',.013,.39,1.224,.013*pick,.087)
        }else{
-          const split=part==='fissure';
-          spot('snap',0,.942,(part==='loom'?1.245:split?.811:.972)*shift);
-          spot(split?'pane':'lug',.013,.379,split?.89:1.35,.025,.044)
+          spot('snap',0,.942,(part==='loom'?1.245:.972)*shift);
+          spot('lug',.013,.379,1.35,.025,.044)
        }
     }
     const stock={
@@ -10871,15 +10912,38 @@ class RaceAudio {
     if(typeof mode!=='undefined'&&mode!=='race'&&mode!=='count')return this.benchEar();
     return typeof contactEar==='function'?contactEar():this.road
   }
+  // Only side and rear glass can open a hole. The laminated screen
+  // still seals the cabin when cracked. Door glass can leave intact.
+  impactGap(ear,side,part){
+    const xyz=part?.free?.center,b=ear?.body;
+    if(xyz&&b)side=vdot(b.r,sub(xyz,b.c));
+    if(ear?.type===7)return 1;
+    const a=ear?.parts,s=a?.shell,n=s?.nodes,w=a?.windows,out=a?.carried||0;
+    const left=out&1||w?.[2]>=.78||s?.gone&32||n?.[5]?.free?1:this.unit(((n?.[5]?.angle||0)-.08)*1.36);
+    const right=out&2||w?.[6]>=.78||s?.gone&64||n?.[6]?.free?1:this.unit(((n?.[6]?.angle||0)-.08)*1.36);
+    const across=this.unit(.5+side*1.42),rear=out&8||w?.[14]>=.78;
+    const exposed=typeof isTruck==='function'&&isTruck(ear?.type);
+    return this.unit(Math.max(exposed?.63:0,.12*(left+right)+.78*(left+(right-left)*across))+(rear?.18:0))
+  }
+  impactPath(m,gap,body,glass){
+    // The lab parks the engine and its cabin bus. Share two passive
+    // filters on the effects fader regardless of how many parts fly.
+    const clear=glass||!body&&gap>.68;
+    if(!m.bench)return clear?this.cabin?.seat:null;
+    if(clear)return this.mix;
+    if(body)return this.testFrame??=this.filter(this.mix,'lowpass',1270,-1.2);
+    return this.testSeal??=this.filter(this.mix,'lowpass',3440,-3.1)
+  }
   fractureMix(){
     const ear=this.breakEar();
     if(!ear)return;
+    const bench=!!this.benchEar(),cockpit=bench?!!crashLab.driving:!!this.seated;
     const m=this.breaking;
-    if(m&&m.ear===ear)return m;
+    if(m&&m.ear===ear&&m.bench===bench&&m.cockpit===cockpit)return m;
     if(m)this.endFractures();
     const seed=this.breakSeed??18536;
     this.breakSeed=Math.imul(seed,1664525)+1013904223>>>0;
-    return this.breaking={ear,bench:!!this.benchEar(),voices:new Set(),queue:[],
+    return this.breaking={ear,bench,cockpit,voices:new Set(),queue:[],
       gates:new WeakMap(),variants:{},seed,lastRub:-1,bursts:0,at:-1}
   }
   endFractures(){
@@ -10955,7 +11019,12 @@ class RaceAudio {
       kind==='mount'?.71:kind==='tear'?.346:kind==='hub'?.49:kind==='dent'?.44:kind==='loom'?.29:
       kind==='stud'?.236:kind==='fitting'?.366:name==='tap'?.21:.34;
     const level=scale*this.unit(strength);
-    const priority=level*(release||kind==='pane'?1.37:kind==='lens'?1.14:name==='clack'?.74:1);
+    // A screen starts cracking under the same blow as the nose. Keep
+    // it audible among louder lamp, grille and hub events. Priority
+    // is independent of volume and does not create an extra voice.
+    const nearGlass=(kind==='pane'||kind==='fissure')&&dist<2.5&&!a?.free&&
+       (m.bench?m.cockpit||dist<1.78:!dist||m.cockpit);
+    const priority=level*(nearGlass?1.86:release||kind==='pane'?1.37:kind==='lens'?1.14:name==='clack'?.74:1);
     const mass=a?.mass*1000||0;
     const rate=(name==='tap'?1.19:kind==='stud'?1.351:heavy?1.012:kind==='tear'?1.148:1.054)-.129*this.unit(strength);
     const action=name==='window'||name==='crack'?name:release?'release':'load';
@@ -11127,10 +11196,12 @@ class RaceAudio {
     const pace=m.bench?crashLab.playback:1;
     if(!pace)return;
     const hold=Math.max(.07,.00834/pace+.036);
+    const gap=m.cockpit?this.impactGap(m.ear,q.pan):0;
     let voice=m.rolling;
     if(!voice||now>=voice.until){
       if(m.voices.size>=10)return;
-      const p=this.pan(m.bench?this.mix:this.dry,q.pan),gain=this.gain(p);
+      const path=m.cockpit?this.impactPath(m,gap):null;
+      const p=this.pan(path||(m.bench?this.mix:this.dry),q.pan),gain=this.gain(p);
       const src=this.ctx.createBufferSource();
       src.buffer=this.contacts.rolling;src.loop=true;src.loopStart=.05;
       src.playbackRate.value=q.rate;src.connect(gain);
@@ -11145,7 +11216,7 @@ class RaceAudio {
     const v=gain.gain;
     if(v.cancelAndHoldAtTime)v.cancelAndHoldAtTime(now);
     else{const current=v.value;v.cancelScheduledValues(now);v.setValueAtTime(current,now)}
-    v.setTargetAtTime(q.level*(m.bench?.956:.81),now,.028);
+    v.setTargetAtTime(q.level*(m.bench?.956:.81)*(m.cockpit?.59+.39*gap:1),now,.028);
     v.setTargetAtTime(0,now+hold,.029);
     this.aim(src.playbackRate,q.rate,.056);
     this.aim(p.pan,q.pan,.037);
@@ -11154,7 +11225,8 @@ class RaceAudio {
   fractureTick(now){
     const m=this.breaking;
     if(!m)return;
-    if(this.breakEar()!==m.ear){this.endFractures();return}
+    if(this.breakEar()!==m.ear||m.cockpit!==(m.bench?!!crashLab.driving:!!this.seated)||
+       m.bench&&m.cockpit&&!crashLab.playback){this.endFractures();return}
     if(m.rolling&&m.bench&&!crashLab.playback){
        const {gain,src}=m.rolling;
        const v=gain.gain,current=v.value;
@@ -11173,22 +11245,37 @@ class RaceAudio {
       let key=k;
       if(!drag){
         const pick=m.variants[k]==null?Math.floor(random()*3):(m.variants[k]+1+(random()>.5?1:0))%3;
-        const take=q.plate==null||q.trim&&m.variants[k]===q.plate?pick:q.plate;
+        const repeat=m.variants[k]===q.plate&&(q.trim||k==='tear'&&now-(m.lastTear??-1)<.121);
+        const take=q.plate==null||repeat?pick:q.plate;
+        if(k==='tear')m.lastTear=now;
         m.variants[k]=take;key+=take
       }
       const buffer=this.contacts[key];
       const src=this.ctx.createBufferSource();
-      const pan=Math.max(-.984,Math.min(.984,q.pan));
-      const p=m.bench?this.pan(this.mix,pan):this.contactPan(pan);
+      let side=q.pan,path=null,level=1,tune=1;
+      if(m.cockpit){
+        const gap=this.impactGap(m.ear,side,q.a);
+        const glass=(k==='pane'||k==='fissure')&&!q.a?.free&&q.dist<1.62;
+        const body=(k==='shell'||k==='mount'||k==='dent')&&!q.a?.free&&q.dist<2.5;
+        const clack=k==='fitting'||k==='hub'||k==='stud'||k==='strain'||k==='clip';
+        // Keep the sign of the camera ray. Near panes spread across
+        // the seat while the frame transmits the blow to both feet.
+        side*=body?.57:glass&&m.bench?2.38:drag?.81:clack?.94:1;
+        level=body?.96:glass?.89:drag?.56+.43*gap:clack?.72+.26*gap:.78+.21*gap;
+        tune=body?.909:glass?1.034:drag?.86+.14*gap:clack?.969+.031*gap:1;
+        path=this.impactPath(m,gap,body,glass)
+      }
+      const pan=Math.max(-.984,Math.min(.984,side));
+      const p=path||m.bench?this.pan(path||this.mix,pan):this.contactPan(pan);
       const weight=q.mass?Math.max(.84,Math.min(1.26,Math.pow(10/q.mass,.095))):1;
       // Leave the lowest transient space for the chassis and the
       // driving mix. A new group is quieter while prior strikes ring.
-      const volume=(m.bench?.854:.786)*q.level/Math.sqrt(1+.219*m.bursts+.064*voices.size);
+      const volume=(m.bench?.854:.786)*q.level*level/Math.sqrt(1+.219*m.bursts+.064*voices.size);
       const gain=this.gain(p,drag?0:volume);
       const v={src,gain};
       src.buffer=buffer;src.connect(gain);
       const spread=.946+.117*random();
-      src.playbackRate.value=q.rate*weight*(q.plate==null?spread:1+.38*(spread-1));
+      src.playbackRate.value=q.rate*weight*(q.plate==null?spread:1+.38*(spread-1))*tune;
       voices.add(v);
       src.onended=()=>{voices.delete(v);src.disconnect();gain.disconnect();p.disconnect()};
       if(drag){
@@ -11219,13 +11306,26 @@ class RaceAudio {
     if(queue.length){
       const start=Math.min(...queue.map(q=>q.t));
       queue.sort((a,b)=>b.priority-a.priority);
+      let after=null;
       for(const q of queue){
-        if(voices.size>=12||m.bursts>=4)break;
+        if(voices.size>=12||m.bursts>=4){
+           // If the other side of the shell used this entire audio
+           // slice, let a nearby crack wait for the next free slot.
+           // Retain at most one event and never a contact past pause.
+           if(!after&&(q.kind==='pane'||q.kind==='fissure')&&q.dist<2.5&&
+              (!m.bench||crashLab.playback)&&(q.hold==null||now-q.hold<.078)){
+              q.hold??=now;after=q
+           }
+           continue
+        }
+        if(q.hold!=null&&(now-q.hold>=.078||m.bench&&!crashLab.playback))continue;
         if(voices.size>=9&&q.priority<.257)continue;
-        const delay=Math.min(.036,q.t-start)+q.dist/343;
+        const sheet=(q.kind==='fissure'||q.kind==='pane')&&m.cockpit;
+        const delay=Math.min(.036,q.t-start)+q.dist/343+(sheet?.014:q.kind==='tear'?.008:0);
         play(q,now+delay+.002+m.bursts*.003*random())
       }
-      queue.length=0
+      queue.length=0;
+      if(after)queue.push(after)
     }
     if(m.rub?.kind==='rolling')this.rollingSound(m,m.rub,now);
     else if(m.rub&&now-m.lastRub>=.059&&voices.size<10){
@@ -11268,7 +11368,10 @@ class RaceAudio {
   }
   strikePart(part,when,volume,pitch,side){
     const src=this.ctx.createBufferSource();
-    const p=this.contactPan(side),g=this.gain(p,volume);
+    const solid=this.seated&&this.cabin&&(part==='frame'||part==='sill');
+    const p=this.contactPan(solid?.64*side:side),g=this.gain(p,solid?.89*volume:volume);
+    // Reuse the car's tuned structural resonance and the same source.
+    if(solid)p.connect(this.cabin.frame);
     src.buffer=this.contacts[part];src.playbackRate.value=pitch;src.connect(g);
     src.onended=()=>{src.disconnect();g.disconnect();p.disconnect()};
     src.start(when)
@@ -11480,7 +11583,8 @@ class RaceAudio {
     this.aim(q.gain.gain,volume,now-q.start<.06?.007:.027);
     this.aim(q.sing.frequency,(stone?543:1270)+331*pressure+119*this.contactRand()+104*q.drift,.044);
     this.aim(q.sing.gain,stone?2.68:2.62+3.89*pressure+1.21*q.drift,.051);
-    this.aim(q.low.frequency,(stone?1194:1983)+(stone?2530:4780)*v*uneven,.057);
+    const seal=this.seated?.71+.29*this.impactGap(p,side):1;
+    this.aim(q.low.frequency,((stone?1194:1983)+(stone?2530:4780)*v*uneven)*seal,.057);
     // Each second rail support interrupts the sliding contact briefly.
     const support=Math.floor((p.s||0)/(2*this.railSpan()));
     if(!q.slide&&side&&q.support>=0&&q.support!==support&&now-q.knock>.062&&speed>3){
@@ -20071,6 +20175,8 @@ uniform vec4 strikePaint[${maxStrikes}];
 uniform vec4 lampSite;
 uniform sampler2D registrations,cracksMap;
 uniform vec4 glassBreak[4],glassTime,glassSize,mobileGlass[4],mobileAge;
+uniform vec4 secondStar;
+uniform float starTime;
 uniform float heaterCount;
 uniform highp int bareAperture;
 uniform vec4 hatchPlane,hatchMount,hatchCycle;
@@ -21804,6 +21910,27 @@ vec4 splinteredPane(vec4 base,vec3 ray,vec3 n,bool cockpit){
       frost+=amount*(.042+.116*pieces.x);
       facet=amount*max(.0,dapple);
       light*=1.+.572*facet;
+   }
+   if(front&&secondStar.z>.001){
+      // A different section of the same bonded screen may be under
+      // load. Reuse the laminate atlas, with its own root and clock.
+      vec2 m=vec2(local.x-secondStar.x,(uv.y-secondStar.y)*h);
+      float e=secondStar.z,r=length(m);
+      float span=min(.045+e*e, .041+22.5*starTime);
+      float c=cos(secondStar.w),s=sin(secondStar.w);
+      vec2 arms=mat2(c,-s,s,c)*m;
+      arms.x+=.129*arms.y;
+      vec2 at=.5+arms/vec2(.887+1.58*e,.815+1.34*e);
+      vec2 gx=dFdx(at),gy=dFdy(at);
+      if(r<span&&max(abs(at.x-.5),abs(at.y-.5))<.495){
+         float fade=1.-smoothstep(.67*span,span+.001,r);
+         float line=textureGrad(cracksMap,at,gx,gy).r;
+         float glint=textureGrad(cracksMap,at+vec2(.0012,-.00091),gx,gy).r;
+         float bloom=fade*(1.-smoothstep(.001,.008+.016*e,r));
+         edge=max(edge,fade*line*(.83+.237*gleam));
+         shade=max(shade,fade*glint*.84);
+         frost=max(frost,bloom*(.391+.63*line));
+      }
    }
    // The thin bright lip neighbours a darker recessed line. Tempered
    // fragments can catch the light more strongly than the outer film.
@@ -39940,6 +40067,14 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
        gl.uniform4fv(p.mobileAge,ages);
        p.hasCarried=!!separated?.carried
     }
+    if(panes&&(pose.parts?.stars||p.twoStars)){
+       const star=pose.parts?.stars;
+       if(star){
+          gl.uniform4fv(p.secondStar,star);
+          gl.uniform1f(p.starTime,pose.parts.starAge)
+       }else gl.uniform4f(p.secondStar,0,0,0,0);
+       p.twoStars=!!star
+    }
     if(panes&&(pose.parts?.windows||pose.parts?.carried||p.hasCracks)){
        const damage=pose.parts?.windows;
        gl.uniform4fv(p['glassBreak[0]'],damage||clearGlass);
@@ -44191,7 +44326,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:137,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:138,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -88907,17 +89042,97 @@ const crashLab=(()=>{
  function railAvailable(){
     return !!(breakawayRuns[settings.track]&&!rallyRoad&&!duelEvent()&&!derbyEvent()&&course?.terrain)
  }
+ function insideTest(subject,t){
+    const id=subject.type,rig=driverRigs[id];
+    const [x,y,z]=neutralEye(rig,id),[r,u,f]=[subject.r,subject.u,subject.f];
+    const d=subject.chassis?.restraint?.d||zero,aspect=W/H;
+    // Preserve a single viewpoint across the Before overlay. Follow
+    // the same driver rig, roof displacement and release clock as race.
+    const tuck=cabinFit(subject.parts?.structure)[0];
+    const eye=mad(mad(mad(subject.p,r,x+d[0]),u,y-tuck+Math.min(tuck>0?0:.019,d[1])),f,z+.36*tuck+d[2]);
+    const bearing=mad(mul(f,cos(garageAngle)),r,sin(garageAngle));
+    const incline=clamp(tilt-.644*d[2],-1.226,.978);
+    const face=mad(mul(bearing,cos(incline)),u,sin(incline));
+    const lateral=norm(cross(u,face));
+    const across=norm(mad(lateral,cross(face,lateral),-.728*d[0]));
+    const vertical=cross(face,across);
+    const lens=(shellType(id)===6?1.51:1.58)*zoom*mix(.672,1,clamp((aspect-.49)/.75));
+    if(clean)undamaged(subject);
+    pairListener={aim:eye,r:across};
+    return {p:eye,r:across,u:vertical,f:face,m:basis(across,vertical,face),lens:[lens/aspect,lens],time:t,inside:true,looking:true}
+ }
+ function gazeAt(side){
+    garageAngle=side*1.26;tilt=side?-.042:-.123;zoom=1;
+    dirty=true
+ }
+ // Keep small time markers through a seek. Each inspected car has
+ // its own pane history. A shed door keeps its glass on that door.
+ let glassLog=[],lastCrack=null;
+ function markPane(){
+    const q=car.parts;
+    if(!q?.windows||index<=visited)return;
+    if(q.stars&&!glassLog.some(e=>e.split))glassLog.push({j:2,gone:false,at:index,split:true});
+    for(let j=0;j<4;j++){
+       const load=q.windows[j*4+2];
+       if(!load)continue;
+       const gone=j!==2&&load>=.78;
+       if(glassLog.some(a=>a.j===j&&a.gone===gone&&!a.split))continue;
+       glassLog.push({j,gone,at:index})
+    }
+ }
+ const paneNames=['Left glass','Right glass','Windscreen','Rear glass'];
+ function cuePane(){
+    if(!movingEye||!glassLog.length)return;
+    const event=nextCrack();
+    seek(event.at);lastCrack=event;
+    gazeAt(event.j===0?-1:event.j===1?1:0);readings()
+ }
+ function nextCrack(){
+    if(lastCrack&&lastCrack.at===index){
+       const i=glassLog.indexOf(lastCrack);
+       if(i>=0)return glassLog[(i+1)%glassLog.length]
+    }
+    return glassLog.find(e=>e.at>index)||glassLog[0]
+ }
+ function seatReadings(){
+    const enter=$('benchDriver'),panel=$('benchSight');
+    enter.hidden=!!focus||showFrame||stand;
+    enter.textContent=movingEye?'Exterior · D':'Driver · D';
+    enter.setAttribute('aria-pressed',String(!!movingEye));
+    enter.title=movingEye?'Return to exterior (D)':'Sit in the driver’s seat (D)';
+    panel.hidden=!movingEye||!!car.testAero;
+    if(panel.hidden)return;
+    const glass=$('benchGlass'),text=$('benchPaneView');
+    const hit=nextCrack();
+    glass.disabled=!hit;
+    glass.textContent=hit?(glassLog.length>1?'Next crack · N':'First crack · N'):'Glass intact';
+    glass.title=hit?(paneNames[hit.j]+(hit.gone?' broke':' cracked')+' at '+(hit.at*dt).toFixed(2)+' s'):'No glass damage recorded';
+    const bits=car.parts;
+    const i=garageAngle<-.663?0:garageAngle>.663?1:2,damage=bits?.windows?.[i*4+2]||0;
+    const label=paneNames[i];
+    const empty=i!==2&&(car.type===7||isTruck(car.type));
+    const open=i!==2&&bits?.shell?.nodes?.[i+5]?.free;
+    const state=clean?'Before':i===2&&bits?.stars?'Two cracks':empty?'Open':open?'Detached':!damage?'Intact':i!==2&&damage>=.78?'Shattered':'Cracked';
+    text.textContent=label+' · '+state;
+    text.dataset.cracked=String(!clean&&!open&&!!damage);
+    const height=clean?0:cabinFit(bits?.structure)[0];
+    const roof=$('benchTuck');roof.hidden=height<.001;
+    if(!roof.hidden)roof.textContent='Eye lowered '+Math.round(height*1000)+' mm';
+    const buttons=$('benchLooks').children;
+    for(let j=0;j<3;j++)buttons[j].setAttribute('aria-pressed',String(i===[0,2,1][j]))
+ }
  let movingEye=null;
  function leaveSeat(){
     if(!movingEye)return;
-    [garageAngle,tilt,zoom]=movingEye;movingEye=null
+    [garageAngle,tilt,zoom]=movingEye;movingEye=null;
+    seatReadings()
  }
  function seatView(){
-    if(!car.testAero||stand||showFrame||focus)return;
+    if(stand||showFrame||focus)return;
     if(movingEye)leaveSeat();
     else{
        movingEye=[garageAngle,tilt,zoom];
-       garageAngle=0;tilt=-.116;zoom=1
+       gazeAt(car.testSide||0)
     }
     readings();dirty=true
  }
@@ -88970,7 +89185,7 @@ const crashLab=(()=>{
        visited=0;contactStep=-1;stand=false;savedOrbit=null;
        if(exhibit){partStand.dispose();exhibit=null}
     }
-    if(!seeking){clearCurve();clearTurns();clearBends()}
+    if(!seeking){glassLog=[];lastCrack=null;clearCurve();clearTurns();clearBends()}
     index=0;clean=false;slowUntil=-1;
     if(!seeking){releaseStep.clear();motorEvents.clear();replayOptions=true}
     remove();peer=null;pairListener=null;priorPose=null;acc=age=0;running=done=hidden=false;rails=null;
@@ -89004,6 +89219,7 @@ const crashLab=(()=>{
        mesh=build(obj)
     }
     if(!peer){watch=0;spareLog=null;currentLog={}}
+    seatImpulse(car,dt);if(peer)seatImpulse(peer,dt);
     clearPartsList();
     if(!seeking)openList(false);
     if(!seeking)$('benchRoof').open=!!car.testDrop||!!car.testRoll||!!car.testPillar;
@@ -90219,6 +90435,7 @@ const crashLab=(()=>{
     bendReadings();
     if(!$('benchList').hidden)refreshList();
     brackets();
+    seatReadings();
     showLoads();
     $('benchValue').textContent=(watch?peer:car).testSpeed+' km/h';
     $('benchImpact').textContent=hit?Math.round(hit.speed*3.6)+' km/h':'—';
@@ -90362,11 +90579,7 @@ const crashLab=(()=>{
     $('benchHide').textContent=level?(mounted?'Test view':'Upright'):hidden?'Show target':'Hide target';
     if(peer&&!level)$('benchHide').textContent=(hidden?'Show ':'Hide ')+(watch?'A':'B');
     $('benchHide').title=level?(mounted?'Restore the test and loose parts (U)':'Inspect attached parts upright (U)'):'Toggle obstacle visibility';
-    if(car.testAero&&!level){
-       $('benchHide').textContent=movingEye?'Exterior · D':'Driver · D';
-       $('benchHide').title=movingEye?'Restore the exterior view (D)':'Sit in the driver’s seat (D). Drag to look around.';
-       $('benchHide').hidden=!!focus||showFrame
-    }
+    if(car.testAero&&!level)$('benchHide').hidden=true;
     if(car.testWheel&&!level){
        $('benchHide').textContent='Follow wheel';
        $('benchHide').title='Move the camera to the detached wheel';
@@ -90440,7 +90653,7 @@ const crashLab=(()=>{
  }
  function toggle(){
     if(!turnCut)tracking=null;
-    if(done){reset();resetLook()}
+    if(done){reset();if(!movingEye)resetLook()}
     running=!running;priorPose=null;acc=0;dirty=true;readings()
  }
  function single(){
@@ -90483,18 +90696,20 @@ const crashLab=(()=>{
  // lightweight measurement records used by the existing inspection tools.
  // A rewind replays both owners from launch on the same 120 Hz clock.
  function emptyLog(){
-    return {bends:new Map(),releaseStep:new Map(),motorEvents:new Map(),roofCurve:[],
+    return {bends:new Map(),releaseStep:new Map(),motorEvents:new Map(),glassLog:[],roofCurve:[],
        stationMax:[0,0,0],firstRoof:-1,rotation:rotationRecord(true)}
  }
  function exchange(){
     const left=car;car=peer;peer=left;
+    currentLog.glassLog=glassLog;
     currentLog.bends=bends;currentLog.releaseStep=releaseStep;currentLog.motorEvents=motorEvents;
     currentLog.roofCurve=roofCurve;currentLog.stationMax=stationMax;
     currentLog.firstRoof=firstRoof;currentLog.rotation=rotation;
     const next=spareLog;spareLog=currentLog;currentLog=next;
-    ({bends,releaseStep,motorEvents,roofCurve,stationMax,firstRoof,rotation}=next)
+    ({bends,releaseStep,motorEvents,glassLog,roofCurve,stationMax,firstRoof,rotation}=next)
  }
  function recordParticipant(){
+    seatImpulse(car,dt);markPane();
     stampTest();logRoof();
     if(index>visited)sampleRotation(car,rotation,index)
  }
@@ -90607,9 +90822,13 @@ const crashLab=(()=>{
     $('benchFrame').onclick=toggleFrame;
     $('benchLayers').onchange=e=>{layer=+e.target.value;readings();dirty=true};
     $('benchCompare').onclick=compareBody;
+    $('benchDriver').onclick=seatView;
+    $('benchGlass').onclick=cuePane;
+    Array.from($('benchLooks').children).forEach((button,j)=>{
+       button.onclick=()=>{gazeAt(j-1);readings()}
+    });
     $('benchHide').onclick=()=>{
        if(car.testDrop||car.testRoll||stand)return standUp();
-       if(car.testAero)return seatView();
        if(car.testWheel)return followPiece(car.parts?.shell?.nodes?.[6+car.testWheel]);
        hidden=!hidden;readings();dirty=true
     }
@@ -90618,7 +90837,10 @@ const crashLab=(()=>{
     if(!down||e.altKey||e.ctrlKey||e.metaKey)return; // Native range and select navigation stays available.
     if(survey)return selectSiteKey(e);
     if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchTwins,#benchRotation,#benchBend,#bendLog'))return;
-    if(car.testAero&&e.code==='KeyD'&&!e.target.matches?.('select')){
+    if(movingEye&&!e.target.matches?.('select')&&e.code==='KeyN'){
+       e.preventDefault();if(!e.repeat)cuePane();return
+    }
+    if(e.code==='KeyD'&&!e.target.matches?.('select')){
        e.preventDefault();if(!e.repeat)seatView();return
     }
     if(e.code==='KeyY'&&!focus&&!e.target.matches?.('select')){
@@ -90697,11 +90919,7 @@ const crashLab=(()=>{
  function view(subject){
     const piece=subjectPart(focus),station=piece?(focus.s??car.s):car.s,lane=road(station),a=garageAngle;
     subject.testShutter=shutter();
-    if(movingEye&&!piece&&!stand&&!showFrame){
-       const cam=cabinInspection(subject);
-       cam.time=age;pairListener={aim:cam.p,r:cam.r};
-       return cam
-    }
+
     if(piece&&solo)subject.solo=isolateCode(car,focus);
     if(piece&&beforeBend)subject.parts={...subject.parts,asReleased:beforeBend};
     if(piece&&solo&&!exhibit&&focus.rotor)subject.rimSlice=+$('benchReveal').value*.01;
@@ -90720,6 +90938,7 @@ const crashLab=(()=>{
           f:norm(blend(before.f,rig.f,t)),spin:mix(before.spin,rig.spin,t),dent:mix(before.dent||0,rig.dent||0,t)};
        mesh.follow(rig,shot?.time??age)
     }
+    if(movingEye&&!piece&&!stand&&!showFrame)return insideTest(subject,shot?.time??age);
     if(!piece&&car.testCart){
        const contact=car.testHit?.time;
        const pull=contact==null?1:1-panelRamp(.034,.684,age-contact);
@@ -90817,9 +91036,9 @@ const crashLab=(()=>{
        [garageAngle,tilt,zoom]=partStand.initial(isolateCode(car,focus),focus);
        dirty=true
     }else if(focus){partAngle();dirty=true}
-    else if(movingEye){garageAngle=0;tilt=-.116;zoom=1;dirty=true}
+    else if(movingEye){gazeAt(0);readings()}
     else resetLook()
- },get driving(){return !!movingEye},get playback(){return car&&running?shutter():0},get seeking(){return seeking},get active(){return !!car},get target(){return car&&!exhibit&&!hidden&&!clean&&(!stand||focus)?mesh:null},get subject(){return car}}
+ },looked(){if(movingEye)seatReadings()},get driving(){return !!movingEye},get playback(){return car&&running?shutter():0},get seeking(){return seeking},get active(){return !!car},get target(){return car&&!exhibit&&!hidden&&!clean&&(!stand||focus)?mesh:null},get subject(){return car}}
 })();
 // Measure the same points the folded rail and the carrier actually use.
 // The labels stay on a fixed station while scrubbing through first contact.
@@ -90911,7 +91130,8 @@ function installSetup(){
    hands.set(e.pointerId,{x:e.clientX,y:e.clientY});
    if(drag.span){zoom=clamp(drag.zoom*span()/drag.span,.72,2.6)}
    else if(service.mode===6||crashLab.driving){
-     scanCabin(drag.angle-(e.clientX-drag.x)*2.58/stage.clientWidth,drag.tilt+(e.clientY-drag.y)*1.54/Math.min(W,H))
+     scanCabin(drag.angle-(e.clientX-drag.x)*2.58/stage.clientWidth,drag.tilt+(e.clientY-drag.y)*1.54/Math.min(W,H));
+     if(crashLab.driving)crashLab.looked()
    }else{
      garageAngle=drag.angle-(e.clientX-drag.x)*(focusPart||service.mode?2.54:5.15)/stage.clientWidth;
      const pitch=drag.tilt+(e.clientY-drag.y)*1.73/Math.min(W,H);
@@ -94460,6 +94680,42 @@ function fixtureTicks(p,a,q,dt){
  }
  return 0
 }
+// A freed bonnet can be trapped between the post and the
+// scuttle. After resolving the obstacle, constrain the folded lip
+// to the outer face of the sloping glass and the return at its base.
+function seatLooseBonnet(p,a,q,face,time,step,pinned){
+ const b=p.body,n=face.outward;
+ const toe=supportToe(q.shape,q.frame,n);
+ const arm=sub(mad(add(q.center,toe.r),b.v,-time),b.c);
+ const offset=sub(add(b.c,arm),face.top);
+ const depth=.009-footDot(offset,n);
+ if(depth<=0)return 0;
+ const x=footDot(offset,b.r),along=-footDot(offset,face.shaft);
+ // Include the side seals and the short steel return below the pane.
+ if(abs(x)>face.size[0]+.116||along<-.032||along>face.length+.138)return 0;
+ const base=worldVelocity(b,arm);
+ q.v=sub(q.v,base);
+ const before=footDot(q.v,n);
+ const speed=touchHousing(q,n,-depth-toe.h,.035,.245,toe,0,'cowl');
+ const impulse=Math.max(0,footDot(q.v,n)-before);
+ q.v=add(q.v,base);
+ // With the leading lip pinned, resolve the overlap up the rake.
+ // Never convert the positional correction into launch velocity.
+ const exit=pinned?b.u:n;
+ linearAdd(q.center,exit,Math.min(step*6.3,depth/Math.max(.42,footDot(exit,n))));
+ if(a.age-(q.cowlAt??-1)>.093)q.cowlCharged=false;
+ q.cowlAt=a.age;
+ if(!q.cowlCharged&&speed>0&&abs(x)<=face.size[0]&&along>=0&&along<=face.length){
+    const work=.5*pieceMass(a)*impulse*speed/1.035;
+    const load=Math.min(25.52,9.94+5.98*sqrt(work));
+    if(load>=12.42){
+       q.cowlCharged=true;
+       paneImpact(p,x<0?-1:1,true,load,0,null,x,true,
+          {pane:2,coordinate:x,height:along/face.length})
+    }
+ }
+ return speed
+}
 function tumbleHousing(p,a,id,dt){
  const q=a.free||freeHousing(p,a,id);
  if(q.alloy)foldStep(q,dt);
@@ -94467,6 +94723,13 @@ function tumbleHousing(p,a,id,dt){
  if(q.wheel)q.jointHit=0;
  if(q.settled)checkSupport(q);
  const nearby=looseCars(p,a,q,dt);
+ let cowl=null;
+ if(a.id===1&&!q.clearOfMount&&!q.hardware&&!q.linkage&&p.parts?.shell?.nodes?.[1]===a){
+    const parts=nearby.find(car=>car.o===p)?.parts;
+    const index=parts?.findIndex(box=>box.pane===2);
+    // The list belongs only to this loose body for the current tick.
+    if(index>=0)cowl=parts.splice(index,1)[0]
+ }
  // Measure the flight actually taken. A velocity sampled after a
  // bounce is not a valid reconstruction of the approach.
  q.pathStart=null;
@@ -94524,10 +94787,13 @@ function tumbleHousing(p,a,id,dt){
     const rest=q.heavy?.113:q.core?.174:q.hardware?.242:q.wheel?.541:q.silencer?.194:q.fascia?.32:q.metal?.263:a.pipe?.397:a.lamp?.383:.461;
     const drag=q.heavy?.722:q.wheel?.89:q.silencer?.445:q.fascia?.69:a.pipe?.79:.61;
     const stage=typeof rallyRoad!=='undefined'&&rallyRoad;
-    if(p.testTarget||stage&&(sidewall||q.blade)){
+    let pinned=false;
+    if(p.testTarget||stage&&(sidewall||q.blade||cowl)){
        const bounce=looseObstacle(q,p.testTarget||stage.cells.get(stageKey(q.center[0],q.center[2])),rest,drag,step);
+       pinned=bounce>=0;
        if(bounce>0)knock=Math.max(knock,bounce)
     }
+    if(cowl)knock=Math.max(knock,seatLooseBonnet(p,a,q,cowl,(tick+1)*step,step,pinned));
     let touch=(sidewall||q.outside)&&typeof trialRails!=='undefined'&&trialRails?looseBank(p,a,q,lane,x,step,rest,drag,from):null;
     if(touch===null&&stage&&q.blade&&abs(x)>5.82)touch=bladeOnVerge(q,a.s,rest,drag);
     if(touch===null){
@@ -95235,6 +95501,7 @@ function looseParts(p,dt){
  if(parts.pipe)movePipe(p,parts.pipe,dt);
  if(parts.hardware)moveBay(p,parts.hardware,dt);
  if(parts.joints)moveJoints(p,parts.joints,dt);
+ if(parts.stars&&parts.starAge<1)parts.starAge=Math.min(1,parts.starAge+dt);
  if(parts.windowAge)for(let j=0;j<4;j++){
     if(parts.windows[j*4+2]>0&&parts.windowAge[j]<1)parts.windowAge[j]=Math.min(1,parts.windowAge[j]+dt)
  }
@@ -95323,6 +95590,21 @@ function breakAt(p,side,front,force,slide,other,offset,direct){
 function glassPoint(p,j,across,v){
  const g=typeof driverRigs!=='undefined'&&driverRigs[p.type]?.glass?.[j];
  if(g){
+    if(j===2&&g.screen){
+       // Project the hit in x and screen height. The laminate shader
+       // stores those two coordinates on the undeformed glass.
+       const f=g.screen;
+       for(let k=0;k<f.length;k+=12){
+          const dx=across-f[k],dy=v-f[k+1];
+          const bx=f[k+4]-f[k],by=f[k+5]-f[k+1];
+          const cx=f[k+8]-f[k],cy=f[k+9]-f[k+1],det=bx*cy-cx*by;
+          if(abs(det)<1e-8)continue;
+          const b=(dx*cy-cx*dy)/det,c=(bx*dy-dx*by)/det;
+          if(b<-.00001||c<-.00001||b+c>1.00001)continue;
+          const a=1-b-c;
+          return [across,a*f[k+2]+b*f[k+6]+c*f[k+10],a*f[k+3]+b*f[k+7]+c*f[k+11],v,g.height]
+       }
+    }
     const a=g.samples;
     let hit=0,best=1e9;
     for(let i=0;i<a.length;i+=5){
@@ -95333,6 +95615,47 @@ function glassPoint(p,j,across,v){
     return [a[hit+2],a[hit+3],a[hit+4],a[hit+1],g.height]
  }
  return [j<2?(j?.795:-.795):across,1.107,j<2?across:j===2?.728:-1.19,v,j<2?.46:.794]
+}
+// A laminated windscreen stays in its opening. A second, distant
+// loading point can start its own cracks while retaining the first web.
+// Store the roots in the material frame so changes of view and roof
+// shape cannot drag a fracture across the glass.
+function screenAgain(p,parts,where,load){
+ const w=parts.windows;
+ if(load<14.09||!where)return;
+ const {coordinate:x,height:v}=where,local=parts.stars;
+ if(Math.hypot(x-w[8],(v-w[9])*.763)<.358)return;
+ const energy=.222+.664*panelRamp(13.02,25.89,load);
+ if(local){
+    if(Math.hypot(x-local[0],(v-local[1])*.763)<.178)
+       local[2]=Math.max(local[2],energy);
+    return
+ }
+ const hit=glassPoint(p,2,x,v);
+ if(Math.hypot(hit[0]-w[8],(hit[3]-w[9])*hit[4])<.348)return;
+ const spin=w[11]+1.137+.549*Math.sin(hit[0]*7.24+hit[3]);
+ parts.stars=new Float32Array([hit[0],hit[3],energy,spin]);
+ parts.starAge=0;
+ // A simultaneous blow already has a sound for the first crack.
+ if(parts.windowAge[2]>.178&&typeof sound!=='undefined'&&sound.cue){
+    const self=!onTestRig(p)&&p===contactEar();
+    const ray=self?null:partSoundRay(p,hit[0]);
+    const distance=self?0:Math.hypot(...ray);
+    const pan=self?clamp(hit[0]*1.2,-.91,.91):clamp(ray[0]/4,-.91,.91);
+    if(distance<21)sound.cue('crack',(.212+.255*energy)/(1+.024*distance*distance),{pan,distance})
+ }
+}
+function screenRoot(p,point,direct){
+ if(point)return point;
+ const s=p.impactSite;
+ if(!s||!direct||s.z<=0)return;
+ // A low strike at the bumper loads the bottom seal. Higher impacts
+ // can reach the sloping part of the screen. A full wall spreads
+ // the load over both posts, a narrow target follows its own x.
+ const [top,,bottom,,half]=paneStations[p.type][0];
+ const v=clamp((top-1000*s.y)/(top-bottom),.062,.876);
+ const x=s.post?s.x:s.x*(1-.47*panelRamp(.22,1.7,s.width||0));
+ return {coordinate:clamp(x,-half*.00092,half*.00092),height:v}
 }
 function paneImpact(p,side,front,force,slide,other,offset,direct,point){
  const wall=!other&&!p.impactSite,spin=wall&&p.rotation;
@@ -95354,6 +95677,8 @@ function paneImpact(p,side,front,force,slide,other,offset,direct,point){
     }
     const age=parts.windowAge??=new Float32Array(4);
     const k=j*4,old=damage[k+2];
+    const where=front?screenRoot(p,point,direct):point;
+    if(front&&old&&where)screenAgain(p,parts,where,load);
     if(old>=1)return;
     const across=front||j===3?facing:level;
     const rnd=loomSeed(p,21+j,load,false);
@@ -95361,7 +95686,7 @@ function paneImpact(p,side,front,force,slide,other,offset,direct,point){
        const scatter=rnd();
        const center=j<2?clamp(across+(scatter-.5)*.22,-.43,.372):
           across*(.292+.159*scatter+.108*clamp(abs(at)))*(shellType(p.type)===5?.626:1);
-       const pt=point?glassPoint(p,j,point.coordinate,point.height):
+       const pt=where?glassPoint(p,j,where.coordinate,where.height):
           glassPoint(p,j,center,front?.238+.522*rnd():.271+.431*rnd());
        (parts.paneSites??=[])[j]=pt;
        damage[k]=pt[j<2?2:0];damage[k+1]=pt[3];
@@ -104440,14 +104765,33 @@ function windowSet(s,j,shape){
  const {points,rays}=shape;
  const moved=points.map(v=>displacedPoint(s,...v));
  let pull=0,peak=0;
+ const stress=j===2?[0,0,0,0,0,0]:null;
  for(const [a,b,straight] of rays){
     const now=len(sub(moved[a],moved[b]));
     // Short spans and local faults place more strain on a given pane.
     const value=abs(now-straight)*clamp(.682/straight,.61,1.33);
+    if(stress){
+       const left=magSq(sub(moved[a],points[a])),right=magSq(sub(moved[b],points[b]));
+       const target=left>=right?a:b;
+       stress[target]=Math.max(stress[target],value)
+    }
     if(value>pull){
        pull=value;peak=a;
        if(!(b&1)&&len(sub(moved[b],points[b]))>len(sub(moved[a],points[a])))peak=b
     }
+ }
+ if(stress){
+    peak=stress.indexOf(pull);
+    let next=-1;
+    const [x,,z]=points[peak];
+    for(let k=0;k<6;k++){
+       if(stress[k]<=.0235||next!==-1&&stress[k]<=stress[next])continue;
+       if(Math.hypot(points[k][0]-x,points[k][2]-z)>.399)next=k
+    }
+    const where=k=>({pull:stress[k],pane:j,coordinate:points[k][0],height:k&1?.914:.076,flex:true});
+    const primary=where(peak);
+    if(next!==-1)primary.across=where(next);
+    return primary
  }
  const pt=points[peak];
  return {pull,pane:j,coordinate:pt[j<2?2:0],height:.076}
@@ -104459,7 +104803,7 @@ function windowSet(s,j,shape){
 function glassFromSet(p,s){
  const parts=p.parts,set=windowChords[p.type];
  for(let j=0;j<4;j++){
-    if(!set[j]||parts.windows?.[4*j+2]>=1)continue;
+    if(!set[j]||parts.windows?.[4*j+2]>=1&&(j!==2||parts.stars?.[2]>.88))continue;
     if(j<2&&parts.shell?.open&(1<<(5+j)))continue;
     const a=windowSet(s,j,set[j]);
     const threshold=j<2?.019:j===2?.0136:.016;
@@ -104470,6 +104814,10 @@ function glassFromSet(p,s){
     a.flex=true;
     const side=j<2?(j?1:-1):Math.sign(a.coordinate)||1;
     paneImpact(p,side,j===2,force,0,null,0,j>=2,a)
+    if(a.across&&parts.windows?.[10]){
+       const load=limit+clamp((a.across.pull-threshold)/.066)*11.09;
+       screenAgain(p,parts,a.across,load)
+    }
  }
 }
 
@@ -106822,6 +107170,47 @@ function sampleMotion(b,dt){
  a.drive=ease(a.drive,project(b.f),19,dt);
  a.tailX=ease(a.tailX,a.side,4,dt);
  a.tailY=ease(a.tailY,a.drive,4,dt)
+}
+// Constrained seat motion for both replays and driving. The camera
+// follows the velocity at the seat, including a rotating chassis. This
+// spring never returns a force to the car or changes the driver's inputs.
+function seatImpulse(p,dt){
+ const b=p.body;
+ if(!b||!dt)return;
+ let q=b.restraint;
+ const v=b.v,w=b.w;
+ if(!q){
+    const rig=typeof driverRigs!=='undefined'?driverRigs[p.type]:null;
+    const [x,y,z]=rig?.neck||[-.31,b.spec.dy+.489,b.spec.dz-.231];
+    b.restraint={x,y:y-b.spec.dy,z:z-b.spec.dz,v:v.slice(),w:w.slice(),d:[0,0,0],rate:[0,0,0]};
+    return
+ }
+ // Difference of angular velocities at a fixed mounting point.
+ // A steady turn is handled by the ordinary driver lean.
+ const dx=v[0]-q.v[0],dy=v[1]-q.v[1],dz=v[2]-q.v[2];
+ const rx=w[0]-q.w[0],ry=w[1]-q.w[1],rz=w[2]-q.w[2];
+ for(let k=0;k<3;k++){q.v[k]=v[k];q.w[k]=w[k]}
+ const change=dx*dx+dy*dy+dz*dz+.47*(rx*rx+ry*ry+rz*rz);
+ if(!q.awake&&change<.243)return;
+ const axis=basisVector(b,q.x,q.y,q.z);
+ const vx=dx+ry*axis[2]-rz*axis[1],vy=dy+rz*axis[0]-rx*axis[2],vz=dz+rx*axis[1]-ry*axis[0];
+ const d=q.d,u=q.rate;
+ q.awake=false;
+ for(let k=0;k<3;k++){
+    const n=k===0?b.r:k===1?b.u:b.f;
+    const delta=vx*n[0]+vy*n[1]+vz*n[2];
+    const amount=Math.max(0,abs(delta)-.268)*Math.sign(delta);
+    const low=k===0?-.082:k===1?-.057:-.046;
+    const high=k===0?.082:k===1?.019:.124;
+    const rate=k===0?22:k===1?27:20;
+    u[k]=clamp(u[k]-(k===1?.103:.168)*amount,-5.7,5.7);
+    u[k]-=dt*rate*(rate*d[k]+1.16*u[k]);
+    const next=d[k]+dt*u[k];
+    d[k]=clamp(next,low,high);
+    if(next!==d[k])u[k]*=-.089;
+    if(abs(d[k])>.000026||abs(u[k])>.00048)q.awake=true;
+    else d[k]=u[k]=0
+ }
 }
 function stepChassis(p,vehicle,wet,nitro,dt){
  const b=bodyOf(p),prior=p.v;
@@ -109865,6 +110254,7 @@ function storePose(p){
  if(b.pedals)Object.assign(q.pedals??={},b.pedals);
  q.tick=lastDriveTick;
  q.c.set(b.c);q.r.set(b.r);q.f.set(b.f);
+ if(b.restraint)(q.seat??=new Float32Array(3)).set(b.restraint.d);
  q.height=b.height;q.tilt=b.tilt;q.speed=p.v;q.rack=p.ride.rack;
  for(const k of roadChannels)q.road[k]=b.road[k];
  if(p===player||p.testPair){
@@ -109910,6 +110300,7 @@ function samplePose(p,frame){
     a.pedals={across:mix(prev.across,now.across,t),load:mix(prev.load,now.load,t),clutch:mix(prev.clutch,now.clutch,t)}
  }
  for(const k of roadChannels)a.road[k]=mix(q.road[k],b.road[k],t);
+ if(b.restraint)a.restraint=q.seat?{d:blend(q.seat,b.restraint.d,t)}:b.restraint;
  if(p===player){
     if(b.view&&q.yaw!=null){
        a.view={yaw:q.yaw+wrap(b.view.yaw-q.yaw)*t};
@@ -110222,6 +110613,7 @@ function inCar(){return cockpitTest||settings.view===3&&!(derbyEvent()&&player?.
 // travel when the back steps out. No camera state feeds back into the car.
 const eyes={x:0,y:0,z:0,glance:0,bank:0,nod:0};
 function followDriver(p,dt){
+ seatImpulse(p,dt);
  const h=p.ride,roll=h.roll;
  const transfer=clamp((h.load[0]+h.load[2]-h.load[1]-h.load[3])*.39,-1,1);
  const braking=clamp((h.load[0]+h.load[1]-h.load[2]-h.load[3])*.34,-1,1);
@@ -110243,13 +110635,15 @@ function eyeCamera(car){
  const body=car.chassis,head=body?.head||eyes;
  const speed=clamp(car.speed/79),t=body?.time??sceneClock;
  const jolt=(body?.shake??shake)*.067+.00043*speed+.00058*(body?.boost??boostFx);
- const eye=mad(mad(mad(car.p,car.r,x+head.x+drift[0]+jolt*sin(t*57)),car.u,y-tuck+head.y+drift[1]+jolt*cos(t*32)),car.f,z+.36*tuck+head.z+drift[2]);
+ const seat=body?.restraint?.d||zero;
+ const eye=mad(mad(mad(car.p,car.r,x+head.x+drift[0]+seat[0]+jolt*sin(t*57)),car.u,
+    y-tuck+head.y+drift[1]+Math.min(seat[1],tuck>0?0:.019)+jolt*cos(t*32)),car.f,z+.36*tuck+head.z+drift[2]+seat[2]);
  const motion=controls.look.angles,pan=controls.pan;
  const yaw=clamp(head.glance+motion[0]+pan*1.13,-1.19,1.19),dir=mad(mul(car.f,cos(yaw)),car.r,sin(yaw));
- const basePitch=(shellType(car.type)===6?-.242:-.223)+head.nod+.008*speed;
+ const basePitch=(shellType(car.type)===6?-.242:-.223)+head.nod+.008*speed-.47*seat[2];
  const f=norm(mad(dir,car.u,motion[1]?Math.tan(Math.atan(basePitch)+motion[1]):basePitch));
  const across=norm(cross(car.u,f));
- const r=norm(mad(across,cross(f,across),head.bank+Math.tan(motion[2]))),u=cross(f,r);
+ const r=norm(mad(across,cross(f,across),head.bank-.487*seat[0]+Math.tan(motion[2]))),u=cross(f,r);
  const lean=clamp((1.19-aspect)*.89);
  const lens=(shellType(car.type)===6?1.56:1.61)-.074*speed*speed-.04*(body?.boost??boostFx)-.34*lean;
  return {p:eye,r,u,f,lens:[lens/aspect,lens],m:basis(r,u,f),time:t,inside:true,looking:len(drift)>.014||abs(yaw)>.241||abs(motion[1])>.014||abs(motion[2])>.02}
