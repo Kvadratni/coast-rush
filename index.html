@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 133</title>
+<title>Coast Rush · 134</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3241,6 +3241,20 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #impactLab #benchHide,#impactLab #benchInspect{font-size:.93em;height:2.3em}
 #benchDesk{display:grid;grid-template-columns:auto minmax(10.2em,19em) auto auto auto minmax(7.62em,1fr);gap:.75em;align-items:end;background:linear-gradient(110deg,#112846fa,#09162bfa);border:1px solid #97b2d150;box-shadow:0 8px 32px #0004;padding:1.05em;border-radius:.73em;width:fit-content;margin:auto;max-width:100%}
 #benchDesk label select,#benchDesk input{display:block;width:100%;font-size:1.2658em;margin:.39em 0 0;min-width:0}
+#impactLab #benchLayers[hidden]{display:none}
+#impactLab #benchLayers{font-size:.99em;height:2.37em;padding-inline:.61em;border-color:#a4bfd696}
+@media(max-width:1050px){
+ #benchReport:has(#benchLayers:not([hidden])){gap:.7em}
+ #benchReport:has(#benchLayers:not([hidden])) #benchParts{max-width:28vw}
+}
+@media(max-width:820px){
+ #impactLab #benchLayers{padding-inline:.28em;max-width:10.28em}
+ #benchReport:has(#benchLayers:not([hidden])) #benchParts{font-size:.9em}
+}
+@media(max-width:660px){
+ #benchReport:has(#benchLayers:not([hidden])){flex-wrap:wrap}
+ #benchReport:has(#benchLayers:not([hidden])) #benchParts{display:none}
+}
 #benchDesk output{float:right;color:white;letter-spacing:.01em}
 #benchDesk input{height:2.88em}
 body:has(#setupPage.testing) #songToast{display:none}
@@ -4058,7 +4072,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
   </button>
   <button type="button" id="benchRailNext" aria-label="Next rail section" title="Next section">›</button>
  </div>
- <div id="benchStats"><span>Impact<strong id="benchImpact">—</strong></span><span><b id="benchMetric">Nose crush</b><strong id="benchDepth">—</strong></span><span id="benchWeight">Part mass<strong id="benchMass"></strong></span><button id="benchFrame" type="button" aria-label="Show vehicle structure" aria-pressed="false" aria-keyshortcuts="F" title="Show or hide the chassis, load-bearing body and cage (F)">
+ <div id="benchStats"><span>Impact<strong id="benchImpact">—</strong></span><span><b id="benchMetric">Nose crush</b><strong id="benchDepth">—</strong></span><span id="benchWeight">Part mass<strong id="benchMass"></strong></span><button id="benchFrame" type="button" aria-label="Show vehicle structure" aria-pressed="false" aria-keyshortcuts="F" title="Show structure (F) or cycle mechanical parts (Y)">
  <svg viewBox="0 0 36 19" width="35" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.5"><path d="M2 14h3a4 4 0 1 1 8 0h10a4 4 0 1 1 8 0h3l-1-5-7-1-5-5h-8L9 8 3 10zM9 8h17M16 3v11m7 0L16 8l-3 6m3 0 7-6"/></svg>
  <span>Structure · F</span></button><button id="benchInventory" aria-expanded="false" aria-controls="benchList" aria-label="Inspect damage, parts and joints" title="Inspect damage, parts and joints (B)"><span>Damage · B<strong id="benchCount">0</strong></span></button></div>
  <div id="benchSlice" role="group" aria-label="Wheel cutaway" hidden>
@@ -4224,7 +4238,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  </details>
  <div id="benchStraps" hidden></div><span id="benchEmpty">Parts appear here once they can move separately.</span></div>
  <button id="benchStand" title="Inspect the vehicle upright (U)" aria-pressed="false" hidden>Inspect upright · U</button></aside>
- <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchHide" hidden>Hide target</button><button id="benchInspect" hidden aria-pressed="false" title="Switch between the stand and the scene (U)">Stand · U</button></div>
+ <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><select id="benchLayers" aria-keyshortcuts="Y" title="Cycle visible mechanical parts (Y)" aria-label="Structure layers" hidden><option value="1">Frame only</option><option value="2">Running gear</option><option value="3">Wheels off</option></select><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchHide" hidden>Hide target</button><button id="benchInspect" hidden aria-pressed="false" title="Switch between the stand and the scene (U)">Stand · U</button></div>
  <div id="benchReview" aria-label="Inspect impact">
  <button id="benchJump" title="Pause at first contact (I)">Impact</button>
  <input id="benchSeek" type="range" min="0" max="1" step="1" value="0" aria-label="Scrub the test by physics step" disabled>
@@ -5924,6 +5938,21 @@ function driverElements(car,panes,eye,guards,variant){
     const id=key(i);if(id<0)continue;
     const at=position[id];position[id]+=3;
     out[at]=out[i];out[at+1]=out[i+1];out[at+2]=out[i+2]
+ }
+ // Keep references into the original opaque stream for the inspection
+ // lift. These include rotor hats, calipers, links, springs, the rear
+ // beam and truck cargo. The rims use the removable wheel ranges below.
+ // No extra indices or vertex buffer are needed.
+ if(car.panels){
+    const runs=[];
+    let start=-1;
+    for(let i=0;i<split-guards;i+=3){
+       const j=out[i],tag=v[j*12+10],keep=(abs(tag)===9&&!car.panels[j])||tag<=-152&&tag>=-155;
+       if(keep){if(start<0)start=i}
+       else if(start>=0){runs.push(start,i-start);start=-1}
+    }
+    if(start>=0)runs.push(start,split-guards-start);
+    view.running=runs
  }
  // Offscreen vehicles can shed a door or a wheel into the current view.
  // Build ranges into the existing index buffer and keep glazing separate.
@@ -39173,7 +39202,8 @@ function enclosedFitting(pose){
 function openingDraws(mesh,pose,range,inside=0){
  if(pose.structureOnly){
     if(!mesh.stride||range&&mesh.driverRange?.loose?.includes(range))return;
-    return [vehicleInsert(pose.type,62),vehicleInsert(pose.type,63)].filter(Boolean)
+    const items=pose.structureOnly>1?[62,63,17,28,23,24,25,26,31]:[62,63];
+    return items.map(n=>vehicleInsert(pose.type,n)).filter(Boolean)
  }
  if(inside){
     if(!mesh.stride||range&&mesh.driverRange?.loose?.includes(range))return;
@@ -39629,7 +39659,28 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  const alone=pose.solo&&pose.solo!==127&&!pose.stand&&passID===0&&(mode==='photo'||mode==='setup');
  if(alone)gl.depthRange(0,.125);
  if(pose.structureOnly&&mesh.stride){
-   if(inserts)showOpenings(inserts,mesh,pose,p)
+   if(inserts&&pose.structureOnly>1){
+      const spans=mesh.driverRange?.segments;
+      if(spans){
+         gl.bindVertexArray(mesh.vao);
+         const width=mesh.stride===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+         const gear=mesh.driverRange.running;
+         if(gear)for(let i=0;i<gear.length;i+=2)
+            gl.drawElements(gl.TRIANGLES,gear[i+1],width,gear[i]*mesh.stride);
+         for(const id of [7,8,9,10,15]){
+            if(pose.structureOnly===3&&id!==15)continue;
+            const span=spans[id-1],part=pose.parts?.shell?.nodes?.[id];
+            if(span?.count&&!part?.free&&!part?.gone)gl.drawElements(gl.TRIANGLES,span.count,width,span.start*mesh.stride)
+         }
+      }
+   }
+   if(inserts&&pose.structureOnly>1){
+      // The aperture inserts use the open skin mask. Set only their
+      // draw's visibility, leaving the real panels and mounts intact.
+      gl.uniform1i(p.liftedMask,0xffffe);
+      showOpenings(inserts,mesh,pose,p);
+      gl.uniform1i(p.liftedMask,pose.parts?.shell?.open||0)
+   }else if(inserts)showOpenings(inserts,mesh,pose,p)
  }else if(mesh.bankCast){
    bankShadows(mesh.bankCast,clip,mesh.center)
  }else if(mesh.stride){
@@ -43706,7 +43757,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:133,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:134,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -53274,7 +53325,7 @@ function setWheelUniforms(program,pose){
     else gl.uniform4f(program.rimLoss,0,0,0,0);
     gl.uniform1f(program.beadRadius,wheelRadii[pose.type]||.27)
  }
- const duration=mode==='photo'?[0,.008,.017][still.shutter]:settings.blur===0?0:settings.blur===2?.012:.008;
+ const duration=(mode==='photo'?[0,.008,.017][still.shutter]:settings.blur===0?0:settings.blur===2?.012:.008)*(pose.testShutter??1);
  if(h){
    const r=h.rpm,bits=pose.parts;
    const assembly=bits?.shell?.nodes,rings=bits?.joints;
@@ -87956,7 +88007,7 @@ const partStand=(()=>{
 })();
 const crashLab=(()=>{
  let exhibit=null;
- let stand=false,savedOrbit=null,clean=false,showFrame=false;
+ let stand=false,savedOrbit=null,clean=false,showFrame=false,layer=1;
  let car=null,mesh=null,age=0,acc=0,running=false,hidden=false,done=false;
  let focus=null,rails=null,priorPose=null,solo=false;
  let index=0,visited=0,contactStep=-1,seeking=false;
@@ -89222,6 +89273,41 @@ const crashLab=(()=>{
  }
  // Presentation only. The 120 Hz car still has its panels, joints,
  // wheels, driver and masses, even on a rewind or a clean comparison.
+ // The layers are presentation only. Remove loose pieces on a
+ // shallow copy so an ejected radiator or axle never reappears on
+ // the bare frame, and never write a hidden flag on a live part.
+ function frameLayers(o){
+    o.structureOnly=layer;
+    if(layer===1||!o.parts)return;
+    const bits=o.parts={...o.parts};
+    const retained=a=>(a?.free||a?.riding)&&!a.gone?{...a,gone:true}:a;
+    for(const key of ['hardware','joints'])if(bits[key])bits[key]=bits[key].map(retained);
+    if(bits.pipe)bits.pipe=retained(bits.pipe)
+ }
+ function nextLayer(){
+    if(focus)return;
+    layer=showFrame?layer%3+1:2;
+    $('benchLayers').value=String(layer);showFrame=true;
+    readings();dirty=true
+ }
+ function axleReading(){
+    const hub=car.ride.setback;
+    const loss=i=>!!(car.body.wheels[i].missing||car.parts?.shell?.open&(128<<i));
+    const end=j=>abs(hub[j])+abs(hub[j+1])+Number(loss(j)||loss(j+1));
+    const k=end(0)===end(2)?(car.testRear?2:0):end(2)>end(0)?2:0;
+    const value=i=>loss(i)?'off':abs(hub[i])<.0005?'0 cm':(abs(hub[i])*100).toFixed(1)+' cm '+(hub[i]<0?'back':'forward');
+    return (k?'Rear':'Front')+' hubs  ·  L '+value(k)+'  ·  R '+value(k+1)
+ }
+ function shutter(){
+    if(!running)return 0;
+    const rate=$('benchRate').value;
+    return rate==='auto'?autoSpeed():+rate
+ }
+ function autoSpeed(){
+    const approach=!car.testHit&&(car.testDrop||car.testPillar);
+    return index<slowUntil?.0625:approach?.16:(car.body.crushing?.length||peer?.body.crushing?.length)?.0625:
+       car.testHit&&age-car.testHit.time<.57?.237:.831
+ }
  function toggleFrame(){
     if(focus)return;
     showFrame=!showFrame;
@@ -89670,10 +89756,12 @@ const crashLab=(()=>{
     beam.hidden=!!focus;
     const visible=showFrame&&!focus;
     beam.setAttribute('aria-pressed',String(visible));
+    $('benchLayers').hidden=!visible;
     if(visible){
        report=clean?'Original structure  ·  C restores the impact':!hit?'Structure  ·  Drag to orbit  ·  Scroll or pinch to zoom':
           frameTravel(car).map(([label,x])=>label+' '+(100*x).toFixed(1)+' cm').join('  ·  ')
     }
+    if(visible&&layer>1&&!clean)report=hit?axleReading():'Y changes layers  ·  Drag to orbit';
     $('benchParts').textContent=report||(hit?'No major parts detached':rails?'Launch across a live breakaway section':'Drag to orbit  ·  Scroll or pinch to zoom');
     $('benchGo').textContent=done?'Replay':running?'Pause':age?'Resume':'Launch';
     $('benchCue').hidden=!focus||cueTime(focus)==null;
@@ -89751,8 +89839,7 @@ const crashLab=(()=>{
     let budget=Math.min(delta,.1);
     isolate(()=>{
        while(budget>0&&running&&!done){
-          const approach=!car.testHit&&(car.testDrop||car.testPillar);
-          const speed=rate==='auto'?(index<slowUntil?.0625:approach?.16:(car.body.crushing?.length||peer?.body.crushing?.length)?.0625:car.testHit&&age-car.testHit.time<.57?.237:.831):Number(rate);
+          const speed=rate==='auto'?autoSpeed():Number(rate);
           const spend=(dt-acc)/speed;
           if(budget+1e-10<spend){acc+=budget*speed;break}
           budget-=spend;acc=0;step()
@@ -89774,7 +89861,7 @@ const crashLab=(()=>{
     finishSite(false,true);
     partStand.dispose();exhibit=null;
     endClip();remove();car=peer=pairListener=null;watch=0;setPeerModel();spareLog=null;currentLog={};
-    running=showFrame=false;focus=rails=null;openList(false);showSite();
+    layer=1;$('benchLayers').value='1';running=showFrame=false;focus=rails=null;openList(false);showSite();
     clearPartsList();clearCurve();clearBends();clearTurns();releaseStep.clear();motorEvents.clear();
     items.clear();indicators.clear();
     tyreWake.reset();resetRubber();clearInput();
@@ -89902,7 +89989,8 @@ const crashLab=(()=>{
  function addPeer(visible,frame){
     if(!peer||hidden||clean||exhibit||stand&&!focus||focus&&solo)return;
     const other=pose(peer,frame);
-    if(showFrame&&!focus)other.structureOnly=true;
+    other.testShutter=shutter();
+    if(showFrame&&!focus)frameLayers(other);
     visible.push(other)
  }
  function install(){
@@ -89947,6 +90035,7 @@ const crashLab=(()=>{
     $('benchReset').onclick=()=>{reset();resetLook()};$('benchGo').onclick=toggle;$('benchStep').onclick=single;
     $('benchStand').onclick=standUp;
     $('benchFrame').onclick=toggleFrame;
+    $('benchLayers').onchange=e=>{layer=+e.target.value;readings();dirty=true};
     $('benchCompare').onclick=compareBody;
     $('benchHide').onclick=()=>{
        if(car.testDrop||car.testRoll||stand)return standUp();
@@ -89957,6 +90046,9 @@ const crashLab=(()=>{
     if(!down||e.altKey||e.ctrlKey||e.metaKey)return; // Native range and select navigation stays available.
     if(survey)return selectSiteKey(e);
     if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchTwins,#benchRotation,#benchBend,#bendLog'))return;
+    if(e.code==='KeyY'&&!focus&&!e.target.matches?.('select')){
+       e.preventDefault();if(!e.repeat)nextLayer();return
+    }
     if(peer&&e.code==='KeyX'&&!e.target.matches?.('select')){
        e.preventDefault();if(!e.repeat)inspectOther(1-watch);return
     }
@@ -90029,7 +90121,7 @@ const crashLab=(()=>{
  }
  function view(subject){
     const piece=subjectPart(focus),station=piece?(focus.s??car.s):car.s,lane=road(station),a=garageAngle;
-    if(showFrame&&!piece)subject.structureOnly=true;
+    subject.testShutter=shutter();
     if(piece&&solo)subject.solo=isolateCode(car,focus);
     if(piece&&beforeBend)subject.parts={...subject.parts,asReleased:beforeBend};
     if(piece&&solo&&!exhibit&&focus.rotor)subject.rimSlice=+$('benchReveal').value*.01;
@@ -90083,6 +90175,7 @@ const crashLab=(()=>{
     const mounted=!piece&&stand;
     if(mounted)aim=levelWreck(subject,lane);
     if(clean&&!piece)undamaged(subject);
+    if(inspecting)frameLayers(subject);
     if(rails&&!mounted&&!piece&&car.body.c[1]<.15&&settings.track!==1)aim=[aim[0],.15,aim[2]];
     // The gantry and palms are fixed pieces of the course. Bring a
     // broadside view inboard, widening the lens by the same ratio so
@@ -95600,7 +95693,11 @@ function tearPanel(p,a,power=0){
  if(isRim(id)){
     // Translate the release pose once. The rotor and upright use the
     // rim's original mesh mount relative to its free centre from here.
-    const i=id-7;
+    const i=id-7,t=isTruck(p.type)?p.body?.wheels?.[i]:null;
+    // A landing or a chassis contact can move the hub between
+    // ride snapshots. Release at the same height as tireMember.
+    if(t?.hub!=null&&p.ride?.lift)
+       p.ride.lift[i]=t.hub-.0115-(t.restSquash??9.81/(i<2?972:913));
     pose[0]=mad(mad(pose[0],pose[2],p.ride?.lift?.[i]||0),pose[3],p.ride?.setback?.[i]||0)
  }
  setSwing(a,...pose);
@@ -97067,6 +97164,10 @@ function updateChassis(p,dt){
  m.drag=(.78*m.front+.63*m.rear)*clamp(v/7)+(lift+2.52*m.aero+.79*skirt+.76*nose+.67*wing+.167*(mask&4?1:0))*fast*fast
 }
 function wheelFailure(p,i,force){
+ // The next spring pass will see the shell mask. The remainder
+ // of this pass must stop supporting the car on the lost tyre too.
+ const t=p.body?.wheels?.[i];
+ if(t){t.missing=1;t.support=t.load=0}
  if(p.retired)return;
  if(p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank){
     // The shell mask disconnects this corner in springLoads and
@@ -100561,8 +100662,20 @@ function prepareWallStroke(p,b,q,target){
     const i=4*h.index;
     shape.field[i]+=h.dx*h.d;shape.field[i+1]+=h.dy*h.d;shape.field[i+2]+=h.dz*h.d
  }
+ // Keep truck projections on the same members as the stage solver.
+ // A wheel can move with its mounting, while a strapped spare remains
+ // a stop even when the pressed tail has moved farther inboard.
+ const face=isTruck(p.type)&&target.obj;
+ const out=face&&mul(q.normal,-1);
+ const low=face&&face.c[1]-b.c[1]-boxRadius(face,up);
+ const high=face&&face.c[1]-b.c[1]+boxRadius(face,up);
  function support(car){
     let at=Infinity;
+    if(face){
+       const bars=s.post||s.rearPost?truckPostSizes(car):memberBounds(car);
+       const boxes=truckMembers(car,b,originOf(b),[b.r,b.u,b.f],bars,car===p?null:shape.field);
+       return -truckSupport(car,b,out,low,high,boxes)
+    }
     if(target.obj){
        for(const box of stageShell(car,b))
           at=Math.min(at,vdot(sub(box.c,b.c),q.normal)-boxRadius(box,q.normal))
@@ -100572,8 +100685,11 @@ function prepareWallStroke(p,b,q,target){
     return at
  }
  const future={...p,parts:{...p.parts,structure:shape}};
- const travel=clamp(support(future)-support(p),0,q.stroke);
+ const stop=support(future),begin=support(p);
+ if(!Number.isFinite(stop)||!Number.isFinite(begin))return;
+ const travel=clamp(stop-begin,0,q.stroke);
  if(travel<.001)return;
+ if(face)q.truckLimit=begin+travel;
  // Keep the recorded load, work and final deformation. Run that same
  // pressure curve over the room left at this end. The fraction of
  // incident normal energy left for folding cannot exceed travel/stroke.
@@ -100587,14 +100703,18 @@ function prepareWallStroke(p,b,q,target){
 // Only an actual wall contact can spend the remaining normal speed.
 // One load spans adjacent coplanar parapet sections and repeat sweeps.
 // A different face, the other end, or a shallow pass remains independent.
-function wallStroke(p,b,dt,report,g,arm,n,side,tangent,closing,obj,back){
- if(isTruck(p.type)||b.u[1]<.78||abs(n[1])>.055)return null;
+function wallStroke(p,b,dt,report,g,arm,n,side,tangent,closing,obj,back,member=null){
+ const truck=isTruck(p.type);
+ if(b.u[1]<.78||abs(n[1])>.055)return null;
  const z=vdot(arm,b.f)+b.spec.dz,axis=vdot(n,b.f);
  if(z*axis>=0||abs(axis)<.68||abs(z)<1)return null;
  const load=()=>b.crushing?.find(h=>h.wallScale!=null&&h.site.z*z>0&&vdot(h.normal,n)>.94);
  let pulse=load();
  const repeat=!!pulse;
  if(!pulse){
+    // A wheel or the bed spare can reach a barrier before a corner.
+    // Its own compliance is independent of the boxed frame rails.
+    if(truck&&(member?.tire!=null||b.u[1]<.86||abs(axis)<.86||abs(z)<1.74))return null;
     if(!report||closing<=7||abs(axis)<.76||abs(z)<=1.6||
        closing<.5*sqrt(magSq(worldVelocity(b,arm))))return null;
     // Estimate the full incident load once, before any metal yields.
@@ -100602,7 +100722,14 @@ function wallStroke(p,b,dt,report,g,arm,n,side,tangent,closing,obj,back){
     railFeedback(p,b,dt,g,arm,n,side,tangent,closing,closing/impactMass(b,arm,n),null,obj,back);
     pulse=load()
  }
- return {repeat,reserve:pulse?pulse.velocity*pulse.wallScale:0}
+ let reserve=pulse?pulse.velocity*pulse.wallScale:0;
+ if(obj&&reserve>0&&pulse.truckLimit!=null){
+    const [x,y,z]=pulse.site.axis,out=basisVector(b,-x,-y,-z);
+    const mid=obj.c[1]-b.c[1],r=boxRadius(obj,up);
+    const current=truckSupport(p,b,out,mid-r,mid+r,stageShell(p,b));
+    reserve=Math.min(reserve,Math.max(0,pulse.truckLimit+current)/dt)
+ }
+ return {repeat,reserve}
 }
 // Breakaway channel on a cast socket. The falling cassette stops at
 // the shoulder triangles under its actual rim, even on a steep bank.
@@ -100713,7 +100840,7 @@ function stageContact(p,b,g,dt,report){
        railFeedback(p,b,dt,g,q,normal,obj.side,shear,closing,closing/impactMass(b,q,normal),null,obj,back);
        forming=b.crushing?.find(h=>h.post?.target===obj)
     }
-    const fixed=wall&&wallStroke(p,b,dt,report,g,q,normal,obj.side,shear,closing,obj,back);
+    const fixed=wall&&wallStroke(p,b,dt,report,g,q,normal,obj.side,shear,closing,obj,back,touch.a);
     const impulse=obj.post?postImpulse(p,b,obj,q,normal,forming):
        fixed?solveImpact(b,q,null,null,normal,0,.125,fixed.reserve):
        solveImpact(b,q,null,null,normal,wall?.146:.115,wall?.125:.389);
@@ -102871,7 +102998,15 @@ function advanceCrush(p,b,q,dt){
     // wheelbase. The outboard bush follows its own longitudinal member.
     // Once the wheel reaches the folding face the remaining stroke
     // bears directly on the hub. Free rims keep their own pose.
-    if(node.index<4&&!isTruck(p.type)){
+    if(node.index<4&&isTruck(p.type)){
+       // Front wishbones have independent pivots. The two rear
+       // trailing links carry a single beam. Move both ends together.
+       const j=node.index;
+       for(let i=j<2?j:2;i<(j<2?j+1:4);i++){
+          const t=b.wheels[i],z=truckSetback(p,b,i,w);
+          if(z!==t.setback)t.setback=p.ride.setback[i]=z
+       }
+    }else if(node.index<4){
        const j=node.index,t=b.wheels[j],dir=j<2?1:-1;
        const stroke=-dir*w[k+2],gap=2.287-abs(axleZ[j])-b.spec.radius-.044;
        const travel=Math.min(j<2?.338:.293,Math.max(0,.398*(stroke-.081),stroke-gap));
@@ -103321,10 +103456,12 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
  // along the rails. A corner, an underbody landing or a post can
  // still pick up just one member. The spring box and the engine
  // both run out of room before the door cell does.
- const axial=live?.plane&&!truck&&!post&&!up&&shareEnd>=.999?
+ const axial=live?.plane&&!post&&!up&&shareEnd>=.999?
     panelRamp(.737,.97,bearing)*(1-panelRamp(.169,.451,abs(ny))):0;
  const filled=frontMotors[p.type]===fore;
- const span=fore?(filled?.714:.775):(filled?.563:.63);
+ // The tube frame shortens only to the first hard mounting point.
+ // Its travel is reduced by the truck stiffness factor above.
+ const span=truck?(fore?.697:.553):fore?(filled?.714:.775):(filled?.563:.63);
  const crush=mix(amount,1-Math.exp(-force*(filled?1.34:1.47)),axial);
  const pending=fore?shape.pendingWrap:shape.pendingRear;
  const oldWrap=((fore?shape.post:shape.rearPost)?.[2]||0)+(pending||0);
@@ -103900,6 +104037,9 @@ function railFeedback(p,b,dt,g,q,n,side,tangent,closing,j,tear,obstacle=null,bac
 function bowlDisc(p,b,t,j,dt){
  const spec=b.spec,lim=spec.travel?.[j>>1],drop=lim?.drop??spec.extension;
  t.discLoad=0;
+ // A sheared upright or rotor is supported only by its loose body.
+ const joints=p.parts?.joints;
+ if(joints?.[43+j]?.active||joints?.[59+j]?.active)return;
  const n=t.n,up=vdot(b.u,n);
  if(up<.35)return;
  const disc=roadRotor(p.type,j>1);
@@ -104619,7 +104759,7 @@ const collisionBoxes=chassisData.map((spec,i)=>{
 // profile. Profile radii come from the center tread, shoulder blocks
 // and sidewall. This avoids a flat box under the axles, and the false
 // contacts at the corners of a square rolling wheel.
-function tireMember(p,b,origin,i,hub,rear){
+function tireMember(p,b,origin,i,hub,rear,setback=b.wheels?.[i]?.setback??p.body?.wheels?.[i]?.setback??p.ride?.setback?.[i]??0){
  const s=p.ride?.steer[i]||0,c=patchCamber(p,b,i,hub);
  const steered=mad(mul(b.r,cos(s)),b.f,-sin(s));
  const forward=mad(mul(b.r,sin(s)),b.f,cos(s));
@@ -104628,7 +104768,7 @@ function tireMember(p,b,origin,i,hub,rear){
  const squash=b.wheels?.[i]?.restSquash??p.body?.wheels?.[i]?.restSquash??9.81/(rear?913:972);
  const lift=hub+.0045-squash-.016;
  return {tire:i,tag:'wheel',size:[.166,.4605,.4605],axes:[axle,radial,forward],
-    c:mad(mad(mad(origin,b.r,axleX[i]),b.u,.152+lift),b.f,axleZ[i]),bound:.493}
+    c:mad(mad(mad(origin,b.r,axleX[i]),b.u,.152+lift),b.f,axleZ[i]+setback),bound:.493}
 }
 // Bound each contact member by its displaced support samples. Cache
 // these in body coordinates, never the world pose. Articulating wheels
@@ -104690,7 +104830,24 @@ function truckPostSizes(p){
  }
  return cache.strips=out
 }
-function truckMembers(p,b,origin,axes,members=memberBounds(p)){
+// Read a loaded rail field without changing the live suspension. The
+// result is an absolute signed distance from the factory axle station.
+// A projected contact and the later structural stroke use the same law.
+function truckSetback(p,b,i,field){
+ const t=(b.wheels||p.body?.wheels)?.[i];
+ const prior=t?.setback??p.ride?.setback?.[i]??0;
+ if(!field||t?.missing||p.parts?.shell?.open&(128<<i))return prior;
+ const front=i<2;
+ const stroke=front?-field[4*i+2]:Math.max(field[10],field[14]);
+ const bush=front?stroke:.5*(field[10]+field[14]);
+ // End lips at 2.271 and -2.289. Allow 44 mm between the tread
+ // and folded face. Stop just short of the cab at either axle.
+ const gap=(front?2.271:2.289)-abs(axleZ[i])-.4605-.044;
+ const demand=Math.max((front?.315:.214)*(bush-.094),stroke-gap);
+ const travel=Math.min(front?.206:.144,demand);
+ return travel>abs(prior)?(front?-travel:travel):prior
+}
+function truckMembers(p,b,origin,axes,members=memberBounds(p),field=null){
  const open=p.parts?.shell?.open||0;
  const out=[];
  for(const size of members){
@@ -104715,7 +104872,8 @@ function truckMembers(p,b,origin,axes,members=memberBounds(p)){
     const t=corners?.[i];
     if(t?.missing||open&1<<(7+i))continue;
     const hub=t?.hub??0;
-    out.push(tireMember(p,b,origin,i,hub,i>=2))
+    const setback=field?truckSetback(p,b,i,field):t?.setback??p.ride?.setback?.[i]??0;
+    out.push(tireMember(p,b,origin,i,hub,i>=2,setback))
  }
  return out
 }
@@ -104975,6 +105133,7 @@ function jounceReserve(q,closing,invMass,dt){
 function takeTravel(q,depth,speed,dt){
  if(!q)return depth;
  const {p,b,t,i,x,k,room}=q;
+ if(t.missing)return depth;
  const lift=Math.min(room,Math.max(0,depth)/k);
  if(lift>0){
     t.hub=x+lift;
@@ -105004,6 +105163,22 @@ function splitTruck(a,r,b,s,n,d){
     angularVelocity(body)
  }
  move(a,r,1);move(b,s,-1)
+}
+// Farthest attached truck support along a unit world vector pointing
+// out of the body. The height window and returned distance are relative
+// to the mass centre. Use the supplied members for a projected shape.
+function truckSupport(p,b,direction,low=-Infinity,high=Infinity,boxes=null,tag=null){
+ let reach=-Infinity;
+ for(const box of boxes||boxesOf(p,b)){
+    if(tag!=null&&box.tag!==tag)continue;
+    if(low!==-Infinity||high!==Infinity){
+       const height=box.c[1]-b.c[1],radius=boxRadius(box,up);
+       if(height+radius<low||height-radius>high)continue
+    }
+    const d=vdot(sub(box.c,b.c),direction);
+    reach=Math.max(reach,d+boxRadius(box,direction))
+ }
+ return reach
 }
 // Only the two live box supports can make room for relative motion.
 // Measure on a private copy, so a projection never advances either car.
@@ -105044,8 +105219,22 @@ function pairEnd(p,b,arm,n,speed,shear,other,peer,width,time,railSpeed,door=fals
     if(h.index<4)lag=Math.max(lag,h.wait)
  }
  const future={...p,parts:{...p.parts,structure:shape}};
- const start=pairSupport(p,q.site.axis);
- const room=clamp(pairSupport(future,q.site.axis)-start,0,q.stroke);
+ let start,stop;
+ if(isTruck(p.type)){
+    // From the member actually struck to the first remaining support.
+    // Count the wheels, spare and pitched panels even if another box
+    // could hide them in an undeformed truck. Never spend a hub twice.
+    const out=mul(n,-1);
+    q.pairBox=q.site.z>0?'nose':'tail';
+    const boxes=truckMembers(future,b,originOf(b),[b.r,b.u,b.f],memberBounds(future),shape.field);
+    start=-truckSupport(p,b,out,-Infinity,Infinity,null,q.pairBox);
+    stop=-truckSupport(future,b,out,-Infinity,Infinity,boxes);
+    if(!Number.isFinite(start)||!Number.isFinite(stop))return q
+ }else{
+    start=pairSupport(p,q.site.axis);
+    stop=pairSupport(future,q.site.axis)
+ }
+ const room=clamp(stop-start,0,q.stroke);
  if(room>.001){
     q.pairStop=start+room;
     q.pairRoom=room;
@@ -105054,21 +105243,38 @@ function pairEnd(p,b,arm,n,speed,shear,other,peer,width,time,railSpeed,door=fals
  }
  return q
 }
-function pairSpeed(p,q,dt){
+function pairSpeed(p,q,dt,b,boxes){
  if(!q?.pairScale||q.phase>=1)return 0;
- const left=q.pairStop-pairSupport(p,q.site.axis);
+ let current;
+ if(q.pairBox){
+    // Keep the incident direction fixed in body coordinates. Use this
+    // pass's live boxes unless the swept step just changed their shape.
+    const [x,y,z]=q.site.axis;
+    current=-truckSupport(p,b,basisVector(b,-x,-y,-z),-Infinity,Infinity,boxes,q.pairBox)
+ }else current=pairSupport(p,q.site.axis);
+ const left=q.pairStop-current;
  return Math.min(q.velocity*q.pairScale,Math.max(0,left)/dt)
 }
-function pairPressure(a,u,ar,b,v,br,n,closing,slide,width,dt,back,report,left,right,bounce){
+function pairPressure(a,u,ar,b,v,br,n,closing,slide,width,dt,back,report,left,right,bounce,hit,A,B){
  const z=vdot(ar,u.f)+u.spec.dz,w=vdot(br,v.f)+v.spec.dz;
+ const pickupA=isTruck(a.type),pickupB=isTruck(b.type);
+ const metal=(!pickupA||hit.a.tag===(z>0?'nose':'tail'))&&(!pickupB||hit.b.tag===(w>0?'nose':'tail'));
  const first=!left&&!right;
  let work;
  if(first){
     const x=vdot(n,u.f),y=vdot(n,v.f);
-    if(!report||closing<=8.4||abs(slide)>1.1*closing||isTruck(a.type)||isTruck(b.type)||
+    if(!report||closing<=8.4||abs(slide)>1.1*closing||
        u.u[1]<.8||v.u[1]<.8||abs(n[1])>.17)return null;
     const endA=abs(x)>=.85&&abs(z)>=1.58&&z*x<0;
     const endB=abs(y)>=.85&&abs(w)>=1.58&&w*y>0;
+    if(pickupA||pickupB){
+       // Only a broad, upright end hit can load a pickup's rails.
+       // Wheels, spare, upper bed, chassis and crosswise hits stay on
+       // the ordinary path. Hub jounce already takes priority in pairDuel.
+       if(!metal||!endA||!endB||abs(x)<.94||abs(y)<.94||abs(n[1])>.12||
+          u.u[1]<.88||v.u[1]<.88||abs(slide)>.52*closing||
+          width<.35&&abs(vdot(ar,u.r))>.75&&abs(vdot(br,v.r))>.75)return null
+    }
     if(!endA||!endB){
        // A road car's nose can work against an upright door between
        // the axles. Reject quarter panels, sliding passes and the arena.
@@ -105116,8 +105322,11 @@ function pairPressure(a,u,ar,b,v,br,n,closing,slide,width,dt,back,report,left,ri
     // same side, even if its fore/aft station changes sign.
     if(left&&((left.pairDoor?left.site.x*vdot(ar,u.r):left.site.z*z)<=0||vdot(left.normal,n)<.88)||
        right&&((right.pairDoor?right.site.x*vdot(br,v.r):right.site.z*w)<=0||vdot(right.normal,n)>-.88))return null
+    // A shoulder, rim or other hard member now carries the squeeze.
+    // Stop spending bumper travel without reporting the same hit again.
+    if(!metal)return {repeat:true,yielding:true,reserve:0}
  }
- const reserve=pairSpeed(a,left,dt)+pairSpeed(b,right,dt);
+ const reserve=pairSpeed(a,left,dt,u,first?null:A)+pairSpeed(b,right,dt,v,first?null:B);
  return {repeat:!first,work,yielding:!!(left?.pairScale||right?.pairScale),
     reserve:Math.min(Math.max(0,closing),reserve)}
 }
@@ -105158,7 +105367,7 @@ function pairDuel(a,b,dt,report=true,sweep=true){
  const bounce=corner?.017:.093+.098*clamp(closing/21);
  const pressure=!corner&&(left||right||report&&closing>8.4)?
     pairPressure(a,u,ar,b,v,br,n,closing,(vdot(initial,cross(n,up))<0?-1:1)*shear,
-       q.width,dt,h||0,report,left,right,bounce):null;
+       q.width,dt,h||0,report,left,right,bounce,q,A,B):null;
  const j=solveImpact(u,ar,v,br,n,pressure?.yielding?0:bounce,corner?.161:.271,pressure?.reserve??reserve);
  const ratio=v.mass/(u.mass+v.mass);
  if(h){
