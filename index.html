@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 132</title>
+<title>Coast Rush · 133</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3273,6 +3273,47 @@ body:has(#setupPage.testing) #songToast{display:none}
  #benchDesk label:nth-child(2) output{font-size:8px}
  #benchDesk label:nth-child(2) input{font-size:10px}
 }
+/* Two cars share a clock. Keep the active inspection target visible
+   while the parts drawer is open. Swatches use the actual body paint. */
+#impactLab #benchTwins[hidden]{display:none}
+#benchTwins{display:flex;align-items:flex-end;gap:.66em;margin-left:auto;white-space:nowrap}
+#benchTwins :is(label,.benchDrivers){display:grid;gap:.28em;color:#cbdcf1;text-transform:uppercase;font-size:.8em;font-weight:800;letter-spacing:.08em}
+#benchTwins .benchDrivers span{display:flex;gap:.26em}
+#impactLab #benchTwins :is(select,button){padding-inline:.57em;height:2.16em;font-size:1.14em}
+#impactLab #benchTwins select:disabled{opacity:.89}
+#impactLab #benchTwins button{display:inline-flex;gap:.37em;align-items:center}
+#benchTwins button::before{content:"";width:.86em;height:.86em;background:var(--paint);box-shadow:inset 0 0 .17em #0006;border:1px solid #fff9;border-radius:50%}
+#impactLab #benchTwins button[aria-pressed=true]{background:var(--yellow);color:#081933;border-color:#ffd859}
+#impactLab:has(#benchTwins:not([hidden])) :is(header,#benchStats){gap:1.12em}
+@media(max-width:1180px){
+ #impactLab:has(#benchTwins:not([hidden])) :is(header,#benchStats){gap:.68em}
+ #impactLab:has(#benchTwins:not([hidden])) header b:first-child:not(#benchMetric){font-size:1.33em}
+ #impactLab #benchTwins select{max-width:10.5em}
+}
+@media(max-width:1040px){
+ #impactLab:has(#benchTwins:not([hidden])) #benchBack+div{display:none}
+ #impactLab:has(#benchTwins:not([hidden])) #benchStats strong{font-size:1.47em}
+ #benchTwins{gap:.43em}
+ #impactLab #benchTwins #benchPeer{max-width:9.42em}
+}
+@media(max-width:860px){
+ #impactLab:has(#benchTwins:not([hidden])) header{flex-wrap:wrap}
+ #impactLab:has(#benchTwins:not([hidden])) #benchStats{justify-content:flex-end;margin-left:auto}
+ #impactLab #benchTwins{margin-left:0}
+ #impactLab:has(#benchTwins:not([hidden])) #benchFrame span{display:none}
+ #impactLab:has(#benchTwins:not([hidden])) #benchInventory:after{content:none}
+}
+@media(max-width:720px){
+ #impactLab:has(#benchTwins:not([hidden])) #benchStats{width:100%;justify-content:space-between}
+ #impactLab:has(#benchTwins:not([hidden])) #benchList{top:7.73em;max-height:calc(100% - 10em)}
+ #impactLab:has(#benchTwins:not([hidden])) #benchMounts{top:8.16em}
+ #impactLab #benchTwins{margin-left:auto}
+ #impactLab:has(#benchTwins:not([hidden])) :is(#benchSlice,#benchBend){top:7.93em}
+}
+@media(max-width:370px){
+ #impactLab #benchTwins :is(select,button){padding-inline:.33em}
+ #impactLab #benchTwins #benchPeer{max-width:8.5em}
+}
 /* Section controls and circuit map. The header stays clear of the damage cards. */
 #impactLab #benchRailBar[hidden],#impactLab #railSurvey:not([open]){display:none}
 #impactLab #benchRailBar{display:flex;align-items:center;gap:.23em;margin-left:auto;white-space:nowrap}
@@ -4001,6 +4042,14 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
 <div id="setupPage" class="layer">
 <section id="impactLab" aria-label="Crash test simulator">
  <header><button id="benchBack">‹ Garage</button><div><b>Crash test</b><small id="benchModel"></small></div>
+ <div id="benchTwins" role="group" aria-label="Second car and inspection" hidden>
+  <label>Car B<select id="benchPeer" aria-label="Car B"></select></label>
+  <label>B speed<select id="benchPace" aria-label="Car B speed"></select></label>
+  <div class="benchDrivers">Inspect · X<span>
+   <button type="button" id="benchA" aria-keyshortcuts="X" aria-pressed="true">A</button>
+   <button type="button" id="benchB" aria-keyshortcuts="X" aria-pressed="false">B</button>
+  </span></div>
+ </div>
  <div id="benchRailBar" role="group" aria-label="Rail section" hidden>
   <button type="button" id="benchRailPrev" aria-label="Previous rail section" title="Previous section">‹</button>
   <button type="button" id="benchRailOpen" aria-label="Choose rail on map" aria-haspopup="dialog" aria-controls="railSurvey" aria-keyshortcuts="M" title="Choose rail on map (M)">
@@ -4188,6 +4237,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <label>Impact test<select id="benchTarget" aria-label="Impact test">
  <optgroup label="Front first"><option value="0">Centre pole</option><option value="-.53">Left pole</option><option value=".53">Right pole</option><option value="wall">Full wall</option></optgroup>
  <optgroup label="Rear first"><option value="rear0">Rear centre</option><option value="rear-.53">Rear left</option><option value="rear.53">Rear right</option><option value="rearwall">Rear wall</option></optgroup>
+ <optgroup label="Two cars"><option value="pairHead">Head-on</option><option value="pairOffset">Offset head-on</option><option value="pairRear">Rear-end</option><option value="pairSide">T-bone</option></optgroup>
  <optgroup label="Moving dolly"><option value="left">Dolly · Left</option><option value="right">Dolly · Right</option><option value="tail">Dolly · Rear</option><option value="offset">Dolly · Offset</option></optgroup>
  <optgroup label="Tilt platform"><option value="rollL">Roll · Left</option><option value="rollR">Roll · Right</option></optgroup>
  <optgroup label="End over end"><option value="flipF">Flip · Nose</option><option value="flipB">Flip · Tail</option></optgroup>
@@ -10288,7 +10338,8 @@ class RaceAudio {
        const x=v.slice();
        let peak=.0001;
        for(let i=0;i<x.length;i++)peak=Math.max(peak,Math.abs(x[i]));
-       const mix=part==='tube'?.48:part==='fitting'?.39:part==='shell'?.63:part==='pane'?.28:
+       const mix=part==='tear'?.158:part==='sheet'?.239:part==='clip'?.217:
+          part==='tube'?.48:part==='fitting'?.39:part==='shell'?.63:part==='pane'?.28:
           part==='mount'?.59:part==='fissure'?.65:part==='hub'?.548:.317;
        for(let i=0;i<v.length;i++)v[i]=x[i]*mix/peak;
        const spot=(key,time,amount,speed=1,offset=0,decay=.235)=>{
@@ -10302,6 +10353,20 @@ class RaceAudio {
              gain*=damp
           }
        };
+       // The last bolt unloads a thin flange. Strike a few short,
+       // inharmonic modes, then let the loose stamping slap back.
+       // Render once in the existing worker with no extra voices.
+       function flange(sec,level,size){
+          for(const [hz,tau,g] of [[263,.029,.183],[619,.037,.113],
+             [1174,.066,.109],[1867,.058,.089],[3197,.032,.071],[4913,.021,.039]]){
+             const step=6.2831853*hz*size/rate;
+             const d=Math.exp(-1/(rate*tau)),k=2*d*Math.cos(step),d2=d*d;
+             let y=0,prev=-Math.sin(step)*g*level;
+             for(let i=Math.floor(sec*rate),end=Math.min(v.length,i+Math.floor(5*rate*tau));i<end;i++){
+                const z=y*k-d2*prev;prev=y;y=z;v[i]+=z
+             }
+          }
+       }
        const plate=['edge','sweep','drop'][pick];
        const shift=[1,.914,1.071][pick];
        if(part==='shell'){
@@ -10315,10 +10380,20 @@ class RaceAudio {
        }else if(part==='sheet'||part==='tube'){
           spot(plate,0,.937,(part==='sheet'?.92:1.139)*shift,0,part==='sheet'?.181:.129);
           spot(part==='tube'?'lug':'seam',.014,.424,.976/shift,0,.091);
-          if(part==='tube')spot('key',.009,.25,.629,0,.023)
-       }else if(part==='dent'||part==='tear'){
-          spot('seam',0,.791,(part==='dent'?.736:1.008)*shift,0,.149);
-          spot(part==='tear'?'snap':plate,.007,.698,.916*shift);
+          if(part==='tube')spot('key',.009,.25,.629,0,.023);
+          else flange(.003,.68,.923*shift)
+       }else if(part==='tear'){
+          spot('snap',0,.82,1.062*shift,0,.055);
+          spot('seam',.002,.714,1.141/shift,.011+.026*pick,.071);
+          const release=.021+.019*pick;
+          flange(release,1.25,1.022*shift);
+          spot('lug',release,.56,1.13/shift,.012,.061);
+          spot(plate,release+.042,.51,.93*shift,.021,.092);
+          flange(release+.045,.68,1.007*shift);
+          spot('key',release+.053,.47,.802/shift,.01,.036)
+       }else if(part==='dent'){
+          spot('seam',0,.791,.736*shift,0,.149);
+          spot(plate,.007,.698,.916*shift);
           spot(['sweep','edge','drop'][pick],.052+.021*pick,.36,.674)
        }else if(part==='fitting'){
           spot('lug',0,.775,1.1*shift,.015+.021*pick,.109);
@@ -10442,9 +10517,10 @@ class RaceAudio {
       }
       scatter(v,name,pick);
       // Reject DC, soften sample edges, retain low body pressure.
+      const cutoff=name==='tear'?.065:name==='sheet'?.031:name==='clip'||name==='fitting'?.083:name==='hub'?.019:.007;
       let mean=0;
       for(let i=0;i<v.length;i++){
-        mean+=.007*(v[i]-mean);
+        mean+=cutoff*(v[i]-mean);
         v[i]=(v[i]-mean)*Math.min(1,i/15,(v.length-1-i)/498)
       }
       bank[name+pick]=finish(b,brittle?.174:stressed?.182:.237)
@@ -10687,6 +10763,14 @@ class RaceAudio {
   // can break off a wheel or engine several metres away from its car.
   freeRay(ear,a){
     const c=a.free?.center,b=ear.body;
+    if(ear.testPair&&c&&typeof crashLab!=='undefined'){
+      const ray=crashLab.pairRay?.(c);
+      if(ray){
+        const [x,z]=ray,dist=Math.hypot(x,z);
+        if(dist>46)return;
+        return {dist,pan:.94*x/Math.hypot(1.62,x,.33*z)}
+      }
+    }
     if(c&&b?.c){
       const x=c[0]-b.c[0],y=c[1]-b.c[1],z=c[2]-b.c[2];
       const d2=x*x+y*y+z*z;
@@ -10730,12 +10814,12 @@ class RaceAudio {
       !a&&name==='clack'&&strength>.62?'hub':this.partTimbre(a,release);
     const heavy=kind==='mount'||kind==='shell'||kind==='hub';
     const scale=kind==='pane'?.59:kind==='lens'?.43:kind==='fissure'?.361:kind==='shell'?.68:
-      kind==='mount'?.71:kind==='tear'||kind==='hub'?.56:kind==='dent'?.49:kind==='loom'?.29:
+      kind==='mount'?.71:kind==='tear'?.346:kind==='hub'?.49:kind==='dent'?.44:kind==='loom'?.29:
       kind==='fitting'?.366:name==='tap'?.21:.34;
     const level=scale*this.unit(strength);
     const priority=level*(release||kind==='pane'?1.37:kind==='lens'?1.14:name==='clack'?.74:1);
     const mass=a?.mass*1000||0;
-    const rate=(name==='tap'?1.19:heavy?1.012:1.054)-.129*this.unit(strength);
+    const rate=(name==='tap'?1.19:heavy?1.012:kind==='tear'?1.148:1.054)-.129*this.unit(strength);
     const action=name==='window'||name==='crack'?name:release?'release':'load';
     this.queueBreak(m,a,kind,pan,dist,level,priority,rate,mass,action)
   }
@@ -43622,7 +43706,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:132,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:133,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -87878,13 +87962,17 @@ const crashLab=(()=>{
  let index=0,visited=0,contactStep=-1,seeking=false;
  const items=new Map(),indicators=new Map();
  const dt=1/120;
- function isolate(fn){
+ let pairListener=null;
+ let peer=null,watch=0,staged=-1,spareLog=null,currentLog={};
+ function isolate(fn,view=false){
     const save=[player,rivals,elapsed,shake,trialRails];
-    player=car;rivals=[];elapsed=age;trialRails=rails;
+    // Keep A first in the race solver even while inspecting B.
+    const reverse=peer&&watch&&!view;
+    player=reverse?peer:car;rivals=peer?[reverse?car:peer]:[];elapsed=age;trialRails=rails;
     try{return fn()}finally{[player,rivals,elapsed,shake,trialRails]=save}
  }
  function remove(){
-    if(car?.parts?.tears)discardSkins();
+    if(car?.parts?.tears||peer?.parts?.tears)discardSkins();
     if(mesh){
        gl.deleteBuffer(mesh.buf);gl.deleteVertexArray(mesh.vao);
        if(mesh.bends)gl.deleteBuffer(mesh.bends);
@@ -88324,6 +88412,7 @@ const crashLab=(()=>{
     if(car.testRoll){garageAngle=car.testRoll.side*1.166;tilt=.193;zoom=.89}
     if(car.testPillar){garageAngle=car.testSide<0?-1.142:1.142;tilt=.335;zoom=1.008}
     if(car.testDrop){garageAngle=car.testDrop.roll>0?-1.336:1.336;tilt=.15;zoom=.978}
+    if(peer){garageAngle=1.49;tilt=.31;zoom=.96}
     if(stand&&!focus)inspectionAngle()
     dirty=true
  }
@@ -88335,12 +88424,16 @@ const crashLab=(()=>{
     if(!seeking){clearCurve();clearTurns();clearBends()}
     index=0;clean=false;slowUntil=-1;
     if(!seeking){releaseStep.clear();motorEvents.clear();replayOptions=true}
-    remove();priorPose=null;acc=age=0;running=done=hidden=false;rails=null;
+    remove();peer=null;pairListener=null;priorPose=null;acc=age=0;running=done=hidden=false;rails=null;
     tyreWake.reset();resetRubber();
     const speed=+$('benchSpeed').value,target=$('benchTarget').value;
     car=freshVehicle();car.v=car.ride.lastSpeed=speed/3.6;
     for(let i=1;i<=6;i++)if(car.v>ratioSpeeds[car.type][i-1]*.964)car.shift.gear=i;
-    if((target==='bank'||target==='angle')&&railAvailable()){
+    if(target.startsWith('pair')){
+       peer=instrumentPair(car,+$('benchPeer').value,target,speed,peerSpeed(speed));
+       if(!seeking){spareLog=emptyLog();currentLog={}}
+       if(watch)[car,peer]=[peer,car]
+    }else if((target==='bank'||target==='angle')&&railAvailable()){
        rails=instrumentBank(car,speed,target==='angle',pickedSite.get(sectionKey()))
     }else if(postTests[target]){
        mesh=build(instrumentPillar(car,speed,postTests[target]))
@@ -88357,22 +88450,20 @@ const crashLab=(()=>{
        const obj=instrumentCar(car,speed,key==='wall',Number(key)||0,rear);
        mesh=build(obj)
     }
-    focus=null;solo=false;items.clear();indicators.clear();
-    for(const r of movingItems.values())r.el.remove();
-    movingItems.clear();
+    if(!peer){watch=0;spareLog=null;currentLog={}}
+    clearPartsList();
     if(!seeking)openList(false);
-    $('benchFocus').replaceChildren(new Option('Follow car',''));
-    $('benchMounts').replaceChildren();
     if(!seeking)$('benchRoof').open=!!car.testDrop||!!car.testRoll||!!car.testPillar;
     if(!seeking)showSite();
-    $('benchMetric').textContent=car.testDrop?'Roof crush':rails?'Drop':car.testRoll?.flip?'Inversions':car.testRoll?'Rollovers':car.testSide?'Side crush':car.testRear?'Rear crush':'Nose crush';
+    if(!seeking){setPeerModel();identify()}
     dirty=true;readings()
  }
  // Timestamp the first actual integration tick even when playback
  // covers several steps per frame or the parts list is closed.
  // Keep small contact records across a rewind, without retaining any
  // old meshes, rigid bodies or the simulation points themselves.
- const bends=new Map(),bendRows=new Map();
+ let bends=new Map();
+ const bendRows=new Map();
  let beforeBend=0,markBend=false,bendCut=false;
  function clearBends(){
     bends.clear();bendRows.clear();$('bendRows').replaceChildren();
@@ -88935,7 +89026,7 @@ const crashLab=(()=>{
  }
  // Keep both ends of an observed mount failure. Seeking rebuilds the
  // vehicle, so the last observed step must survive a new object identity.
- const releaseStep=new Map();
+ let releaseStep=new Map();
  let slowUntil=-1;
  function panelCue(a){
     const mark=cueFrames.get(a);
@@ -88963,7 +89054,8 @@ const crashLab=(()=>{
  }
  // Store readings, never car models. Revisiting a point still uses
  // the fixed-step collision solver with the identical launch conditions.
- const roofCurve=[],stationMax=[0,0,0],originCurve=[0,0,0,0,0,0,false];
+ let roofCurve=[],stationMax=[0,0,0];
+ const originCurve=[0,0,0,0,0,0,false];
  let firstRoof=-1,graphLo=0,graphHi=0,chartStamp='';
  function clearCurve(){
     roofCurve.length=0;stationMax.fill(0);firstRoof=-1;chartStamp=''
@@ -89213,7 +89305,7 @@ const crashLab=(()=>{
  }
  // Time marks belong to this launch, even when a seek replaces the
  // body and its joints. Save the slot and clock, never a moving body.
- const motorEvents=new Map();
+ let motorEvents=new Map();
  let replayOptions=false;
  function markMotor(a,mark){
     const block=a===car.parts.hardware?.[0];
@@ -89520,8 +89612,7 @@ const crashLab=(()=>{
     bendReadings();
     if(!$('benchList').hidden)refreshList();
     brackets();
-    $('benchValue').textContent=car.testSpeed+' km/h';
-    $('benchModel').textContent=GARAGE[car.type].name+(rails?'  ·  '+railSiteNames[settings.track]:'');
+    $('benchValue').textContent=(watch?peer:car).testSpeed+' km/h';
     $('benchImpact').textContent=hit?Math.round(hit.speed*3.6)+' km/h':'—';
     $('benchDepth').textContent=rails?Math.round(car.retired?.metres||0)+' m':car.testRoll?String(car.rollovers||0):hit?Math.max(0,Math.round(loss*100))+' cm':'—';
     $('benchCount').textContent=String(items.size);
@@ -89531,6 +89622,7 @@ const crashLab=(()=>{
     const labels=Array.from(items.values());
     let report=labels.slice(-4).join('  ·  ');
     if(labels.length>4)report+='  +'+(labels.length-4);
+    if(peer&&!hit)report='A · '+(watch?peer:car).testSpeed+' km/h   /   B · '+(watch?car:peer).testSpeed+' km/h';
     if(car.testCart&&!age)report='Stationary car  ·  Moving barrier';
     if(car.testRoll&&!age)report=car.testRoll.flip?
        '16° sled  ·  '+(car.testRoll.side>0?'Front':'Rear')+' wheels restrained':
@@ -89625,6 +89717,7 @@ const crashLab=(()=>{
     liftPart.setAttribute('aria-pressed',String(!!exhibit));
     $('benchHide').hidden=!!focus||clean||!hit||!level&&!!rails;
     $('benchHide').textContent=level?(mounted?'Test view':'Upright'):hidden?'Show target':'Hide target';
+    if(peer&&!level)$('benchHide').textContent=(hidden?'Show ':'Hide ')+(watch?'A':'B');
     $('benchHide').title=level?(mounted?'Restore the test and loose parts (U)':'Inspect attached parts upright (U)'):'Toggle obstacle visibility'
  }
  function sample(){
@@ -89633,12 +89726,15 @@ const crashLab=(()=>{
  function step(){
     priorPose=null;
     if(running&&car.body.clock>0){
-       storePose(car);
+       storePose(car);if(peer)storePose(peer);
        const rig=car.testCart||car.testRoll;
        priorPose={rig:rig?{...rig,c:rig.c.slice(),f:rig.f.slice(),r:rig.r.slice()}:null}
     }
-    testStep(car,dt);age=elapsed;index++;stampTest();logRoof();
-    if(index>visited)sampleRotation(car,rotation,index);
+    testStep(player,dt);age=elapsed;index++;recordParticipant();
+    if(peer){
+       exchange();
+       try{recordParticipant()}finally{exchange()}
+    }
     if(turnCut&&index>=turnCut){endClip(false);running=false;acc=0}
     visited=Math.max(visited,index);
     if(car.testHit&&contactStep<0)contactStep=index;
@@ -89656,7 +89752,7 @@ const crashLab=(()=>{
     isolate(()=>{
        while(budget>0&&running&&!done){
           const approach=!car.testHit&&(car.testDrop||car.testPillar);
-          const speed=rate==='auto'?(index<slowUntil?.0625:approach?.16:car.body.crushing?.length?.0625:car.testHit&&age-car.testHit.time<.57?.237:.831):Number(rate);
+          const speed=rate==='auto'?(index<slowUntil?.0625:approach?.16:(car.body.crushing?.length||peer?.body.crushing?.length)?.0625:car.testHit&&age-car.testHit.time<.57?.237:.831):Number(rate);
           const spend=(dt-acc)/speed;
           if(budget+1e-10<spend){acc+=budget*speed;break}
           budget-=spend;acc=0;step()
@@ -89677,7 +89773,9 @@ const crashLab=(()=>{
  function close(){
     finishSite(false,true);
     partStand.dispose();exhibit=null;
-    endClip();remove();car=null;running=showFrame=false;focus=rails=null;openList(false);showSite();
+    endClip();remove();car=peer=pairListener=null;watch=0;setPeerModel();spareLog=null;currentLog={};
+    running=showFrame=false;focus=rails=null;openList(false);showSite();
+    clearPartsList();clearCurve();clearBends();clearTurns();releaseStep.clear();motorEvents.clear();
     items.clear();indicators.clear();
     tyreWake.reset();resetRubber();clearInput();
     $('setupPage').classList.remove('testing');setInspect(false);resetOrbit();
@@ -89724,7 +89822,97 @@ const crashLab=(()=>{
        }
     }finally{seeking=false;dirty=true}
  }
+ // Trajectories and event times belong to each vehicle. Keep only the
+ // lightweight measurement records used by the existing inspection tools.
+ // A rewind replays both owners from launch on the same 120 Hz clock.
+ function emptyLog(){
+    return {bends:new Map(),releaseStep:new Map(),motorEvents:new Map(),roofCurve:[],
+       stationMax:[0,0,0],firstRoof:-1,rotation:rotationRecord(true)}
+ }
+ function exchange(){
+    const left=car;car=peer;peer=left;
+    currentLog.bends=bends;currentLog.releaseStep=releaseStep;currentLog.motorEvents=motorEvents;
+    currentLog.roofCurve=roofCurve;currentLog.stationMax=stationMax;
+    currentLog.firstRoof=firstRoof;currentLog.rotation=rotation;
+    const next=spareLog;spareLog=currentLog;currentLog=next;
+    ({bends,releaseStep,motorEvents,roofCurve,stationMax,firstRoof,rotation}=next)
+ }
+ function recordParticipant(){
+    stampTest();logRoof();
+    if(index>visited)sampleRotation(car,rotation,index)
+ }
+ function pairOptions(){
+    const target=$('benchTarget').value,pace=$('benchPace');
+    const side=target==='pairSide',rear=target==='pairRear';
+    const list=side?[]:rear?[['half','Half A'],['quarter','¼ of A']]:
+       [['40','40 km/h'],['80','80 km/h'],['120','120 km/h'],['160','160 km/h']];
+    list.unshift(['0','Parked']);
+    if(!rear&&!side)list.unshift(['match','Match A'],['half','Half A']);
+    pace.replaceChildren(...list.map(([id,title])=>new Option(title,id)));
+    pace.disabled=side
+ }
+ function peerSpeed(a){
+    const id=$('benchPace').value;
+    return id==='match'?a:id==='half'?Math.round(a*.5):id==='quarter'?Math.round(a*.25):+id
+ }
+ function setPeerModel(){
+    // Compact graphics cache one detailed driver and at most one
+    // additional traffic shape here. Seeking never starts a new worker.
+    const other=peer?.type??-1;
+    if(other===staged)return;
+    staged=other;
+    if(compactGraphics&&models?.traffic)stageTraffic(peer?[peer]:[])
+ }
+ function identify(){
+    const row=$('benchTwins');
+    row.hidden=!peer;
+    $('benchImpact').parentNode.firstChild.textContent=peer?'Closing':'Impact';
+    $('benchValue').parentNode.firstChild.textContent=peer?'Launch A ':'Launch ';
+    $('benchMetric').textContent=car.testDrop?'Roof crush':rails?'Drop':car.testRoll?.flip?'Inversions':car.testRoll?'Rollovers':car.testSide?'Side crush':car.testRear?'Rear crush':'Nose crush';
+    $('benchModel').textContent=(peer?(watch?'B · ':'A · '):'')+GARAGE[car.type].name+(rails?'  ·  '+railSiteNames[settings.track]:'');
+    if(!peer)return;
+    for(let i=0;i<2;i++){
+       const id=i?'B':'A',p=i===watch?car:peer,button=$('bench'+id);
+       button.title='Inspect '+id+' · '+GARAGE[p.type].name+' (X)';
+       button.setAttribute('aria-label',button.title);
+       button.setAttribute('aria-pressed',String(watch===i));
+       button.style.setProperty('--paint','rgb('+p.color.map(k=>Math.round(k*255)).join(',')+')')
+    }
+ }
+ function clearPartsList(){
+    focus=null;solo=false;items.clear();indicators.clear();
+    for(const r of movingItems.values())r.el.remove();
+    movingItems.clear();
+    $('benchFocus').replaceChildren(new Option('Follow car',''));
+    $('benchMounts').replaceChildren()
+ }
+ function inspectOther(n){
+    if(!peer||watch===n)return;
+    running=false;acc=0;priorPose=null;
+    const over=focus||stand||exhibit;
+    endClip();partStand.dispose();exhibit=null;
+    stand=false;savedOrbit=null;clean=false;
+    watch=n;exchange();setPeerModel();
+    clearPartsList();bendRows.clear();$('bendRows').replaceChildren();
+    turnRows.clear();$('turnEvents').replaceChildren();
+    turnStamp=-1;chartStamp='';replayOptions=true;markBend=false;beforeBend=0;
+    identify();if(over)resetLook();
+    readings();dirty=true
+ }
+ function addPeer(visible,frame){
+    if(!peer||hidden||clean||exhibit||stand&&!focus||focus&&solo)return;
+    const other=pose(peer,frame);
+    if(showFrame&&!focus)other.structureOnly=true;
+    visible.push(other)
+ }
  function install(){
+    const second=$('benchPeer');
+    GARAGE.forEach(({name},i)=>second.add(new Option(name,String(i))));
+    second.value='3';
+    second.onchange=()=>{reset();resetLook()};
+    $('benchPace').onchange=()=>{reset();resetLook()};
+    $('benchA').onclick=()=>inspectOther(0);
+    $('benchB').onclick=()=>inspectOther(1);
     installCurve();installTurns();installBends();
     $('benchInventory').onclick=()=>openList($('benchList').hidden);
     $('benchWhole').onclick=()=>followPiece(null);
@@ -89737,7 +89925,7 @@ const crashLab=(()=>{
     $('testImpact').onclick=open;$('benchBack').onclick=close;
     $('benchSpeed').oninput=()=>{const follow=focus;reset();if(follow)resetLook()};
     installSurvey();
-    $('benchTarget').onchange=()=>{reset();resetLook()};
+    $('benchTarget').onchange=()=>{watch=0;pairOptions();reset();resetLook()};
     $('benchInspect').onclick=inspectPiece;
     $('benchSolo').onclick=isolatePiece;
     const reveal=$('benchReveal');
@@ -89768,7 +89956,10 @@ const crashLab=(()=>{
  function key(e,down){
     if(!down||e.altKey||e.ctrlKey||e.metaKey)return; // Native range and select navigation stays available.
     if(survey)return selectSiteKey(e);
-    if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchRotation,#benchBend,#bendLog'))return;
+    if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchTwins,#benchRotation,#benchBend,#bendLog'))return;
+    if(peer&&e.code==='KeyX'&&!e.target.matches?.('select')){
+       e.preventDefault();if(!e.repeat)inspectOther(1-watch);return
+    }
     if(e.code==='KeyO'&&!e.target.matches?.('select')){
        e.preventDefault();if(!e.repeat)showTurns();return
     }
@@ -89871,7 +90062,13 @@ const crashLab=(()=>{
     // in both the loaded and the original view, even on the approach.
     if(inspecting&&!rails&&!car.testCart&&!car.testRoll&&!car.testDrop&&!car.testPillar)
        aim=mad(subject.p,up,isTruck(car.type)?.774:.65);
-    let spread=0;
+    let spread=0,duoRange=0;
+    if(peer&&!piece&&!stand&&!hidden&&!tracking){
+       const other=samplePose(peer,shot).c,sep=len(sub(other,center));
+       const both=1-panelRamp(9,18,sep);
+       aim=mad(blend(center,other,.464*both),up,.21);
+       duoRange=mix(8.67,Math.max(9,5.45+sep),both)
+    }
     if(tracking&&!piece&&!stand&&!clean&&!showFrame){
        const end=trailPoint(tracking,index,t);
        if(end){
@@ -89887,7 +90084,12 @@ const crashLab=(()=>{
     if(mounted)aim=levelWreck(subject,lane);
     if(clean&&!piece)undamaged(subject);
     if(rails&&!mounted&&!piece&&car.body.c[1]<.15&&settings.track!==1)aim=[aim[0],.15,aim[2]];
-    const distance=spread?9.67+spread*Math.max(1.36,H/W*1.26):mounted?7.35:piece?clamp(len(piece.shape.size)*(focus.rotor?6.35:5.52),focus.rotor?1.56:1.27,7.59):car.testCart?mix(11.32,8.26,car.testHit?panelRamp(0,.612,age-car.testHit.time):0):car.testRoll?10.28:8.67;
+    // The gantry and palms are fixed pieces of the course. Bring a
+    // broadside view inboard, widening the lens by the same ratio so
+    // both cars still fit. An end-on view keeps the long boom.
+    const reachLimit=duoRange?8.93/Math.max(.01,abs(sin(a))*cos(tilt)):0;
+    const focal=duoRange?Math.min(1,reachLimit/duoRange):1;
+    const distance=duoRange?duoRange*focal:spread?9.67+spread*Math.max(1.36,H/W*1.26):mounted?7.35:piece?clamp(len(piece.shape.size)*(focus.rotor?6.35:5.52),focus.rotor?1.56:1.27,7.59):car.testCart?mix(11.32,8.26,car.testHit?panelRamp(0,.612,age-car.testHit.time):0):car.testRoll?10.28:8.67;
     const reach=distance*cos(tilt);
     let arm=mad(mad(mul(lane.r,reach*sin(a)),up,distance*sin(tilt)),lane.f,-reach*cos(a));
     if(rails&&!mounted&&course?.terrain&&abs(piece?focus.x:car.x)>9){
@@ -89895,7 +90097,7 @@ const crashLab=(()=>{
     }
     // A little more magnification for the empty cell. Leave room
     // for a moving barrier, the rollover arc and the measurement list.
-    let framing=inspecting&&!rails&&innerHeight>550&&innerWidth>900?
+    let framing=inspecting&&!rails&&!duoRange&&innerHeight>550&&innerWidth>900?
        car.testRoll||car.testDrop||car.testCart?1.115:1.255:1;
     if(tracking&&car.testRoll&&!piece&&!stand&&!clean&&!showFrame){
        // A long throw can put the camera on the far side of a hill.
@@ -89917,18 +90119,28 @@ const crashLab=(()=>{
     }
     const eye=add(aim,arm);
     const f=norm(sub(aim,eye)),r=norm(cross(up,f)),u=cross(f,r);
-    const scale=framing*zoom*Math.min(W*1.02,H*1.35)*(piece||rails?1:.866+.13*panelRamp(0,4.1,car.s));
+    const scale=framing*zoom*Math.min(W*1.02,H*1.35)*(piece||rails||duoRange?1:.866+.13*panelRamp(0,4.1,car.s));
     // Room for the graph beside the car. Moving the principal point
     // keeps the orbit axis and perspective unchanged on comparisons.
     const drawer=$('benchList');
     const inset=!piece&&!drawer.hidden&&innerWidth>=900&&innerWidth>=innerHeight?
        clamp(1-drawer.getBoundingClientRect().left/innerWidth,0,.335):0;
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*scale/W,2*scale/H],time:age,shift:[-inset,tracking&&car.testRoll&&!piece&&W>H?.131:.055],
-       sight:!mounted&&(rails&&car.retired?.off||car.testRoll)?
-          [...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):2.34+spread*.275,len(arm)]:null,
+    if(peer)pairListener={aim,r};
+    const depth=duoRange?scale*focal*(1-inset)*Math.min(1,.95+.23*(W/H-1.48)):scale;
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,shift:[-inset,tracking&&car.testRoll&&!piece&&W>H?.131:.055],
+       sight:!mounted&&(peer||rails&&car.retired?.off||car.testRoll)?
+          [...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):duoRange?Math.max(3.84,duoRange*.628):2.34+spread*.275,len(arm)]:null,
        loose:piece?(focus.free?focus:{free:piece}):null}
  }
- return {install,open,close,key,tick,sample,view,isolate,drawReplay,resetLook(){
+ // Both cars use the same virtual microphones. Keep pan in screen
+ // space as the camera orbits. The right channel must not flip just
+ // because the second driver faces in the opposite direction.
+ function pairRay(source){
+    if(!peer||!pairListener||!source)return;
+    const v=sub(source,pairListener.aim),x=vdot(v,pairListener.r);
+    return [x,sqrt(Math.max(0,magSq(v)-x*x))]
+ }
+ return {install,open,close,key,tick,sample,view,isolate,drawReplay,addPeer,pairRay,resetLook(){
     if(exhibit&&focus){
        [garageAngle,tilt,zoom]=partStand.initial(isolateCode(car,focus),focus);
        dirty=true
@@ -92036,6 +92248,10 @@ function fitCable(piece,p,j,impact,lamp,wall,random){
 // Move each source into the listener's horizontal frame in the arena.
 // Circuit sounds already use the local longitudinal and lateral axes.
 function partSoundRay(p,offset=0){
+ if(p.testPair&&p.body&&typeof crashLab!=='undefined'){
+    const ray=crashLab.pairRay?.(mad(p.body.c,p.body.r,offset));
+    if(ray)return ray
+ }
  const ear=contactEar();
  if(!ear)return [offset,0];
  const dx=p.x-ear.x,dz=typeof gap==='function'?gap(p.s,ear.s):p.s-ear.s;
@@ -94276,13 +94492,13 @@ function breakAt(p,side,front,force,slide,other,offset,direct){
     nose=side*sin(p.angle)>.059;
     axial=abs(sin(p.angle))
  }
- const near=typeof player==='undefined'||p===contactEar();
- const ray=near?null:partSoundRay(p);
+ const near=typeof player==='undefined'||!p.testPair&&p===contactEar();
+ const ray=near?null:partSoundRay(p,p.testPair?(j?.9:-.9):0);
  const distance=near?0:Math.hypot(...ray);
  const pan=near?(j?1:-1)*.69:clamp(ray[0]/5,-.96,.96);
  const hit=(name,level,k=j)=>{
     if(distance<30&&typeof sound!=='undefined'&&sound.cue)
-       sound.cue(name,level*(near?1:.64/(1+.013*distance*distance)),{pan:near?(k?1:-1)*.69:pan,distance})
+       sound.cue(name,level*(near?1:(p.testPair?1:.64)/(1+.013*distance*distance)),{pan:near?(k?1:-1)*.69:pan,distance})
  };
  const lamp=(k,f,rear=false)=>{
     if(f<7.3)return;
@@ -94396,12 +94612,12 @@ function paneImpact(p,side,front,force,slide,other,offset,direct,point){
     damage[k+2]=next;
     if(!old||hole)age[j]=0;
     if(!old||hole||separate&&next-old>.105){
-       const self=typeof player==='undefined'||p===contactEar();
-       const ray=self?null:partSoundRay(p);
+       const self=typeof player==='undefined'||!p.testPair&&p===contactEar();
+       const ray=self?null:partSoundRay(p,p.testPair?(j<2?.81*facing:damage[k]*1.22):0);
        const distance=self?0:Math.hypot(...ray);
        if(distance<30&&typeof sound!=='undefined'&&sound.cue){
           const pan=self?(j<2?.81*facing:damage[k]*1.22):clamp(ray[0]/5,-.96,.96);
-          sound.cue(hole?'window':'crack',(.58+.42*next)*(self?1:.58/(1+.015*distance**2)),{pan,distance})
+          sound.cue(hole?'window':'crack',(.58+.42*next)*(self?1:(p.testPair?1:.58)/(1+.015*distance**2)),{pan,distance})
        }
     }
     if(hole&&typeof tyreWake!=='undefined'){
@@ -99808,6 +100024,33 @@ function freshVehicle(){
 }
 // The garage uses the actual stage sweep on a short straight. The test
 // obstacle belongs to this vehicle only, never the installed race map.
+// Both drivers enter a separate, short test lane. The cars are live
+// owners of wheels, wreckage and damage all the way to the end of the
+// run. Only the starting headings, offsets and speeds are prescribed.
+function instrumentPair(a,model,target,speed,pace){
+ const b=freshVehicle(),rear=target==='pairRear',crossing=target==='pairSide';
+ const offset=target==='pairOffset'?.54:0;
+ const shade=factoryPaint(model)[1];
+ b.type=model;b.index=0;b.color=rgb(shade);
+ if(magSq(sub(b.color,a.color))<.246)b.color=rgb(a.color[2]>a.color[0]?0xffab17:0x1285f4);
+ if(rear)b.testRear=true;
+ if(crossing)b.testSide=1;
+ a.x=offset;b.x=-offset;b.s=crossing?7.37:8.57;
+ // A curved start gives the two local road tangents different yaw.
+ // Aim along one chord instead. A full-width shot must not start on a
+ // corner merely because this course bends across the launch grid.
+ const launchLine=sub(road(b.s).at(0,0),road(a.s).at(0,0));
+ function launch(c,kph){
+    const lane=road(c.s),heading=Math.atan2(vdot(launchLine,lane.r),vdot(launchLine,lane.f));
+    c.angle=c.travel=wrap(heading+(c===a||rear?0:crossing?PI*.5:PI));
+    c.testTarget=[];c.testPair=target;c.testSpeed=kph;
+    c.v=c.ride.lastSpeed=kph/3.6;c.shift.gear=1;
+    for(let i=1;i<=6;i++)if(c.v>ratioSpeeds[c.type][i-1]*.964)c.shift.gear=i;
+    bodyOf(c)
+ }
+ launch(a,speed);launch(b,crossing?0:pace);
+ return b
+}
 function instrumentCar(p,speed,wall,offset,rear=false){
  // Roll backwards along the same line. Preserve physical wheel RPM,
  // positive approach speed and the driver's left / right convention.
@@ -100123,17 +100366,35 @@ function testStep(p,dt){
  testBreeze=courseWind(elapsed);
  try{return fixtureStep(p,dt)}finally{testBreeze=saved}
 }
-function fixtureStep(p,dt){
- if(p.testRoll&&!p.testHit){tripDolly(p,dt);elapsed+=dt;return}
- if(p.testRoll?.flip)returnPlatform(p.testRoll,elapsed+dt);
- if(p.testCart)rollDolly(p,dt);
- if(p.testBank&&trialRails?.scraps.length)looseSteel(dt);
- if(p.parts){looseParts(p,dt);updateChassis(p,dt);settleWreckage(dt)}
+function driveTestBody(p,dt){
  if(p.retired)idleWreck(p,dt);
  else{
     p.gas=0;p.handInput=0;p.braking=p.testBank?0:p.crashes?.72:0;
     steerInput(p,0,dt);steerCar(p,raceTrim(p.type),roadWet(p),false,dt)
  }
+}
+function testPairStep(a,b,dt){
+ // A single world tick, including one settle pass for the combined
+ // pile of debris and one pass through the race pair solver. Never
+ // register the other car as a stationary stage obstacle.
+ if(a.parts){looseParts(a,dt);updateChassis(a,dt)}
+ if(b.parts){looseParts(b,dt);updateChassis(b,dt)}
+ if(a.parts||b.parts)settleWreckage(dt);
+ a.cooldown=Math.max(0,a.cooldown-dt);
+ driveTestBody(a,dt);driveTestBody(b,dt);
+ elapsed+=dt;
+ closeField(dt,true);
+ updateGearbox(a,dt);updateRide(a,dt,roadWet(a));
+ updateGearbox(b,dt);updateRide(b,dt,roadWet(b))
+}
+function fixtureStep(p,dt){
+ if(p.testPair)return testPairStep(p,rivals[0],dt);
+ if(p.testRoll&&!p.testHit){tripDolly(p,dt);elapsed+=dt;return}
+ if(p.testRoll?.flip)returnPlatform(p.testRoll,elapsed+dt);
+ if(p.testCart)rollDolly(p,dt);
+ if(p.testBank&&trialRails?.scraps.length)looseSteel(dt);
+ if(p.parts){looseParts(p,dt);updateChassis(p,dt);settleWreckage(dt)}
+ driveTestBody(p,dt);
  updateGearbox(p,dt);updateRide(p,dt,roadWet(p));
  elapsed+=dt
 }
@@ -103486,7 +103747,7 @@ function damageFromPoint(p,b,arm,inward,normalSpeed,shear,opponent,barrier,groun
     sqrt(clamp(1/(impactMass(b,arm,inward)*b.mass),.08,1))*(isTruck(p.type)?.83:1):0;
  amount*=1+1.14*focus;
  if(amount>0){
-    if(derbyEvent()&&!barrier){
+    if(derbyEvent()&&!barrier&&!p.testPair){
        // Longitudinal rails carry a blow into both ends of the chassis.
        // There is less crush space at a door or at an exposed wheel.
        // Change local panel loading only. The impulse is still reciprocal.
@@ -104757,16 +105018,22 @@ function pairSupport(p,axis){
  }
  return edge
 }
-function pairEnd(p,b,arm,n,speed,shear,other,peer,width,time,railSpeed){
+function pairEnd(p,b,arm,n,speed,shear,other,peer,width,time,railSpeed,door=false){
  // Assess each end in the centre-of-mass frame. The higher local
  // latch and component loads still see the original closing shock.
- const target={pair:true,time,railSpeed:Math.min(speed,railSpeed)};
+ // Axial intrusion uses the speed share in the centre-of-mass frame.
+ // A broadside still transmits the full incident latch and pillar load.
+ const target={pair:true,time,railSpeed:door?speed:Math.min(speed,railSpeed)};
  driveStrike(p,b,arm,n,speed,shear,other,false,null,width,false,target);
  const q=target.pulse;
  if(!q)return null;
  // Opaque identity only. Pulses never own a peer, or a second pulse.
  q.withCar=peer.pairKey??={};
  q.pairScale=0;
+ // A crease at one door does not shorten the supporting side of the
+ // whole car. Let the sill and posts fold without borrowing clearance
+ // from them. Only the nose can provide travel in this pairing.
+ if(door){q.pairDoor=true;return q}
  const s=p.parts?.structure;
  if(!s||q.apertures||!q.nodes.length)return q;
  const shape={...s,field:s.field.slice(),revision:s.revision+1};
@@ -104799,8 +105066,21 @@ function pairPressure(a,u,ar,b,v,br,n,closing,slide,width,dt,back,report,left,ri
  if(first){
     const x=vdot(n,u.f),y=vdot(n,v.f);
     if(!report||closing<=8.4||abs(slide)>1.1*closing||isTruck(a.type)||isTruck(b.type)||
-       u.u[1]<.8||v.u[1]<.8||abs(n[1])>.17||abs(x)<.85||abs(y)<.85||
-       abs(z)<1.58||abs(w)<1.58||z*x>=0||w*y<=0)return null;
+       u.u[1]<.8||v.u[1]<.8||abs(n[1])>.17)return null;
+    const endA=abs(x)>=.85&&abs(z)>=1.58&&z*x<0;
+    const endB=abs(y)>=.85&&abs(w)>=1.58&&w*y>0;
+    if(!endA||!endB){
+       // A road car's nose can work against an upright door between
+       // the axles. Reject quarter panels, sliding passes and the arena.
+       if((derbyEvent()&&!a.testPair&&!b.testPair)||abs(slide)>.52*closing||
+          u.u[1]<.86||v.u[1]<.86||abs(n[1])>.12||abs(vdot(u.f,v.f))>.30)return null;
+       function door(body,arm,station,along,sign){
+          const side=sign*vdot(n,body.r),height=vdot(arm,body.u)+body.spec.dy;
+          return abs(station)<1.14&&abs(along)<.30&&abs(side)>.92&&
+             side*vdot(arm,body.r)<-.52&&height>.14&&height<.79
+       }
+       if(!(endA&&x<-.92&&door(v,br,w,y,-1)||endB&&y>.92&&door(u,ar,z,x,1)))return null
+    }
     // Estimate the single incident load at the original arms. A soft
     // first impulse must not make a severe hit harmless in the arena.
     const k=impactMass(u,ar,n)+impactMass(v,br,n);
@@ -104808,8 +105088,8 @@ function pairPressure(a,u,ar,b,v,br,n,closing,slide,width,dt,back,report,left,ri
     const ratio=v.mass/(u.mass+v.mass);
     const load=clamp(.48*closing+j/(u.mass+v.mass),0,closing);
     work=j*Math.max(0,closing-.5*j*k);
-    left=pairEnd(a,u,ar,n,load*(.74+.52*ratio),slide,b,v,width,back,closing*ratio);
-    right=pairEnd(b,v,br,mul(n,-1),load*(1.26-.52*ratio),-slide,a,u,width,back,closing*(1-ratio));
+    left=pairEnd(a,u,ar,n,load*(.74+.52*ratio),slide,b,v,width,back,closing*ratio,!endA);
+    right=pairEnd(b,v,br,mul(n,-1),load*(1.26-.52*ratio),-slide,a,u,width,back,closing*(1-ratio),!endB);
     const room=(left?.pairRoom||0)+(right?.pairRoom||0);
     const reach=(left?.pairReach||0)+(right?.pairReach||0);
     const stroke=(left?.stroke||0)+(right?.stroke||0);
@@ -104820,17 +105100,23 @@ function pairPressure(a,u,ar,b,v,br,n,closing,slide,width,dt,back,report,left,ri
     const speed=room?Math.min(closing*sqrt(Math.min(.75,room/stroke)),room/Math.max(2*dt,duration)):0;
     function start(p,b,q){
        if(!q)return;
-       if(q.pairRoom){
+       // Drive the door's damage curve on the same clock as the nose.
+       // A spent nose leaves the ordinary rigid response and local set.
+       if(q.pairRoom||q.pairDoor&&reach>0&&!q.apertures){
           const rate=speed/(reach*q.velocity);
           q.rate=rate*q.stroke;
-          q.pairScale=rate*q.pairReach
+          if(q.pairRoom)q.pairScale=rate*q.pairReach
        }
        advanceCrush(p,b,q,back);
        (b.crushing??=[]).push(q)
     }
     start(a,u,left);start(b,v,right)
- }else if(left&&(left.site.z*z<=0||vdot(left.normal,n)<.88)||
-          right&&(right.site.z*w<=0||vdot(right.normal,n)>-.88))return null;
+ }else{
+    // A nose sliding past the middle of one door is still loading the
+    // same side, even if its fore/aft station changes sign.
+    if(left&&((left.pairDoor?left.site.x*vdot(ar,u.r):left.site.z*z)<=0||vdot(left.normal,n)<.88)||
+       right&&((right.pairDoor?right.site.x*vdot(br,v.r):right.site.z*w)<=0||vdot(right.normal,n)>-.88))return null
+ }
  const reserve=pairSpeed(a,left,dt)+pairSpeed(b,right,dt);
  return {repeat:!first,work,yielding:!!(left?.pairScale||right?.pairScale),
     reserve:Math.min(Math.max(0,closing),reserve)}
@@ -104866,7 +105152,7 @@ function pairDuel(a,b,dt,report=true,sweep=true){
  const initial=contactVelocity(u,ar,v,br);
  const closing=-vdot(initial,n);
  const shear=sqrt(Math.max(0,magSq(initial)-closing*closing));
- const approach=derbyEvent()?[-vdot(u.v,n),vdot(v.v,n)]:null;
+ const approach=derbyEvent()&&!a.testPair?[-vdot(u.v,n),vdot(v.v,n)]:null;
  const corner=jounceContact(a,u,q.a,n,dt)||jounceContact(b,v,q.b,mul(n,-1),dt);
  const reserve=corner?jounceReserve(corner,closing,impactMass(u,ar,n)+impactMass(v,br,n),dt):0;
  const bounce=corner?.017:.093+.098*clamp(closing/21);
@@ -104893,6 +105179,13 @@ function pairDuel(a,b,dt,report=true,sweep=true){
  if(report&&!pressure?.repeat&&closing>.1){
     if(typeof tyreWake!=='undefined')tyreWake.between?.(a,b,end,dt,closing,shear,point);
     if(closing>2){
+       if(a.testPair&&typeof crashLab!=='undefined'){
+          const ray=crashLab.pairRay?.(point);
+          if(ray){
+             cue.pan=clamp(ray[0]/5,-.76,.76);
+             cue.distance=Math.hypot(...ray)
+          }
+       }
        if(approach){
           bowlAudio(a,b,point,closing,cue,br);
           derbyImpact(a,b,closing,approach);
@@ -104952,7 +105245,14 @@ function closeField(dt,includeDriver){
           if(cue.closing>1.04)reported[i]|=bit;
           if(j<0){
              if(a.tandem)eventState.touch=elapsed+.28;
-             if(fresh&&!cue.repeat&&cue.closing>2&&!derbyEvent())hit(clamp(cue.closing/19,.13,.83),cue)
+             if(fresh&&!cue.repeat&&cue.closing>1.04){
+                if(player.testPair&&!player.testHit){
+                   const time=player.body.clock,speed=cue.closing;
+                   player.testHit={time,speed,side:cue.side,kind:'pair'};
+                   a.testHit={time,speed,side:a.testSide||-cue.side,kind:'pair'}
+                }
+                if(cue.closing>2&&(player.testPair||!derbyEvent()))hit(clamp(cue.closing/19,.13,.83),cue)
+             }
           }
        }
     }
@@ -108147,7 +108447,7 @@ function storePose(p){
  q.c.set(b.c);q.r.set(b.r);q.f.set(b.f);
  q.height=b.height;q.tilt=b.tilt;q.speed=p.v;q.rack=p.ride.rack;
  for(const k of roadChannels)q.road[k]=b.road[k];
- if(p===player){
+ if(p===player||p.testPair){
     q.longG=p.longG;q.boost=boostFx;q.shake=shake;
     q.yaw=b.view?.yaw;
     if(b.view)for(const k of viewChannels)q.view[k]=b.view[k];
@@ -108819,7 +109119,7 @@ function hud(){
 function paintScene(dt,frame=null){
  if(prizeUI.active())return prizeUI.draw();
  if(standingsUI.active())return standingsUI.draw();
- if(mode==='setup'&&crashLab.active)return crashLab.isolate(()=>paintView(dt,crashLab.sample()));
+ if(mode==='setup'&&crashLab.active)return crashLab.isolate(()=>paintView(dt,crashLab.sample()),true);
  const preview=mode==='setup'&&studio.preview();
  if(!preview)return paintView(dt,frame);
  // Lighting, spray and reflections need the same road station as the
@@ -108838,7 +109138,10 @@ function paintView(dt,frame){
  }
  if(mode==='setup'&&inspecting&&!setupFromPause&&(brakePin||brakeHeld))car.brake=1;
  const visible=[car];
- if(mode==='setup')studio.stage(visible);
+ if(mode==='setup'){
+    if(crashLab.active)crashLab.addPeer(visible,frame);
+    else studio.stage(visible)
+ }
  // A head turn or a sideways slide exposes cars that are behind us by
  // track distance. Keep them in the windows until they leave the view.
  // A rearward exterior view can follow a car after it passes the
