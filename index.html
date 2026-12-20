@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 135</title>
+<title>Coast Rush · 136</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -2971,6 +2971,8 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #benchBody th:first-child{width:31%;text-align:left}
 #benchBody p{font-size:.95em;line-height:1.4;color:#b1cbe9;margin:.52em .19em .12em}
 #benchBody #benchWeld{color:#ffda80}
+#benchHinges{margin-bottom:.54em}
+#benchHinges td{font-variant-numeric:tabular-nums}
 #impactLab #benchCurve{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:.51em;border-radius:.6em;background:#09182bd9;border:1px solid #7f9ec440;padding:.76em .68em;margin:.15em .3em 1em;line-height:1.23;font-variant-numeric:tabular-nums}
 #impactLab #benchCurve label,#benchCurve .readCurve{display:flex;align-items:center;justify-content:space-between;gap:.46em;font-size:1em;line-height:1.24;letter-spacing:0}
 #impactLab #benchCurve label{font-weight:800;color:#edf6ff;text-transform:none}
@@ -4163,6 +4165,9 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    <div><b>Left</b><output></output></div><div><b>Right</b><output></output></div>
   </div>
   <div id="benchWingReason"></div>
+  <table id="benchHinges" aria-label="Hinge damage"><thead><tr><th>Hinges</th><th>Left</th><th>Right</th></tr></thead>
+  <tbody><tr><th scope="row">Bonnet</th><td></td><td></td></tr>
+  <tr><th scope="row">Rear lid</th><td></td><td></td></tr></tbody></table>
   <table aria-label="Fender attachment damage"><thead><tr><th>Fender</th><th>Door</th><th>Top</th><th>End</th></tr></thead>
   <tbody><tr><th scope="row">Left front</th><td></td><td></td><td></td></tr>
   <tr><th scope="row">Right front</th><td></td><td></td><td></td></tr>
@@ -10892,7 +10897,14 @@ class RaceAudio {
     const mass=a?.mass*1000||0;
     const rate=(name==='tap'?1.19:kind==='stud'?1.351:heavy?1.012:kind==='tear'?1.148:1.054)-.129*this.unit(strength);
     const action=name==='window'||name==='crack'?name:release?'release':'load';
-    this.queueBreak(m,a,kind,pan,dist,level,priority,rate,mass,action)
+    // Give a large panel's last fastener room above small loose clips.
+    // The existing takes end on an edge, a sweep or a flat drop.
+    const panel=kind==='tear'&&a?.free?.metal&&a.id>0;
+    const wing=panel&&a.id===4&&a.free.alloy?.flexion>.4;
+    const lid=panel&&(a.id===1||a.id===12);
+    const plate=panel?(wing?0:lid?1:2):undefined;
+    this.queueBreak(m,a,kind,pan,dist,level,priority*(wing||lid?1.31:panel?1.12:1),
+      rate*(wing?1.126:lid?.956:1),mass,action,plate)
   }
   // One raw observation per real impulse. Store it outside the rigid
   // bodies so saving or seeking has no audio data to copy or recreate.
@@ -10990,12 +11002,37 @@ class RaceAudio {
     const hard=surface==='debris'||surface==='rail'||surface==='car';
     const kind=material==='rubber'&&hard?'hub':material;
     const gain=kind==='mount'?.72:kind==='clip'?.29:kind==='fitting'?.358:.498;
-    const level=gain*load**.714*(hard?1.12:surface==='slope'?.69:1)/(1+.013*dist*dist);
-    if(level<.061&&(kind==='fitting'||kind==='clip'))return;
-    const pitch=(hard?1.034:.96)+.17*load;
-    this.queueBreak(m,a,kind,pan,dist,level,level*(hard?1.14:.89),pitch,mass,'strike')
+    let level=gain*load**.714*(hard?1.12:surface==='slope'?.69:1)/(1+.013*dist*dist);
+    let pitch=(hard?1.034:.96)+.17*load,plate,trim=0;
+    const sheet=material==='sheet';
+    // Use the last audible onset for this part. A nearby higher-energy
+    // blow can cut through. A settling corner only gets the short ring.
+    const prior=state.strike;
+    if(prior&&load<.46&&(sheet||material==='fitting'||material==='hub'||material==='clip')){
+      const age=this.ctx.currentTime-prior.at;
+      if(age<.31&&level<Math.max(.16,1.52*prior.level)){
+        if(age<.117&&load<.32)return;
+        trim=.014+.022*(1-load);
+        level*=.57+.39*load
+      }
+    }
+    if(sheet){
+      const q=a.free,skin=q.alloy,wing=a.id===4&&skin?.flexion>.4;
+      // Only road contacts supply a relevant support arm here. Resolve
+      // the vertical speed of the turning edge about the part centre.
+      const t=surface==='ground'&&q.toe,w=q.w;
+      const face=q.frame?.[skin?.axis??skin?.face??1];
+      const tip=t&&w?this.unit(Math.abs(w[2]*t[0]-w[0]*t[2])/8):0;
+      const edge=t&&face?this.unit(1.32*(1-Math.abs(face[1]))+.46*tip):hard?.48:.22;
+      plate=edge>.61||wing&&tip>.24?0:load>.58&&edge<.32?2:1;
+      pitch*=(wing?1.114:.965)+.144*edge+.054*tip;
+      level*=.86-.19*edge;
+      if(load<.27&&!trim)trim=.006+.011*edge
+    }
+    if(level<.061&&(kind==='fitting'||kind==='clip')||sheet&&level<.046)return;
+    this.queueBreak(m,a,kind,pan,dist,level,level*(hard?1.14:.89),pitch,mass,'strike',plate,trim)
   }
-  queueBreak(m,a,kind,pan,dist,level,priority,rate,mass,action){
+  queueBreak(m,a,kind,pan,dist,level,priority,rate,mass,action,plate,trim=0){
     if(!(level>.025))return;
     const now=this.ctx.currentTime;
     if(a){
@@ -11020,7 +11057,7 @@ class RaceAudio {
       if(queue[index].priority>=priority)return
     }
     const t=typeof elapsed==='number'?elapsed:0;
-    queue[index<0?queue.length:index]={kind,a,action,level,rate,priority,side,pan,dist,mass,t}
+    queue[index<0?queue.length:index]={kind,a,action,level,rate,priority,side,pan,dist,mass,t,plate,trim}
   }
   rollingSound(m,q,now){
     // The loudest freely rolling wheel uses one shared voice. The
@@ -11074,7 +11111,8 @@ class RaceAudio {
       let key=k;
       if(!drag){
         const pick=m.variants[k]==null?Math.floor(random()*3):(m.variants[k]+1+(random()>.5?1:0))%3;
-        m.variants[k]=pick;key+=pick
+        const take=q.plate==null||q.trim&&m.variants[k]===q.plate?pick:q.plate;
+        m.variants[k]=take;key+=take
       }
       const buffer=this.contacts[key];
       const src=this.ctx.createBufferSource();
@@ -11087,7 +11125,8 @@ class RaceAudio {
       const gain=this.gain(p,drag?0:volume);
       const v={src,gain};
       src.buffer=buffer;src.connect(gain);
-      src.playbackRate.value=q.rate*weight*(.946+.117*random());
+      const spread=.946+.117*random();
+      src.playbackRate.value=q.rate*weight*(q.plate==null?spread:1+.38*(spread-1));
       voices.add(v);
       src.onended=()=>{voices.delete(v);src.disconnect();gain.disconnect();p.disconnect()};
       if(drag){
@@ -11106,7 +11145,13 @@ class RaceAudio {
           if(!g)m.gates.set(q.a,g={});
           g[q.action]={at:now,level:q.level}
         }
-        src.start(when)
+        if(q.trim){
+          // Fade into the existing tail to skip a second blunt attack.
+          gain.gain.setValueAtTime(0,when);
+          gain.gain.linearRampToValueAtTime(volume,when+.002);
+          gain.gain.linearRampToValueAtTime(0,when+.136);
+          src.start(when,q.trim);src.stop(when+.14)
+        }else src.start(when)
       }
     };
     if(queue.length){
@@ -38023,24 +38068,36 @@ function compartment(type,tag,light=false,frame=null){
 
 
  if(id===4&&!liner){
-    // Exposed wing feet. Rear wings sit outboard of the cargo aperture.
-    const profile=[
-       [.63,.973,-1.986],[.546,.83,-2.184],[.674,1.021,-2.026],[.673,1.567,-1.998],
-       [.57,.955,-2.286],[.434,.871,-1.981],[.659,1.031,-2.053],[.566,.919,-2.24],
-       [.833,1.007,-2.051],[.513,.903,-2.085],
-       [.675,1.559,-1.841],[.764,.858,-2.027],[.584,1.008,-2.001]
-    ];
-    const [x,y,z]=profile[type];
+    // A cap sits flush on the exterior metal. The two hatchbacks
+    // carry ears that reach inwards from their outboard studs.
+    const [x,y,z]=aeroFeet[type];
+    const skin=type===11?[.337,.887,-2.172]:type===12?[.348,.865,-2.139]:
+       type===3?[.681,1.496,-1.881]:type===10?[.681,1.412,-2.051]:
+       type===6?[x,.999,z]:type===8?[x,.977,z]:type===4?[x,.915,-2.303]:[x,y,z];
     for(let s of [-1,1]){
-       const at=[s*x,y,z];
-       rolled(at,.082,.023,.156,.022,coal,polymer);
-       if(type===9){
-          for(let f of [-1,1])for(let k of [-1,1])bolt(add(at,[.031*k,.012,f*.073]),up,.006,steel)
-       }else for(let f of [-1,1])bolt(add(at,[0,.012,f*.054]),up,.009,steel);
+       const at=[s*skin[0],skin[1],skin[2]],active=type===1,wide=type===2||type===9;
+       const lip=type===11||type===12||type===4||type===7;
+       const tab=type===3||type===10;
+       if(tab){
+          const stud=[s*x,y,z],eye=add(at,[-s*.042,0,-.018]);
+          bar(stud,eye,.046,.017,gun,metal,up);
+          rod(mad(stud,up,-.009),mad(stud,up,.012),.015,coal,polymer,10)
+       }
+       rolled(at,wide?.124:lip?.064:.082,.021,active?.23:wide?.194:lip?.072:tab?.116:.145,.013,coal,polymer);
+       const socket=(dx,dz,r)=>{
+          const p=add(at,[s*dx,.011,dz]),lip=mad(p,up,.0031);
+          rod(p,lip,r,steel,metal,10);
+          rod(lip,mad(lip,up,.001),r*.661,black,polymer,10)
+       };
+       if(type===2){
+          for(let dx of [-.048,.047])for(let dz of [-.061,.053])socket(dx,dz,.009)
+       }else if(type===9){
+          for(let f of [-1,1])for(let k of [-1,1])socket(.031*k,f*.073,.008)
+       }else for(let f of [-1,1])socket(0,f*(active?.09:lip?.024:tab?.042:.054),active?.018:lip?.008:.011);
        for(let j=-2;j<=2;j++){
-          const a=add(at,[-.013,.011,j*.014]),u=add(a,[.021,.026+.011*sin(j*4.11),-.004]);
-          const v=add(a,[.024,.019+.012*cos(j*2.71),.016]);
-          q(a,u,v,add(a,[0,0,.014]),gun,metal);rod(u,v,.0016,silver,plated,5)
+          const a=add(at,[-.013*s,.011,j*(lip?.006:.014)]),u=add(a,[.021*s,.019+.012*sin(j*4.11),-.004]);
+          const v=add(a,[.024*s,.013+.011*cos(j*2.71),lip?.008:.016]);
+          q(a,u,v,add(a,[0,0,lip?.006:.014]),gun,metal);rod(u,v,.0016,silver,plated,5)
        }
     }
  }
@@ -39077,6 +39134,13 @@ function formCompartment(type,tag,light=false,drawDetail=false,scratch){
  // it. A hole at a door must not uncover mounting tabs on the nose.
  // Sorting only indices keeps seams and positions identical in all views.
  let reveals;
+ if(tag===20&&!isTruck(type)){
+    // The pad pairs are emitted left then right. Preserve the boundary
+    // after indexing instead of assuming equal triangle counts.
+    let end=0;
+    while(end<index.length&&a[index[end]*12]<0)end+=3;
+    reveals=[{mask:1,end},{mask:2,end:index.length}]
+ }
  if(tag===62){
     const jig=frameJig(type);
     const flags=[0,0x3200e,0xc5800,65536,131072,262144,524288,2,4096];
@@ -39146,7 +39210,7 @@ function warmCompartments(){
        }
        self.postMessage(null)
     };
-    url=URL.createObjectURL(new Blob([core,'\n;const driverRigs=[],dot=',dot.toString(),';\n',linkShop.toString(),'\n',pickupSkid.toString(),'\n',hubFace.toString(),'\n',lowerChassis.toString(),'\nconst unitFrames=[],frameJig=i=>unitFrames[i];\n',framePress.toString(),'\n',compartment.toString(),'\n',flexCompartment.toString(),'\n',recessShade.toString(),'\n',formCompartment.toString(),'\nself.onmessage=',build.toString()],{type:'text/javascript'}));
+    url=URL.createObjectURL(new Blob([core,'\n;const driverRigs=[],aeroFeet=',JSON.stringify(aeroFeet),',dot=',dot.toString(),';\n',linkShop.toString(),'\n',pickupSkid.toString(),'\n',hubFace.toString(),'\n',lowerChassis.toString(),'\nconst unitFrames=[],frameJig=i=>unitFrames[i];\n',framePress.toString(),'\n',compartment.toString(),'\n',flexCompartment.toString(),'\n',recessShade.toString(),'\n',formCompartment.toString(),'\nself.onmessage=',build.toString()],{type:'text/javascript'}));
     w=new Worker(url);
     w.onmessage=({data:d})=>{
        if(!d){finish();return}
@@ -39169,7 +39233,7 @@ function warmCompartments(){
 const deckStays=new Map();
 function liveStays(pose,id){
  const type=pose.type,panel=pose.parts.shell.nodes[id];
- if(!panel||panel.free||panel.angle<.006||id===12&&isTruck(type))return;
+ if(!panel||panel.free&&!panel.pivots||panel.angle<.006&&!panel.pivots?.mask||id===12&&isTruck(type))return;
  const key=type*16+id;
  let rig=deckStays.get(key);
  if(!rig){
@@ -39180,11 +39244,20 @@ function liveStays(pose,id){
     }
     deckStays.set(key,rig={vao,buf,part:16+id,b:new Batch(),angle:-1})
  }
- if(rig.angle===panel.angle)return rig;
- rig.angle=panel.angle;
+ const hinges=panel.pivots,shape=pose.parts.structure;
+ const mask=hinges?.mask||0;
+ // The same model may be present on both sides of a collision. Share
+ // geometry only for the same local frame and the same damaged shell.
+ const fall=panel.free?1:mask?panelRamp(.004,.187,panel.age-hinges.first):0;
+ if(rig.angle===panel.angle&&rig.mask===mask&&rig.roll===hinges?.roll&&
+    rig.fall===fall&&rig.form===shape&&rig.rev===shape?.revision)return rig;
+ rig.angle=panel.angle;rig.mask=mask;rig.roll=hinges?.roll;
+ rig.fall=fall;rig.form=shape;rig.rev=shape?.revision;
  const b=rig.b;b.n=0;
  const c=cos(panel.angle),s=sin(panel.angle),hinge=panel.hinge;
+ const displaced=p=>hinges&&shape?.revision?displacedPoint(shape,...p):p;
  const swivel=p=>{
+    if(hinges)return fittingPoint(pose,panel,displaced(p));
     const y=p[1]-hinge[1],z=p[2]-hinge[2],sn=s*panel.hingeAxis[0];
     return [p[0],hinge[1]+y*c-z*sn,hinge[2]+y*sn+z*c]
  };
@@ -39197,7 +39270,7 @@ function liveStays(pose,id){
     // Spring eyelets attach at the turned-back flanges, clear of glass.
     const A=(q,t,d)=>[side*q*mix(w,v,t),mix(h,y,t)-d,mix(a,z,t)];
     const B=(q,t,d)=>[side*q*mix(x,u,t),mix(H,Y,t)-d,mix(l,r,t)];
-    const lower=front?A(.919,.749,.039):
+    const heel=front?A(.919,.749,.039):
        type===10?[side*.586,.999,-2.248]:
        type===12?[side*.383,.737,-1.973]:
        hatch?[side*.621,.992,-2.047]:
@@ -39208,11 +39281,27 @@ function liveStays(pose,id){
        type===12?[side*.439,.847,-1.761]:
        hatch?[side*.623,1.29,-1.977]:
        glass?B(.963,.279,.033):B(.902,.286,.06);
-    const top=swivel(rest),arm=sub(top,lower),L=len(arm);
+    const lower=displaced(heel);
+    const torn=mask&(side<0?1:2);
+    const shank=clamp(len(sub(rest,heel))*.83,.128,.487);
+    const folded=add(lower,mul(norm([-.11*side,-.262,front?-1:1]),shank));
+    const top=torn?(panel.free?folded:blend(swivel(rest),folded,fall)):swivel(rest);
+    const arm=sub(top,lower),L=len(arm);
+    if(hinges){
+       const pivot=displaced(hinges.root[+(side>0)]);
+       const stud=x=>mad(pivot,X,side*x);
+       rod(stud(-.033),stud(.033),.019,slate,178,9,true);
+       rod(stud(-.035),stud(torn?.038:.048),.0093,torn?black:silver,182,8,true);
+       for(const x of [-.029,.029]){
+          const eye=stud(x);
+          rod(eye,add(eye,[side*.007,-.041,front?-.035:.035]),.012,alloy,178,8,true)
+       }
+       if(torn)rod(stud(.034),mad(stud(.052),up,.009),.0081,alloy,178,7,true)
+    }
     if(L<.098)continue;
     const direction=mul(arm,1/L);
     const pt=q=>mad(lower,direction,q);
-    const sleeve=Math.min(L-.026,.914*len(sub(lower,rest)));
+    const sleeve=Math.min(L-.026,.914*len(sub(heel,rest)));
     const r0=type===4||hatch?.015:.0128;
     const band=(a,d,width,k,m=178)=>rod(pt(a),pt(d),r0*width,k,m,12,true);
     band(.011,sleeve,.995,black,177);
@@ -39231,11 +39320,15 @@ function liveStays(pose,id){
     }
     const shoe=mad(lower,X,side*.019);
     rod(shoe,mad(shoe,up,-.043),.014,alloy,178,7,true);
+    if(torn)continue;
     const bracket=mad(rest,X,side*.017);
     rod(swivel(bracket),swivel(mad(bracket,up,hatch?.01:.048)),.014,slate,178,7,true);
     const plate=mad(bracket,up,hatch?.013:.041);
     rod(swivel(mad(plate,Z,-.043)),swivel(mad(plate,Z,.043)),.011,slate,178,7,true)
  }
+ // Pre-positioned in the live chassis frame. Exempt just these rods
+ // from the shader's second application of shell displacement.
+ if(hinges)for(let j=10;j<b.n;j+=12)b.data[j]=-79.75;
  gl.bindBuffer(gl.ARRAY_BUFFER,rig.buf);
  gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.DYNAMIC_DRAW,0,b.n);
  rig.count=b.n/12;
@@ -39336,6 +39429,9 @@ function vehicleInsert(type,part,light=false){
     }else for(let k=0;k<4;k++)gl.vertexAttribPointer(k,3,gl.FLOAT,false,48,k*12);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,index,gl.STATIC_DRAW);
     o={vao,buf,elements,reveals:stock.reveals,part:part>=62?0:part,compact,points:vertices.byteLength/(compact?24:48),count:index.length,width:index.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT};
+    // Stock key 20 is the wing socket. Mark its vertices as deck
+    // skin (12) for the same free, hinged and fixed poses as the lid.
+    if(part===20&&wingOnCover(type))o.part=12;
     setInsertLayout(o,part>=60?0:o.part);
     compartments.set(key,o)
  }
@@ -39387,7 +39483,16 @@ function openingDraws(mesh,pose,range,inside=0){
  for(let id=1;id<=15;id++){
     if(isTruck(pose.type)&&(id===5||id===6))continue;
     if(light&&(id===4||pose.d>115&&id<13&&id!==11&&id!==3&&id!==2))continue;
-    if(id===4&&!isTruck(pose.type)&&shell.open&4096)continue;
+    if(id===4&&!isTruck(pose.type)){
+       // A detached deck can enter on its own segment. Do not put
+       // sockets on the stray wing, or on a lid which still owns it.
+       const deck=wingOnCover(pose.type);
+       if(shell.stays?.mask&&(shell.open&16)&&(deck?!(shell.gone&4096)&&(limit<0||limit===11):limit<0&&!pose.solo)){
+          const pads=vehicleInsert(pose.type,20);
+          if(pads)draws.push(pads)
+       }
+       continue
+    }
     const reveal=id===15&&(shell.open&18432)&&!(shell.open&32768);
     if(reveal?limit>=0:!(shell.open&(1<<id))||limit>=0&&limit!==id-1)continue;
     for(let j=0;j<2;j++){
@@ -39402,7 +39507,7 @@ function openingDraws(mesh,pose,range,inside=0){
           const link=exhaustHangers(pose);
           if(link)draws.push(link)
        }
-       if(!j&&!light&&(id===1||id===12)&&!(shell.gone&(1<<id))){
+       if(!j&&!light&&!pose.solo&&(id===1||id===12)&&(!(shell.gone&(1<<id))||shell.nodes[id]?.pivots)){
           const spring=liveStays(pose,id);
           if(spring)draws.push(spring)
        }
@@ -39420,7 +39525,8 @@ function showOpenings(draws,mesh,pose,p){
        gl.bindVertexArray(pressedMetal(o,pose,p));gl.vertexAttrib1f(5,o.part);
        if(!o.reveals||pose.structureOnly)gl.drawElements(gl.TRIANGLES,o.count,o.width,0);
        else{
-          const flags=pose.parts.shell.open;
+          const shell=pose.parts.shell;
+          const flags=o.part===12||o.part===20?shell.stays.mask:shell.open;
           const bytes=o.width===gl.UNSIGNED_SHORT?2:4;
           let start=0,end=0;
           for(const zone of o.reveals){
@@ -39742,9 +39848,9 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
     // An intact deck spoiler rides with its lid. If the feet sheared
     // first, keep the separate pose and lifetime of the torn wing.
     const onFeet=loose?.stays?.blade&&!(loose.open&16);
-    const follows=loose&&!onFeet&&(loose.open&4096)&&!(loose.open&16)&&!isTruck(pose.type);
+    const follows=loose&&!onFeet&&(loose.open&4096)&&!(loose.open&16)&&wingOnCover(pose.type);
     const open=follows||onFeet?loose.open|16:loose?.open||0;
-    const gone=(follows||onFeet)&&(loose.gone&4096)?loose.gone|16:loose?.gone||0;
+    const gone=(follows||onFeet&&wingOnCover(pose.type))&&(loose.gone&4096)?loose.gone|16:loose?.gone||0;
     gl.uniform1i(p.liftedMask,open);
     if(p.releaseSky)gl.uniform4f(p.releaseSky,doorLight(loose,5),doorLight(loose,6),doorLight(loose,1),doorLight(loose,12));
     gl.uniform1i(p.missingMask,gone|((pose.solo||0)<<20));
@@ -43931,7 +44037,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:135,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:136,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -87098,7 +87204,7 @@ function serviceRig(){
  // blade rides with its deck here. In a crash it has its own release.
  q.parts=[];
  for(const n of [1,5,6,12,4,7,8,9,10]){
-    if(n===4&&isTruck(id))continue; // The strip light is bolted to the cage.
+    if(n===4&&(isTruck(id)||!wingOnCover(id)&&id!==0&&id!==5&&id!==8))continue;
     const side=n===6||n===8||n===10?1:-1,door=n===5||n===6,wheel=n>=7&&n<=10;
     const shape=crashHulls[id][n-1],mount=shape.mount;
     const gate=isTruck(id)&&n===12;
@@ -87175,6 +87281,14 @@ function servicePose(o){
  o.parts=q.object.parts;
  syncShell(q.shell,o.p,o.r,o.u,o.f);
  for(const a of q.parts){
+    if(a.id===4&&a.amount&&!wingOnCover(q.type)){
+       // Slide the removable spar clear in the static service display.
+       const t=clamp(a.amount/.112),shift=t*t*(3-2*t);
+       a.angle=0;
+       setSwing(a,o.p,o.r,o.u,o.f);
+       for(let j=0;j<3;j++)a.m[j+12]+=shift*(.106*o.u[j]-.809*o.f[j]);
+       continue
+    }
     if(!a.wheel||!a.amount)continue;
     const t=clamp(a.amount/.428),u=clamp(a.amount/.38);
     const x=.557*a.side*t*t*(3-2*t),y=.037*sin(PI*u)-.012*u;
@@ -87902,7 +88016,7 @@ const studio=(()=>{
 function jointView(p,a){
  if(!a||a.gone)return null;
  if(a.free)return a.free;
- if(!a.frame||!(a.joint&&a.active||a.arch||a.stays))return null;
+ if(!a.frame||!(a.joint&&a.active||a.arch||a.pivots||a.stays))return null;
  const center=add(a.p,bodyAxis(a.frame,a.shape.center));
  const q=a.bend?p.parts.hardware?.[0]?.free:a.riding&&p.parts.shell?.nodes[7+a.corner]?.free;
  return {shape:a.shape,frame:a.frame,center,v:q?.v||worldVelocity(p.body,sub(center,p.body.c)),outside:q?.outside}
@@ -88055,7 +88169,7 @@ const partStand=(()=>{
     return [Math.atan2(pose[0],-pose[2]),Math.asin(pose[1]/len(pose)),a.joint?.977:1.078]
  }
  function label(a){
-    const mass=a.free?pieceMass(a):a.mass;
+    const mass=a.free?pieceMass(a):a.mass||(a.pivots?looseMass[a.id]:0);
     return mass>0?(mass*1000).toFixed(mass>=.1?0:1)+' kg':''
  }
  // Keep a fixed framing while the user orbits. Measure only on a
@@ -88100,12 +88214,12 @@ const partStand=(()=>{
     const [key,start]=id<20?['shell',0]:id<23?['hardware',20]:id===23?['pipe',23]:
        id<28?['lights',24]:id<32?['caps',28]:['joints',32];
     const a=key==='shell'?bits?.shell?.nodes[id]:key==='pipe'?bits?.pipe:bits?.[key]?.[id-start];
-    if(!a||a.gone||!a.frame||!a.free&&!a.joint&&!a.arch&&!a.stays)return;
+    if(!a||a.gone||!a.frame||!a.free&&!a.joint&&!a.arch&&!a.stays&&!a.pivots)return;
     // A hanging arch is still pressed with the shell. Centre the
     // display on its current support points, including the first
     // position after a fastener lets go. The stand owns no physics.
     const q=a.free||{frame:a.frame,shape:a.shape,center:add(a.p,bodyAxis(a.frame,a.shape.center))};
-    if(a.arch&&!a.free&&bits.structure?.revision){
+    if((a.arch||a.pivots)&&!a.free&&bits.structure?.revision){
        const field=bits.structure,stock=a.shape;
        let floor;
        if(a.ground?.revision===field.revision)floor=a.ground.floor;
@@ -88932,14 +89046,17 @@ const crashLab=(()=>{
  }
  const cueFrames=new WeakMap();
  function stampPart(a){
-    if(a&&!a.gone&&(a.free||a.joint&&a.active||a.arch||a.stays)){
+    if(a&&!a.gone&&(a.free||a.joint&&a.active||a.arch||a.pivots||a.stays)){
        let mark=cueFrames.get(a);
        if(!mark)cueFrames.set(a,mark={start:index});
        if(a.free)mark.free??=index;
        recordBend(a,mark);
        markMotor(a,mark);
-       if(a.arch||a.stays||a.rotor||a.bend){
+       if(a.arch||a.pivots||a.stays||a.rotor||a.bend){
           if(mark.free===index)releaseStep.set(isolateCode(car,a),index);
+          if(a.pivots?.mask&&!releaseStep.has(-a.id)){
+             releaseStep.set(-a.id,index);slowUntil=index+9
+          }
           if(mark.start===index||mark.free===index)slowUntil=index+9
        }
     }
@@ -89274,6 +89391,14 @@ const crashLab=(()=>{
     const mark=cueFrames.get(a);
     if(!mark)return null;
     const end=releaseStep.get(isolateCode(car,a));
+    if(a.pivots){
+       const split=releaseStep.get(-a.id);
+       if(index===end)return mark.start;
+       if(split!=null&&index<split)return split;
+       if(end!=null&&index<end)return end;
+       if(split!=null&&index!==split)return split;
+       return mark.start
+    }
     if(end!=null&&index!==end&&(a.free||index===mark.start))return end;
     return mark.start
  }
@@ -89284,7 +89409,7 @@ const crashLab=(()=>{
     return mark?.free??mark?.start
  }
  function cueTime(a){
-    if(a?.stays||a?.arch||a?.rotor||a?.bend)return panelCue(a);
+    if(a?.stays||a?.arch||a?.pivots||a?.rotor||a?.bend)return panelCue(a);
     const row=cueFrames.get(a);
     return row?.free??row?.start
  }
@@ -89700,7 +89825,7 @@ const crashLab=(()=>{
  // Keep the list in first-observed order as parts swing, shear and settle.
  const movingItems=new Map();
  function hanging(a){
-    return !!a&&(a.joint&&a.active||a.arch||a.stays)&&!a.free&&!a.gone
+    return !!a&&(a.joint&&a.active||a.arch||a.pivots||a.stays)&&!a.free&&!a.gone
  }
  function subjectPart(a){
     return jointView(car,a)
@@ -89748,7 +89873,7 @@ const crashLab=(()=>{
     const free=!!(shell?.nodes[4]?.free||shell?.gone&16&&wing?.mask===3);
     const mask=wing?.mask||0;
     const count=2-(mask&1)-(mask>>1&1);
-    const lid=shell?.nodes[12];
+    const lid=wingCarrier(shell);
     function put(node,label){
        if(node.textContent!==label)node.textContent=label
     }
@@ -89767,12 +89892,17 @@ const crashLab=(()=>{
     const status=free?'Separated':shell?.gone&16?'Carried off on lid':mask===3?'Releasing':mask===1?'Right foot holding':mask===2?'Left foot holding':
        lid?.free?'Riding on lid':lid?'On moving lid':'Both feet holding';
     put($('benchSpar'),status);
-    const why={Rotation:'Rotation broke the last mount',post:'Hit the post',edge:'Direct impact',twist:'Deck twisted',flex:'Bent at one foot',road:'Ground strike',
+    const why={cover:'Lid hit the underside',Rotation:'Rotation broke the last mount',post:'Hit the post',edge:'Direct impact',twist:'Deck twisted',flex:'Bent at one foot',road:'Ground strike',
        body:'Load through body',bounce:'Lid hit the ground'};
-    const note=why[wing?.cause||wing?.reason]||'';
+    const note=why[wing?.cause||wing?.reason]||(wingOnCover(model)?'Mounted on the lid':'Fixed to the body');
     const angle=Math.round((wing?.fold||0)*180/Math.PI);
     put($('benchWingReason'),[note,angle?'Supports folded '+angle+'°':''].filter(Boolean).join('  ·  ')||'Left and right mounts take separate loads.');
-    const rows=ui.querySelectorAll('tbody tr'),skins=aftSkins(model);
+    const hingeRows=$('benchHinges').tBodies[0].rows;
+    for(let j=0;j<2;j++){
+       const a=shell?.nodes[j?12:1];
+       for(let side=0;side<2;side++)meter(hingeRows[j].cells[side+1],a?.pivots,side)
+    }
+    const rows=ui.querySelectorAll('table:not(#benchHinges) tbody tr'),skins=aftSkins(model);
     for(let j=0;j<4;j++){
        const row=rows[j];
        row.hidden=j>=2&&!skins;
@@ -89797,7 +89927,7 @@ const crashLab=(()=>{
        }
        const travel=Math.round(1000*(a.free?.plastic?.peak||0));
        row.el.dataset.bent=String(travel>0);
-       const recent=travel?travel+' mm':a.free?.settled?'At rest':a.free?'Free':a.riding?'On wheel':a.bend?a.wait!=null?'Loose':'One mount':'Hanging';
+       const recent=travel?travel+' mm':a.free?.settled?'At rest':a.free?'Free':a.pivots?(a.pivots.mask?'One hinge':'Unlatched'):a.riding?'On wheel':a.bend?a.wait!=null?'Loose':'One mount':'Hanging';
        if(row.status.textContent!==recent){
           row.status.textContent=recent;
           row.el.dataset.hanging=String(!a.free)
@@ -89880,7 +90010,7 @@ const crashLab=(()=>{
        select.value=focus?String([...items.keys()].indexOf(focus)+1):''
     }
     select.hidden=!items.size&&!hanging(focus);
-    if((focus?.joint||focus?.arch||focus?.stays)&&focus.free&&+select.value===0)select.value=String([...items.keys()].indexOf(focus)+1);
+    if((focus?.joint||focus?.arch||focus?.pivots||focus?.stays)&&focus.free&&+select.value===0)select.value=String([...items.keys()].indexOf(focus)+1);
     if(running||!hit||focus)clean=false;
     const reference=$('benchCompare');
     reference.hidden=!!focus;reference.disabled=!hit;
@@ -89940,6 +90070,13 @@ const crashLab=(()=>{
           const rpm=abs(footDot(wheel.w,wheel.frame[0]))*60/TAU;
           report=Math.round(rpm)+' rpm  ·  '+len(sub(wheel.center,car.body.c)).toFixed(1)+' m from car'
        }
+       if(focus.pivots){
+          const m=focus.pivots;
+          if(focus.free)report+='  ·  Free at '+((partTime(focus)??index)*dt).toFixed(2)+' s';
+          else report=focus.legend+'  ·  '+(m.mask===1?'Right hinge':m.mask===2?'Left hinge':'Both hinges')+
+             '  ·  '+Math.round(focus.angle*180/Math.PI)+'° open'+
+             (m.mask?'  ·  '+Math.round(abs(m.roll)*180/Math.PI)+'° twist':'')
+       }
        if(focus.arch||focus.stays){
           if(focus.free)report+='  ·  Free at '+focus.released.toFixed(2)+' s';
           else{
@@ -89972,6 +90109,11 @@ const crashLab=(()=>{
     const onClip=focus?.stays||focus?.arch;
     $('benchCue').textContent=onClip?(panelCue(focus)===releaseStep.get(focus.id)?'To break':'To mount'):focus?.free?'To break':'To joint';
     $('benchCue').title=onClip?'Switch between the first loose mount and release (J)':'Pause when the selected part moved or came free (J)';
+    if(focus?.pivots){
+       const next=panelCue(focus);
+       $('benchCue').textContent=next===releaseStep.get(focus.id)?'To break':next===releaseStep.get(-focus.id)?'To hinge':'To latch';
+       $('benchCue').title='Jump between the latch opening, a hinge tearing and the panel coming free (J)'
+    }
     if(focus?.bend){
        const end=releaseStep.get(isolateCode(car,focus));
        $('benchCue').textContent=end!=null&&panelCue(focus)===end?'To break':'To bolt';
@@ -94611,7 +94753,7 @@ function sampleRotation(p,record,t){
     if(link.spinPeak>row.load){
        row.load=link.spinPeak;row.peak=t;
        row.carrier=part.onMotor&&parts.hardware?.[0]?.free?'Engine':
-          id===4&&parts.shell?.nodes[12]?.free?'Lid':'Body'
+          id===4&&wingCarrier(parts.shell)?.free?'Lid':'Body'
     }
     row.work=link.spinWork;
     if(record.path&&!part.gone){
@@ -95493,6 +95635,12 @@ pieceCloud[10][3]=[8185,13729,-19250,-8220,13974,-20021,3589,15111,-22428,-5784,
 pieceCloud[11][3]=[7590,8198,-22582,-9529,8966,-20902,9174,8809,-20215,-3035,9114,-23608,8880,9334,-22079,-7590,8198,-22582,-8359,9389,-22354,-8503,8727,-20022,3327,9121,-23576,9529,9027,-21432,-9381,9126,-21705,-9253,8826,-20282,6905,9251,-22926,-6689,9242,-22982,8359,8715,-20023,0,8990,-23756,3540,8080,-22787,9470,8906,-20636,-9322,8754,-20968,7114,9387,-22790,0,9210,-23687,8206,9279,-22492,9253,9168,-21847,-9529,9027,-21432,-8880,9238,-22140,9253,8725,-20955,-9086,9297,-21878,-6235,9352,-23012,8880,8633,-20431,-8880,8766,-20074,-8044,9280,-22559,9381,9183,-21626,8880,8766,-20074,-8988,8655,-20449,1842,9003,-23698,8044,9400,-22485,3327,9251,-23497,-7696,8496,-20546,-9431,8884,-20537,9470,8853,-21040,-3540,8080,-22787,4990,9083,-23328,-4724,9073,-23373,6689,8431,-20764,6465,8419,-20813,6905,8443,-20717,6235,8407,-20862,5998,8396,-20911,7114,8456,-20671,5755,8384,-20959,7316,8469,-20626,5506,8374,-21007,5251,8363,-21054,7510,8482,-20585,4990,8353,-21100,5251,9253,-23272,4990,9243,-23318,5506,9263,-23224,4724,9233,-23363,5755,9273,-23174,-3327,9251,-23497,-3035,9244,-23529,-3614,9259,-23463,-2741,9238,-23558,-1842,9003,-23698,-2144,9007,-23677,-3898,9267,-23426,1538,9159,-23706,1232,9156,-23720,9322,8759,-20603,1842,9163,-23688,9253,8730,-20552,-9431,9153,-21569,8880,9024,-20773,-9381,9183,-21626,8764,9181,-22204,925,9153,-23732,-1232,9156,-23720];
 pieceCloud[12][3]=[4270,8134,-21420,-4270,8357,-20527,-4270,8504,-22100,4270,8357,-20527,4270,8534,-22090,-4270,8134,-21420,0,8600,-22331,-4270,8697,-21627,4270,8697,-21627,4270,8234,-21800,-4270,8234,-21800,-4270,8677,-21867,0,8766,-21855,4270,8677,-21867,4270,8244,-20710,-4270,8244,-20710,-316,8746,-22094,0,8300,-22041,0,8440,-22231,-610,8291,-22008,610,8291,-22008,-610,8431,-22198,610,8431,-22198,-1220,8282,-21975,1220,8282,-21975];
 const crashHulls=pieceCloud.map(arr=>arr.map(crashHull));
+// Use the actual surface below each wing foot. A fixed tail bridge
+// keeps its own stays when the engine cover opens between them.
+function wingOnCover(i){
+ return i===1||i===2||i===3||i===6||i===9||i===10||i===11||i===12
+}
+function wingCarrier(s){return s&&wingOnCover(s.type)?s.nodes[12]:null}
 // A released deck may carry its spoiler down the road. Re-centre the
 // combined supports in exactly the same frame used to draw both parts.
 const deckAssembly=pieceCloud.map((a,i)=>isTruck(i)?null:crashHull(a[11].concat(a[3])));
@@ -95522,7 +95670,7 @@ function stayLoad(p,x,force,kind,direction=0){
  const q=staySet(p),[w]=aeroFeet[i];
  if(q.mask===3)return;
  const c=clamp(x/w,-1.37,1.37),tall=aeroLeverage(p);
- const base=kind==='post'?11.97-4.06*tall:kind==='road'||kind==='edge'||kind==='bounce'?10.37-4.19*tall:19.81-5.75*tall;
+ const base=kind==='cover'?9.77-3.25*tall:kind==='post'?11.97-4.06*tall:kind==='road'||kind==='edge'||kind==='bounce'?10.37-4.19*tall:19.81-5.75*tall;
  const now=p.body?.clock??q.clock;
  const burst=q.history[kind]??={at:-1,peak:[0,0]};
  if(now-burst.at>.102){burst.peak[0]=burst.peak[1]=0;burst.lone=!!q.mask}
@@ -95555,7 +95703,7 @@ function stayLoad(p,x,force,kind,direction=0){
 function strikeAero(p,site,impact,slide,source){
  if(isTruck(p.type)||impact<3.21||site.z>-.53)return;
  const s=p.parts?.shell;
- if(s?.gone&16||s?.nodes[4]?.free||s?.nodes[12]?.free)return;
+ if(s?.gone&16||s?.nodes[4]?.free||wingCarrier(s)?.free)return;
  const [half,y,z,rise]=aeroFeet[p.type];
  const span=site.width||0,delta=abs(site.z-z),out=abs(site.x);
  const axial=abs(site.axis[2]);
@@ -95576,7 +95724,7 @@ function wingOrigin(a){return sub(a.p,bodyAxis(a.frame,a.mount))}
 // positions are never integrated a second time in the world frame.
 function poseBlade(p,s,q,a){
  const [span,h,z]=aeroFeet[p.type];
- const lid=s.nodes[12];
+ const lid=wingCarrier(s);
  const shape=p.parts.structure;
  if(!q.bind||!lid?.free&&q.bind.rev!==(shape?.revision||0)){
     const pin=t=>shape?.revision?displacedPoint(shape,t*span,h,z):[t*span,h,z];
@@ -95593,7 +95741,7 @@ function poseBlade(p,s,q,a){
  alignBlade(s,a,wreckPose(p),q.flex)
 }
 function alignBlade(s,a,stock,angle){
- const q=s.stays,lid=s.nodes[12];
+ const q=s.stays,lid=wingCarrier(s);
  const pose=lid?[wingOrigin(lid),...lid.frame]:stock;
  const axes=pose.slice(1);
  const [span,h,z]=aeroFeet[s.type],fix=[0,h,z];
@@ -95640,17 +95788,22 @@ function narrowLid(p,a){
  }else setSwing(a,...wreckPose(p))
 }
 function freeBlade(p,s,q,a,edge=null){
- const lid=s.nodes[12],b=p.body;
+ const lid=wingCarrier(s),b=p.body;
  let w=lid?.free?.w||b?.w||zero,v;
  if(lid?.free)v=add(lid.free.v,cross(w,sub(a.p,lid.free.center)));
  else{
     v=b?worldVelocity(b,sub(a.p,b.c)):mul(road(p.s).f,p.v||0);
-    if(lid)w=mad(w,lid.axis,lid.rate)
+    if(lid)w=add(w,bracketSpin(lid))
  }
  const rate=mul(a.axis,clamp(a.rate,-8,8));
  v=add(v,cross(rate,a.arm));
- if(lid&&!lid.free)v=add(v,cross(mul(lid.axis,lid.rate),sub(a.p,sub(lid.p,lid.arm))));
+ if(lid&&!lid.free)v=add(v,cross(bracketSpin(lid),sub(a.p,sub(lid.p,lid.arm))));
  w=add(w,rate);
+ if(q.kick){
+    v=mad(v,a.frame[1],q.kick.dv);
+    w=add(w,bodyAxis(a.frame,q.kick.spin));
+    q.kick=null
+ }
  if(q.contact&&q.clock-q.contactTime<.082){
     const n=q.contact,vel=footDot(v,n);
     if(vel<0)linearAdd(v,n,-vel*1.046)
@@ -95704,13 +95857,13 @@ function exposeBlade(p,s,q,a){
  if(s.nodes[4])return;
  s.nodes[4]=a;s.open|=16;s.last=4;
  a.side=q.survivor;a.hit=q.peak;
- narrowLid(p,s.nodes[12]);pressSound(p,a,'buckle',.53)
+ narrowLid(p,wingCarrier(s));pressSound(p,a,'buckle',.53)
 }
 function loadBladePost(p,s,q,a,o,dt,last=null){
  const test=()=>sweepBlade(a.shape,a.frame,a.p,o,last);
  const hit=test();
  if(!hit)return false;
- const b=p.body,deck=s.nodes[12],at=add(a.p,hit.toe.r);
+ const b=p.body,deck=wingCarrier(s),at=add(a.p,hit.toe.r);
  const vel=deck?.free?add(deck.free.v,cross(deck.free.w,sub(at,deck.free.center))):worldVelocity(b,sub(at,b.c));
  const x=footDot(hit.toe.r,a.frame[0])+a.mount[0];
  const approach=Math.max(0,-footDot(vel,hit.n));
@@ -95751,7 +95904,7 @@ function loadBladePost(p,s,q,a,o,dt,last=null){
     if(q.mask){
        const prior=q.yaw||0;
        for(let j=0;j<4&&contact;j++){
-          const base=s.nodes[12]?.frame||[b.r,b.u,b.f],axis=bodyAxis(base,q.bind.axes[1]);
+          const base=wingCarrier(s)?.frame||[b.r,b.u,b.f],axis=bodyAxis(base,q.bind.axes[1]);
           const lever=footDot(contact.n,cross(axis,add(a.arm,contact.toe.r)));
           if(abs(lever)<.061)break;
           const angle=clamp((q.yaw||0)+contact.depth/lever,Math.max(-.68,prior-dt*13),Math.min(.68,prior+dt*13));
@@ -95840,7 +95993,7 @@ function bladePull(p,lid,q,a,dt){
     q.onDeck=!!lid?.free;
     accel=orbitPull(carrier.w,arm);
     if(lid&&!lid.free&&lid.arm){
-       const rel=mul(lid.axis,lid.rate),d=add(sub(a.p,lid.p),lid.arm);
+       const rel=bracketSpin(lid),d=add(sub(a.p,lid.p),lid.arm);
        accel=add(accel,orbitPull(rel,d));
        linearAdd(accel,cross(carrier.w,cross(rel,d)),-2)
     }
@@ -95851,14 +96004,14 @@ function bladePull(p,lid,q,a,dt){
  return {fatigue,moment:clamp(moment,-82,82)*.24}
 }
 function moveBlade(p,s,dt){
- const q=s.stays,lid=s.nodes[12];
+ const q=s.stays,lid=wingCarrier(s);
  if(!q||s.gone&16||s.nodes[4]&&(!s.nodes[4].stays||s.nodes[4].free))return;
  q.clock+=dt;
  if(lid?.free&&lid.free.deckKnock){
     const f=lid.free;stayLoad(p,footDot(f.toe||zero,lid.frame[0]),f.deckKnock,'bounce');
     f.deckKnock=0
  }
- if(s.gone&4096&&!(s.nodes[4]?.free)){s.gone|=16;s.open|=16;return}
+ if(wingOnCover(p.type)&&s.gone&4096&&!(s.nodes[4]?.free)){s.gone|=16;s.open|=16;return}
  const blade=bladeNode(p,s,q);
  if(q.mask){
     exposeBlade(p,s,q,blade);
@@ -95914,7 +96067,277 @@ function wreckPose(p){
 // pressed jamb even if the latch lets go after a previous accident.
 // A second strike gets a fresh pair of supports, never an accumulated
 // rotation of the already deformed hinge or an edited shared mesh.
+// Two hinge feet and two outer catches in the undeformed stamping.
+// The local strain comes from lost length between supports. Rigid travel
+// of the whole deck alone cannot tear its hinges.
+function lidBrackets(p,a){
+ const front=a.id===1,line=front?shutLines[p.type]:rearDeck[p.type];
+ const span=.748*line[2],edge=.817*line[3],[,y,z]=a.hinge;
+ const rim=front?line[5]:line[7],end=line[1];
+ const root=[[-span,y,z],[span,y,z]],lip=[[-edge,rim,end],[edge,rim,end]];
+ a.pivots={mask:0,work:[0,0],load:[0,0],fold:[0,0],shock:[0,0],root,pin:root,lip,tip:lip,
+    span,reach:abs(end-z),sign:front?1:-1,rev:-1,
+    rate:0,roll:0,travel:0,slip:0,breakSide:0}
+}
+function mapBrackets(shape,a){
+ const m=a.pivots;
+ if(m.rev===shape.revision)return;
+ m.rev=shape.revision;
+ const shift=t=>displacedPoint(shape,...t);
+ const pins=m.pin=m.root.map(shift),tips=m.tip=m.lip.map(shift);
+ const line=sub(pins[1],pins[0]);
+ a.hingeAxis=mul(norm(line),-m.sign);
+ a.hinge=m.mask?pins[+(m.breakSide<0)]:mul(add(pins[0],pins[1]),.5);
+ const shortening=m.fold;
+ for(let j=0;j<2;j++){
+    const lost=m.reach-m.sign*(tips[j][2]-pins[j][2]);
+    shortening[j]=Math.max(0,lost)
+ }
+ const spread=abs(len(line)-2*m.span);
+ const yieldAt=clamp(m.reach*.149,.114,.229);
+ // A narrow offset impact folds one edge and racks the diagonal.
+ // The common shortening of a broad, straight hit loads both feet.
+ for(let j=0;j<2;j++){
+    const fold=Math.max(0,shortening[j]-yieldAt);
+    const skew=Math.max(0,shortening[j]-shortening[j^1]-.043);
+    const seam=Math.max(0,spread-.015);
+    const energy=.327*(fold/.413)**1.61+.804*(skew/.37)**1.39+.397*(seam/.069)**1.23;
+    m.load[j]=Math.max(m.load[j],Math.min(2,energy))
+ }
+}
+// The outer lip and both return edges follow the same press that moves
+// the pins. Sample contact only on an opening panel. Any interference
+// already present with it closed belongs to the chassis solver.
+function flapOutline(m,shape){
+ const grid=[];
+ const point=(u,v)=>{
+    const y=m.lip[0][1]*v+m.root[0][1]*(1-v);
+    const x=u*(v*m.lip[1][0]+(1-v)*m.span);
+    const z=m.lip[0][2]*v+m.root[0][2]*(1-v);
+    grid.push(shape?.revision?displacedPoint(shape,x,y,z):[x,y,z])
+ };
+ for(let j=-4;j<=4;j++)point(j*.25,1);
+ for(let j=1;j<=3;j++){point(-1,j*.25);point(1,j*.25)}
+ m.outline=grid;m.sample=m.rev
+}
+// A raised cover can hit the underside of a fixed aerofoil. The lip
+// samples that reach the chord act on the spar and the hinge together.
+// The two velocities are relative to the same moving body.
+function catchWing(p,a,dt){
+ const type=p.type,seat=p.parts.shell;
+ if(a.id!==12||a.angle<.016||wingOnCover(type)||seat.gone&16||seat.nodes[4]?.free)return;
+ const bottom=type===0?1.081:type===5?.917:type===8?1.283:0;
+ if(!bottom)return;
+ const m=a.pivots,q=staySet(p);
+ if(q.mask===3)return;
+ const blade=bladeNode(p,seat,q),pose=wreckPose(p);
+ setSwing(a,...pose);poseBlade(p,seat,q,blade);
+ if(!m.outline||m.sample!==m.rev)flapOutline(m,p.parts?.structure);
+ const [right,normal,fore]=blade.frame,hinge=sub(a.p,a.arm),foot=sub(blade.p,blade.arm);
+ const edge=blade.shape.size[2]-(type===5?.023:.015);
+ let d=0,lo=1,hi=-1,impact;
+ for(let i=0;i<9;i++){
+    const r=bodyAxis(a.frame,sub(m.outline[i],a.hinge)),tip=add(hinge,r);
+    const delta=sub(tip,blade.p),x=footDot(delta,right);
+    if(abs(footDot(delta,fore))>edge||abs(x)>blade.shape.size[0])continue;
+    const depth=footDot(delta,normal)+blade.mount[1]-bottom+.008;
+    if(depth<=0||depth>.152)continue;
+    lo=Math.min(lo,x);hi=Math.max(hi,x);
+    if(depth>d){impact={tip,r,x};d=depth}
+ }
+ if(!impact)return;
+ const {r,tip,x}=impact;
+ const up=footDot(cross(a.axis,r),normal);
+ if(up<.061)return;
+ const sweep=footDot(cross(a.frame[2],r),normal);
+ const lever=footDot(cross(blade.axis,sub(tip,foot)),normal);
+ const rise=Math.max(0,a.rate*up+m.rate*sweep-q.speed*lever);
+ const along=m.breakSide?x:.5*(lo+hi);
+ if(rise>.23){
+    const load=2.51*rise+51*Math.min(d,rise*dt);
+    stayLoad(p,along,load,'cover',1);
+    const energy=clamp((rise-.55)*.058);
+    m.shock[0]+=energy*clamp(.58-along);
+    m.shock[1]+=energy*clamp(.58+along);
+    if(rise>1.6&&(!m.strikeAt||a.age-m.strikeAt>.137)){
+       pressSound(p,a,'clack',clamp(.39+.086*rise));m.strikeAt=a.age
+    }
+ }
+ if(q.mask===3){
+    // Exchange one inelastic normal impulse at the actual share of
+    // the chord. A centred blow lifts the blade without fake side roll.
+    const chord=footDot(sub(tip,blade.p),fore);
+    const inv=blade.shape.inertia;
+    const inertia=looseMass[12]*(.041+.328*m.reach*m.reach);
+    const surface=up*up/inertia;
+    const body=(1+along*along*inv[2]+chord*chord*inv[0])/looseMass[4];
+    const push=rise/(surface+body),dv=push/looseMass[4];
+    q.kick={dv,spin:[-chord*inv[0]*dv,0,along*inv[2]*dv]};
+    q.speed=0;a.rate-=up*push/inertia;
+    return
+ }
+ // Both bodies are mounted. Cancel only the motion into the spar.
+ // A single remaining stay can rotate away and take some of the work.
+ const inv=up*up+(m.breakSide?sweep*sweep:0)+(q.mask?2.54*lever*lever:0);
+ const press=rise/inv,relief=Math.min(.042,d)/inv;
+ a.rate=clamp(a.rate-press*up,-7,7);a.angle=clamp(a.angle-relief*up,.033,1.19);
+ if(m.breakSide){m.rate-=press*sweep;m.roll=clamp(m.roll-relief*sweep,-.85,.85)}
+ if(q.mask)q.speed=clamp(q.speed+press*2.54*lever,-8,8);
+ m.blockedAt=a.age
+}
+function braceFlap(p,a,dt){
+ const b=p.body,m=a.pivots,g=b?.road;
+ if(!g||p.retired?.submerged||a.angle<.033&&!m.roll)return;
+ const nearby=bladeTargets(p,b.c);
+ const floor=b.u[1]<.74||b.c[1]-g.y<.319||abs(m.roll)>.36;
+ if(!nearby?.length&&!floor)return;
+ const pose=wreckPose(p);
+ setSwing(a,...pose);
+ if(!m.outline||m.sample!==m.rev)flapOutline(m,p.parts?.structure);
+ const pivot=sub(a.p,a.arm),mass=looseMass[a.id];
+ const jp=mass*(.041+.328*m.reach*m.reach),jr=mass*(.053+1.21*m.span*m.span);
+ let best=null;
+ function touch(point,seat,t,n,gap,kind){
+    if(gap>=0)return;
+    const depth=Math.min(-gap,footDot(sub(seat,point),n));
+    if(depth<.0008)return;
+    const arm=sub(point,pivot),r=sub(point,b.c),turn=cross(arm,n);
+    const pitch=footDot(turn,a.axis),twist=m.breakSide?footDot(turn,a.frame[2]):0;
+    const flow=worldVelocity(b,r);
+    const close=-footDot(flow,n)-pitch*a.rate-twist*m.rate;
+    const weight=Math.max(0,close)+Math.min(.18,depth)*18;
+    if(best&&weight<=best.weight)return;
+    best={r,pitch,twist,depth,close,weight,n,kind,x:t[0]}
+ }
+ for(const t of m.outline){
+    const at=add(pivot,bodyAxis(a.frame,sub(t,a.hinge)));
+    let seat;
+    if(floor&&at[1]-g.y<.52){
+       const s=roadProbe(g.s,at[0],at[2],m.floor??={},true);
+       const gap=(at[1]-s.y)*s.ny-.009;
+       if(gap<0)touch(at,seat=worldAt(b,...t),t,[s.nx,s.ny,s.nz],gap,'road')
+    }
+    if(!nearby)continue;
+    for(const obj of nearby){
+       if(!obj.post&&obj.type!=='wall'&&obj.type!=='gate')continue;
+       const d=sub(at,obj.c);
+       if(obj.post){
+          if(abs(d[1])>obj.size[1]+.011)continue;
+          const dist=Math.hypot(d[0],d[2]);
+          const gap=dist-obj.size[0]-.019;
+          if(gap<0&&dist>.0001)touch(at,seat??=worldAt(b,...t),t,[d[0]/dist,0,d[2]/dist],gap,'post')
+       }else{
+          let face=-1,side=1,gap=-Infinity;
+          for(let j=0;j<3;j++){
+             const far=footDot(d,obj.axes[j]),value=abs(far)-obj.size[j]-.01;
+             if(value>gap){face=j;gap=value;side=far<0?-1:1}
+          }
+          if(gap>=0||face===2&&(side>0?obj.next:obj.previous))continue;
+          touch(at,seat??=worldAt(b,...t),t,mul(obj.axes[face],side),gap,'wall')
+       }
+    }
+ }
+ if(!best)return;
+ const {r,pitch,twist,depth,close,n,kind,x}=best;
+ const axis=pitch*pitch/jp+twist*twist/jr;
+ const min=.033,stop=a.id===1?1.34:1.19;
+ if(axis>.002){
+    // Correct pitch first up to the hinge stop. The surface cannot
+    // feed its positional correction back as twist on every tick.
+    const delta=clamp(depth,0,.061);
+    if(pitch*pitch>.000025){
+       const swing=clamp(delta/pitch,min-a.angle,stop-a.angle);
+       a.angle+=clamp(swing,-.119,.119)
+    }else if(twist*twist>.000025){
+       const side=m.breakSide,limit=Math.min(.68,.055+sin(a.angle)*m.reach/(2*m.span));
+       m.roll=side*clamp(side*(m.roll+clamp(delta/twist,-.041,.041)),-limit,.85)
+    }
+ }
+ if(close<=.015)return;
+ const impulse=Math.min(.108,close/(axis+1/mass+impactMass(b,r,n)));
+ a.rate=clamp(a.rate+pitch*impulse/jp,-9,9);
+ if(twist)m.rate=clamp(m.rate+twist*impulse/jr,-10,10);
+ if(pitch*a.rate<0)a.rate*=.318;
+ if(twist*m.rate<0)m.rate*=.318;
+ impulseAt(b,r,n,impulse);
+ const absorbed=.5*impulse*close;
+ // One hard strike may arrive as many taps while a lip is folded
+ // against the same obstacle. Charge the peak once, by struck side.
+ if(!m.lastTouch||a.age-m.lastTouch>.106||kind!==m.surface)m.lastWork=0;
+ m.surface=kind;m.lastTouch=a.age;
+ const work=clamp((absorbed-.0016)/.282,0,1.41);
+ if(work>m.lastWork){
+    const delta=work-m.lastWork;
+    const swap=clamp(x/m.span,-1,1);
+    if(!m.lastWork&&work>.058)pressSound(p,a,'clack',clamp(.28+work));
+    for(let j=0;j<2;j++)m.shock[j]+=delta*(m.mask?1.21:.61+(j?.423:-.423)*swap);
+    m.lastWork=work
+ }
+}
+function bracketSpin(a){
+ const m=a.pivots;
+ return m?.mask?mad(mul(a.axis,a.rate),a.frame[2],m.rate):mul(a.axis,a.rate)
+}
+// After the first tear the panel can both open and twist about the
+// surviving foot. Keep its velocity on release, including the sweep.
+function pullBrackets(p,a,force,flow,dt){
+ const m=a.pivots;
+ const pitch=a.angle,v=sin(pitch),c=cos(pitch),span=m.span;
+ const skew=m.fold[1]-m.fold[0];
+ if(m.breakSide){
+    const sign=m.breakSide;
+    const edge=sign*(force[1]*c-force[2]*v*m.sign);
+    const air=flow[2]*abs(flow[2])*.00058*v+flow[1]*.044;
+    const moment=edge+air*sign;
+    const before=m.roll;
+    const bend=clamp(skew*.44,-.186,.186);
+    const drag=clamp(1.05/(1.6*span+m.reach*.32),.56,1.54);
+    m.rate=clamp(m.rate+dt*(moment*drag-43*(before-bend)-4.72*m.rate),-10,10);
+    // When the released side rests on the body it cannot keep falling.
+    const low=-Math.min(.68,.055+v*m.reach/(2*span));
+    m.roll=sign*clamp(sign*(before+dt*m.rate),low,.85);
+    const travel=abs(m.roll-before);
+    if(abs(m.roll-(before+dt*m.rate))>1e-6){
+       m.slip+=.016*Math.max(0,abs(m.rate)-.59);
+       m.rate*=-.166
+    }
+    m.travel+=travel;
+    m.slip+=travel*(.406+.513*abs(m.roll))+
+        dt*v*(.021*Math.max(0,abs(moment)-25)+.58*abs(a.rate))*1.71
+ }
+ const before=m.mask;
+ for(let j=0;j<2;j++){
+    if(before&(1<<j))continue;
+    // The nominal latch load propagates as the skin shortens and
+    // lifts. A corner blow reaches the distant hinge through much less
+    // sheet. Use the peak there so unloading cannot heal a bend.
+    const common=panelRamp(.025,.426,Math.max(m.fold[0],m.fold[1]));
+    const remote=panelRamp(.041,.293,m.fold[j^1]-m.fold[j]);
+    const engage=.417+.583*Math.max(common,panelRamp(.02,.32,a.opened));
+    const demand=a.strain*engage*(1-.477*remote)+m.load[j]+m.slip+m.shock[j];
+    m.work[j]=Math.max(m.work[j],demand/a.tear);
+    if(m.work[j]>=1)m.mask|=1<<j
+ }
+ if(before===m.mask)return;
+ if(!before){
+    m.first=a.age;
+    if(m.mask!==3){
+       const broken=+(m.mask===2);
+       m.breakSide=broken?1:-1;
+       a.hinge=m.pin[broken^1];
+       m.rate=clamp(skew*(6.1+abs(a.rate)),-5.86,5.86);
+       // The next velocity derivative must use the new pivot.
+       a.anchorVelocity=null;
+       pressSound(p,a,'clack',.48)
+    }
+ }
+ if(m.mask===3){
+    a.failure=a.failure||'Hinges';
+    tearPanel(p,a,a.hit)
+ }
+}
 function followJamb(shape,a){
+ if(a?.pivots&&!a.free&&shape?.revision)return mapBrackets(shape,a);
  if(!shape?.revision||!a||a.free||!a.composite&&a.id!==5&&a.id!==6)return;
  const bind=a.hingeStock??={pin:a.hinge,axis:a.hingeAxis};
  if(bind.rev===shape.revision)return;
@@ -95939,6 +96362,10 @@ function setSwing(a,o,r,u,f){
  const h=add(o,bodyAxis(frame,a.hinge));
  const turn=a.angle,c=cos(turn),s=sin(turn);
  const A=frame.map(v=>mad(mad(mul(v,c),cross(axis,v),s),axis,footDot(axis,v)*(1-c)));
+ if(a.pivots?.roll){
+    const u=A[0],v=A[1],c=cos(a.pivots.roll),s=sin(a.pivots.roll);
+    A[0]=mad(mul(u,c),v,s);A[1]=mad(mul(v,c),u,-s)
+ }
  a.axis=axis;a.frame=A;a.arm=bodyAxis(A,sub(a.mount,a.hinge));
  a.spanLocal=[footDot(a.arm,r),footDot(a.arm,u),footDot(a.arm,f)];
  a.p=add(h,a.arm);capFrame(a)
@@ -96006,7 +96433,7 @@ function tearPanel(p,a,power=0){
  const wheel=isRim(id),door=a.composite||id===5||id===6,hood=id===1;
  const rear=id===4||id===11||id===12,high=clamp((a.hit-10)/26);
  const toss=hood?1.93:door?.59:wheel?2.36:rear?1.2:.62;
- const spin=mul(a.axis,a.rate);
+ const spin=bracketSpin(a);
  let velocity=mad(mul(lane.f,v*cos(p.travel||0)),lane.r,p.vx||0);
  velocity[1]=(p.flight?.vy??velocity[1])+toss+high*.96;
  if(p.body){
@@ -96031,7 +96458,7 @@ function tearPanel(p,a,power=0){
        angular=mad(mul(a.frame[0],speed),a.frame[2],-side*(1.7+3.1*high));
        velocity=mad(velocity,p.body?.r||lane.r,side*(2.7+high*3.8))
     }
- }else if(p.body&&!a.knock&&(a.failure==='Rotation'||
+ }else if(p.body&&!a.knock&&(a.pivots||a.failure==='Rotation'||
        !p.impactSite&&a.orbitLoad>33&&!p.body.touch&&!p.body.shellOnGround)){
     // An unloaded hinge failure is a change of constraint. Carry the
     // centre speed and the hinge sweep exactly, without spring-back.
@@ -96844,7 +97271,7 @@ function strikeFitting(p,id,force,limit,side=0,contactZ,worn=false){
  if(s.open&flag&&(!loose||loose.free))return;
  // A wing still bolted to a released lid is no longer at this socket.
  // A separate wing that broke loose first retains its own motion.
- if(id===4&&!loose&&!isTruck(p.type)&&s.open&4096)return;
+ if(id===4&&!loose&&wingOnCover(p.type)&&s.open&4096)return;
  // One blow can arrive over many simulation steps. Keep its greatest
  // load and add only the increase. A fresh hit can break a bent latch.
  const source=p.impactSite?.source||0;
@@ -96882,7 +97309,7 @@ function strikeFitting(p,id,force,limit,side=0,contactZ,worn=false){
  const profile=shutLines[p.type];
  const [back,nose,W,V,H,Y,zTail,zFront,floor,belt]=profile;
  const brokenMirror=door&&!composite&&bits.state[2+id-5]>0;
- const carriesWing=id===12&&!isTruck(p.type)&&!(s.open&16);
+ const carriesWing=id===12&&wingOnCover(p.type)&&!(s.open&16);
  const shape=carriesWing?deckAssembly[p.type]:crashHulls[p.type][id>=16?id+1:brokenMirror?id+7:id-1],mount=shape.mount;
  const roll=loomSeed(p,30+id,force,false);
  const bias=side||Math.sign(roll()-.5)||1;
@@ -96900,6 +97327,7 @@ function strikeFitting(p,id,force,limit,side=0,contactZ,worn=false){
    age:0,hit:force,tear:.956+roll()*.114,legend:panelLabel(p.type,id),
    kick:door?kick:0,spring:0,opened:0,blocked:false,guard:0,
    m:s.matrices.subarray((id-1)*16,id*16),hops:0,spin:0,lamina:true};
+ if(!isTruck(p.type)&&(id===1||id===12))lidBrackets(p,a);
  if(composite){a.contactZ=contactZ;compositeMount(p,a,ratio,kick)}
  followJamb(bits.structure,a);
  if(id===2||id===3||id===11){
@@ -97294,9 +97722,15 @@ function movePressings(p,sh,dt){
        if((hood||lid)&&a.angle>.08)
           spanPull(a,72,27,dt*lift*.016*Math.max(0,len(force)-27),dt);
        // A loose wing can be forced off by the rising rear lid.
-       if(wing&&sh.nodes[12]?.angle>.34&&!sh.nodes[12].free)a.strain+=dt*2.48;
+       if(a.pivots){
+          catchWing(p,a,dt);
+          braceFlap(p,a,dt);
+          pullBrackets(p,a,force,flow,dt);
+          if(a.free)continue
+       }
+       if(wing&&wingCarrier(sh)?.angle>.34&&!sh.nodes[12].free)a.strain+=dt*2.48;
     }
-    if(a.strain>=a.tear&&(a.knock||a.age>(door?a.opened>.19?.29:.69:hood||i===12?.34:.185))){
+    if(!a.pivots&&a.strain>=a.tear&&(a.knock||a.age>(door?a.opened>.19?.29:.69:hood||i===12?.34:.185))){
        tearPanel(p,a,a.hit);continue
     }
     base??=wreckPose(p);setSwing(a,...base)
@@ -104693,7 +105127,7 @@ function floorContact(p,b,dt){
 // cooldown. The support already carries the chassis impulse.
 function probeBlade(p,b,g){
  const sh=p.parts?.shell;
- if(isTruck(p.type)||sh?.gone&16||sh?.nodes[4]?.free||sh?.nodes[12]?.free)return;
+ if(isTruck(p.type)||sh?.gone&16||sh?.nodes[4]?.free||wingCarrier(sh)?.free)return;
  const n=[g.nx,g.ny,g.nz];
  const wing=sh?.stays?.blade;
  if(wing)alignBlade(sh,wing,wreckPose(p),sh.stays.flex);
