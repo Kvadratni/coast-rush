@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 147</title>
+<title>Coast Rush · 148</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3422,6 +3422,46 @@ body:has(#setupPage.testing) #songToast{display:none}
  #impactLab #benchTwins :is(select,button){padding-inline:.33em}
  #impactLab #benchTwins #benchPeer{max-width:8.5em}
 }
+/* End-on post position and measured contact work */
+#impactLab :is(#postPicker,#postLog)[hidden]{display:none}
+#postPicker{display:flex;align-items:center;white-space:nowrap;gap:.72em;pointer-events:auto}
+#postPicker svg{width:6.2em}
+#postPicker label,#impactLab #postChart span{font-size:.79em;font-weight:800;letter-spacing:.08em;color:#cbdaeb;text-transform:uppercase}
+#impactLab #postSize{display:block;font-size:1.3em;height:2.07em;margin-top:.19em;background:#0d253ae0;padding-inline:.58em;min-width:7.4em}
+#impactLab #postChart{min-height:3.54em;height:auto;min-width:8.78em;padding:.3em .78em;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.2em;text-align:left;background:#0c2237ef;border-color:#77e4d384;line-height:1.15}
+#impactLab #postChart:is(:hover,:focus-visible){background:#163d50;border-color:#ffdf72}
+#impactLab #postChart b{display:block;color:#77f3dc;font-size:1.15em;font-weight:800;font-style:normal;text-transform:none;letter-spacing:.015em;font-variant-numeric:tabular-nums;margin:0;line-height:1.16}
+#postLog{border-bottom:1px solid #91b4df3d}
+#postLog summary{color:#ffe078;font-weight:800;font-size:1em;cursor:pointer;padding:.82em .55em}
+#postAmount{color:#78efda;float:right;font-variant-numeric:tabular-nums}
+#postLog .postRead{font-weight:600;line-height:1.4;font-size:.93em;color:#c6d9ed;margin:0 .6em .68em}
+#postLog :is(.postCols,#postSteps button){display:grid;grid-template-columns:10fr 16fr 38fr 36fr;align-items:center;text-align:right;gap:.42em;font-variant-numeric:tabular-nums;width:100%;letter-spacing:0}
+#postLog .postCols{font-weight:800;color:#a5c5e5;background:#172c45;padding:.52em .5em;font-size:.83em}
+#impactLab #postLog #postSteps button{min-height:0;box-sizing:border-box;line-height:1.14;border-radius:0;border:1px solid transparent;height:2.26em;text-transform:none;font-size:.89em;background:linear-gradient(90deg,#1c736f61 var(--work),#112a4300 var(--work)),#0c2137;padding:.29em .38em;margin:.09em 0}
+#postSteps button span:first-child{color:#d2e6fa}
+#postSteps button b{color:#7cf3e1}
+#impactLab #postLog #postSteps button:is(:hover,:focus-visible,[aria-current=true]){border-color:#fbd269;background-color:#2d4557}
+#postLog #postHint{margin-top:.65em;color:#87f1df}
+#impactLab #postLog #postStart{color:#ffdb8a}
+@media(max-height:680px){
+ #postLog .postRead:first-of-type{display:none}
+ #impactLab #postLog #postSteps button{height:1.91em;padding-block:0;font-size:.86em}
+ #postLog summary{padding-block:.46em}
+ #postLog .postCols{padding-block:.32em}
+}
+@media (max-width:885px),(min-width:961px) and (max-width:1134px){#postPicker svg{display:none}}
+@media(max-width:1120px){
+ #impactLab:has(#postPicker:not([hidden])) #benchStats{gap:.72em}
+}
+@media(max-width:960px){
+ #impactLab:has(#postPicker:not([hidden])) #benchBack+div{display:none}
+ #impactLab:has(#postPicker:not([hidden])) header{gap:.68em}
+}
+@media(max-width:756px){
+ #impactLab:has(#postPicker:not([hidden])) header{flex-wrap:wrap}
+ #impactLab #postChart{min-width:7.8em;padding-inline:.52em}
+ #postPicker{margin-left:auto;gap:.57em}
+}
 /* Section controls and circuit map. The header stays clear of the damage cards. */
 #impactLab #pillarPicker[hidden],#impactLab #sideMeasures[hidden]{display:none}
 #pillarPicker{display:flex;align-items:center;gap:.79em;white-space:nowrap;pointer-events:auto}
@@ -4169,6 +4209,21 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    <button type="button" id="benchB" aria-keyshortcuts="X" aria-pressed="false">B</button>
   </span></div>
  </div>
+ <div id="postPicker" role="group" aria-label="Pole test" hidden>
+  <svg viewBox="0 0 96 46" aria-hidden="true" fill="none" stroke="#c6dbf5" stroke-width="1.7" stroke-linejoin="round">
+   <path d="M16 12Q16 7 24 7L66 7Q79 7 79 15V31Q79 39 66 39H24Q16 39 16 34Z"/>
+   <path d="M54 11 62 10Q66 23 62 36L54 35Q57 24 54 11ZM36 11 29 10Q26 23 29 36L36 35Q34 23 36 11Z" opacity=".78"/>
+   <path d="M38 10H52M38 36H52M74 10 76 17M74 36 76 29" stroke-linecap="round"/>
+   <path id="postGuide" stroke-dasharray="2 2" stroke="#ffde74"/>
+   <circle id="postSpot" cx="83" cy="23" r="3.25" fill="#ffd04d" stroke="#ffd04d" stroke-width="1"/>
+  </svg>
+  <label>Pole diameter<select id="postSize" aria-label="Pole diameter">
+   <option value="38">38 cm</option><option value="48">48 cm</option><option value="58">58 cm</option>
+  </select></label>
+  <button type="button" id="postChart" aria-controls="postLog" title="Open the pole impact trace and step through the load">
+   <span>Impact trace</span><b id="postWork">Show ›</b>
+  </button>
+ </div>
  <label id="pillarPicker" hidden>
   <svg viewBox="0 0 92 36" aria-hidden="true" fill="none" stroke="#d3e8fc" stroke-width="1.65" stroke-linejoin="round">
    <path d="M4 22 5 13 24 10 37 4 60 4 74 11 86 14 88 23 83 26 79 26A8 8 0 0 0 63 26H30A8 8 0 0 0 14 26H6Z"/>
@@ -4268,6 +4323,15 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
   <div id="micContacts"></div>
  </aside>
  <aside id="benchList" aria-label="Parts and joints" hidden><div class="rack"><b>Damage &amp; parts</b><button id="benchWhole">Follow car</button><button id="benchClose" aria-label="Close parts list">✕</button></div><div id="benchEntries">
+ <details id="postLog" hidden>
+  <summary>Pole impact <span id="postAmount"></span></summary>
+  <div class="postRead">Select a row to pause on that contact. The bars show energy lost at the pole in each 1/120 s step.</div>
+  <div class="postCols" aria-hidden="true"><span>ms</span><span>kJ</span><span>Closing · m/s</span><span>Slide · m/s</span></div>
+  <div id="postSteps"></div>
+  <div class="postRead" id="postHint"></div>
+  <div class="postRead" id="postStart"></div>
+  <div class="postRead">Closing and sideways speeds at the contact point, before and after the impulse. A negative closing speed means separation. Energy lost at the pole includes rotation and friction. A spinning wheel can feed motion back into the car between hits. Rows show the first 24 steps with at least 0.05 kJ of loss.</div>
+ </details>
  <details id="bendLog" hidden>
    <summary>After release <span id="bendTotal"></span></summary>
    <p>Peak bend since release. Choose a part for a ⅛ speed replay, or press H for the biggest bend. Tap Bend to mark the movement.</p>
@@ -4403,8 +4467,8 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  </div>
  <div id="benchDesk">
  <label>Impact test<select id="benchTarget" aria-label="Impact test">
- <optgroup label="Front first"><option value="0">Centre pole</option><option value="-.53">Left pole</option><option value=".53">Right pole</option><option value="wall">Full wall</option></optgroup>
- <optgroup label="Rear first"><option value="rear0">Rear centre</option><option value="rear-.53">Rear left</option><option value="rear.53">Rear right</option><option value="rearwall">Rear wall</option></optgroup>
+ <optgroup label="Front first"><option value="0">Centre pole</option><option value="-.22">Left · 22 cm</option><option value=".22">Right · 22 cm</option><option value="-.53">Left · 53 cm</option><option value=".53">Right · 53 cm</option><option value="wall">Full wall</option></optgroup>
+ <optgroup label="Rear first"><option value="rear0">Rear centre</option><option value="rear-.22">Rear L · 22 cm</option><option value="rear.22">Rear R · 22 cm</option><option value="rear-.53">Rear L · 53 cm</option><option value="rear.53">Rear R · 53 cm</option><option value="rearwall">Rear wall</option></optgroup>
  <optgroup label="Two cars"><option value="pairHead">Head-on</option><option value="pairOffset">Offset head-on</option><option value="pairRear">Rear-end</option><option value="pairSide">T-bone</option></optgroup>
  <optgroup label="Moving dolly"><option value="left">Dolly · Left</option><option value="right">Dolly · Right</option><option value="tail">Dolly · Rear</option><option value="offset">Dolly · Offset</option></optgroup>
  <optgroup label="At speed">
@@ -44977,7 +45041,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:147,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:148,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -89581,11 +89645,36 @@ const crashLab=(()=>{
     const box=(x,y,z,w,h,d,c)=>batch.box(at(x,y,z),w,h,d,c,0,Math.atan2(f[0],f[2]));
     const yellow=0xffbb1d,steel=0x263349;
     if(obj.post){
-       const ring=(a,b,w,c)=>batch.tube(at(0,a),at(0,b),w,w,c,0,28,true);
-       ring(-.38,3.3,radius,steel);
-       for(let i=0;i<6;i++)ring(.19+i*.534,.45+i*.534,radius+.002,yellow);
-       ring(3.28,3.33,radius+.014,0xe7e8e4);
-       ring(.012,.087,radius+.093,0x65778a)
+       // Striped sleeve, steel collars and the bolted sole plate.
+       // Leave the reference face at the measured radius. The small
+       // height marks are 100 mm apart, with a longer half-metre tick.
+       const collar=(a,b,w,t,c,m=6,cap=false)=>batch.tube(at(0,a),at(0,b),w,t,c,m,32,cap);
+       const footR=radius+.094;
+       collar(-.38,.022,footR,footR,0x242d39,0,true);
+       collar(.022,.071,footR,footR,0x465463);
+       collar(.071,.078,footR,footR-.008,0xa2a9af,6,true);
+       collar(.078,.148,radius+.034,radius+.006,0x42536b,6,true);
+       for(let j=0;j<8;j++){
+          const a=TAU*(j+.5)/8,x=(radius+.058)*sin(a),z=(radius+.058)*cos(a);
+          batch.tube(at(x,.078,z),at(x,.085,z),.026,.026,0x192430,0,10,true);
+          batch.tube(at(x,.085,z),at(x,.106,z),.019,.019,0xb8c3cd,6,6,true)
+       }
+       collar(.145,3.28,radius,radius,0x162337,0);
+       for(let i=0;i<6;i++){
+          const lo=.19+i*.534,hi=lo+.26;
+          collar(lo,hi,radius+.001,radius+.001,i===0?0xd69418:yellow,0);
+          collar(hi,hi+.009,radius+.001,radius+.001,0xffdf81,0);
+          if(i===2||i===4)collar(hi+.107,hi+.128,radius+.003,radius+.003,0x48576b)
+       }
+       for(const s of [-1,1]){
+          box(s*(radius+.002),1.118,0,.009,1.876,.063,0x263144);
+          for(let k=2;k<=20;k++)
+             box(s*(radius+.007),k*.1,k%5?-.009:0,.006,k%5?.008:.016,k%5?.033:.055,k%5?0xbed1df:0xfff0bd)
+       }
+       collar(3.264,3.289,radius+.008,radius+.013,0x494b52,6,true);
+       collar(3.289,3.324,radius+.013,radius+.013,0xc8d3db,6,true);
+       collar(3.324,3.338,radius+.013,radius-.002,0xc1c9d0,6,true);
+       collar(3.338,3.341,radius-.028,radius-.028,0x293645,0,true);
     }else{
        box(0,.56,0,6,1.88,.7,0x9da6ad);
        for(let j=0;j<15;j++){
@@ -90272,6 +90361,7 @@ const crashLab=(()=>{
     const bank=name==='bank'||name==='angle'||name==='sweep';
     garageAngle=bank?(car.testBank.side>0?2.66:.489):wall?1.255:2.02;
     tilt=bank?.39:wall?.36:.264;zoom=bank?.83:.95;
+    if(car.testPost){garageAngle=(car.testPost.offset<0?-1:1)*(car.testRear?-2.045:2.065);tilt=.421;zoom=1.032}
     if(car.testCart){garageAngle=car.testSide?car.testSide*1.082:-1.165;tilt=.377;zoom=1.004}
     if(car.testRoll){garageAngle=car.testRoll.side*1.166;tilt=.193;zoom=.89}
     if(car.testPillar){garageAngle=car.testSide<0?-1.142:1.142;tilt=.335;zoom=1.008}
@@ -90296,7 +90386,7 @@ const crashLab=(()=>{
        visited=0;contactStep=-1;stand=false;savedOrbit=null;
        if(exhibit){partStand.dispose();exhibit=null}
     }
-    if(!seeking){glassLog=[];lastCrack=null;clearCurve();clearTurns();clearBends()}
+    if(!seeking){clearPostLog();glassLog=[];lastCrack=null;clearCurve();clearTurns();clearBends()}
     index=0;clean=false;slowUntil=-1;
     if(!seeking){releaseStep.clear();motorEvents.clear();replayOptions=true}
     remove();peer=null;pairListener=null;priorPose=null;acc=age=0;running=done=hidden=false;rails=null;
@@ -90336,7 +90426,7 @@ const crashLab=(()=>{
        mesh=trolley(instrumentDolly(car,speed,target,$('benchAim').value),false)
     }else{
        const rear=target.startsWith('rear'),key=rear?target.slice(4):target;
-       const obj=instrumentCar(car,speed,key==='wall',Number(key)||0,rear);
+       const obj=instrumentCar(car,speed,key==='wall',Number(key)||0,rear,+$('postSize').value);
        mesh=build(obj)
     }
     if(!peer){watch=0;spareLog=null;currentLog={}}
@@ -91525,6 +91615,7 @@ const crashLab=(()=>{
  function openList(on){
     $('benchList').hidden=!on;
     $('benchInventory').setAttribute('aria-expanded',String(on));
+    if(on)poleReadings();
     if(on){
        refreshList();
        const selected=movingItems.get(focus);
@@ -91736,6 +91827,7 @@ const crashLab=(()=>{
     const tyre=car.testWheel&&bits?.shell?.nodes?.[6+car.testWheel],wheel=tyre?.free;
     $('benchDepth').textContent=car.testAero?(car.v*3.6).toFixed(1)+' km/h':car.testWheel?(wheel?Math.round(3.6*len(wheel.v))+' km/h':'—'):rails?Math.round(car.retired?.metres||0)+' m':car.testRoll?String(car.rollovers||0):hit?Math.max(0,Math.round(loss*100))+' cm':'—';
     $('benchCount').textContent=String(items.size-(rails?.scraps.length||0));
+    if(car.testPost)poleReadings();
     const state=turnCut&&running?(priorRate==null?'Replay':bendCut?'Replay ⅛×':'Replay ¼×'):beforeBend?'Release shape':clean?'Before':!age?'Ready':done?'Complete':!running?'Paused':car.retired?.wave?'Splash':
        car.retired?.off?'Descent':car.breaches?'Breach':car.testAero?(hit?'Coasting':'Launch'):hit?car.testRoll||car.testWheel?'Released':'Impact':'Approach';
     $('benchState').textContent=state+'  ·  '+age.toFixed(2)+' s';
@@ -91907,6 +91999,7 @@ const crashLab=(()=>{
        priorPose={rig:rig?{...rig,c:rig.c.slice(),f:rig.f.slice(),r:rig.r.slice(),pad:rig.pad?.slice()}:null}
     }
     testStep(player,dt);age=elapsed;index++;recordParticipant();
+    if(car.testPost)recordPole();
     if(peer){
        exchange();
        try{recordParticipant()}finally{exchange()}
@@ -92053,7 +92146,77 @@ const crashLab=(()=>{
     staged=other;
     if(compactGraphics&&models?.traffic)stageTraffic(peer?[peer]:[])
  }
+ // Store one reading per physics tick, even if a second contact
+ // occurs during the same tick. Rewinding must preserve the later rows.
+ const poleRows=[];
+ let poleRowCount=-1,poleAt=-1;
+ function clearPostLog(){
+    poleRows.length=0;poleRowCount=-1;poleAt=-1;
+    $('postSteps').replaceChildren();$('postLog').open=false
+ }
+ function recordPole(){
+    const info=car.testPost;
+    if(index>visited&&info?.sample&&info.sample.loss>=.05&&poleRows.length<24)
+       poleRows.push({index,...info.sample})
+ }
+ function sizePicker(){
+    const info=car.testPost;
+    $('postPicker').hidden=$('postLog').hidden=!info;
+    if(!info)return;
+    const rear=car.testRear,y=23+info.offset*16,r=16*info.radius;
+    const spot=$('postSpot');
+    spot.setAttribute('cx',rear?15-r:80+r);spot.setAttribute('cy',y);spot.setAttribute('r',r);
+    $('postGuide').setAttribute('d','M'+(rear?16:79)+' '+y+'h'+(rear?31:-31));
+    $('postSize').value=String(Math.round(info.radius*200))
+ }
+ function poleReadings(){
+    const info=car.testPost;if(!info)return;
+    const count=poleRows.length,box=$('postSteps'),meter=$('postWork');
+    const work=info.total>0?Math.round(info.total)+' kJ':'';
+    const text=(work||'Show')+' ›';
+    if(meter.textContent!==text)meter.textContent=text;
+    if($('benchList').hidden)return;
+    const amount=info.total.toFixed(1)+' kJ';
+    if($('postAmount').textContent!==amount)$('postAmount').textContent=amount;
+    const entry=info.incident;
+    const start=entry?'At first contact · '+entry.body.toFixed(1)+' kJ body motion + '+entry.wheels.toFixed(1)+' kJ wheel spin':'';
+    if($('postStart').textContent!==start)$('postStart').textContent=start;
+    if(poleRowCount!==count){
+       const peak=Math.max(.05,...poleRows.map(r=>r.loss));
+       const speed=x=>abs(x)<.05?'0':x.toFixed(1);
+       for(let k=0;k<count;k++){
+          const row=poleRows[k],ms=Math.round((row.index-poleRows[0].index)*dt*1000);
+          let button=box.children[k];
+          if(!button){
+             button=document.createElement('button');button.type='button';
+             const pair=(x,y)=>speed(x)+' → '+speed(y);
+             const values=[ms,row.loss.toFixed(1),pair(row.closing,row.exit),pair(row.slip,row.slide)];
+             button.title=ms+' ms from the first load · '+row.loss.toFixed(2)+' kJ lost';
+             button.setAttribute('aria-label',ms+' ms, '+values[1]+' kJ, closing '+values[2]+', slide '+values[3]+' metres per second');
+             values.forEach((value,i)=>{const part=document.createElement(i===1?'b':'span');part.textContent=value;button.append(part)});
+             button.onclick=()=>seek(row.index);box.append(button)
+          }
+          button.style.setProperty('--work',100*row.loss/peak+'%')
+       }
+       $('postHint').textContent=count?'0 ms at first load · Tap a row to replay':'Choose Impact trace to run through contact.';
+       poleRowCount=count;poleAt=-1
+    }
+    if(poleAt!==index){
+       for(let k=0;k<count;k++)box.children[k].setAttribute('aria-current',String(index===poleRows[k].index));
+       poleAt=index
+    }
+ }
+ function showPole(){
+    if(!car.testPost)return;
+    if(contactStep<0)seek(null);
+    // Include the end of the pressure pulse, even on a slow approach.
+    if(contactStep>=0&&visited<contactStep+20)seek(contactStep+20);
+    else if(running)seek(index);
+    const log=$('postLog');
+    log.open=true;openList(true);poleReadings();$('benchEntries').scrollTop=0
+ }
  function identify(){
+    sizePicker();
     const side=car.testAim!=null,tab=$('pillarPicker'),channel=$('curveChannel');
     tab.hidden=!side||!!peer;
     if(side===$('sideMeasures').hidden){
@@ -92117,6 +92280,8 @@ const crashLab=(()=>{
     second.value='3';
     second.onchange=()=>{reset();resetLook()};
     $('benchPace').onchange=()=>{reset();resetLook()};
+    $('postSize').onchange=()=>{if(car?.testPost){reset();resetLook()}};
+    $('postChart').onclick=showPole;
     $('benchAim').onchange=()=>{
        if(car?.testAim==null)return;
        if(car.testPillar)poleAim=$('benchAim').value;else padAim=$('benchAim').value;
@@ -92176,7 +92341,7 @@ const crashLab=(()=>{
  function key(e,down){
     if(!down||e.altKey||e.ctrlKey||e.metaKey)return; // Native range and select navigation stays available.
     if(survey)return selectSiteKey(e);
-    if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchTwins,#pillarPicker,#benchRotation,#benchBend,#bendLog,#padInspect'))return;
+    if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchTwins,#pillarPicker,#benchRotation,#benchBend,#bendLog,#padInspect,#postPicker,#postLog'))return;
     if(movingEye&&!e.target.matches?.('select')&&e.code==='KeyN'){
        e.preventDefault();if(!e.repeat)cuePane();return
     }
@@ -92421,8 +92586,9 @@ const crashLab=(()=>{
     const inset=!piece&&!drawer.hidden&&innerWidth>=900&&innerWidth>=innerHeight?
        clamp(1-drawer.getBoundingClientRect().left/innerWidth,0,.335):0;
     pairListener={aim,r};
-    const depth=duoRange?scale*focal*(1-inset)*Math.min(1,.95+.23*(W/H-1.48)):scale;
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
+    const postView=car.testPost&&!mounted&&!piece;
+    const depth=duoRange?scale*focal*(1-inset)*Math.min(1,.95+.23*(W/H-1.48)):postView?scale*(1-.22*inset):scale;
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
        sight:!mounted&&(peer||rails&&car.retired?.off||car.testRoll)?
           [...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):duoRange?Math.max(3.84,duoRange*.628):2.34+spread*.275,len(arm)]:null,
        loose:piece?(focus.free?focus:{free:piece}):null}
@@ -103752,12 +103918,14 @@ function instrumentWheel(p,speed,corner){
  p.v=p.ride.lastSpeed=speed/3.6;
  bodyOf(p)
 }
-function instrumentCar(p,speed,wall,offset,rear=false){
+function instrumentCar(p,speed,wall,offset,rear=false,diameter=38){
  // Roll backwards along the same line. Preserve physical wheel RPM,
  // positive approach speed and the driver's left / right convention.
  if(rear){p.angle=Math.PI;p.travel=0;p.testRear=true}
  p.v=p.ride.lastSpeed=speed/3.6;
- const b=bodyOf(p),lane=road(p.s),rad=wall?.35:.19;
+ // Keep the near face on the same line when the pole gets wider.
+ const b=bodyOf(p),lane=road(p.s),rad=wall?.35:clamp(diameter,38,58)/200;
+ if(!wall)p.testPost={offset,radius:rad,total:0,sample:null};
  const dir=rear?-1:1,forward=norm([dir*b.f[0],0,dir*b.f[2]]),right=cross(up,forward);
  const foot=mad(mad(lane.at(p.x,0),forward,6.4+rad),right,wall?0:dir*offset);
  foot[1]+=6.4*dir*b.f[1];
@@ -104204,6 +104372,7 @@ function returnPlatform(tray,clock){
  tray.spin-=ds/.198;tray.returned=travelled
 }
 function testStep(p,dt){
+ if(p.testPost)p.testPost.sample=null;
  // One atmospheric sample per solver tick. Fast-forward and slow
  // motion visit the same samples, even after a long pause.
  if(typeof courseWind!=='function')return fixtureStep(p,dt);
@@ -104367,9 +104536,10 @@ function stageShell(p,b){
 }
 // The pressure pulse already contains the reserved rail and crossmember
 // strokes. Project their combined travel once, without mutating the car.
-function preparePost(q,s,target){
+function preparePost(p,b,q,target){
+ const s=p.parts.structure;
  const {x,y,z,axis}=q.site,{key,depth}=q.post;
- const shape={...s,field:s.field.slice(),[key]:s[key].slice()};
+ const shape={...s,field:s.field.slice(),[key]:s[key].slice(),revision:(s.revision||0)+1};
  for(const h of q.nodes){
     const i=4*h.index;
     shape.field[i]+=h.dx*h.d;shape.field[i+1]+=h.dy*h.d;shape.field[i+2]+=h.dz*h.d
@@ -104384,22 +104554,51 @@ function preparePost(q,s,target){
  q.velocity=travel/q.stroke*Math.min(52,q.load)/(1+.005*q.load);
  q.stroke=travel;
  q.energy=.5*q.mass*q.velocity*q.velocity;
- q.post.target=target
+ const h=q.post,obj=h.target=target.obj;
+ // The deepest point of a V can move farther than the strip supporting
+ // the trunk. Measure the same chord on both shells in this one pose.
+ // Include the wheel's new setback on the pickup as the rail folds.
+ const end=key==='post'?1:-1,alignment=-end*axis[2];
+ if(!obj?.post||!(target.step>0)||alignment<=.74||b.u[1]<=.82)return;
+ const future={...p,parts:{...p.parts,structure:shape}};
+ const at=pillarSupport(p,b,obj,end,b.f),stop=pillarSupport(future,b,obj,end,b.f,h);
+ if(!Number.isFinite(at+stop))return;
+ h.axialEnd=end;h.axialLimit=stop;h.axialStep=target.step;
+ h.axialProjection=alignment;
+ h.axialTravel=clamp((at-stop)*alignment,0,travel)
+}
+function axialSpeed(p,b,q){
+ const h=q.post;
+ if(!h?.axialEnd)return q.velocity;
+ if(!h.axialTravel||q.phase>=1)return 0;
+ const at=pillarSupport(p,b,h.target,h.axialEnd,b.f);
+ // Only limit the allowed closing speed (m/s). The original pressure
+ // curve drives the dent. Remaining support (m) spans one world step (s).
+ const room=Math.max(0,Math.min((at-h.axialLimit)*h.axialProjection,h.axialTravel*(1-q.phase)));
+ return Math.min(q.velocity*(h.spareStop?1:h.axialTravel/q.stroke),room/h.axialStep)
 }
 // Measure the actual metal still between the cabin and a vertical post.
 // A front wing 1 m away cannot support the door. For each short section,
 // the gap along the car removes the corresponding chord of the trunk.
-function pillarSupport(p,b,obj,sign){
- const outward=mul(norm([b.r[0],0,b.r[2]]),sign),along=cross(up,outward);
+function pillarSupport(p,b,obj,sign,axis=b.r,projected=null){
+ const outward=mul(norm([axis[0],0,axis[2]]),sign),along=cross(up,outward);
  const r=obj.size[0];
  let extreme=-Infinity;
- for(const member of stageShell(p,b)){
+ const members=projected&&isTruck(p.type)?
+    truckMembers(p,b,originOf(b),[b.r,b.u,b.f],truckPostSizes(p),p.parts.structure.field):stageShell(p,b);
+ for(const member of members){
     const offset=sub(member.c,obj.c);
     if(abs(offset[1])>obj.size[1]+boxRadius(member,up))continue;
     const gap=Math.max(0,abs(vdot(offset,along))-boxRadius(member,along));
     if(gap>=r)continue;
     const reach=vdot(sub(member.c,b.c),outward)+boxRadius(member,outward);
-    extreme=Math.max(extreme,reach+sqrt(r*r-gap*gap))
+    const face=reach+sqrt(r*r-gap*gap);
+    if(face>extreme){
+       extreme=face;
+       // The inclined spare behind a tailgate is a separate hard stop.
+       // Allow the gate to fold at its own rate up to that contact.
+       if(projected)projected.spareStop=member.tire===4
+    }
  }
  return extreme
 }
@@ -104450,7 +104649,7 @@ function postImpulse(p,b,obj,arm,n,pulse){
  // velocity after that transfer, never a cached incident speed.
  const closing=-vdot(worldVelocity(b,arm),n);
  if(closing<=0)return 0;
- const reserve=pulse?Math.min(closing,pulse.pillar?pillarSpeed(p,b,pulse):pulse.velocity):0;
+ const reserve=pulse?Math.min(closing,pulse.pillar?pillarSpeed(p,b,pulse):axialSpeed(p,b,pulse)):0;
  const gap=closing-reserve;
  if(gap<=1e-7)return 0;
  const set=p.parts?.structure,impression=vdot(arm,b.f)>0?set?.post:set?.rearPost;
@@ -104466,6 +104665,7 @@ function postImpulse(p,b,obj,arm,n,pulse){
  const squeeze=Math.hypot(1,wrap*impression[2]/obj.size[0]);
  arm=mad(arm,n,-obj.size[0]*wrap);
  const v=worldVelocity(b,arm),t=norm(cross(up,n)),u=cross(n,t);
+ if(p.testPost){p.testPost.pressureArm=arm;p.testPost.pointVelocity=v}
  const k=patchResponse(b,arm,n),l=patchResponse(b,arm,t),m=patchResponse(b,arm,u);
  const a=cross(l,m),c=cross(m,k),d=cross(k,l),det=vdot(a,k);
  const invert=w=>mad(mad(mul(n,vdot(a,w)/det),t,vdot(c,w)/det),u,vdot(d,w)/det);
@@ -104621,6 +104821,35 @@ function foldStageSign(rack,m,b,boxes,dt,stop){
  rack.hits.push(m);rack.moving.add(m);
  if(typeof sound!=='undefined')sound.signStrike?.(m,speed)
 }
+// A tonne times (m/s)^2 is a kilojoule. Sample just the rigid body
+// across this pole impulse, including spin. Friction is inside that
+// solve. Tyre braking and later collisions with loose parts are outside.
+function measurePole(p,b,obj,arm,n,q){
+ const before=.5*b.mass*(magSq(b.v)+vdot(b.w,b.L));
+ const test=p.testPost;
+ test.pressureArm=arm;test.pointVelocity=worldVelocity(b,arm);
+ const impulse=postImpulse(p,b,obj,arm,n,q);
+ if(impulse>0){
+    if(!test.incident){
+       const share=axleShare[p.type];
+       let wheels=0;
+       for(const wheel of b.wheels)if(!wheel.missing)
+          wheels+=.5*b.mass*reflectedInertia(wheel.front,share)*wheel.spin*wheel.spin;
+       test.incident={body:before,wheels}
+    }
+    const after=.5*b.mass*(magSq(b.v)+vdot(b.w,b.L));
+    const v=test.pointVelocity,spot=test.pressureArm;
+    const loss=before-after;
+    test.total+=loss;
+    const tangent=norm(cross(up,n)),now=worldVelocity(b,spot);
+    const a=test.sample??={loss:0,closing:-vdot(v,n),slip:abs(vdot(v,tangent))};
+    a.loss+=loss;
+    a.exit=-vdot(now,n);
+    a.slide=abs(vdot(now,tangent));
+    a.total=test.total
+ }
+ return impulse
+}
 function stageContact(p,b,g,dt,report){
  if(!p.testTarget&&abs(g.x)<4.42)return false;
  const key=p.testTarget?0:stageKey(b.c[0],b.c[2]);
@@ -104700,7 +104929,8 @@ function stageContact(p,b,g,dt,report){
     const rub=wall&&!p.testTarget&&!fixed&&b.u[1]>.78&&abs(normal[1])<.12&&
        abs(vdot(normal,obj.axes[0]))>.97&&abs(vdot(normal,b.r))>.78&&
        p.scrapeSide===obj.side&&p.rubbing>.083&&abs(shear)>4;
-    let impulse=obj.post?postImpulse(p,b,obj,q,normal,forming):
+    let impulse=obj.post&&p.testPost?measurePole(p,b,obj,q,normal,forming):
+       obj.post?postImpulse(p,b,obj,q,normal,forming):
        fixed?solveImpact(b,q,null,null,normal,0,.125,fixed.reserve):
        solveImpact(b,q,null,null,normal,wall?.146:.115,rub?0:wall?.125:.389);
     if(rub&&impulse>0){
@@ -105825,6 +106055,8 @@ function displacedFilm(t,forward,across,load,water,ground,truck,dt){
  const value=mix(old,amount,response);
  return t.waterLift=value<.000005?0:value
 }
+// Effective rotational inertia referred to the tread, per unit mass.
+function reflectedInertia(front,share){return (front?.0091:.0113)+.0062*(front?share:1-share)}
 function tireLoads(p,b,vehicle,wet,nitro,dt){
  const v=p.v,bodySpeed=vdot(b.v,b.f);
  const damage=p.parts?.mechanical;
@@ -105899,7 +106131,7 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
     // take some of that side's torque through the limited-slip pack.
     const solo=!!(lost&(1<<(j^1)));
     const torque=t.missing&&lost?0:(front?driveShare:1-driveShare)*(solo?.73:mix(.5,axle>.05?weight/axle:.5,.122));
-    const inert=(front?.0091:.0113)+.0062*(front?share:1-share);
+    const inert=reflectedInertia(front,share);
     const bias=total>.16?weight/total:t.share;
     // A limited-slip differential resists a speed difference between
     // the two driven hubs. Apply equal and opposite coupling torques.
@@ -106793,7 +107025,7 @@ function crushContact(p,b,arm,n,speed,source,resolve,other=null,target=null){
  let result;
  try{result=resolve()}finally{p.pressure=null}
  if(q.nodes.length||q.changes.length||q.latch||q.post){
-    if(q.post&&target)preparePost(q,p.parts.structure,target.obj);
+    if(q.post&&target)preparePost(p,b,q,target);
     if(source==='wall'&&target?.step)prepareWallStroke(p,b,q,target);
     if(candidate)impactHistory.loaded(candidate,q);
     // The step that found the contact has already integrated the car.
