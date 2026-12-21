@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 165</title>
+<title>Coast Rush · 166</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3491,6 +3491,18 @@ body:has(#setupPage.testing) #songToast{display:none}
 #impactLab #postChart{min-height:3.54em;height:auto;min-width:8.78em;padding:.3em .78em;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.2em;text-align:left;background:#0c2237ef;border-color:#77e4d384;line-height:1.15}
 #impactLab #postChart:is(:hover,:focus-visible){background:#163d50;border-color:#ffdf72}
 #impactLab #postChart b{display:block;color:#77f3dc;font-size:1.15em;font-weight:800;font-style:normal;text-transform:none;letter-spacing:.015em;font-variant-numeric:tabular-nums;margin:0;line-height:1.16}
+#releaseLog[hidden]{display:none}
+#releaseLog{border-bottom:1px solid #91b4df3d}
+#releaseLog summary{padding:.8em .55em;color:#ffe078;cursor:pointer;font-weight:800}
+#releaseAmount{float:right;color:#99e8dc}
+#releaseLog p{font-size:.93em;line-height:1.38;color:#c6d9ed;font-weight:600;margin:0 .6em .68em}
+#releaseLog .releaseCols,#impactLab #releaseRows button{display:grid;grid-template-columns:3.45em minmax(0,1fr) 2.96em 3em 3.5em;gap:.43em;text-align:right;align-items:center;min-height:2.63em;font-size:.91em;font-variant-numeric:tabular-nums;padding:.34em .54em;border:1px solid transparent}
+#releaseLog .releaseCols{position:sticky;top:0;z-index:1;background:#172c45;color:#a5c5e5;min-height:2em;font-weight:750}
+#releaseLog span:nth-child(2){text-align:left;white-space:normal;line-height:1.18}
+#impactLab #releaseRows button{scroll-margin-block-start:2.15em;height:auto;border-bottom:1px solid #475d7652;color:#e9f1fe}
+#impactLab #releaseRows button span:first-child{color:#a2ede5}
+#impactLab #releaseRows button:is(:hover,:focus-visible,[aria-pressed=true]){color:#ffdd60;background:#284469;border:1px solid #73abc6}
+#impactLab #benchCue.sequence{color:#a2ede5}
 #postLog{border-bottom:1px solid #91b4df3d}
 #tyreRack{border-bottom:1px solid #91b4df3d;padding:.73em 0 .42em}
 #tyreRack b{display:block;font-weight:800;color:#ffe078;padding-inline:.55em}
@@ -4420,6 +4432,12 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
   <div id="micContacts"></div>
  </aside>
  <aside id="benchList" aria-label="Parts and joints" hidden><div class="rack"><b>Damage &amp; parts</b><button id="benchWhole">Follow car</button><button id="benchClose" aria-label="Close parts list">✕</button></div><div id="benchEntries">
+ <details id="releaseLog" hidden>
+  <summary>Break order <span id="releaseAmount"></span></summary>
+  <p>Follow a part from its release. Times start at first contact.</p>
+  <div class="releaseCols" aria-hidden="true"><span>ms</span><span>Part</span><span>kg</span><span>km/h</span><span>rpm</span></div>
+  <div id="releaseRows"></div>
+ </details>
  <details id="postLog" hidden>
   <summary><span id="postKind" class="poleOnly">Pole impact</span><span class="footOnly">Concrete footing</span> <span id="postAmount"></span></summary>
   <div id="postGuideText" class="postRead poleOnly">Select a row to pause on that contact. The bars show energy lost at the pole in each 1/120 s step.</div>
@@ -46139,7 +46157,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:165,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:166,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -91004,6 +91022,44 @@ const partStand=(()=>{
     tick(now){if(flight){dirty=true;if(now>=at+flight)flight=0}}
  }
 })();
+// Garage release records are numbers and captions. A rewind can rebuild
+// either car without keeping its previous parts, mesh or sound sources alive.
+function releaseName(owner,a){
+ const parts=owner.parts;
+ if(a.beam)return a.legend;
+ if(a===parts.pipe)return 'Charge pipe';
+ let i=parts.lights?.indexOf(a)??-1;
+ if(i>=0)return (i%2?'Right':'Left')+(i<2?' lamp':' tail lamp');
+ i=parts.caps?.indexOf(a)??-1;
+ if(i>=0)return i?'Right mirror':'Left mirror';
+ return a.legend||panelLabel(owner.type,a.id)
+}
+function releaseID(owner,a){
+ return a.beam?256+a.beam.section:isolateCode(owner,a)
+}
+function recordRelease(history,owner,a,step){
+ if(!a.free||a.gone||a.free.flight||a.beam)return;
+ let group=history[history.length-1];
+ if(!group||group.at!==step)history.push(group={at:step,parts:[]});
+ const id=releaseID(owner,a);
+ if(group.parts.some(z=>z.id===id))return;
+ const q=a.free;
+ // The values at the end of this step include its contact impulses.
+ // Spin is about the piece's own centre. Never add a made-up kick.
+ const item={id,name:releaseName(owner,a),kg:1000*pieceMass(a),
+    speed:3.6*len(q.v),rpm:len(q.w)*30/PI};
+ let n=group.parts.length;
+ while(n&&group.parts[n-1].id>id)n--;
+ group.parts.splice(n,0,item)
+}
+function releaseNear(history,frame,reverse=false){
+ if(!history.length)return;
+ if(reverse){
+    for(let i=history.length-1;i>=0;i--)if(history[i].at<frame-1e-6)return history[i];
+    return history[history.length-1]
+ }
+ return history.find(g=>g.at>frame+1e-6)||history[0]
+}
 const crashLab=(()=>{
  let exhibit=null;
  let stand=false,savedOrbit=null,clean=false,showFrame=false,layer=1;
@@ -92066,7 +92122,10 @@ const crashLab=(()=>{
     }
     if(!seeking){clearPostLog();glassLog=[];lastCrack=null;clearCurve();clearTurns();clearBends()}
     index=0;clean=false;slowUntil=-1;
-    if(!seeking){releaseStep.clear();motorEvents.clear();replayOptions=true}
+    if(!seeking){
+       releaseStep.clear();motorEvents.clear();releases=[];replayOptions=true;
+       $('releaseLog').open=false
+    }
     remove();peer=null;pairListener=null;priorPose=null;acc=age=0;running=done=hidden=false;rails=null;
     tyreWake.reset();resetRubber();
     const speed=+$('benchSpeed').value,target=$('benchTarget').value;
@@ -92423,7 +92482,10 @@ const crashLab=(()=>{
     if(a&&!a.gone&&(a.free||a.joint&&a.active||a.arch||a.pivots||a.stays)){
        let mark=cueFrames.get(a);
        if(!mark)cueFrames.set(a,mark={start:index});
-       if(a.free)mark.free??=index;
+       if(a.free&&mark.free==null){
+          mark.free=index;
+          if(index>visited)recordRelease(releases,car,a,index)
+       }
        if(a.roadImpulse&&a.joint&&a.slot<40)mark.brush??=index;
        recordBend(a,mark);
        markMotor(a,mark);
@@ -92769,7 +92831,7 @@ const crashLab=(()=>{
  }
  // Keep both ends of an observed mount failure. Seeking rebuilds the
  // vehicle, so the last observed step must survive a new object identity.
- let releaseStep=new Map();
+ let releaseStep=new Map(),releases=[];
  let slowUntil=-1;
  function panelCue(a){
     const mark=cueFrames.get(a);
@@ -92831,7 +92893,11 @@ const crashLab=(()=>{
     if(h&&index===pass.step+15)return {at:Math.ceil((h.at+h.duration+.33)/dt),key:'At rest'};
     return {at:pass.step,key:'First pass'}
  }
- function jumpPart(){
+ function canTour(){
+    return releases.length&&!focus&&!stand&&!exhibit&&!clean&&!movingEye&&!showFrame&&
+       !padOrbit&&!tracking&&!turnCut&&!glassTarget()
+ }
+ function jumpPart(reverse=false){
     const sign=markerCue();if(sign){seek(sign.at);return}
     const pad=glanceCue();if(pad){seek(pad.at,false,pad.scan);return}
     const hub=hubCue();if(hub){seek(hub.at,hub.scan);return}
@@ -92847,6 +92913,11 @@ const crashLab=(()=>{
     }
     const door=doorCue();
     if(door){seek(door.seek??(door.at+(index===door.at?15:0)));return}
+    if(canTour()){
+       const group=releaseNear(releases,reviewTime(),reverse);
+       if(group)seek(group.at);
+       return
+    }
     const moment=cueTime(focus);
     if(moment==null)return;
     seek(moment);
@@ -93204,6 +93275,12 @@ const crashLab=(()=>{
     pickup=null;strikes=null;$('partMic').hidden=true;
     sound.endFractures()
  }
+ function seekSound(){
+    // A seek changes the listener's time even within one physics tick.
+    // Cancel pending contacts from the old position and exit part audio.
+    if(pickup)fullSound();
+    else if(sound.breaking?.bench)sound.endFractures()
+ }
  function hearPart(){
     if(pickup){fullSound();readings();return}
     if(!focus?.free)return;
@@ -93221,7 +93298,7 @@ const crashLab=(()=>{
     isolate(step);
     const a=find(car.parts);
     if(!a?.free){fullSound();running=false;resetLook();readings();return}
-    focus=a;solo=keep;priorPose=null;
+    focus=a;solo=keep;if(!fineRate())priorPose=null;
     readings();followPiece(a,keep);
     $('benchListen').focus({preventScroll:true})
  }
@@ -93445,7 +93522,14 @@ const crashLab=(()=>{
     const changed=drag?'Drag  ·  '+drag:active?active+' of 4 affected':'All intact';
     if(line.textContent!==changed)line.textContent=changed
  }
- // Keep the list in first-observed order as parts swing, shear and settle.
+ // Wheel and engine attachments can become free long after the first
+ // mount bends. Both lists and the bracket keys follow the new time.
+ function orderTick(a){
+    return partTime(a)??(a.hardware?releaseStep.get('bay'+a.k):null)??0
+ }
+ function byRelease(a,b){
+    return orderTick(a)-orderTick(b)||releaseID(car,a)-releaseID(car,b)
+ }
  const movingItems=new Map();
  function hanging(a){
     return !!a&&(a.joint&&a.active||a.arch||a.pivots||a.stays||bayReading(a)>0)&&!a.free&&!a.gone
@@ -93562,8 +93646,56 @@ const crashLab=(()=>{
     readings();dirty=true;
     $('benchGo').focus({preventScroll:true})
  }
+ // This table is built only while Damage is open. Hold the measured
+ // release data through a rewind. The snapshot has no scene references.
+ const releasedUI={set:null,origin:null,shown:0,count:0,buttons:[]};
+ function releaseRows(){
+    const box=$('releaseLog'),area=$('releaseRows'),view=releasedUI;
+    box.hidden=!releases.length;
+    if(view.set!==releases||view.origin!==contactStep||view.shown>releases.length){
+       view.set=releases;view.origin=contactStep;view.shown=0;view.count=0;
+       view.buttons.length=0;area.replaceChildren()
+    }
+    while(view.shown<releases.length){
+       const group=releases[view.shown++],at=group.at;
+       const delta=Math.round((at-Math.max(0,contactStep))*dt*1000);
+       const time=(delta>0?'+':'')+delta;
+       for(const part of group.parts){
+          const el=document.createElement('button');
+          el.type='button';
+          const speed=Math.round(part.speed),spin=Math.round(part.rpm);
+          const kg=part.kg.toFixed(part.kg<100?1:0)+' kg';
+          for(const value of [time,part.name,kg.slice(0,-3),speed,spin]){
+             const cell=document.createElement('span');
+             cell.textContent=String(value);el.appendChild(cell)
+          }
+          el.dataset.slot=String(part.id);el.dataset.step=String(at);
+          el.title=part.name+' · '+kg+' · Follow from release';
+          el.setAttribute('aria-label','Follow '+part.name+' at '+time+' milliseconds, '+kg+', '+speed+' kilometres per hour, '+spin+' rpm');
+          el.onclick=()=>followRelease(at,part.id);
+          area.appendChild(el);view.buttons.push({at,id:part.id,el});view.count++
+       }
+    }
+    const summary=$('releaseAmount'),message=view.count+' recorded';
+    if(summary.textContent!==message)summary.textContent=message;
+    const chosen=focus&&releaseID(car,focus);
+    for(const {at,id,el}of view.buttons){
+       const on=String(at===index&&(!focus||id===chosen));
+       if(el.getAttribute('aria-pressed')!==on)el.setAttribute('aria-pressed',on)
+    }
+ }
+ function followRelease(at,id){
+    if(!car||!releases.some(g=>g.at===at&&g.parts.some(x=>x.id===id)))return;
+    if(exhibit){partStand.dispose();exhibit=null}
+    stand=false;savedOrbit=null;showFrame=false;focus=null;solo=false;
+    closeGlass();leaveSeat();leavePad();$('benchFocus').value='';
+    seek(at);
+    const a=Array.from(items.keys()).find(a=>!a.beam&&releaseID(car,a)===id);
+    // Small fittings often start inside the car. Keep the scene for large panels and wheels.
+    if(a)followPiece(a,!!(a.hardware||a.joint||a.pipe||a.lamp||!a.id))
+ }
  function refreshList(){
-    readTyreRack();
+    releaseRows();readTyreRack();
     const link=[...(car.parts?.joints||[]),...(car.parts?.shell?.nodes||[])];
     const list=$('benchEntries');alignment();roofDetails();mountDetails();turnDetails();
     bendSummary();
@@ -93585,22 +93717,40 @@ const crashLab=(()=>{
           row.status.textContent=recent;
           row.el.dataset.hanging=String(!a.free)
        }
-       const frame=partTime(a)??index;
+       const frame=orderTick(a);
        const ms=Math.round(1000*dt*(frame-Math.max(0,contactStep)));
        const label=(ms<0?'':'+')+ms+' ms';
        if(row.time.textContent!==label)row.time.textContent=label;
        row.el.setAttribute('aria-pressed',String(a===focus))
     };
-    // Preserve row positions during playback. If the list opens late,
-    // reconstruct the sequence of events with simulation timestamps.
-    const fresh=[];
-    for(const [a,name]of items)if(movingItems.has(a))note(a,name);else fresh.push([a,name]);
-    if(link)for(const a of link)if(hanging(a)){
-       if(movingItems.has(a))note(a,a.legend);else fresh.push([a,a.legend])
+    let changed=false;
+    const observe=(a,name)=>{
+       if(!a||a.gone||!(a.free||hanging(a)))return;
+       const old=movingItems.get(a)?.when;
+       note(a,name);
+       const row=movingItems.get(a);
+       row.when=orderTick(a);
+       if(row.when!==old)changed=true
+    };
+    for(const [a,name]of items)observe(a,name);
+    for(const a of link)if(hanging(a))observe(a,a.legend);
+    for(const [a,row]of movingItems)if(a.gone||!a.free&&!hanging(a)){
+       row.el.remove();movingItems.delete(a)
     }
-    if(fresh.length)for(const [a,name]of fresh.sort((a,b)=>partTime(a[0])-partTime(b[0])))note(a,name);
-    for(const [a,row] of movingItems)if(a.gone){row.el.remove();movingItems.delete(a)}
-    $('benchEmpty').hidden=!!movingItems.size;
+    if(changed){
+       const keys=Array.from(movingItems.keys()).sort(byRelease);
+       let before=null;
+       for(let i=keys.length-1;i>=0;--i){
+          const row=movingItems.get(keys[i]);
+          if(row.el.nextElementSibling!==before)list.insertBefore(row.el,before);
+          before=row.el
+       }
+       for(const a of keys){
+          const row=movingItems.get(a);
+          movingItems.delete(a);movingItems.set(a,row)
+       }
+    }
+    $('benchEmpty').hidden=!!movingItems.size||!!releases.length;
     $('benchWhole').disabled=!focus;
  }
  // A detached block can settle in the bay or outside the bent apron.
@@ -93682,18 +93832,26 @@ const crashLab=(()=>{
     const loss=car.testDrop||car.testRoof?measureRoof(car).deepest:!s?0:sill!=null?1-side*displacedPoint(s,side,.759,sill)[0]:side?1-side*displacedPoint(s,side,.522,.136)[0]:
        2.287-end*displacedPoint(s,car.testCart&&$('benchTarget').value==='offset'?.611:x,.48,end*2.287)[2];
     const bits=car.parts,select=$('benchFocus');
-    function record(a,name){
+    // A single draw may cover several steps. Append releases by physics
+    // time with the same tie order as the log. Include the guardrail in
+    // the picker, but keep it out of the car's damage count.
+    let pending;
+    function record(a){
        if(!a?.free||a.gone||items.has(a))return;
-       items.set(a,name||a.legend||panelLabel(car.type,a.id));
-       select.add(new Option(items.get(a),String(items.size)))
+       (pending??=[]).push(a)
     }
     if(rails)for(const b of rails.scraps)record(beamPart(b));
-    if(bits?.hardware)for(const a of bits.hardware)record(a);
-    if(bits?.joints)for(const a of bits.joints)record(a);
-    record(bits?.pipe,'Charge pipe');
-    for(const a of bits?.shell?.nodes||[])record(a);
-    for(let i=0;i<2;i++)record(bits?.caps?.[i],i?'Right mirror':'Left mirror');
-    for(let i=0;i<(bits?.lights?.length||0);i++)record(bits.lights[i],(i%2?'Right':'Left')+(i<2?' lamp':' tail lamp'));
+    for(const set of [bits?.hardware,bits?.joints,bits?.shell?.nodes,bits?.caps,bits?.lights])
+       if(set)for(const a of set)record(a);
+    record(bits?.pipe);
+    if(pending){
+       pending.sort(byRelease);
+       for(const a of pending){
+          const name=releaseName(car,a);
+          items.set(a,name);
+          select.add(new Option(name,String(items.size)))
+       }
+    }
     if(focus?.gone){focus=null;solo=false;select.value='';resetLook()}
     let pivot=select.querySelector('[data-pivot]');
     if(hanging(focus)){
@@ -93749,8 +93907,12 @@ const crashLab=(()=>{
     const phase=fine&&running?'Playing':fine&&shown<index?'Paused':state;
     $('benchState').textContent=phase+'  ·  '+(fine?ms(shown):age.toFixed(2)+' s');
     const labels=Array.from(items.values());
-    let report=labels.slice(-4).join('  ·  ');
-    if(labels.length>4)report+='  +'+(labels.length-4);
+    // At a break, show exactly what has just let go. Never attribute a
+    // part to this step just because it was one of the last four seen.
+    const burst=!running&&!focus&&releases.find(q=>q.at===index);
+    const shownParts=burst?burst.parts.map(a=>a.name):labels;
+    let report=(burst?'Released  ·  ':'')+shownParts.slice(-4).join('  ·  ');
+    if(shownParts.length>4)report+='  +'+(shownParts.length-4);
     if(peer&&!hit)report='A · '+(watch?peer:car).testSpeed+' km/h   /   B · '+(watch?car:peer).testSpeed+' km/h';
     if(car.testAero&&!focus){
        const mode=car.testAero,s=bits?.shell;
@@ -93896,7 +94058,7 @@ const crashLab=(()=>{
              (m.mask?'  ·  '+Math.round(abs(m.roll)*180/Math.PI)+'° twist':'')
        }
        if(focus.arch||focus.stays){
-          if(focus.free)report+='  ·  Free at '+focus.released.toFixed(2)+' s';
+          if(focus.free)report+='  ·  Free at '+((partTime(focus)??index)*dt).toFixed(2)+' s';
           else{
              const mask=focus.stays?bits.shell.stays.mask:focus.tabs;
              const total=focus.stays?2:3;
@@ -93914,7 +94076,7 @@ const crashLab=(()=>{
        }
        if(focus.joint&&!focus.free)report=focus.legend+(focus.riding?'  ·  On wheel':focus.bend?focus.wait!=null?'  ·  Trapped':'  ·  One mount':'  ·  Hanging');
        if(focus.rotor&&focus.free?.throat)report+='  ·  Inside rim';
-       if((focus.hardware||focus.joint)&&focus.free&&focus.slot!==66&&Number.isFinite(focus.released)&&!bayReading(focus))report+='  ·  '+focus.failure+' at '+focus.released.toFixed(2)+' s'
+       if((focus.hardware||focus.joint)&&focus.free&&focus.slot!==66&&Number.isFinite(focus.released)&&!bayReading(focus))report+='  ·  '+focus.failure+' at '+((partTime(focus)??index)*dt).toFixed(2)+' s'
        if(exhibit)report='Stand  ·  '+partStand.label(focus)+'  ·  '+report
     }
     if(tracking&&!focus&&!stand)report=tracking.name+'  ·  '+turnState(tracking,index);
@@ -94015,6 +94177,20 @@ const crashLab=(()=>{
     $('benchSolo').hidden=!leaf&&(!focus||!!focus.beam);
     $('benchSolo').textContent=leaf?(paneCamera.nearby?'Door only':'Show car'):solo?'Show all':'Isolate';
     $('benchSolo').setAttribute('aria-pressed',String(leaf?!paneCamera.nearby:solo));
+    // Specialized views keep their own J shortcut. On the whole car
+    // step through the releases already seen on this particular side.
+    const cut=$('benchCue');
+    let touring=false;
+    if(cut.hidden&&canTour()){
+       const next=releaseNear(releases,shown);
+       if(next&&(releases.length>1||Math.abs(next.at-shown)>1e-6)){
+          cut.hidden=false;touring=true;
+          cut.textContent=next===releases[0]?'First break':'Next break';
+          const what=next.parts.map(q=>q.name).join(' · ');
+          cut.title=what+' (J) · Previous break (Shift + J)'
+       }
+    }
+    cut.classList.toggle('sequence',touring);
     const buttons=$('benchPair');
     if(buttons.classList.contains('fine')!==fine){
        buttons.classList.toggle('fine',fine);
@@ -94081,7 +94257,7 @@ const crashLab=(()=>{
  function finePosition(x){
     const n=Math.max(0,Math.round(4*x)/4),end=Math.ceil(n),t=1-(end-n);
     if(end===index&&priorPose){
-       running=false;acc=0;priorPose.fraction=t;
+       seekSound();running=false;acc=0;priorPose.fraction=t;
        readings();dirty=true;
        return
     }
@@ -94171,7 +94347,7 @@ const crashLab=(()=>{
     paneCamera=null;brakeEye=0;$('hubValve').value='full';$('hubRig').hidden=true;
     $('rollLatch').value='0';$('rollRig').hidden=true;
     layer=1;$('benchLayers').value='1';running=showFrame=false;focus=rails=null;openList(false);showSite();
-    clearPartsList();clearCurve();clearBends();clearTurns();releaseStep.clear();motorEvents.clear();
+    clearPartsList();clearCurve();clearBends();clearTurns();releaseStep.clear();motorEvents.clear();releases=[];
     items.clear();indicators.clear();
     tyreWake.reset();resetRubber();clearInput();
     $('setupPage').classList.remove('testing');setInspect(false);resetOrbit();
@@ -94197,7 +94373,7 @@ const crashLab=(()=>{
  // saved models to switch between. Preserve the chosen camera, pause
  // cues and keep the furthest visited tick on the scrubber.
  function seek(n,stopAtWheel=false,findPole=false,fraction=null){
-    fullSound();
+    seekSound();
     beforeBend=0;endClip();
     const jump=n==null;
     const hunt=jump&&car.testFlight;
@@ -94205,7 +94381,7 @@ const crashLab=(()=>{
     if(hunt)n=stop()?.step??Math.ceil((car.testFlight.across?10:4.2)/dt);
     else if(jump)n=contactStep>=0?contactStep:4/dt;
     n=clamp(Math.round(n),0,11/dt+1);
-    const name=focus&&(items.get(focus)||focus.legend),hide=hidden,soloBefore=solo;
+    const find=focus&&locatePart(focus),hide=hidden,soloBefore=solo;
     running=false;acc=0;priorPose=null;clean=false;seeking=true;
     try{
        if(n<index||fraction!=null&&n===index)reset();
@@ -94219,13 +94395,16 @@ const crashLab=(()=>{
        });
        if(fraction!=null&&priorPose&&index===n)priorPose.fraction=fraction;
        hidden=!!(paneCamera||car.testHit)&&hide;readings();
-       if(name){
-          const entry=[...items.keys()].findIndex(a=>items.get(a)===name);
-          if(entry>=0){
-             $('benchFocus').value=String(entry+1);focus=[...items.keys()][entry];solo=soloBefore;readings()
+       if(find){
+          // A rewind replaces every object. Resolve this car's original
+          // slot again. Two names need not identify two distinct parts.
+          const a=find(car.parts);
+          if(a&&(items.has(a)||hanging(a))&&!a.gone){
+             focus=a;solo=soloBefore;
+             if(items.has(a))$('benchFocus').value=String([...items.keys()].indexOf(a)+1);
+             readings()
           }else{
-             const a=[...(car.parts?.joints||[]),...(car.parts?.shell?.nodes||[]),...(car.parts?.hardware||[])].find(a=>hanging(a)&&a.legend===name);
-             if(a){focus=a;solo=soloBefore;readings()}else resetLook()
+             focus=null;solo=false;$('benchFocus').value='';resetLook()
           }
        }
     }finally{seeking=false;dirty=true}
@@ -94234,17 +94413,17 @@ const crashLab=(()=>{
  // lightweight measurement records used by the existing inspection tools.
  // A rewind replays both owners from launch on the same 120 Hz clock.
  function emptyLog(){
-    return {bends:new Map(),releaseStep:new Map(),motorEvents:new Map(),glassLog:[],roofCurve:[],
+    return {bends:new Map(),releaseStep:new Map(),motorEvents:new Map(),releases:[],glassLog:[],roofCurve:[],
        stationMax:Array(10).fill(0),firstRoof:-1,rotation:rotationRecord(true)}
  }
  function exchange(){
     const left=car;car=peer;peer=left;
-    currentLog.glassLog=glassLog;
+    currentLog.glassLog=glassLog;currentLog.releases=releases;
     currentLog.bends=bends;currentLog.releaseStep=releaseStep;currentLog.motorEvents=motorEvents;
     currentLog.roofCurve=roofCurve;currentLog.stationMax=stationMax;
     currentLog.firstRoof=firstRoof;currentLog.rotation=rotation;
     const next=spareLog;spareLog=currentLog;currentLog=next;
-    ({bends,releaseStep,motorEvents,glassLog,roofCurve,stationMax,firstRoof,rotation}=next)
+    ({bends,releaseStep,motorEvents,releases,glassLog,roofCurve,stationMax,firstRoof,rotation}=next)
  }
  function recordParticipant(){
     seatImpulse(car,dt);markPane();
@@ -94486,7 +94665,7 @@ const crashLab=(()=>{
     $('benchClose').onclick=()=>openList(false);
     $('benchPrev').onclick=backStep;
     $('benchJump').onclick=()=>seek(null);
-    $('benchCue').onclick=jumpPart;
+    $('benchCue').onclick=e=>jumpPart(e.shiftKey);
     $('benchSequence').onchange=openMotorEvent;
     $('benchSeek').oninput=e=>fineRate()?finePosition(+e.target.value):seek(+e.target.value);
     $('testImpact').onclick=open;$('benchBack').onclick=close;
@@ -94578,7 +94757,7 @@ const crashLab=(()=>{
     else if(e.code==='Period')single();
     else if(e.code==='Comma')backStep();
     else if(e.code==='KeyI'&&!e.repeat)seek(null);
-    else if(e.code==='KeyJ'&&!e.repeat)jumpPart();
+    else if(e.code==='KeyJ'&&!e.repeat)jumpPart(e.shiftKey);
     else if(e.code==='KeyK'&&!e.repeat){
        const {peak,after}=loadedSteps();
        if(peak)inspectCurve(e.shiftKey&&after?after:peak);
