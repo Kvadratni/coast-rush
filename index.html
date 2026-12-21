@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 164</title>
+<title>Coast Rush · 165</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3334,6 +3334,10 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #benchPair{display:flex;align-items:center;gap:.23em}
 #impactLab #benchPair button{display:grid;place-items:center;flex:1;min-width:0;padding:0;width:2.86em}
 #benchPrev svg{transform:scaleX(-1)}
+#impactLab #benchPair.fine button{display:flex;align-items:center;justify-content:center;gap:.12em}
+#benchPair.fine svg{width:.68em}
+#benchPair.fine button::after{content:"¼";color:var(--yellow);font-size:1.08em}
+#benchPair.fine #benchPrev{flex-direction:row-reverse}
 @media(max-height:540px),(max-width:767px){
  #impactLab #benchReview{padding:.19em .41em;gap:.42em;margin:0 auto .25em}
  #impactLab #benchPair button{width:2.52em}
@@ -3344,7 +3348,8 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 @media(max-width:560px) and (max-height:480px){
  #impactLab #benchPair button{width:2em}
 }
-#benchState{color:var(--yellow);font-variant-numeric:tabular-nums;white-space:nowrap;text-transform:uppercase}
+#benchClock{color:var(--yellow);font-variant-numeric:tabular-nums;white-space:nowrap;text-transform:uppercase}
+#benchData:not([hidden]){display:block;color:#a4e4db;font-size:.9em;font-weight:700;margin-top:.1em;text-transform:none}
 #impactLab #benchHide,#impactLab #benchInspect,#impactLab :is(#benchBrake,#benchWindow){font-size:.93em;height:2.3em}
 #impactLab :is(#benchBrake,#benchWindow){white-space:nowrap;color:#ffdd74;border-color:#d7ab58b5}
 #impactLab :is(#benchBrake,#benchWindow)[aria-pressed=true]{background:#ffe17d;color:#09172c}
@@ -4563,7 +4568,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  </details>
  <div id="benchStraps" hidden></div><span id="benchEmpty">Parts appear here once they can move separately.</span></div>
  <button id="benchStand" title="Inspect the vehicle upright (U)" aria-pressed="false" hidden>Inspect upright · U</button></aside>
- <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><select id="benchLayers" aria-keyshortcuts="Y" title="Cycle visible mechanical parts (Y)" aria-label="Structure layers" hidden><option value="1">Frame only</option><option value="2">Running gear</option><option value="3">Wheels off</option></select><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchDriver" aria-pressed="false" aria-keyshortcuts="D" hidden>Driver · D</button><button id="benchWindow" title="Pause at the first broken side or rear window and hide the target" aria-pressed="false" hidden>Glass view</button><button id="benchBrake" aria-keyshortcuts="Z" title="Zoom in on the brake after the wheel comes off (Z)." aria-pressed="false" hidden>Brake view</button><button id="benchHide" hidden>Hide target</button><button id="benchListen" aria-keyshortcuts="L" aria-pressed="false" hidden></button><button id="benchInspect" hidden aria-pressed="false" title="Switch between the stand and the scene (U)">Stand · U</button></div>
+ <footer><div id="benchReport"><strong id="benchClock" aria-live="polite"><span id="benchState"></span><span id="benchData" hidden title="Readings and parts are recorded at the end of each 120 Hz physics step. The view can pause between steps."></span></strong><select id="benchLayers" aria-keyshortcuts="Y" title="Cycle visible mechanical parts (Y)" aria-label="Structure layers" hidden><option value="1">Frame only</option><option value="2">Running gear</option><option value="3">Wheels off</option></select><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchDriver" aria-pressed="false" aria-keyshortcuts="D" hidden>Driver · D</button><button id="benchWindow" title="Pause at the first broken side or rear window and hide the target" aria-pressed="false" hidden>Glass view</button><button id="benchBrake" aria-keyshortcuts="Z" title="Zoom in on the brake after the wheel comes off (Z)." aria-pressed="false" hidden>Brake view</button><button id="benchHide" hidden>Hide target</button><button id="benchListen" aria-keyshortcuts="L" aria-pressed="false" hidden></button><button id="benchInspect" hidden aria-pressed="false" title="Switch between the stand and the scene (U)">Stand · U</button></div>
  <div id="benchReview" aria-label="Inspect impact">
  <button id="benchJump" title="Pause at first contact (I)">Impact</button>
  <input id="benchSeek" type="range" min="0" max="1" step="1" value="0" aria-label="Scrub the test by physics step" disabled>
@@ -4608,7 +4613,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <optgroup id="benchRails" label="Breakaway rail"><option value="bank">Rail drop</option><option value="angle">Angled rail</option><option value="sweep">Rail sweep · 42°</option></optgroup>
  </select></label>
  <label>Launch <output id="benchValue" for="benchSpeed"></output><input type="range" min="20" max="200" value="84" step="1" id="benchSpeed"></label>
- <label>Playback<select id="benchRate"><option value="auto" selected>Auto slow</option><option value=".0625">1/16 speed</option><option value=".125">⅛ speed</option><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1">Real time</option></select></label>
+ <label>Playback<select id="benchRate" title="At 1/64 speed the step buttons move a quarter of a physics step."><option value="auto" selected>Auto slow</option><option value=".015625">1/64 speed</option><option value=".0625">1/16 speed</option><option value=".125">⅛ speed</option><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1">Real time</option></select></label>
  <button id="benchReset">Reset</button><div id="benchPair"><button id="benchPrev" title="Go back one physics step (,)" aria-label="Back one step" disabled><svg width="14" height="12" viewBox="0 0 14 12" fill="currentColor" aria-hidden="true"><path d="M2 1v10l7-5z M10 1h2v10h-2z"/></svg></button><button id="benchStep" title="Advance one physics step (.)" aria-label="Advance one step"><svg width="14" height="12" viewBox="0 0 14 12" fill="currentColor" aria-hidden="true"><path d="M2 1v10l7-5z M10 1h2v10h-2z"/></svg></button></div><button id="benchGo">Launch</button>
  </div></footer>
 </section>
@@ -18967,6 +18972,39 @@ function savePress(p,a){
  const sh=p.parts.shell;
  sh.finished=(sh.finished||0)|(1<<a.id)
 }
+// A panel freezes its contact shape on the exact step it lets go.
+// For draws inside that step, approach the saved deformation from the
+// previous shell. Leave the saved floats and the collision hull alone.
+// Position, crease radius, material class and bolt state are discrete.
+function showSeparation(shell,previous,changed,t,model){
+ const nodes=shell.nodes.slice();
+ const stock=previous.field?packedShell({...previous,model,packed:null}):null;
+ let bits=changed;
+ while(bits){
+    const k=31-Math.clz32(bits);
+    bits^=1<<k;
+    const part=nodes[k],goal=part?.releaseSet;
+    if(!goal)continue;
+    const data=goal.slice();
+    function pull(start,n,old,first=0,stride=1){
+       for(let j=first;j<n;j+=stride)data[start+j]=mix(old?.[j]||0,goal[start+j],t)
+    }
+    pull(8,8,previous.frame);
+    pull(16,24,previous.folds,2,4);
+    for(let i=0;i<shellTerms;i++){
+       const at=4*i;
+       for(let j=0;j<3;j++)data[40+at+j]=mix(stock?.[at+j]||0,goal[40+at+j],t);
+       // W contains the ends of the two pressure stamps, then the
+       // displaced roof skin. The final W is the cage type.
+       if(i===2||i===5||i>=6&&i<21)data[43+at]=mix(stock?.[at+3]||0,goal[43+at],t)
+    }
+    pull(4*(10+shellTerms),8,previous.bands,3,4);
+    pull(4*strokeRow,4*maxStrikes,previous.spot,3,4);
+    pull(sheetFloats-4,4,previous.dents);
+    nodes[k]={...part,releaseSet:data}
+ }
+ return {...shell,nodes,blending:changed}
+}
 function allocateSheet(){
  const buf=gl.createBuffer();
  gl.bindBuffer(gl.UNIFORM_BUFFER,buf);
@@ -19008,12 +19046,13 @@ function bindFreeMetal(program,parts){
     // a broken window stays in the crumpled seal.
     if(a.free.loosePane?.state[2]<.78)mask|=1<<(k+16);
     if(!bucket){
-       bucket=freeBuffers.find(u=>u.owner===parts);
+       const owner=parts.sourceParts||parts;
+       bucket=freeBuffers.find(u=>u.owner===owner);
        if(!bucket){
           if(freeBuffers.length<maxRaceCars+2){
              bucket={buf:makeRelief()};freeBuffers.push(bucket)
           }else bucket=freeBuffers.reduce((a,b)=>a.last<b.last?a:b);
-          bucket.owner=parts;bucket.rows=[];bucket.at=[]
+          bucket.owner=owner;bucket.rows=[];bucket.at=[]
        }
        bucket.last=++reliefClock
     }
@@ -19046,21 +19085,26 @@ function bindReleased(program,shell){
  if(!mask)return;
  // Cache by shell identity. Photo mode can show several moments of
  // one car, and two racers can share the same model and different hits.
- let block=sheetPool.find(b=>b.owner===shell);
+ // Display copies share finalized sheets with their source. Only
+ // the sheets still changing need a fresh upload during slow motion.
+ const owner=shell.sourceShell||shell;
+ let block=sheetPool.find(b=>b.owner===owner);
  if(!block){
     if(sheetPool.length<maxRaceCars+2){
        block={buf:allocateSheet()};sheetPool.push(block)
     }else block=sheetPool.reduce((a,b)=>a.used<b.used?a:b);
-    block.owner=shell;block.mask=0
+    block.owner=owner;block.mask=0;block.transient=0
  }
  block.used=++sheetClock;
- if((mask&~block.mask)!==0){
+ const changing=shell.blending||0;
+ const upload=mask&(~block.mask|changing|block.transient);
+ if(upload){
     gl.bindBuffer(gl.UNIFORM_BUFFER,block.buf);
-    for(let i=1;i<=shellCount;i++)if((mask&~block.mask)&(1<<i)){
+    for(let i=1;i<=shellCount;i++)if(upload&(1<<i)){
        gl.bufferSubData(gl.UNIFORM_BUFFER,(i-1)*sheetFloats*4,shell.nodes[i].releaseSet)
     }
     gl.bindBuffer(gl.UNIFORM_BUFFER,null);
-    block.mask=mask
+    block.mask=mask;block.transient=changing
  }
  if(activeSheet!==block.buf){
     gl.bindBufferBase(gl.UNIFORM_BUFFER,0,block.buf);
@@ -46095,7 +46139,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:164,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:165,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -92695,7 +92739,9 @@ const crashLab=(()=>{
     const plot=$('turnGraph');
     $('turnShow').onchange=()=>{dirty=true};
     $('benchRate').onchange=()=>{
-       if(turnCut){priorRate=null;readings()}
+       if(turnCut)priorRate=null;
+       if(!fineRate()&&!running)priorPose=null;
+       if(car){readings();dirty=true}
     };
     $('benchRotation').ontoggle=()=>{if(car)turnDetails()};
     $('turnRoll').onclick=()=>observeTurn(rotation.peak[0]);
@@ -93694,7 +93740,14 @@ const crashLab=(()=>{
     if(car.testPost||car.testBank)contactReadings();
     const state=turnCut&&running?(priorRate==null?'Replay':bendCut?'Replay ⅛×':'Replay ¼×'):beforeBend?'Release shape':clean?'Before':!age?'Ready':done?'Complete':!running?'Paused':car.retired?.wave?'Splash':
        car.retired?.off?'Descent':car.breaches?'Breach':casing&&hit?'Puncture':car.testAero?(hit?'Coasting':'Launch'):hit?car.testRoll||car.testWheel?'Released':'Impact':'Approach';
-    $('benchState').textContent=state+'  ·  '+age.toFixed(2)+' s';
+    const fine=fineRate(),shown=fine?reviewTime():index,clock=$('benchData');
+    // Keep measured loads, break labels and drawn motion distinguishable.
+    // Frame time can lie between two contacts. Telemetry is never guessed.
+    const ms=n=>(n*dt*1000).toFixed(1)+' ms';
+    clock.hidden=!fine;
+    if(fine)clock.textContent='Data at '+ms(index);
+    const phase=fine&&running?'Playing':fine&&shown<index?'Paused':state;
+    $('benchState').textContent=phase+'  ·  '+(fine?ms(shown):age.toFixed(2)+' s');
     const labels=Array.from(items.values());
     let report=labels.slice(-4).join('  ·  ');
     if(labels.length>4)report+='  +'+(labels.length-4);
@@ -93962,11 +94015,23 @@ const crashLab=(()=>{
     $('benchSolo').hidden=!leaf&&(!focus||!!focus.beam);
     $('benchSolo').textContent=leaf?(paneCamera.nearby?'Door only':'Show car'):solo?'Show all':'Isolate';
     $('benchSolo').setAttribute('aria-pressed',String(leaf?!paneCamera.nearby:solo));
-    $('benchStep').disabled=done;
-    $('benchPrev').disabled=index<=0;
+    const buttons=$('benchPair');
+    if(buttons.classList.contains('fine')!==fine){
+       buttons.classList.toggle('fine',fine);
+       const span=fine?'a quarter step':'one physics step';
+       for(const [name,action,key] of [['benchPrev','Back',','],['benchStep','Advance','.']]){
+          const button=$(name);
+          button.title=action+' '+span+' ('+key+')';
+          button.setAttribute('aria-label',action+' '+span)
+       }
+    }
+    $('benchStep').disabled=done&&shown>=index;
+    $('benchPrev').disabled=shown<=0;
     const slider=$('benchSeek');
-    slider.max=String(visited||1);slider.value=String(index);slider.disabled=!visited;
-    const dtMs=Math.round((index-(contactStep<0?0:contactStep))*1000*dt);
+    slider.max=String(visited||1);slider.step=fine?'.25':'1';
+    slider.value=String(shown);slider.disabled=!visited;
+    const deltaMs=(shown-(contactStep<0?0:contactStep))*1000*dt;
+    const dtMs=fine?Math.sign(deltaMs)*Math.round(Math.abs(deltaMs)*10+1e-9)/10:Math.round(deltaMs);
     $('benchDelta').textContent=(dtMs>0&&contactStep>=0?'+':'')+dtMs+' ms';
     $('benchDelta').title=contactStep<0?'Since launch':car.testAero==='Clean'?'From coast mark':car.testAero?'From release':car.testLeak?'From puncture':car.testWheel?'From wheel release':'From first contact';
     slider.setAttribute('aria-valuetext',dtMs+' milliseconds '+$('benchDelta').title.toLowerCase());
@@ -93998,13 +94063,44 @@ const crashLab=(()=>{
        $('benchHide').hidden=!wheel||!!focus||clean||!hit
     }
  }
- function sample(){
-    return running&&priorPose?{t:clamp(acc/dt),time:age+acc-dt}:null
+ // A slow playback sample can sit between two fixed steps. Keep
+ // physics on the 120 Hz grid and retain the previous pose only for
+ // that one interval. The next tap can move either way on the grid.
+ function fineRate(){
+    return $('benchRate').value==='.015625'&&!turnCut&&!exhibit&&!stand&&!clean
  }
- function step(){
+ function sample(){
+    if(!priorPose)return null;
+    const t=running?clamp(acc/dt):priorPose.fraction;
+    return t==null||t>=1?null:{t,time:age+(t-1)*dt}
+ }
+ function reviewTime(){
+    const phase=sample();
+    return phase?index-1+phase.t:index
+ }
+ function finePosition(x){
+    const n=Math.max(0,Math.round(4*x)/4),end=Math.ceil(n),t=1-(end-n);
+    if(end===index&&priorPose){
+       running=false;acc=0;priorPose.fraction=t;
+       readings();dirty=true;
+       return
+    }
+    if(t<1)seek(end,false,false,t);
+    else seek(end)
+ }
+ function fineStep(side){
+    const position=reviewTime()*4;
+    const previous=side<0?Math.ceil(position-1e-6):Math.floor(position+1e-6);
+    finePosition((previous+side)*.25)
+ }
+ function backStep(){
+    if(fineRate())fineStep(-1);
+    else seek(index-1)
+ }
+ function step(record=false){
     priorPose=null;
-    if(running&&car.body.clock>0){
-       storePose(car);if(peer)storePose(peer);
+    if((running||record)&&(car.body.clock>0||record||fineRate())){
+       lastDriveTick++;storePose(car,true);if(peer)storePose(peer,true);
        const rig=car.testCart||car.testRoll;
        priorPose={rig:rig?{...rig,c:rig.c.slice(),f:rig.f.slice(),r:rig.r.slice(),pad:rig.pad?.slice()}:null}
     }
@@ -94084,9 +94180,15 @@ const crashLab=(()=>{
  function toggle(){
     if(!turnCut)tracking=null;
     if(done){reset();if(!movingEye)resetLook()}
-    running=!running;priorPose=null;acc=0;dirty=true;readings()
+    if(priorPose&&fineRate()){
+       if(running)priorPose.fraction=clamp(acc/dt);
+       else if(priorPose.fraction<1)acc=priorPose.fraction*dt;
+       else{priorPose=null;acc=0}
+    }else{priorPose=null;acc=0}
+    running=!running;dirty=true;readings()
  }
  function single(){
+    if(fineRate()){fineStep(1);return}
     if(done)return;
     beforeBend=0;if(bendCut)endClip();
     running=false;acc=0;clean=false;isolate(step);readings();dirty=true
@@ -94094,7 +94196,7 @@ const crashLab=(()=>{
  // Re-run the same 120 Hz test to an earlier step. There are no
  // saved models to switch between. Preserve the chosen camera, pause
  // cues and keep the furthest visited tick on the scrubber.
- function seek(n,stopAtWheel=false,findPole=false){
+ function seek(n,stopAtWheel=false,findPole=false,fraction=null){
     fullSound();
     beforeBend=0;endClip();
     const jump=n==null;
@@ -94106,15 +94208,16 @@ const crashLab=(()=>{
     const name=focus&&(items.get(focus)||focus.legend),hide=hidden,soloBefore=solo;
     running=false;acc=0;priorPose=null;clean=false;seeking=true;
     try{
-       if(n<index)reset();
+       if(n<index||fraction!=null&&n===index)reset();
        isolate(()=>{
           while(index<n&&!done){
-             step();
+             step(fraction!=null&&index+1===n);
              if(findPole&&car.testPost?.sample)break;
              if(stopAtWheel&&hubBreak()===index)break;
              if(jump&&(hunt?stop():car.testHit))break
           }
        });
+       if(fraction!=null&&priorPose&&index===n)priorPose.fraction=fraction;
        hidden=!!(paneCamera||car.testHit)&&hide;readings();
        if(name){
           const entry=[...items.keys()].findIndex(a=>items.get(a)===name);
@@ -94381,11 +94484,11 @@ const crashLab=(()=>{
     $('benchInventory').onclick=()=>openList($('benchList').hidden);
     $('benchWhole').onclick=()=>followPiece(null);
     $('benchClose').onclick=()=>openList(false);
-    $('benchPrev').onclick=()=>seek(index-1);
+    $('benchPrev').onclick=backStep;
     $('benchJump').onclick=()=>seek(null);
     $('benchCue').onclick=jumpPart;
     $('benchSequence').onchange=openMotorEvent;
-    $('benchSeek').oninput=e=>seek(+e.target.value);
+    $('benchSeek').oninput=e=>fineRate()?finePosition(+e.target.value):seek(+e.target.value);
     $('testImpact').onclick=open;$('benchBack').onclick=close;
     $('benchSpeed').oninput=()=>{const follow=focus;reset();if(follow)resetLook()};
     installSurvey();
@@ -94473,7 +94576,7 @@ const crashLab=(()=>{
     else if(e.code==='BracketRight'&&focus)nextPart(1);
     else if(e.code==='KeyB'&&!e.repeat)openList($('benchList').hidden);
     else if(e.code==='Period')single();
-    else if(e.code==='Comma')seek(index-1);
+    else if(e.code==='Comma')backStep();
     else if(e.code==='KeyI'&&!e.repeat)seek(null);
     else if(e.code==='KeyJ'&&!e.repeat)jumpPart();
     else if(e.code==='KeyK'&&!e.repeat){
@@ -94565,14 +94668,19 @@ const crashLab=(()=>{
        if(cam)return cam
     }
     const shot=sample(),t=shot?.t??1,center=subject.chassis?.c||car.body.c;
-    const saved=shot&&piece&&!piece.settled&&partHistory.get(focus)?.center;
-    const origin=saved?blend(saved,piece.center,t):piece?.center;
+    const savedCenter=a=>{
+       const h=partHistory.get(a),q=h?.tick===lastDriveTick?h:null;
+       const from=a.free?departure(car,a,q,t):q;
+       return from?.center?from:null
+    };
+    const saved=shot&&piece&&!piece.settled&&savedCenter(focus);
+    const origin=saved?blend(saved.center,piece.center,saved.afterHit??t):piece?.center;
     let aim=piece?origin:rails?center:mad(mad(subject.p,up,.71),lane.f,.81+Math.max(0,4.1-car.s)*.37);
     const rigWheel=car.testFlight&&!piece&&!stand&&!clean&&!tracking&&!showFrame&&car.parts.shell.nodes[8];
     if(car.testFlight?.signs)drawStageSigns(car.testFlight.signs,shot?.time??age);
     if(rigWheel){
-       const q=rigWheel.free,prev=shot&&partHistory.get(rigWheel)?.center;
-       const pos=prev?blend(prev,q.center,t):q.center;
+       const q=rigWheel.free,prev=shot&&savedCenter(rigWheel);
+       const pos=prev?blend(prev.center,q.center,prev.afterHit??t):q.center;
        const path=road(rigWheel.s),progress=panelRamp(.19,.54,age);
        const rig=car.testFlight;
        if(rig.arrow){
@@ -94722,8 +94830,8 @@ const crashLab=(()=>{
           for(const slot of [43+k,55+k,59+k]){
              const a=car.parts?.joints?.[slot],piece=a?.free;
              if(!piece||!a.exposed||a.gone)continue;
-             const saved=shot&&partHistory.get(a)?.center;
-             const at=sub(saved?blend(saved,piece.center,t):piece.center,aim);
+             const saved=shot&&savedCenter(a);
+             const at=sub(saved?blend(saved.center,piece.center,saved.afterHit??t):piece.center,aim);
              const dx=vdot(at,x),dy=vdot(at,y),radius=Math.max(...piece.shape.size);
              l=Math.min(l,dx-radius);r=Math.max(r,dx+radius);
              d=Math.min(d,dy-radius);u=Math.max(u,dy+radius);
@@ -104595,6 +104703,7 @@ function carriedUpright(p,a,wheel,dt){
     part.frame=a.frame.map(v=>v.slice());
     castJoint(p,part,c,add(shared,relative),spin.slice(),cause,wheel)
  }
+ return clampOff
 }
 // A wheel can take a spindle, a disc and the upright with it.
 // The studs hold the disc to the rim even after the bearing has gone.
@@ -104878,14 +104987,20 @@ function turnFitting(p,a,dt){
 }
 function moveJoints(p,all,dt,drifting=false){
  const b=p.body;if(!b)return;
+ // Each upright precedes its caliper in the joint array. A released
+ // caliper has already moved with the wheel on this step. Its first
+ // independent drift belongs to the next one. The common contact
+ // pass can still catch a strike at the instant it leaves.
+ let released=0;
  for(const a of all){
     if(!a||a.gone)continue;
+    if(released&&a.slot>=55&&a.slot<=58&&(released&(1<<a.corner)))continue;
     if(drifting&&!a.free&&!a.riding&&!(a.onMotor&&p.parts.hardware?.[0]?.free))continue;
     a.age+=dt;
     if(a.free){
        tumbleHousing(p,a,0,dt)
     }else if(a.riding){
-       carriedUpright(p,a,p.parts.shell?.nodes[7+a.corner],dt)
+       if(carriedUpright(p,a,p.parts.shell?.nodes[7+a.corner],dt))released|=1<<a.corner
     }else if(a.power){
        if(a.bend){tipFitting(p,a,dt);locateFitting(p,a)}
        if(a.wait==null&&(a.bend||a.slot<63&&a.stress>.47))turnFitting(p,a,dt);
@@ -117542,13 +117657,17 @@ function sampleStroke(p,frame,parts){
        post:draw(prev.post,s.post,2),rearPost:draw(prev.rearPost,s.rearPost,2),
        revision:s.revision+t-1,packed:null,packedAt:-1,roofRevision:-1}
  }
+ // Keep the pressure profile with a departing sheet. A step can
+ // finish with the panel off while the body continues to deform.
+ const change=out.shell?.finished&~q.finished&~out.shell?.gone;
+ if(t<1&&change)out.shell=showSeparation(out.shell,prev,change,t,p.type);
  const src=p.dents||p.wear,dents=draw(prev.dents,src),h=typeof bodyWear!=='undefined'&&bodyWear.get(src);
  if(h)bodyWear.set(dents,{...h,spot:draw(prev.spot,h.spot,3,4)});
  return {parts:out,dents}
 }
-function storePose(p){
+function storePose(p,initial=false){
  const b=p.body;
- if(!b?.clock)return;
+ if(!b||!b.clock&&!initial)return;
  let q=lastPose.get(b);
  if(!q){
     q={c:new Float64Array(3),r:new Float64Array(3),f:new Float64Array(3),
@@ -117557,6 +117676,7 @@ function storePose(p){
     lastPose.set(b,q)
  }
  q.stroke=b.crushing?.length||p.parts?.structure?.spring?recordStroke(p):null;
+ q.clock=b.clock;q.finished=p.parts?.shell?.finished||0;
  storeParts(p.parts,p);
  if(b.pedals)Object.assign(q.pedals??={},b.pedals);
  q.tick=lastDriveTick;
@@ -117639,46 +117759,152 @@ function samplePose(p,frame){
 const partHistory=new WeakMap();
 function storeParts(parts,p){
  if(!parts)return;
- // Cache a mounted pose on the last few steps before a part lets go.
- // Its first loose frame starts exactly at the old body attachment.
- function retain(piece,q){
-    const b=p?.body;if(!b)return;
-    const block=parts.hardware?.[0];
-    if(piece.slot===66&&block?.free){
-       q.center=add(block.p,bodyAxis(block.free.frame,piece.shape.center));
-       q.r=block.free.frame[0].slice();q.f=block.free.frame[2].slice();
+ const b=p?.body;
+ let axes,origin,lid,seat;
+ const shell=parts.shell,block=parts.hardware?.[0];
+ // Save the transform's two directions and one material point on it.
+ // Its anchor can differ from the new centre of mass. A crushed
+ // door, or a deck losing its wing, changes centre without teleporting.
+ function keep(q,at,frame,mount=zero,offset=zero){
+    q.center=at;q.r=frame[0].slice();q.f=frame[2].slice();
+    q.anchor=mount;q.offset=offset
+ }
+ function bay(piece,q){
+    const k=piece.slot,part=piece.hardware,pipe=piece.pipe;
+    let center=pipe?piece.centre:piece.shape.center;
+    let shape;
+    if(!part&&!pipe&&piece.onMotor&&block?.free){
+       keep(q,add(block.p,bodyAxis(block.free.frame,motorLocalPoint(piece))),
+          fittingFrame(block.free,piece),zero,center);
        return
     }
-    const seat=piece.hardware?baySeat(p,piece):motorSeatFor(p);
-    const axes=[b.r,b.u,b.f];
-    q.center=worldAt(b,...atSeat(seat,piece.shape.center));
-    q.r=bodyAxis(axes,[seat[0],seat[4],seat[8]]);
-    q.f=bodyAxis(axes,[seat[2],seat[6],seat[10]])
+    axes??=[b.r,b.u,b.f];
+    if(part)shape=baySeat(p,piece);
+    else if(pipe||piece.onMotor){
+       if(parts.frame)shape=seat??=motorSeatFor(p)
+    }else{
+       const left=k===47,loss=k===50||isTruck(p.type)&&k>=50?0:parts.frame?.[left?0:1]||0;
+       keep(q,worldAt(b,center[0]+(left?.019:-.019)*loss,center[1]-.023*loss,
+          center[2]-.062*loss),axes,zero,center);
+       return
+    }
+    const local=pipe?pipeBasis(piece):null;
+    const point=pipe?add(local[0],bodyAxis(local.slice(1),center)):piece.bend?motorLocalPoint(piece):center;
+    const A=pipe?local.slice(1):piece.bend?.axes||[X,up,Z];
+    const R=A.map(v=>bodyAxis(axes,shape?atSeat(shape,v,0):v));
+    keep(q,worldAt(b,...(shape?atSeat(shape,point):point)),R,zero,center)
  }
- for(const list of [parts.caps,parts.lights,parts.shell?.nodes,parts.hardware,parts.joints,parts.pipe?[parts.pipe]:null])if(list)for(const piece of list){
-    if(!piece||piece.free?.settled||piece.joint&&!piece.active&&!(piece.slot===66&&piece.wait!=null))continue;
+ function remember(piece){
+    if(!piece||piece.gone||piece.free?.settled)return;
+    const waiting=piece.power&&piece.wait!=null;
+    if(piece.joint&&!piece.active&&!waiting)return;
     let q=partHistory.get(piece);
     if(!q){q={};partHistory.set(piece,q)}
-    q.tick=lastDriveTick;
+    q.tick=lastDriveTick;q.center=null;q.detached=!!piece.free;
     if(piece.free){
        const a=piece.free;
-       q.center=a.center.slice();q.r=a.frame[0].slice();q.f=a.frame[2].slice()
-    }else if(piece.joint&&!piece.active){
-       retain(piece,q)
+       keep(q,a.center.slice(),a.frame,piece.mount,a.shape.center);
+       const relief=a.plastic;
+       if(relief&&q.depthRevision!==relief.revision){
+          (q.depth??=new Float32Array(relief.data.length)).set(relief.data);
+          q.depthRevision=relief.revision
+       }
     }else if(piece.joint){
-       q.center=add(piece.p,bodyAxis(piece.frame,piece.shape.center));q.r=piece.frame[0].slice();q.f=piece.frame[2].slice()
+       if(piece.bend)q.bend=piece.bend.angle;
+       if(b&&waiting)bay(piece,q);
+       else if(piece.active&&piece.frame&&piece.p)
+          keep(q,add(piece.p,bodyAxis(piece.frame,piece.shape.center)),piece.frame,zero,piece.shape.center)
     }else if(piece.hardware){
        q.travel=piece.travel;q.shift=piece.shift;q.bank=piece.bank;q.inset=piece.inset||0;
-       if(piece.failed!=null)retain(piece,q)
+       if(b&&piece.failed!=null)bay(piece,q)
     }else if(piece.link){
-       q.local=piece.link.local.slice();q.turn=piece.turn
-    }else{
-       q.angle=piece.angle;if(piece.pipe)q.twist=piece.twist;
-       if(piece.carrier||piece.skirt){
-          q.tip=piece.tip;q.hinge=piece.hinge.slice();q.flex=piece.flex;q.hook=piece.hook
+       q.local=piece.link.local.slice();q.turn=piece.turn;
+       if(b){
+          axes??=[b.r,b.u,b.f];
+          const basis=pressAxes(axes,bodyAxis(axes,piece.link.axis),q.turn);
+          keep(q,worldAt(b,...q.local),basis,piece.mount)
        }
+    }else if(piece.pipe){
+       q.angle=piece.angle;q.twist=piece.twist;
+       if(b)bay(piece,q)
+    }else{
+       q.angle=piece.angle;
+       if(piece.carrier||piece.skirt){
+          q.tip=piece.tip;q.flex=piece.flex;q.hook=piece.hook
+       }
+       if(piece.hinge)q.hinge=piece.hinge.slice();
+       if(piece.hingeAxis)q.hingeAxis=piece.hingeAxis.slice();
+       q.roll=piece.pivots?.roll||0;
+       if(!b||!piece.id||isRim(piece.id))return;
+       // The live hinge can still have the pose from the collision
+       // substep. Rebuild on the actual old chassis, in scratch space.
+       origin??=wreckPose(p);
+       const a={...piece,m:q.temp??=new Float32Array(16)};
+       if(piece.stays){
+          const stays=shell.stays;
+          if(!stays?.bind)return;
+          let stock=shell;
+          if(lid){
+             const nodes=shell.nodes.slice();nodes[12]=lid;
+             stock={...shell,nodes}
+          }
+          alignBlade(stock,a,origin,stays.flex)
+       }else setSwing(a,...origin);
+       if(piece.id===12)lid=a;
+       keep(q,a.p,a.frame,piece.mount)
     }
  }
+ for(const list of [parts.caps,parts.lights,parts.hardware,parts.joints])if(list)
+    for(const a of list)remember(a);
+ if(parts.pipe)remember(parts.pipe);
+ if(shell){
+    const blade=shell.stays?.blade;
+    for(const a of shell.nodes)if(a&&a!==blade)remember(a);
+    if(blade&&!(shell.gone&16))remember(blade)
+ }
+}
+// A wheel can leave in one impact without ever having a hinge entry.
+// Build the last steered hub from the saved suspension. Only the tyre
+// and disc rotate about its spindle. A caliper rides on the carrier.
+function priorSpindle(owner,a,i,old,axes,o){
+ const upright=owner.parts?.joints?.[43+i];
+ if(a.slot===55+i&&upright){
+    const u=partHistory.get(upright);
+    if(u?.tick===lastDriveTick&&u.center)return previousPoint(a,u)
+ }
+ const steer=old.steer[i],c=cos(old.camber[i]),s=sin(old.camber[i]);
+ const x=bodyAxis(axes,[cos(steer)*c,-s,-sin(steer)*c]);
+ const z=bodyAxis(axes,[sin(steer),0,cos(steer)]),y=cross(z,x);
+ const angle=a.free.wheel||a.rotor?old.spin[i]:0;
+ const frame=[x,mad(mul(y,cos(angle)),z,sin(angle)),mad(mul(z,cos(angle)),y,-sin(angle))];
+ const hub=[axleX[i],hubCentre(owner.type),axleZ[i]];
+ const center=add(o,bodyAxis(axes,add(hub,[0,old.lift[i],old.setback?.[i]||0])));
+ return {center:add(center,bodyAxis(frame,sub(add(a.mount,a.free.shape.center),hub))),r:x,f:frame[2]}
+}
+function previousPoint(a,q){
+ const shape=a.free.shape;
+ if(a.mount===q.anchor&&shape.center===q.offset)return q;
+ const offset=sub(add(a.mount,shape.center),add(q.anchor,q.offset));
+ if(magSq(offset)<1e-15)return q;
+ const axes=[q.r,cross(q.f,q.r),q.f];
+ return {center:add(q.center,bodyAxis(axes,offset)),r:q.r,f:q.f}
+}
+function priorRelease(owner,a,q){
+ if(q?.center)return previousPoint(a,q);
+ const b=owner?.body,old=b&&lastPose.get(b);
+ if(!old||old.tick!==lastDriveTick||!(a.released>=old.clock-1e-8))return;
+ const r=old.r,f=old.f,u=cross(f,r),axes=[r,u,f];
+ const o=originOf({r,u,f,c:old.c,spec:b.spec});
+ if(a.free.wheel&&isRim(a.id))return priorSpindle(owner,a,a.id-7,old,axes,o);
+ if(a.joint&&(a.slot>=43&&a.slot<=46||a.slot>=55&&a.slot<=62))
+    return priorSpindle(owner,a,a.corner,old,axes,o);
+ if(!a.id||owner.parts?.shell?.nodes?.[a.id]!==a)return;
+ if(a.id===4){
+    const deck=wingCarrier(owner.parts.shell);
+    const saved=deck&&partHistory.get(deck);
+    if(saved?.tick===lastDriveTick&&saved.center)return previousPoint(a,saved)
+ }
+ return {center:add(o,bodyAxis(axes,add(a.mount,a.free.shape.center))),r,f}
 }
 // A semi-attached wing is aligned again to the moving deck for each
 // draw. That step must respect the same post as the collision solver.
@@ -117696,15 +117922,41 @@ function sampleBladeBoundary(car,a){
     capFrame(a)
  }
 }
+// On a swept contact the bumper can travel most of one fixed step
+// before the post touches the body. A newly released panel still rides
+// its old mount for that time. Carry the saved material point on the
+// same moving body the camera sees. Blend only the remaining interval.
+// Already loose parts and rotating wheels travel on their own clocks.
+function departure(owner,a,old,t){
+ const q=priorRelease(owner,a,old);
+ if(!q?.center||old?.detached||t>=1||!a.id||isRim(a.id)||owner?.parts?.shell?.nodes?.[a.id]!==a)return q;
+ const b=owner.body,h=lastPose.get(b),entry=h?.stroke?.entry;
+ if(!entry||h.tick!==lastDriveTick)return q;
+ const at=Math.min(t,entry),v=cross(h.f,h.r);
+ const z=norm(blend(h.f,b.f,at)),y=norm(cross(z,blend(h.r,b.r,at)));
+ const axes=[cross(y,z),y,z];
+ const carry=d=>bodyAxis(axes,[vdot(d,h.r),vdot(d,v),vdot(d,h.f)]);
+ const offset=sub(q.center,h.c);
+ return {...q,center:add(blend(h.c,b.c,at),carry(offset)),r:carry(q.r),f:carry(q.f),
+    afterHit:clamp((t-entry)/Math.max(1e-8,1-entry))}
+}
 function displayParts(parts,chassis,r,u,f,frame,owner){
  if(!parts)return;
  const sh=parts.shell;
  if(!sh?.open&&!sh?.stays?.blade&&!parts.pipe&&!parts.hardware&&!parts.joints&&!parts.caps?.some(Boolean)&&!parts.lights?.some(Boolean))return parts;
- const t=frame?.t??1;
+ const alpha=frame?.t??1;
  function place(a,m){
     if(!a)return null;
     const old=frame&&partHistory.get(a);
-    const q=old?.tick===lastDriveTick?old:null;
+    let q=old?.tick===lastDriveTick?old:null;
+    if(frame&&a.free&&!a.free.settled)q=departure(owner,a,q,alpha);
+    const t=q?.afterHit??alpha;
+    if(q?.bend!=null&&a.bend&&!a.free&&q.bend!==a.bend.angle){
+       const h=a.bend,angle=mix(q.bend,h.angle,t);
+       const axes=pressAxes([X,up,Z],h.axis,angle);
+       const m=jointSeat(new Float32Array(12),axes,sub(h.pivot,bodyAxis(axes,h.pivot)));
+       a={...a,bend:{...h,axes,m,angle}}
+    }
     if(a.joint&&a.active&&!a.free&&q?.center){
        const center=blend(q.center,add(a.p,bodyAxis(a.frame,a.shape.center)),t);
        const z=norm(blend(q.f,a.frame[2],t)),y=norm(cross(z,blend(q.r,a.frame[0],t)));
@@ -117714,6 +117966,16 @@ function displayParts(parts,chassis,r,u,f,frame,owner){
     if(a.free){
        if(!q?.center||a.free.settled)return a;
        const free={...a.free,sampledFrom:a.free,center:blend(q.center,a.free.center,t)};
+       const state=free.plastic;
+       if(state&&t<1&&q.depthRevision!==state.revision){
+          // Crease centres stay in the sheet. Blend the shift and its
+          // mean together, including a fresh strike on a loose panel.
+          const data=state.data.slice(),old=q.depth;
+          for(let i=0;i<3;i++)data[i]=mix(old?.[i]||0,data[i],t);
+          for(let i=8;i<data.length;i+=8)for(let j=i;j<i+4;j++)
+             data[j]=mix(old?.[j]||0,data[j],t);
+          free.plastic={...state,data}
+       }
        const z=norm(blend(q.f,free.frame[2],t));
        const y=norm(cross(z,blend(q.r,free.frame[0],t)));
        free.frame=[cross(y,z),y,z];
@@ -117733,9 +117995,14 @@ function displayParts(parts,chassis,r,u,f,frame,owner){
     if(a.pipe)return q?.angle!=null?{...a,angle:mix(q.angle,a.angle,t),twist:mix(q.twist,a.twist,t)}:a;
     if(!a.id)return a;
     const out={...a,m,angle:q?.angle!=null?mix(q.angle,a.angle,t):a.angle};
+    if(q?.hinge&&a.hinge&&!a.stays){
+       out.hinge=blend(q.hinge,a.hinge,t);
+       if(q.hingeAxis&&a.hingeAxis)out.hingeAxis=norm(blend(q.hingeAxis,a.hingeAxis,t));
+       if(a.pivots&&q.roll!==(a.pivots.roll||0))
+          out.pivots={...a.pivots,roll:mix(q.roll,a.pivots.roll||0,t)}
+    }
     if(q?.tip!=null){
        out.tip=mix(q.tip,a.tip,t);
-       out.hinge=blend(q.hinge,a.hinge,t);
        if(q.hook!=null)out.hook=mix(q.hook,a.hook,t);
        if(q.flex!=null)out.flex=mix(q.flex,a.flex,t)
     }
@@ -117743,7 +118010,7 @@ function displayParts(parts,chassis,r,u,f,frame,owner){
     return out
  }
  const cables=pair=>pair?.map(o=>o?place(o,new Float32Array(16)):null);
- const copy={...parts,caps:cables(parts.caps),lights:cables(parts.lights)};
+ const copy={...parts,sourceParts:parts,caps:cables(parts.caps),lights:cables(parts.lights)};
  if(parts.pipe)copy.pipe=place(parts.pipe,new Float32Array(16));
  if(parts.hardware)copy.hardware=cables(parts.hardware);
  if(parts.joints)copy.joints=parts.joints.map(a=>a?.active&&!a.gone?place(a,new Float32Array(16)):a);
@@ -117752,7 +118019,7 @@ function displayParts(parts,chassis,r,u,f,frame,owner){
     // must write into its own slice of this same buffer.
     const matrices=sh.matrices.slice();
     const nodes=sh.nodes.map((o,i)=>o?place(o,matrices.subarray((i-1)*16,i*16)):null);
-    copy.shell={...sh,nodes,matrices};
+    copy.shell={...sh,sourceShell:sh,nodes,matrices};
     const blade=sh.stays?.blade;
     if(blade&&!blade.free&&!(sh.gone&16)){
        const a=nodes[4]||{...blade,m:matrices.subarray(48,64)};
