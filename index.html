@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 170</title>
+<title>Coast Rush · 171</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -18211,6 +18211,29 @@ vec4 finishCar(int m,vec3 n,vec3 ray,vec3 shade,float direct){
     if(m==159)return vec4(gPod(albedo,n,ray),-8.*gl_FragCoord.w);
     if(m>=95&&m<=99)return vec4(instrumentLight(m,albedo,n,ray),-8.*gl_FragCoord.w);
     c=c*mix(shade,sky,.31)*(.94+.155*grain)+.034*gleam*(.19+f);
+    if(passID==0&&abs(uv.x+89.)<.1&&abs(trimRest.x)>.62){
+       if(m==144){
+          // Two-over, two-under on the original moulding. Fade the
+          // individual bundles before their pitch drops below a pixel.
+          vec2 matPt=trimRest.zy+vec2(.26,-.52)*abs(trimRest.x);
+          vec2 warp=mat2(.8271,.5621,-.5621,.8271)*matPt*229.;
+          float fall=1.-smoothstep(.34,1.22,length(fwidth(warp)));
+          float crossTow=step(2.,mod(floor(warp.x)+floor(warp.y),4.));
+          vec2 thread=fract(warp)-.5;
+          float strand=1.-4.*mix(thread.x*thread.x,thread.y*thread.y,crossTow);
+          float roll=.47+.31*r.x-.23*r.y;
+          float sheen=mix(roll,1.-roll,crossTow);
+          float mottled=texture(noiseTex,matPt*vec2(.142,.054)).g-.5;
+          float bundle=(strand*.617+sheen-.88)*fall;
+          c*=1.+.61*bundle+.164*mottled;
+          c+=gleam*(.046+.15*f+.067*bundle)+.184*spec;
+       }else if(m==47){
+          c=mix(c,albedo*(shade*.703+.26*sky),.65)+spec*.286+gleam*(.055+.183*f);
+       }else if(m==93){
+          float nap=texture(noiseTex,trimRest.zy*vec2(.276,1.872)).g-.5;
+          c*=1.+.21*nap;
+       }
+    }
     return vec4(c,-8.*gl_FragCoord.w);
     `:`
     if(m==4){
@@ -46566,7 +46589,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:170,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:171,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -54100,17 +54123,124 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  if(!openTop&&!marlin)for(const sign of [-1,1]){
     const startCard=b.n;
     const pos=(d,h,z)=>[sign*(sideWidth*.944-d),sill+h,station+z];
-    if(plan.rally||key===9){
-       // Thin carbon deck, loop release, recessed latch and captive
-       // screws, all part of the detachable card. The bars stay inboard.
-       const r=plan.rally?.774:.701;
+    if(plan.rally){
+       // The composite panel fits between the sleeves on the X bars
+       // and the inner pressing. d is depth toward the seat. A shallow
+       // recess lets the card follow a crease below the pull strap.
+       const aft=-.121,fore=.788;
+       const bow=t=>.0043*sin(t*PI),edge=0x222932,web=0x414956;
+       const ramp=(a,b,t)=>{const x=clamp((t-a)/(b-a));return x*x*(3-2*x)};
+       const rows=surfaceRows(18,0,1,t=>{
+          const z=mix(aft,fore,t),d=bow(t);
+          const soft=ramp(.0,.157,Math.min(t,1-t)),w=.0079*soft;
+          const rise=.019*(1-soft)+.022*ramp(.54,1,t);
+          return [[-.013,-.423],[.005,-.418],[.011,-.405],[.011,-.365],
+              [.011-w,-.347],[.011-w,-.293],[.011-w,-.236],
+              [.011-w,-.174],[.011-w,-.144],[.012,-.128],[.012,-.069],
+              [.009,-.061],[-.012,-.046]].map(([x,h])=>
+             pos(x+d,h+rise*clamp((-h-.15)*4.2),z))
+       });
+       mesh(rows,(i,j)=>j===3||j===8?[j===3?0x626c79:0x2b313a,144]:
+          j>=2&&j<=9?[j===2||j===9?0x505864:web,144]:
+          [j===1||j===10?0x7b8490:edge,47],[1,2,3,4,8,9,10,11]);
+       // Each end has its own folded lip. Do not bridge the shut line.
+       for(const i of [0,rows.length-1]){
+          const line=rows[i];
+          mesh([line,line.map(p=>[sign*(sideWidth*.944+.011),p[1],p[2]])],
+              ()=>[edge,0])
+       }
+       const boss=(d,h,z,rad=.01)=>{
+          // Dark recessed socket inside a small turned washer.
+          b.tube(pos(d-.004,h,z),pos(d+.0012,h,z),rad,rad*.86,0x9ea8b2,47,8,true);
+          b.tube(pos(d+.001,h,z),pos(d+.0016,h,z),rad*.42,rad*.39,black,0,6,true)
+       };
+       for(const t of [.029,.33,.666,.969]){
+          const z=mix(aft,fore,t),d=bow(t)+.012;
+          boss(d,-.088,z);
+          boss(d,-.382+.018*(1-ramp(0,.157,Math.min(t,1-t)))+.022*ramp(.54,1,t),z)
+       }
+       // The retaining plates, return folds and thin orange seams
+       // distinguish the flexible close strap from the metal release.
+       const strap=[[.012,-.095,.118],[.038,-.117,.146],[.052,-.131,.187],
+          [.054,-.132,.239],[.047,-.126,.28],[.032,-.107,.309],[.013,-.094,.32]];
+       const ribbon=strap.map(([d,h,z])=>[-.018,-.016,-.012,.012,.016,.018]
+          .map(t=>pos(d+.49*t,h+t,z)));
+       mesh(ribbon,(i,j)=>[j===2?0xe9341d:j===1||j===3?0xff7044:0x881810,93],[1,4]);
+       for(const z of [.119,.32]){
+          box(pos(.019,-.096,z),.009,.042,.039,0x363d43,47);
+          boss(.023,-.095,z,.008)
+       }
+       // Recessed latch, with one pivot, a polished lever and a dark well.
+       fitted(.568,-.095,.078,.028,.015,
+          [[-.013,.0165],[-.009,.020],[0,.020],[.005,.012]],
+          (z,h,d)=>pos(d,h,z),[[0x101318,0],[0x4c565e,47],[0x828993,47]],[1,2],3,3);
+       box(pos(.016,-.094,.568),.003,.042,.126,black,0);
+       const lever=[[.521,.018,-.097],[.564,.025,-.092],[.606,.024,-.089],[.627,.02,-.091]];
+       mesh(lever.map(([z,d,h])=>[[-.009,-.004],[-.006,0],[.005,0],[.008,-.004]]
+          .map(([y,x])=>pos(d+x,h+y,z))),(i,j)=>[j===1?0xbcc3ca:0x596169,47],[1,2]);
+       boss(.02,-.097,.523,.007);
+       // The exposed forward return is part of the steel door, with a
+       // pressed hat section, two service plugs and a cable pass-through.
+       const flange=surfaceRows(9,0,1,t=>{
+          const z=.783+.361*t,fold=ramp(0,.26,Math.min(t,1-t));
+          const heel=.064*t*t;
+          return [[-.021,-.392],[-.008,-.387],[.003,-.369],[.003,-.324],
+             [.003-.011*fold,-.303],[.003-.011*fold,-.22],[.003,-.197],
+             [.003,-.135],[-.008,-.104],[-.012,-.044]].map(([d,h])=>
+             pos(d,h+heel*clamp((-h-.15)*4.3),z))
+       });
+       mesh(flange,(i,j)=>[j===3||j===7?0x899398:j===5?0x3a434b:
+          j===4?0x343e45:j===0||j===8?0x282d36:0x505d66,47],[1,2,3,4,5,6,7,8]);
+       for(let z of [.845,1.04]){
+          b.tube(pos(.002,-.164,z),pos(.006,-.164,z),.021,.017,edge,0,10,true);
+          b.tube(pos(.0058,-.164,z),pos(.0068,-.164,z),.012,.012,black,0,8,true);
+          boss(.004,-.34+.041*((z-.783)/.333)**2,z)
+       }
+       const hose=[[.779,-.264,.004],[.845,-.251,.006],[.962,-.241,.007],[1.024,-.248,.004],[1.041,-.258,-.008]];
+       for(let i=1;i<hose.length;i++){
+          const at=([z,h,d])=>pos(d,h,z);
+          bar(at(hose[i-1]),at(hose[i]),.0065,0x202228,0,7)
+       }
+       box(pos(.006,-.246,.91),.016,.026,.014,0x9da3a3,47);
+       // Lower return of the steel inner pressing. The two crimped
+       // edges catch different angles. Follow the raised heel of the
+       // forward stamping, and leave the fixed sill with the shell.
+       const shoeRise=z=>.011*ramp(.25,.91,z)+.058*ramp(.756,1.109,z);
+       const shoe=surfaceRows(18,aft-.002,1.146,z=>{
+          const h=shoeRise(z),end=ramp(0,.11,Math.min(z-aft,1.146-z));
+          const rib=.0057*end;
+          return [[-.023,-.554],[-.005,-.544],[-.003,-.526],
+             [-.003+rib,-.512],[-.003+rib,-.49],[-.003,-.477],
+             [-.003,-.46],[-.009,-.427],[-.012,-.37]].map(([d,y])=>
+              pos(d,y+h*ramp(-.552,-.478,y),z))
+       });
+       mesh(shoe,(i,j)=>j===0?[edge,0]:
+          [j===2||j===5?0x69737d:j===4?0x252b32:j===7?0x333c46:0x424e59,47],
+          [1,2,3,4,5,6,7]);
+       // Sealed service holes and the lip under the inner window seal.
+       for(const z of [.003,.619,1.014]){
+          const h=-.5+shoeRise(z)*ramp(-.552,-.478,-.5);
+          b.tube(pos(.001,h,z),pos(.005,h,z),.012,.011,0x15191e,0,8,true)
+       }
+       const cap=surfaceRows(14,aft,1.144,z=>{
+          const rise=.009*sin((z-aft)*2.41);
+          return [[-.012,-.078],[-.0005,-.066],[.004,-.036],
+             [.001,-.026],[-.007,-.022],[-.022,-.019]].map(([d,y])=>pos(d,y+rise,z))
+       });
+       mesh(cap,(i,j)=>[j===2?0x727b7d:j===3?0x3e4549:j===1?0x292e36:black,j===2?47:0],[1,2,3,4]);
+       b.cardSpans.push([startCard,b.n,sign>0?6:5,0]);
+       continue
+    }
+    if(key===9){
+       // Strada R uses a shorter, flat competition card.
+       const r=.701;
        const deck=surfaceRows(16,0,1,t=>{
           const z=mix(-.169,r,t);
           const recess=.006*sin(t*PI);
           return [[-.013,-.411],[.006,-.406],[.011,-.393],[.012,-.059],[.007,-.05],[-.014,-.039]].map(([x,h])=>pos(x+recess,h,z))
        });
        mesh(deck,(i,j)=>j===2?[0x292b31,146]:[0x15161b,0],[1,2,3,4]);
-       const c=key===9?0xd5461b:0xde4021;
+       const c=0xd5461b;
        for(let t of [.021,.329,.672,.978])for(let h of [-.081,-.373]){
           const z=mix(-.169,r,t);
           b.tube(pos(.008,h,z),pos(.023,h,z),.006,.006,steel,47,7,true);
@@ -74301,14 +74431,21 @@ function rivalBody(b,v,patches,drawDetail,deferCarUpload=false){
  // Preserve sewn-on trim for the reduced car as well. Source offsets
  // are in floats. Track complete triangles after dropping small sections.
  const parts=b.cardSpans?new Uint8Array(b.n/36):null;
- if(parts)for(const [a,z,id,whole] of b.cardSpans)if(whole&&(whole===2||isTruck(v)||id===16||id===13||id===2||id===3||id===12||id===14||id===60||id===4||v>=10&&id===1))parts.fill(id,a/36,z/36);
+ if(parts)for(const [a,z,id,whole] of b.cardSpans){
+    // Carry both the door and the clipping request through reduction.
+    // Its lining spans the opening and fixed rear quarter. Tagging it
+    // whole would tear the quarter trim off along with a loose door.
+    if(id===5||id===6)parts.fill(id|(whole?0:128),a/36,z/36);
+    else if(whole&&(whole===2||isTruck(v)||id===16||id===13||id===2||id===3||id===12||id===14||id===60||id===4||v>=10&&id===1))parts.fill(id,a/36,z/36)
+ }
  function emit(out,i,source=d){
     if(parts&&source===d&&out===body&&out.n%36===0){
-       const id=parts[Math.floor(i/36)];
-       if(id){
+       const tag=parts[Math.floor(i/36)];
+       if(tag){
+          const id=tag&127,whole=1-(tag>>7);
           const list=out.cardSpans??=[],prev=list.at(-1);
-          if(prev&&prev[1]===out.n&&prev[2]===id)prev[1]+=36;
-          else list.push([out.n,out.n+36,id,1])
+          if(prev&&prev[1]===out.n&&prev[2]===id&&prev[3]===whole)prev[1]+=36;
+          else list.push([out.n,out.n+36,id,whole])
        }
     }
     if(out.n+12>out.data.length){
@@ -91232,13 +91369,25 @@ const partStand=(()=>{
     const u=flight?clamp((now-at)/flight,0,1):1;
     return u===1?target:from+(target-from)*u*u*(3-2*u)
  }
+ const upright=id=>id===5||id===6;
+ // A door on its bottom seam turns about the table normal. A lid,
+ // gearbox or flat component still rolls over to expose its underside.
+ function faceButton(key,id){
+    const door=id==null?key.hasAttribute('data-door'):upright(id);
+    if(key.hasAttribute('data-door')!==door)key.toggleAttribute('data-door',door);
+    const title=door?(target?'Show outer door skin (T)':'Show inside of door (T)'):
+       target?'Turn right side up (T)':'Turn over to see the other face (T)';
+    const label=door?(target?'Outside · T':'Inside · T'):'Flip · T';
+    key.setAttribute('aria-pressed',String(!!target));
+    if(key.textContent!==label)key.textContent=label;
+    if(key.title!==title)key.title=title
+ }
  function flip(snap=false){
     const now=performance.now();
     from=rotation(now);at=now;target=1-target;
     flight=snap===true||matchMedia('(prefers-reduced-motion: reduce)').matches?0:416*abs(target-from);
     const key=$(mode==='setup'?'benchTurn':'shotTurn');
-    key.setAttribute('aria-pressed',String(!!target));
-    key.title=target?'Turn right side up (T)':'Turn over to see the other face (T)';
+    faceButton(key);
     dirty=true
  }
  function dispose(){
@@ -91288,6 +91437,7 @@ const partStand=(()=>{
     const pose=id===13?[-.411,.405,.864]:id===14?[-.427,.429,-.852]:
        id===3?[.295,.695,.675]:id===4?[.364,.523,-.815]:
        id===11?[-.282,.571,-.845]:id===21?[-.326,.34,.86]:
+       upright(id)?[.934*side,.234,.237]:
        id>=7&&id<=10?[id%2?-.92:.92,.364,.36]:
        id>=24&&id<28?[id%2?.522:-.531,.31,id>=26?-.885:.836]:
        id===28||id===29?[id%2?.398:-.398,.312,-.841]:
@@ -91317,7 +91467,7 @@ const partStand=(()=>{
     const r=norm(cross([0,1,0],f)),u=cross(f,r);
     const q=shape.points,skin=shape.sleeve;
     let reach=.475,across=0;
-    const direction=shape.size[0]>=shape.size[2]?[1,-1,-1]:[-1,-1,1];
+    const direction=upright(id)?[-1,1,-1]:shape.size[0]>=shape.size[2]?[1,-1,-1]:[-1,-1,1];
     for(let k=0;k<q.length;k+=3){
        const radius=skin?skin[k/3]:0;
        for(let t=0;t<2;t++){
@@ -91368,12 +91518,17 @@ const partStand=(()=>{
     // Keep the camera distance and table size fixed as a panel buckles.
     const size=q.plastic?.baseSize||q.shape.size,span=Math.max(.036,len(size)),lane=road(station);
     const extent=Math.max(.168,span*1.23),base=.278+.193*extent;
-    // Turn around the longer horizontal axis. Lift the centre by the
-    // minimum needed at each instant, using the live support cloud.
+    // Lift horizontal flips over the table using the same support
+    // cloud as the physics. Doors keep their original table height.
     const angleT=rotation(performance.now()),frame=[lane.r,lane.u,lane.f];
     const c=cos(Math.PI*angleT),s=sin(Math.PI*angleT);
     if(angleT){
-       if(size[0]>=size[2]){
+       if(upright(id)){
+          // Turn the leading edge away from the viewer first.
+          const turnS=id===5?s:-s;
+          frame[0]=basisVector(lane,c,0,-turnS);
+          frame[2]=basisVector(lane,turnS,0,c)
+       }else if(size[0]>=size[2]){
           frame[1]=basisVector(lane,0,c,s);
           frame[2]=basisVector(lane,0,-s,c)
        }else{
@@ -91382,7 +91537,7 @@ const partStand=(()=>{
        }
     }
     const turn=v=>bodyAxis(frame,[dot(v,q.frame[0]),dot(v,q.frame[1]),dot(v,q.frame[2])]);
-    const height=angleT?-supportToe(q.shape,frame,lane.u).h:q.shape.size[1];
+    const height=angleT&&!upright(id)?-supportToe(q.shape,frame,lane.u).h:q.shape.size[1];
     const aim=lane.at(0,base+height+.024*span);
     const move=v=>add(aim,turn(sub(v,q.center)));
     // Apply the same rigid transform to any upright still travelling
@@ -91436,7 +91591,7 @@ const partStand=(()=>{
     return {p:mad(aim,from,d),f,r,u,m:basis(r,u,f),lens:[focal/W,focal/H],
        time,angleT,shift:[panX,panY+up],only:id,loose,exhibit:o,podium:table(lane,extent,base)}
  }
- return {initial,view,label,dispose,flip,get flipped(){return !!target},
+ return {initial,view,label,dispose,flip,faceButton,get flipped(){return !!target},
     tick(now){if(flight){dirty=true;if(now>=at+flight)flight=0}}
  }
 })();
@@ -94720,8 +94875,7 @@ const crashLab=(()=>{
     $('benchTurnbar').hidden=!focus||!exhibit;
     $('benchSlice').hidden=!focus?.rotor||focus.exposed||!solo||!!exhibit;
     if(exhibit&&focus){
-       $('benchTurn').setAttribute('aria-pressed',String(partStand.flipped));
-       $('benchTurn').title=partStand.flipped?'Turn right side up (T)':'Turn over to see the other face (T)';
+       partStand.faceButton($('benchTurn'),isolateCode(car,focus));
        const more=moreParts();
        $('benchEarlier').disabled=$('benchLater').disabled=!more
     }
@@ -116377,8 +116531,7 @@ function showStandButton(){
  btn.title=active?'Return to the original viewpoint (U)':'Inspect a copy on clear ground (U)';
  const badge=$('shotMass');
  badge.hidden=$('shotBench').hidden=$('shotTurn').hidden=!active;
- $('shotTurn').setAttribute('aria-pressed',String(partStand.flipped));
- $('shotTurn').title=partStand.flipped?'Turn right side up (T)':'Turn over to see the other face (T)';
+ if(active)partStand.faceButton($('shotTurn'),still.only);
  if(active)badge.textContent=partStand.label(a.held||a)
 }
 function pauseStand(){
