@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 152</title>
+<title>Coast Rush · 154</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3332,7 +3332,15 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
  #impactLab #benchPair button{width:2em}
 }
 #benchState{color:var(--yellow);font-variant-numeric:tabular-nums;white-space:nowrap;text-transform:uppercase}
-#impactLab #benchHide,#impactLab #benchInspect{font-size:.93em;height:2.3em}
+#impactLab #benchHide,#impactLab #benchInspect,#impactLab :is(#benchBrake,#benchWindow){font-size:.93em;height:2.3em}
+#impactLab :is(#benchBrake,#benchWindow){white-space:nowrap;color:#ffdd74;border-color:#d7ab58b5}
+#impactLab :is(#benchBrake,#benchWindow)[aria-pressed=true]{background:#ffe17d;color:#09172c}
+#impactLab #benchReport:has(:is(#benchBrake,#benchWindow):not([hidden])){gap:.72em}
+#impactLab #benchReport:has(:is(#benchBrake,#benchWindow)[aria-pressed=true]) #benchParts{font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+ #impactLab #benchReport:has(:is(#benchBrake,#benchWindow):not([hidden])){flex-wrap:wrap;gap:.44em}
+ #impactLab #benchReport:has(:is(#benchBrake,#benchWindow)[aria-pressed=true]) #benchParts{display:block}
+}
 #benchDesk{display:grid;grid-template-columns:auto minmax(10.2em,19em) auto auto auto minmax(7.62em,1fr);gap:.75em;align-items:end;background:linear-gradient(110deg,#112846fa,#09162bfa);border:1px solid #97b2d150;box-shadow:0 8px 32px #0004;padding:1.05em;border-radius:.73em;width:fit-content;margin:auto;max-width:100%}
 #benchDesk label select,#benchDesk input{display:block;width:100%;font-size:1.2658em;margin:.39em 0 0;min-width:0}
 #impactLab #benchLayers[hidden]{display:none}
@@ -3427,6 +3435,9 @@ body:has(#setupPage.testing) #songToast{display:none}
 #postPicker{display:flex;align-items:center;white-space:nowrap;gap:.72em;pointer-events:auto}
 #postPicker svg{width:6.2em}
 #impactLab #hubRig[hidden]{display:none}
+@media(min-width:880px){
+ #impactLab #benchDesk #benchTarget{max-width:12.4em;min-width:11.75em}
+}
 #hubRig{display:flex;align-items:center;gap:1.42em;white-space:nowrap;pointer-events:auto;color:#cbdcf1;font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:.79em}
 #impactLab #hubValve{display:block;padding-inline:.69em;font-size:1.27em;height:2.08em;margin-top:.17em;background:#0d253ae0;min-width:9em}
 #hubRig>div{text-align:right;font-variant-numeric:tabular-nums}
@@ -4499,7 +4510,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  </details>
  <div id="benchStraps" hidden></div><span id="benchEmpty">Parts appear here once they can move separately.</span></div>
  <button id="benchStand" title="Inspect the vehicle upright (U)" aria-pressed="false" hidden>Inspect upright · U</button></aside>
- <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><select id="benchLayers" aria-keyshortcuts="Y" title="Cycle visible mechanical parts (Y)" aria-label="Structure layers" hidden><option value="1">Frame only</option><option value="2">Running gear</option><option value="3">Wheels off</option></select><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchDriver" aria-pressed="false" aria-keyshortcuts="D" hidden>Driver · D</button><button id="benchHide" hidden>Hide target</button><button id="benchListen" aria-keyshortcuts="L" aria-pressed="false" hidden></button><button id="benchInspect" hidden aria-pressed="false" title="Switch between the stand and the scene (U)">Stand · U</button></div>
+ <footer><div id="benchReport"><strong id="benchState" aria-live="polite"></strong><select id="benchLayers" aria-keyshortcuts="Y" title="Cycle visible mechanical parts (Y)" aria-label="Structure layers" hidden><option value="1">Frame only</option><option value="2">Running gear</option><option value="3">Wheels off</option></select><span id="benchParts"></span><select id="benchFocus" aria-label="Follow a detached part" title="Follow a detached part" hidden><option value="">Follow car</option></select><button id="benchDriver" aria-pressed="false" aria-keyshortcuts="D" hidden>Driver · D</button><button id="benchWindow" title="Pause at the first broken side or rear window and hide the target" aria-pressed="false" hidden>Glass view</button><button id="benchBrake" title="Watch the brake after the wheel comes off. This view hides the loose wheel." aria-pressed="false" hidden>Brake view</button><button id="benchHide" hidden>Hide target</button><button id="benchListen" aria-keyshortcuts="L" aria-pressed="false" hidden></button><button id="benchInspect" hidden aria-pressed="false" title="Switch between the stand and the scene (U)">Stand · U</button></div>
  <div id="benchReview" aria-label="Inspect impact">
  <button id="benchJump" title="Pause at first contact (I)">Impact</button>
  <input id="benchSeek" type="range" min="0" max="1" step="1" value="0" aria-label="Scrub the test by physics step" disabled>
@@ -11316,6 +11327,21 @@ class RaceAudio {
     }
     bank.rolling=finish(tread,.227,true);
     }
+    // A rough iron edge excites brief irregular bursts of noise.
+    // Bake once after the other seeded takes, including the tread.
+    {
+    const bed=make(.96),x=bed.getChannelData(0);
+    let air=0,skin=0,grit=0,grain=0;
+    for(let i=0;i<x.length;i++){
+       if(rnd()<.023)grain=.28+.72*rnd();
+       grain*=.953;
+       air+=.68*(2*rnd()-1-air);
+       skin+=.28*(air-skin);
+       grit+=.25*(out[i]-grit);
+       x[i]=.47*(out[i]-grit)+.22*dust[i]+(.153+.88*grain)*(air-skin)
+    }
+    bank.grind=finish(bed,.29)
+    }
     return bank
   }
   // The Garage isolates its test subject only while stepping physics.
@@ -11380,11 +11406,11 @@ class RaceAudio {
   }
   // Use the actual centre of a separated part. In particular, a fitting
   // can break off a wheel or engine several metres away from its car.
-  freeRay(ear,a){
+  freeRay(ear,a,c=a.free?.center){
     // A microphone mounted beside the moving part stays in the centre
     // even if it is now far away from the rest of the vehicle.
     if(this.breaking?.mic)return this.breaking.mic===a?{dist:0,pan:0}:null;
-    const c=a.free?.center,b=ear.body;
+    const b=ear.body;
     if(c&&(ear.testPair||ear===this.benchEar())&&typeof crashLab!=='undefined'){
       const ray=crashLab.pairRay?.(c);
       if(ray){
@@ -11427,21 +11453,27 @@ class RaceAudio {
     if(!m)return;
     const a=contact?.part;
     let pan=contact?.pan??.28*(contact?.side||0),dist=contact?.distance||0;
-    if(a?.free){
-      const ray=this.freeRay(m.ear,a);
+    if(a?.free||contact?.opticAt){
+      const ray=this.freeRay(m.ear,a||contact.owner,contact.opticAt);
       if(!ray)return;
       pan=ray.pan;dist=ray.dist;
-      strength=(contact.raw??strength)/(1+.011*dist*dist)
+      if(contact.opticAt){
+        const mounted=name==='shatter'||name==='snap';
+        if(mounted&&dist>=30)return;
+        strength*=(mounted&&!m.bench&&contact.owner!==m.ear ? .64 : 1)/(1+.013*dist*dist);
+        if(!mounted&&strength<=.045)return
+      }else strength=(contact.raw??strength)/(1+.011*dist*dist)
     }
     if(name==='footing'){
       const level=.132+.263*this.unit(strength);
       return this.queueBreak(m,null,'rubber',pan,0,level,level*1.14,
          1.12-.184*strength,0,'load',undefined,0,'footing')
     }
-    const release=name==='rend'||!!a?.free&&(name==='clack'||name==='buckle');
+    const release=name==='rend'||!!a?.free&&(name==='clack'||name==='buckle')||
+      contact?.optic!=null&&!!a&&!a.link;
     const latch=name==='buckle'&&!release&&(a?.lamina||a?.stays)&&(a.id===1||a.id===12||a.id===4&&a.stays||a.id===5||a.id===6);
     const kind=latch?'latch':name==='window'?'pane':name==='crack'?'fissure':name==='shatter'?'lens':
-      name==='snap'||name==='tap'?'clip':name==='rip'?'loom':name==='hit'?'shell':
+      name==='snap'?'clip':name==='tap'?'trim':name==='rip'?'loom':name==='hit'?'shell':
       name==='buckle'&&!release?(!a&&strength>.71?'shell':'dent'):
       !a&&name==='clack'&&strength>.62?'hub':this.partTimbre(a,release);
     const heavy=kind==='mount'||kind==='shell'||kind==='hub'||kind==='disc';
@@ -11458,7 +11490,7 @@ class RaceAudio {
     const priority=level*(nearGlass?1.86:release||kind==='pane'?1.37:kind==='lens'?1.14:name==='clack'?.74:1);
     const mass=a?.mass*1000||0;
     const rate=(name==='tap'?1.19:kind==='stud'?1.351:heavy?1.012:kind==='tear'?1.148:1.054)-.129*this.unit(strength);
-    const action=name==='window'||name==='crack'?name:release?'release':'load';
+    const action=name==='window'||name==='crack'?name:release?'release':contact?.optic!=null?name:'load';
     // Give a large panel's last fastener room above small loose clips.
     // The existing takes end on an edge, a sweep or a flat drop.
     const panel=kind==='tear'&&a?.free?.metal&&a.id>0;
@@ -11467,7 +11499,7 @@ class RaceAudio {
     const post=name==='hit'&&m.bench&&contact?.poleRadius;
     const plate=post?(post<.215?0:post<.265?1:2):panel?(wing?0:lid?1:2):undefined;
     this.queueBreak(m,a,kind,pan,dist,level,priority*(wing||lid?1.31:panel?1.12:1),
-      rate*(wing?1.126:lid?.956:1),mass,action,plate,0,post?'fixture':undefined)
+      rate*(wing?1.126:lid?.956:1),mass,action,plate,0,post?'fixture':undefined,contact?.optic)
   }
   // One raw observation per real impulse. Store it outside the rigid
   // bodies so saving or seeking has no audio data to copy or recreate.
@@ -11646,7 +11678,7 @@ class RaceAudio {
     const priority=level*(hard?1.14:.89)*(block&&load>.297?1.54:1);
     this.queueBreak(m,a,kind,pan,dist,level,priority,pitch,mass,'strike',plate,trim,surface)
   }
-  queueBreak(m,a,kind,pan,dist,level,priority,rate,mass,action,plate,trim=0,surface){
+  queueBreak(m,a,kind,pan,dist,level,priority,rate,mass,action,plate,trim=0,surface,optic){
     if(!(level>.025)||m.mic&&a!==m.mic)return;
     const now=this.ctx.currentTime;
     if(a){
@@ -11660,7 +11692,8 @@ class RaceAudio {
     let index=-1;
     for(let i=0;i<queue.length;i++){
       const v=queue[i];
-      if((v.kind===kind&&v.side===side||a&&a===v.a)&&v.action===action){
+      // A side camera can place both lamps in the same pan bucket.
+      if((v.kind===kind&&v.side===side&&v.optic===optic||a&&a===v.a)&&v.action===action){
         if(v.priority>=priority)return;
         index=i;break
       }
@@ -11671,7 +11704,7 @@ class RaceAudio {
       if(queue[index].priority>=priority)return
     }
     const t=typeof elapsed==='number'?elapsed:0;
-    queue[index<0?queue.length:index]={kind,a,action,level,rate,priority,side,pan,dist,mass,t,plate,trim,surface}
+    queue[index<0?queue.length:index]={kind,a,action,level,rate,priority,side,pan,dist,mass,t,plate,trim,surface,optic}
   }
   // A loose casing can slap only when the tread rolls under load.
   // Project angular velocity onto the axle so a tumbling tyre cannot
@@ -11714,6 +11747,61 @@ class RaceAudio {
     const angle=phase*Math.sign(t.spin)/6.283185307;
     const length=this.contacts.flap.duration;
     m.pulse={kind:'flap',level,pan,rate:hz*length,offset:(angle-Math.floor(angle))*length}
+  }
+  // The patch velocity and drag impulse come from the upright solver.
+  // Retain a single contact record per wheel. Sample the actual rotor
+  // angle at physics rate so a slow render cannot skip a seam crossing.
+  discDrag(p,t,j,speed,rate,drag,arm){
+    if(!t.missing||!(speed>=2.4&&t.discLoad>=.12&&drag>0))return;
+    const m=this.fractureMix();
+    if(!m||m.mic||m.bench&&!crashLab.playback)return;
+    let q=m.gates.get(t);
+    if(!q)m.gates.set(t,q={car:p,wheel:t,j,point:[0,0,0]});
+    if(!q.pending){
+      (m.edges??=[]).push(q);
+      q.pending=true;q.tap=false;q.power=0
+    }
+    const b=p.body,angle=p.ride.spin[j],dt=b.clock-q.clock;
+    const surface=t.discSurface||'Disc';
+    if(surface!==q.surface){q.tap=false;q.power=0}
+    else if(surface==='Disc'&&dt>0&&dt<.012&&Math.abs(rate)>1.2&&
+      (rate>0?angle<q.angle:angle>q.angle))q.tap=true;
+    if(Math.abs(rate)<=1.2)q.tap=false;
+    q.angle=angle;q.clock=b.clock;q.surface=surface;
+    q.power=Math.max(q.power,speed*drag);q.speed=speed;
+    for(let k=0;k<3;k++)q.point[k]=b.c[k]+arm[k]
+  }
+  // Share the same friction window as loose debris. Resolve the ray once
+  // per display frame and drop contacts that tore away later in the step.
+  discSounds(m){
+    const pace=m.bench?crashLab.playback:1;
+    let tap=null;
+    for(const q of m.edges){
+       q.pending=false;
+       const {car,wheel,j,surface}=q,all=car.parts?.joints;
+       if(!pace||m.mic||!wheel.missing||car.body.clock-q.clock>.012||
+          all?.[43+j]?.active||surface==='Disc'&&all?.[59+j]?.active||
+          surface==='Caliper'&&all?.[55+j]?.active)continue;
+       const ray=this.freeRay(m.ear,car,q.point);
+       if(!ray)continue;
+       const shield=surface==='Shield',disc=surface==='Disc',cast=surface==='Caliper';
+       const gain=shield?.096+.034*this.unit((wheel.shieldFold||0)/.013):disc?.267:cast?.216:.231;
+       const level=gain*Math.sqrt(this.unit(q.power/21))*this.unit((q.speed-1.8)/3.2)/
+          (1+.014*ray.dist*ray.dist);
+       if(!(level>.017))continue;
+       q.level=level;q.pan=ray.pan;q.dist=ray.dist;
+       q.kind=shield?'grit':disc?'grind':'drag';
+       q.rate=(shield?1.19:disc?1.04:cast?.94:.77)*
+          (.72+.49*this.unit(q.speed/31))*(.66+.34*Math.sqrt(pace));
+       q.extend=Math.max(0,.00834/pace-.062);
+       if(!m.rub||level>m.rub.level)m.rub=q;
+       if(disc&&q.tap&&(!tap||level>tap.level))tap=q
+    }
+    m.edges.length=0;
+    // Only the sharp leading edge of one rotor take. The full metallic
+    // ring stays available for a free rotor landing independently.
+    if(tap)this.queueBreak(m,tap.wheel,'rotor',tap.pan,tap.dist,tap.level*.46,
+       tap.level*.38,tap.rate,0,'edgeTick',undefined,0,'disc')
   }
   rollingSound(m,q,now){
     // The loudest freely rolling wheel uses one shared voice. The
@@ -11765,13 +11853,18 @@ class RaceAudio {
        v.setTargetAtTime(0,now,.006);src.stop(now+.036);
        m[key]=null
     }
+    if(m.edges?.length)this.discSounds(m);
     const {queue,voices}=m;
     if(!queue.length&&!m.rub&&!m.pulse)return;
     const random=()=>(m.seed=Math.imul(m.seed,1664525)+1013904223>>>0)/4294967296;
     // Count overlapping starts, even across high-refresh display frames.
     // Never let one large pile consume every voice with small fittings.
-    if(now-m.at>.026){m.at=now;m.bursts=0}
-    const play=(q,when,drag=false)=>{
+    if(now-m.at>.026){
+       m.at=now;
+       m.bursts=now<(m.bookUntil||0)?m.booked||0:0;
+       m.booked=0
+    }
+    const play=(q,when,drag=false,reserved=false)=>{
       const k=q.kind,strike=q.action==='strike',block=k==='mount'&&strike;
       const fins=strike&&(q.a?.free?.core||q.a?.slot===64);
       const s=q.surface;
@@ -11825,17 +11918,25 @@ class RaceAudio {
         // sleep, pause or a stalled tab. No looping source per part.
         gain.gain.setValueAtTime(0,when);
         gain.gain.linearRampToValueAtTime(volume,when+.036);
-        gain.gain.linearRampToValueAtTime(volume*.84,when+.063);
-        gain.gain.linearRampToValueAtTime(0,when+.128);
-        src.start(when,random()*(buffer.duration-.23));src.stop(when+.131)
+        const extend=q.extend||0;
+        gain.gain.linearRampToValueAtTime(volume*.84,when+.063+extend);
+        gain.gain.linearRampToValueAtTime(0,when+.128+extend);
+        src.start(when,random()*(buffer.duration-.23));src.stop(when+.131+extend)
       }else{
-        m.bursts++;
+        if(reserved){
+          m.booked=(m.booked||0)+1;
+          m.bookUntil=when+.026
+        }else m.bursts++;
         if(q.a){
           let g=m.gates.get(q.a);
           if(!g)m.gates.set(q.a,g={});
           g[q.action]={at:now,level:q.level,when}
         }
-        if(block){
+        if(q.action==='edgeTick'){
+          gain.gain.setValueAtTime(volume,when+.007);
+          gain.gain.linearRampToValueAtTime(0,when+.032);
+          src.start(when);src.stop(when+.034)
+        }else if(block){
           const tail=(key==='rail'?.146:key==='earth'?.089:key==='rock'?.069:.124)+.056*this.unit(q.level/.5);
           gain.gain.setValueAtTime(volume,when+.016);
           gain.gain.linearRampToValueAtTime(0,when+tail);
@@ -11858,6 +11959,16 @@ class RaceAudio {
       queue.sort((a,b)=>b.priority-a.priority);
       let after=null;
       for(const q of queue){
+        // Audio runs through a slow graphics frame. If a pole, a hub
+        // and a breaking screen already own this slice, schedule the
+        // nearby lens on the audio clock in the following slice. Debit
+        // both that slice and the existing voice pool immediately.
+        if(m.bursts>=4&&voices.size<11&&q.kind==='lens'&&q.optic!=null&&
+           q.dist<2.75&&(!m.bench||crashLab.playback)&&(m.booked||0)<2){
+           const beat=now+.028+q.dist/343+.006*(m.booked||0);
+           play(q,beat,false,true);
+           continue
+        }
         if(voices.size>=12||m.bursts>=4){
            // If the other side of the shell used this entire audio
            // slice, let a nearby crack wait for the next free slot.
@@ -17718,6 +17829,25 @@ vec4 finishCar(int m,vec3 n,vec3 ray,vec3 shade,float direct){
         if(m==46)c=vec3(.058,.061,.065)*(.782+.413*grain+.247*clamp(albedo.r,.0,1.));
         if(m==47)c=mix(vec3(dot(c,vec3(.32,.521,.159))),c,.38);
         c=c*shade*(1.-.45*nickel)+gleam*(nickel*.816+f*.14)+spec*nickel;
+        if(m==47&&wheelData.z>12.1&&wheelData.z<12.35){
+            // On the small shader keep the swept iron anchored to
+            // the spinning disc. Fade the narrow rings before aliasing.
+            float radius=length(uv),outer=wheelData.z-12.;
+            vec2 radial=vec2(dFdx(radius),dFdy(radius));
+            float aa=max(.00038,abs(radial.x)+abs(radial.y));
+            float face=smoothstep(.109-aa,.118+aa,radius)*
+               (1.-smoothstep(outer-.006-aa,outer+.001+aa,radius));
+            float pad=1.-smoothstep(.008,.019,aa);
+            float grooves=.104*cos(547.*radius)*max(0.,1.-aa*88.)+
+                    .067*cos(1109.*radius+.84)*max(0.,1.-aa*174.);
+            float score=1.-smoothstep(.0008,.002+aa,abs(radius-outer+.018));
+            vec2 axis=radial*inversesqrt(max(dot(radial,radial),1.e-10));
+            float highlight=abs(.827*axis.x+.562*axis.y);
+            float burnish=.84+.53*pow(highlight,5.)+.126*axis.y;
+            vec3 tint=mix(vec3(.82,.854,.912),vec3(1.,.791,.541),clamp(wheelData.y,0.,1.));
+            vec3 brushed=(c*1.07+.034*gleam)*tint*burnish*(1.+grooves-.143*score);
+            c=mix(c*.79,brushed,face*pad+.21*(1.-pad));
+        }
     }else if(m>=177&&m<=189){
         // Keep the finish anchored to the stamping when it separates.
         // Reuse the noise and sky already bound by the small shader.
@@ -17777,6 +17907,60 @@ vec4 finishCar(int m,vec3 n,vec3 ray,vec3 shade,float direct){
 }`;
 
 
+// Both road materials use the same six contact records. No texture samples.
+const looseContactGLSL=`float diffuseEdge(float d,float h){
+ // Cosine-weighted visibility of a half-plane seen from the road.
+ return .5-.5*d*inversesqrt(d*d+h*h);
+}
+uniform int debrisCount;
+uniform vec4 debrisContact[24];
+float partEdge(vec2 delta,vec4 box){
+ vec2 uv=abs(vec2(dot(delta,box.xy),dot(delta,vec2(-box.y,box.x))));
+ float roundness=min(box.z,box.w)*.752;
+ vec2 q=uv-box.zw+roundness;
+ return length(max(q,0.))+min(.0,max(q.x,q.y))-roundness;
+}
+float looseShadow(float dist,float direct,float wet){
+ float mask=1.;
+ for(int i=0;i<debrisCount;i++){
+    int k=4*i;
+    vec4 origin=debrisContact[k];
+    vec3 delta=world-origin.xyz;
+    if(abs(delta.y)>.57||dot(delta.xz,delta.xz)>5.64)continue;
+    vec4 footprint=debrisContact[k+1],toe=debrisContact[k+2],projected=debrisContact[k+3];
+    if(toe.w>.5&&passID!=0)continue;
+    float w=max(.013,footprint.w);
+    float size=max(.0004,footprint.z*w);
+    float h=toe.z;
+    float ambient=0.;
+    if(dot(delta.xz,delta.xz)<1.37){
+       float edge=partEdge(delta.xz,footprint);
+       float gain=size/(size+sq(h+.385*origin.w));
+       float crowd=diffuseEdge(edge,.031+.59*h+.26*origin.w);
+       float soft=.749*gain*crowd;
+       vec2 q=world.xz-toe.xy;
+       float width=.014+min(.065,.346*w)+h*.66;
+       float seam=.77/(1.+sq(23.*h))/(1.+dot(q,q)/sq(width));
+       if(abs(toe.w)>1.001&&h<.09){
+          vec2 t=abs(vec2(dot(q,footprint.xy),dot(q,vec2(-footprint.y,footprint.x))));
+          vec2 outer=max(vec2(0.),t-vec2(abs(toe.w)-1.,.76*w));
+          float fade=1.-smoothstep(.002,.057,h);
+          float strip=.973*fade/(1.+dot(outer,outer)/sq(.024+1.01*h));
+          seam=max(seam,strip);
+       }
+       ambient=(soft+.82*seam*(1.-soft))*(1.-smoothstep(.29,.71,edge));
+    }
+    float bodyShade=0.;
+    if(projected.z>.001&&direct>.001){
+       float cut=partEdge(world.xz-projected.xy,footprint);
+       float blur=.012+.043*projected.w+.097*h;
+       bodyShade=direct*projected.z*.92*(1.-smoothstep(-blur,blur,cut));
+    }
+    mask*=1.-clamp(.917*ambient*(1.-.096*wet)+bodyShade*(1.-ambient),0.,.93);
+ }
+ return mix(mask,1.,smoothstep(43.,61.,dist));
+}`;
+
 const compatibleLand=()=>`
 ${pinnae}
 uniform highp sampler2DArray pavement,groundAlbedo,pressedSoil;
@@ -17790,6 +17974,7 @@ uniform int groundGroups;
 uniform ivec3 groundHidden;
 uniform vec4 groundXZ[${Math.ceil(maxRaceCars/4)*2}],groundFrame[${maxRaceCars*4}];
 in float plantFade;
+${looseContactGLSL}
 // Use the real bounds under each car, including its actual pitch and
 // separation from the road. Do not shade a car omitted from a mirror.
 float contactShade(){
@@ -17946,6 +18131,16 @@ vec4 finishLand(int m,vec3 n,vec3 ray,vec3 shade,float direct,float dist){
     if(m==16||m==216){
        shade+=beam*vec3(.32,.415,.19)*(.28+.72*max(0.,dot(ray,sun)))*max(0.,-dot(n,sun));
        shade+=skyFill*.072;
+    }
+    // The car may be hidden in Isolate while its loose tyre is still in view.
+    if(debrisCount>0&&dist<61.&&(passID==0||passID==4||passID==2)){
+        bool apron=(m==2||m==108||m==110||m==111)&&abs(uv.x)>=7.&&abs(uv.x)<8.56;
+        if(m==1||m==29||m==30||apron||(m==0&&abs(normal.y)>.925)){
+            float sunlit=direct*beam.g*max(0.,dot(n,sun));
+            float visibility=looseShadow(dist,sunlit/(.04+skyFill.g+sunlit),water*(1.-tunnel));
+            c*=visibility;
+            emit*=visibility;
+        }
     }
     return vec4(max(c,vec3(0.))*shade+emit,inv);
 }`;
@@ -18877,7 +19072,7 @@ ${rollingVS()}
 uniform vec4 wheelPhase,wheelLift,wheelCamber,wheelSteer,wheelSetback;
 layout(std140) uniform RodLinkage {highp mat3x4 rodFrame[${jointSlots}];highp uvec4 jointFlags;highp uvec4 jointAux;highp uvec4 jointMore;};
 uniform vec4 contactPatch[4];
-uniform vec4 tyreCollapse,tyreClamp;
+uniform vec4 tyreCollapse,tyreClamp,shieldFold;
 uniform float unweighted;
 uniform mat3 unsprung;
 uniform vec3 wingPose;
@@ -19810,6 +20005,9 @@ vec3 mountedPart(vec3 v,bool normalOnly){
  return mix(anchor,v,weight);
 }
 vec3 wheel(vec3 v,bool normalOnly){
+ // Bend in hub space so a released upright keeps its folded lip.
+ if(!normalOnly&&(liftedMask&1920)!=0&&mat.x==178.&&abs(mat.y)==9.&&mat.z>1.5&&mat.z<=1.75)
+    v.y+=shieldFold[axleIndex()]*(4.*(mat.z-1.5));
  if(freedJoint>=0)return vec4(v,normalOnly?0.:1.)*rodFrame[freedJoint];
  if(mat.y<=-156.&&mat.y>=-161.)return mountedPart(v,normalOnly);
  if(mat.y<=-141.&&mat.y>=-151.){
@@ -20016,7 +20214,7 @@ vec3 wheel(vec3 v,bool normalOnly){
     // A parted flex hose has two sealed ends. Relax the chassis end
     // back into the arch when its upright leaves. A live hose uses
     // the same wheel weights on the two duplicate rings at the cut.
-    float w=mat.z>1.?2.*(mat.z-1.):abs(mat.z);
+    float w=mat.z>1.?min(1.,2.*(mat.z-1.)):abs(mat.z);
     if(mat.z>0.&&mat.z<.999&&body>.125&&brokenJoint(43+i)){
        if(normalOnly)return nor;
        return pos+vec3(-side*.08,-.127,front?-.032:.032)*w*w;
@@ -23580,51 +23778,7 @@ uniform int groundGroups;
 uniform ivec3 groundHidden;
 uniform highp uvec2 absentTyres;
 uniform vec4 groundXZ[${Math.ceil(maxRaceCars/4)*2}],groundFrame[${maxRaceCars*4}],groundWheel[${maxRaceCars*4}];
-float diffuseEdge(float d,float h){
- // Cosine-weighted visibility of a half-plane seen from the road.
- return .5-.5*d*inversesqrt(d*d+h*h);
-}
-uniform int debrisCount;
-uniform vec4 debrisContact[24];
-float partEdge(vec2 delta,vec4 box){
- vec2 uv=abs(vec2(dot(delta,box.xy),dot(delta,vec2(-box.y,box.x))));
- float roundness=min(box.z,box.w)*.752;
- vec2 q=uv-box.zw+roundness;
- return length(max(q,0.))+min(.0,max(q.x,q.y))-roundness;
-}
-float looseShadow(float dist,float direct,float wet){
- float mask=1.;
- for(int i=0;i<debrisCount;i++){
-    int k=4*i;
-    vec4 origin=debrisContact[k];
-    vec3 delta=world-origin.xyz;
-    if(abs(delta.y)>.57||dot(delta.xz,delta.xz)>5.64)continue;
-    vec4 footprint=debrisContact[k+1],toe=debrisContact[k+2],projected=debrisContact[k+3];
-    if(toe.w>.5&&passID!=0)continue;
-    float w=max(.013,footprint.w);
-    float size=max(.0004,footprint.z*w);
-    float h=toe.z;
-    float ambient=0.;
-    if(dot(delta.xz,delta.xz)<1.37){
-       float edge=partEdge(delta.xz,footprint);
-       float gain=size/(size+sq(h+.385*origin.w));
-       float crowd=diffuseEdge(edge,.031+.59*h+.26*origin.w);
-       float soft=.749*gain*crowd;
-       vec2 q=world.xz-toe.xy;
-       float width=.014+min(.065,.346*w)+h*.66;
-       float seam=.77/(1.+sq(23.*h))/(1.+dot(q,q)/sq(width));
-       ambient=(soft+.82*seam*(1.-soft))*(1.-smoothstep(.29,.71,edge));
-    }
-    float bodyShade=0.;
-    if(projected.z>.001&&direct>.001){
-       float cut=partEdge(world.xz-projected.xy,footprint);
-       float blur=.012+.043*projected.w+.097*h;
-       bodyShade=direct*projected.z*.92*(1.-smoothstep(-blur,blur,cut));
-    }
-    mask*=1.-clamp(.917*ambient*(1.-.096*wet)+bodyShade*(1.-ambient),0.,.93);
- }
- return mix(mask,1.,smoothstep(43.,61.,dist));
-}
+${looseContactGLSL}
 vec3 roadContact(float dist,float daylight,float wet){
  vec3 transmission=vec3(1.);
  int hidden=passID==0?groundHidden.x:(passID==4?groundHidden.y:groundHidden.z);
@@ -41168,6 +41322,12 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
     const open=follows||onFeet?loose.open|16:loose?.open||0;
     const gone=(follows||onFeet&&wingOnCover(pose.type))&&(loose.gone&4096)?loose.gone|16:loose?.gone||0;
     gl.uniform1i(p.liftedMask,open);
+    if(p.shieldFold&&((open&1920)||p.hadShieldFold)){
+       const w=(open&1920)&&pose.chassis?.wheels;
+       if(w)gl.uniform4f(p.shieldFold,w[0].shieldFold||0,w[1].shieldFold||0,w[2].shieldFold||0,w[3].shieldFold||0);
+       else gl.uniform4fv(p.shieldFold,intactParts);
+       p.hadShieldFold=!!w
+    }
     if(p.releaseSky)gl.uniform4f(p.releaseSky,doorLight(loose,5),doorLight(loose,6),doorLight(loose,1),doorLight(loose,12));
     gl.uniform1i(p.missingMask,gone|((pose.solo||0)<<20));
     if(loose&&open!==gone){
@@ -41616,11 +41776,22 @@ function bindLooseContacts(cars,cam){
     if(!a||n===6||!a.free&&(o.behind&&!cam.inside||o!==cars[0]&&!o.quality))return;
     const dx=a.p[0]-cam.p[0],dz=a.p[2]-cam.p[2];
     if(dx*dx+dz*dz>61*61)return;
-    const lane=road(a.link?o.station:a.s),u=lane.u;
-    const shape=a.free?.shape||partShape[o.type][id],f=a.free?.frame||[0,4,8].map(k=>[a.m[k],a.m[k+1],a.m[k+2]]);
-    const c=a.free?.center||add(a.p,bodyAxis(f,shape.center));
-    let h=dot(sub(c,lane.o),u);
-    if(a.free?.outside){
+    const lane=road(a.link?o.station:a.s),q=a.free;
+    const shape=q?.shape||partShape[o.type][id],f=q?.frame||[0,4,8].map(k=>[a.m[k],a.m[k+1],a.m[k+2]]);
+    const c=q?.center||add(a.p,bodyAxis(f,shape.center)),offset=sub(c,lane.o);
+    let u=lane.u,h=dot(offset,u),toe,roadY;
+    if(q?.wheel){
+       // Use the same rolling profile as the solver, even at full pressure.
+       toe=treadToe(q,u);
+       if(q.outside||u[1]<.99999||abs(dot(offset,lane.r))>6.4){
+          // Match the local face beneath the displayed tread on a rise or kerb.
+          const r=toe.r,bank=roadProbe(a.s,c[0]+r[0],c[2]+r[2],{},true);
+          u=[bank.nx,bank.ny,bank.nz];
+          roadY=bank.y;
+          h=(c[1]-roadY)*u[1]-r[0]*u[0]-r[2]*u[2];
+          toe=treadToe(q,u)
+       }
+    }else if(q?.outside){
        const bank=roadProbe(a.s,c[0],c[2],{},true);
        h=c[1]-bank.y
     }
@@ -41644,18 +41815,24 @@ function bindLooseContacts(cars,cam){
        r0=Math.min(r0,r);r1=Math.max(r1,r);
        s0=Math.min(s0,s);s1=Math.max(s1,s)
     }
-    const q=a.free;
-    const toe=q?.wheel&&q.contactNormal&&q.collapse>.00005?treadToe(q,u):supportToe(shape,f,u);
-    const gap=Math.max(.0,h+toe.h);
+    if(!toe)toe=supportToe(shape,f,u);
+    // The road solver leaves a collision margin. It is not air
+    // between the tread and its shadow. Preserve separation in flight.
+    const gap=Math.max(.0,h+toe.h-(q?.wheel?looseSkin(q):0));
     const r=(r0+r1)*.5,s=(s0+s1)*.5;
     const pointX=c[0]+r*x-s*z,pointZ=c[2]+r*z+s*x;
     const k=n++*16;
-    looseFootprints[k]=pointX;looseFootprints[k+1]=c[1]-h;
+    looseFootprints[k]=pointX;looseFootprints[k+1]=roadY??(c[1]-h);
     looseFootprints[k+2]=pointZ;looseFootprints[k+3]=h;
     looseFootprints[k+4]=x;looseFootprints[k+5]=z;
     looseFootprints[k+6]=.5*(r1-r0);looseFootprints[k+7]=.5*(s1-s0);
     looseFootprints[k+8]=c[0]+toe.r[0];looseFootprints[k+9]=c[2]+toe.r[2];
-    looseFootprints[k+10]=gap;looseFootprints[k+11]=o===cars[0]?1:0;
+    looseFootprints[k+10]=gap;
+    // The sign retains the original owner test in mirror passes.
+    // A value beyond one carries the tyre's loaded half length.
+    const half=q?.wheel&&abs(dot(f[0],u))<.74?
+       Math.min(.205,Math.sqrt(.00168+2*looseFootprints[k+6]*(q.collapse||0))):0;
+    looseFootprints[k+11]=(o===cars[0]?1:-1)*(1+half);
     const high=dot(sun,u);
     const length=clamp(h/Math.max(.16,high),0,1.67);
     looseFootprints[k+12]=pointX-sun[0]*length;looseFootprints[k+13]=pointZ-sun[2]*length;
@@ -41682,7 +41859,7 @@ function bindLooseContacts(cars,cam){
           const dist=magSq(sub(q.center,cam.p));
           if(dist>61*61)continue;
           const area=Math.sqrt(magSq(q.shape.size));
-          candidates.push({piece,score:cam.loose?.free===q?1e6:area/(.51+dist)})
+          candidates.push({piece,score:cam.loose?.free===(q.sampledFrom||q)?1e6:area/(.51+dist)})
        }
        candidates.sort((a,b)=>b.score-a.score);
        for(const {piece} of candidates){if(n>=6)break;store(car,piece,0)}
@@ -42186,7 +42363,7 @@ function render(cam,cars,chunks,distant,models){
  if(fixtures.length)projectShadows(fixtures,chunks,cars,models);
  for(const p of [...streetShaders,...coachPrograms]){
     gl.useProgram(p.id);
-    gl.uniform4fv(p.contactLight,tyreWake.hot);
+    gl.uniform4fv(p.contactLight,car.hideTrail?intactParts:tyreWake.hot);
     gl.uniform1i(p.sideCasters,cast.length);
     if(cast.length)gl.uniform3fv(p['sideOrigin[0]'],centers)
  }
@@ -42934,7 +43111,7 @@ const tyreWake=(()=>{
  let debris=rng(1219),radiance=0,hotTime=-1,litUntil=-1;
  let vents=new WeakMap(),steam=rng(67102);
  function clearImpacts(){
-    queue.length=0;contacts.clear();debris=rng(1219);shaken=new WeakMap();
+    queue.length=0;contacts.clear();debris=rng(1219);shaken=new WeakMap();panes=new WeakMap();flaked=new WeakMap();
     hot.fill(0);radiance=0;hotTime=litUntil=-1
  }
  function contact(key,s,x,side,speed,closing,sliding,dt,rail,end,height=0,spot=null){
@@ -42973,6 +43150,9 @@ const tyreWake=(()=>{
     if(p!==player&&abs(gap(p.s,player.s))>53)return;
     const b=p.body,point=add(b.c,arm),v=worldVelocity(b,arm);
     const t=localFrame(p,point,v,true),speed=Math.hypot(t.fore,t.across);
+    // Abrasion at the edge of a brake throws small filings from a
+    // narrow rolling line. Keep the broader plume for a dragging sill.
+    if(slot>=1&&slot<=4&&b.wheels[slot-1].discLoad>0)t.brakeEdge=true;
     contact(320+slot*10+(p===player?0:(p.index||0)+1),t.s,t.x,Math.sign(t.x)||1,t.fore,closing,speed,dt,false,false,t.h,t)
  }
  // Brief friction trails from sliding steel, measured at the live
@@ -42986,22 +43166,27 @@ const tyreWake=(()=>{
     const key=496+a.id*10+(p===player?0:(p.index||0)+1);
     contact(key,t.s,t.x,Math.sign(t.x)||1,t.fore,knock*.604,speed,dt*(q.silencer?.417:.209),false,false,t.h,t)
  }
- function hub(p,j,dt){
-    const t=p.body?.wheels[j];if(!t||!t.arm)return;
-    floor(p,t.arm,1.23,dt,j+1)
- }
  // Cold fragments shed by the surface on first contact, independent
  // of the sparks and paint debris coming from the car. The existing
  // ricochet path follows the slope under each piece to rest.
- function verge(p,object,point,force){
-    if(queue.length>=48)return;
-    const spot=localFrame(p,point,mul(p.body.v,.21));
-    const bark=object.type==='tree';
-    spot.paint=bark?[.341,.214,.138]:[.435,.405,.36];
-    spot.other=bark?[.683,.478,.286]:[.654,.6,.49];
+ let flaked=new WeakMap();
+ function verge(p,object,point,force,n,v){
+    if(!n||force<2.84||queue.length>=48||p!==player&&abs(gap(p.s,player.s))>64)return;
+    if(elapsed-(flaked.get(p)??-1)<.17)return;
+    flaked.set(p,elapsed);
+    // The test pole shares the round collision shape with tree trunks.
+    // Its striped steel sleeve sheds paint, never bark. Use the normal
+    // of the loaded face, including a moving or yawing dolly.
+    const pad=object===p.testCart,post=object.post&&p.testTarget?.includes(object);
+    const bark=object.type==='tree'&&!post;
+    const spot=localFrame(p,point,v);
+    spot.paint=bark?[.341,.214,.138]:post||pad?p.color:[.435,.405,.36];
+    spot.other=bark?[.683,.478,.286]:post?[.95,.74,.098]:pad?[.905,.679,.171]:[.654,.6,.49];
+    const t=norm(cross(abs(n[1])<.88?up:X,n)),r=cross(n,t);
     const burst=clamp((force-2)/22);
-    queue.push({s:spot.s,x:spot.x,side:-object.side,speed:spot.fore,spot,time:elapsed,burst,
-       heat:0,count:0,chips:Math.round(4+burst*(bark?23:13)),dt:0})
+    const motion=pad?v:mad(v,n,-vdot(v,n));
+    queue.push({s:spot.s,x:spot.x,side:1,speed:spot.fore,spot,time:elapsed,burst,
+       cold:{n,t,r,motion,bark,pad},heat:0,count:0,chips:Math.round(4+burst*(bark?23:pad?17:14)),dt:0})
  }
  function wall(p,side,normal,tangent,dt,point){
     const b=p.body,t=localFrame(p,point,b.v);
@@ -43014,55 +43199,133 @@ const tyreWake=(()=>{
     t.other=b.color;
     contact(key,t.s,t.x,Math.sign(b.x-a.x)||1,t.fore,closing,shear,dt,false,end,t.h,t)
  }
- // Distribute fragments from the actual lamp or mirror location, with
- // their own independent release time, velocity and collision with the road.
+ // Capture a complete frame for a break. One render can follow several
+ // physics steps, including a roll or a second hit on the housing.
+ function crackSpray(p,site,v,w,normal,tangent,load,group,number){
+    if(queue.length>=48)return;
+    const n=norm(normal),along=norm(cross(n,tangent)),wide=cross(along,n);
+    const spot=localFrame(p,site,v);
+    spot.pos=site;spot.h=site[1]-point(spot.s)[1];
+    queue.push({s:spot.s,spot,time:elapsed,load,group,number,
+       basis:[wide,along,n],velocity:v,spin:w.slice()})
+ }
  function fracture(p,j,part,load){
-    if(queue.length>=48||p!==player&&abs(gap(p.s,player.s))>64)return;
-    const side=j?1:-1,mirror=part==='mirror',tail=part==='tail';
-    const [x,y,z]=mirror?wingMount(p,j):tail?stopSites[p.type]:
-       typeof beamProfiles!=='undefined'?beamProfiles[p.type]:[.728,.637,2.143];
-    if(!p.body)return;
-    const b=p.body,arm=massArm(b,side*abs(x),y,z),spot=localFrame(p,add(b.c,arm),worldVelocity(b,arm));
-    queue.push({s:spot.s,x:spot.x,side,speed:spot.fore,spot,height:spot.h,time:elapsed,mirror,tail,load})
+    if(!p.body||queue.length>=48||p!==player&&abs(gap(p.s,player.s))>64)return;
+    const mirror=part==='mirror',tail=part==='tail',side=j?1:-1;
+    const b=p.body,at=opticStation(p,j,!mirror,tail);
+    const n=mirror?mad(mul(b.r,side),b.f,-.33):mad(mul(b.f,tail?-1:1),b.r,side*.42);
+    const pieces=mirror?11:21+Math.round(9*clamp(load/23));
+    crackSpray(p,at,worldVelocity(b,sub(at,b.c)),b.w,n,mirror?b.f:b.r,load,part,pieces)
  }
- // Side and rear glass break into smaller, cooler chips than a lens.
+ // The glass shader holds a fractured sheet for 41 ms, then opens it
+ // outwards from the first crack. Track three small patches on the
+ // original triangles until the travelling edge reaches them. A panel
+ // may start the interval attached and end it as a separate body.
+ let panes=new WeakMap();
  function glass(p,j,pt,load,loose){
-    if(queue.length>=48||p!==player&&abs(gap(loose?.a.s??p.s,player.s))>64)return;
-    if(!p.body&&!loose)return;
-    let spot;
-    if(loose){
-       spot=localFrame(loose.a,loose.at,loose.v);
-       // A hatch can already be airborne over a steep drop.
-       spot.pos=loose.at.slice();spot.h=loose.at[1]-point(spot.s)[1]
-    }else{
-       const b=p.body,arm=massArm(b,...pt);
-       spot=localFrame(p,add(b.c,arm),worldVelocity(b,arm))
+    if(j===2||!p.body||p!==player&&abs(gap(loose?.a.s??p.s,player.s))>64)return;
+    const side=j<2,id=side?5+j:12;
+    const shape=windowChords[p.type]?.[j]?.points;
+    const local=typeof driverRigs!=='undefined'&&driverRigs[p.type]?.glass?.[j];
+    const mobile=loose?.a.free.loosePane;
+    const points=mobile?.cloud||local?.samples;
+    const state=mobile?.state||p.parts?.windows,off=mobile?0:j*4;
+    const x=state?.[off]??pt[side?2:0],height=state?.[off+1]??pt[3];
+    const span=mobile?2.31:.318+1.67*clamp(((state?.[off+2]||1)-.78)*4.54);
+    const sections=[];
+    const bare=p.parts?.carried&(1<<j);
+    // Keep fixed quarter glass on the shell. After release, only the
+    // loose piece owns the moving triangles, already in its bent frame.
+    if(points)for(let k=0;k<points.length;k+=5){
+       const carried=!!mobile||!!local.moving[k/5];
+       if(!mobile&&bare&&carried)continue;
+       const s=points[k+(mobile?3:0)],t=points[k+(mobile?4:1)];
+       const distance=Math.hypot(s-x,(t-height)*(local?.height||.51));
+       if(distance>span+.015)continue;
+       const h=k+(mobile?0:2);
+       sections.push({distance,carried,point:[points[h],points[h+1],points[h+2]]})
     }
-    queue.push({s:spot.s,x:spot.x,side:pt[0]>0?1:-1,speed:spot.fore,spot,
-      height:spot.h,time:elapsed+.039,pane:j===3?2:1,load})
+    sections.sort((a,b)=>a.distance-b.distance);
+    if(!sections.length){
+       if(mobile)return;
+       sections.push({distance:0,carried:false,point:pt.slice(0,3),fixed:true})
+    }
+    const held=panes.get(p)||[];
+    if(held.length>=18)return;
+    // Chords run from the upper seal to the belt, and along the
+    // opening. They retain the rake of a coupe or a nearly square hatch.
+    const line=shape?sub(shape[4],shape[0]):side?Z:X;
+    const rise=shape?sub(shape[2],shape[3]):up;
+    const normal=mul(norm(cross(rise,line)),j===0?-1:1);
+    for(let i=0;i<3;i++){
+       const row=sections[Math.floor((sections.length-1)*[0,.37,.84][i])];
+       const delay=.041+Math.max(.012*i,.135*row.distance/span);
+       held.push({j,id,load,delay,normal,line,loose:loose?.a,site:row,count:i===0?17:i===1?18:14})
+    }
+    panes.set(p,held)
  }
- function splinter(q){
-    const basis=road(q.s),{f,r,u}=basis,origin=q.spot.pos;
-    const force=clamp(q.load/23),count=q.pane?38+Math.round(19*force):q.mirror?11:21+Math.round(9*force);
-    for(let j=0;j<count&&effects.length<capacity;j++){
-       const slot=effects.length,i=slot*stride,seed=debris();
-       const width=(q.pane===2?.432:q.pane?.118:q.mirror?.061:.129)*(debris()-.5);
-       const y=(q.pane?.186:.076)*(debris()-.5);
-       const ahead=q.speed*(.54+.52*debris())+(q.pane?-3.32:q.mirror?-1.4:q.tail?-2.7:1.22)*debris()*force;
-       let extra=q.spot.across*.75+(debris()-.27)*(.28+force)*8.36*q.side;
-       if(!derbyEvent()&&abs(q.x)>7.63&&q.x*extra>0)extra*=-.61;
-       const vy=clamp(q.spot.up,-4,5)*.64+(debris()-.136)*(2.4+2.56*force);
-       for(let k=0;k<3;k++){
-          data[i+k]=origin[k]+width*r[k]+y*u[k];
-          data[i+4+k]=ahead*f[k]+extra*r[k]+vy*u[k];
-          data[i+8+k]=0
+ function paneRelease(p){
+    const pending=panes.get(p);
+    if(!pending)return;
+    let retained=0;
+    for(const h of pending){
+       const {j,id,site}=h,b=p.body;
+       const panel=h.loose||(site.carried&&p.parts.shell?.nodes?.[id]);
+       const free=panel?.free;
+       const age=free?.loosePane?.age??p.parts.windowAge?.[j]??0;
+       if(age<h.delay){pending[retained++]=h;continue}
+       if(queue.length>=48||panel?.gone||!b)continue;
+       const s=p.parts.structure;
+       let local=site.point;
+       if(!site.fixed&&!h.loose&&s?.revision)local=displacedPoint(s,...local);
+       let at,v,w,frame;
+       if(free){
+          const body=free.shape,fold=free.plastic?.data;
+          const c=sub(local,body.mount);
+          if(fold)for(let k=0;k<3;k++)c[k]-=fold[k];
+          frame=free.frame;w=free.w;
+          const arm=bodyAxis(frame,c);
+          at=add(free.center,arm);v=add(free.v,cross(w,arm))
+       }else if(panel?.frame&&panel.hinge){
+          frame=panel.frame;
+          const arm=bodyAxis(frame,sub(local,panel.hinge)),turn=bracketSpin(panel);
+          at=add(worldAt(b,...panel.hinge),arm);
+          v=add(worldVelocity(b,sub(at,b.c)),cross(turn,arm));w=add(b.w,turn)
+       }else{
+          frame=[b.r,b.u,b.f];w=b.w;
+          const arm=massArm(b,...local);
+          at=add(b.c,arm);v=worldVelocity(b,arm)
        }
-       data[i+3]=q.time;data[i+7]=2.952+.874*seed;data[i+9]=vy;
+       crackSpray(panel?.free?panel:p,at,v,w,bodyAxis(frame,h.normal),bodyAxis(frame,h.line),h.load,'pane',h.count)
+    }
+    pending.length=retained;
+    if(!retained)panes.delete(p)
+ }
+ function splinter(q,limit){
+    const force=clamp(q.load/23),pane=q.group==='pane',mirror=q.group==='mirror';
+    const [horizontal,vertical,normal]=q.basis,origin=q.spot.pos;
+    for(let j=0;j<q.number&&effects.length<limit;j++){
+       const slot=effects.length,i=slot*stride,seed=debris();
+       const width=(mirror?.068:pane?.122:.173)*(debris()-.5),y=(pane?.088:.067)*(debris()-.5);
+       const offset=mad(mul(horizontal,width),vertical,y);
+       // Every shard inherits the velocity of its own patch, including
+       // rotation about the owner's centre. Fracture scatter is local.
+       const carried=add(q.velocity,cross(q.spin,offset));
+       const reach=(.47+.53*force)*(pane?1:1.25);
+       const burst=(debris()-.247)*(pane?6.39:5.46)*reach;
+       const scatter=(debris()-.5)*5.08*reach+width*14;
+       const lift=(debris()-.334)*4.84*reach+y*16;
+       for(let k=0;k<3;k++){
+          data[i+k]=origin[k]+offset[k];
+          data[i+4+k]=carried[k]+burst*normal[k]+scatter*horizontal[k]+lift*vertical[k]
+       }
+       data[i+3]=q.time;data[i+7]=2.952+.874*seed;
        data[i+11]=1.1+1.42*debris();
-       data[i+12]=chip+.25*clamp(q.height+y,.13,3.72);
-       data[i+13]=q.pane?.006+.02*debris()**2:.009+.029*debris()**2;data[i+14]=q.pane?.848:q.tail&&seed>.196?1.03:.96;data[i+15]=seed;
+       data[i+12]=chip+.25*clamp(q.spot.h+offset[1],.13,3.72);
+       data[i+13]=pane?.0048+.0127*debris()**2:mirror?.004+.011*debris()**2:.006+.019*debris()**2;
+       data[i+14]=pane?.848:q.group==='tail'&&seed>.196?1.03:.96;data[i+15]=seed;
        ricochet(i,q.s);
-       life[slot].wash=false;life[slot].l=stamp-q.time;effects.push(life[slot])
+       life[slot].wash=false;life[slot].l=Math.max(0,stamp-q.time);effects.push(life[slot])
     }
  }
  // A crash can touch the same face twice in one step, first via
@@ -43217,22 +43480,22 @@ const tyreWake=(()=>{
     }
  }
 
- function impacts(){
+ function impacts(limit=capacity){
     let peak=radiance*Math.exp(-Math.max(0,stamp-hotTime)*23);
     hotTime=stamp;
     // At a render between physics steps an impact can still be in
     // the future. Retain it until the first picture after contact.
     let later=0;
     for(const q of queue){
-       if(q.spot&&q.load===undefined&&q.time>stamp+.000001){
+       if(q.spot&&q.time>stamp+.000001){
           queue[later++]=q;continue
        }
        if(q.wave){foam(q.wave);continue}
        if(q.basin){basinPlume(q.basin);continue}
-       if(q.load!==undefined){splinter(q);continue}
+       if(q.load!==undefined){splinter(q,limit);continue}
        const {s,x,side,speed,rail,heat,count,time,end,dt,chips}=q;
        const basis=road(s),{f,r,u}=basis;
-       const y=q.spot.h,source=q.spot.pos,ground=q.spot.ground;
+       const y=q.spot.h,source=q.spot.pos,ground=q.spot.ground,edge=q.spot.brakeEdge;
        const lit=heat*(.69+.47*debris())*Math.exp(-Math.max(0,stamp-time)*23);
        if(lit>peak){peak=lit;hot.set(source)}
        litUntil=Math.max(litUntil,time+.599);
@@ -43240,14 +43503,14 @@ const tyreWake=(()=>{
        // Heavy pieces retain more momentum. Fast glancing blows throw a
        // narrow train along the rail. A hard hit scatters hot filings
        // toward both edges of the bumper, even if the car has stopped.
-       for(let j=0;j<count+chips&&effects.length<capacity;j++){
+       for(let j=0;j<count+chips&&effects.length<limit;j++){
           const slot=effects.length,i=slot*stride,flake=j>=count;
           const age=debris()*dt,seed=debris(),wide=debris();
           const kick=debris(),hard=(q.burst??heat)*(.7+.3*debris());
-          const h=ground?.021+.034*debris():clamp(y+(debris()-.5)*(rail?.238:.263),.017,3.84);
+          const h=edge?.004+.016*debris():ground?.021+.034*debris():clamp(y+(debris()-.5)*(rail?.238:.263),.017,3.84);
           const across=end?(seed<.5?-1:1):rail?side:(debris()<.59?side:-side);
-          const dx=(ground?(debris()-.5)*.167:end?across*(.082+.36*wide):rail?side*debris()*.037:(debris()-.5)*.109)-q.spot.across*age;
-          const dz=(debris()-.5)*(ground?.156:rail?.26:end?.2:.538)-speed*age;
+          const dx=(ground?(debris()-.5)*(edge?.029:.167):end?across*(.082+.36*wide):rail?side*debris()*.037:(debris()-.5)*.109)-q.spot.across*age;
+          const dz=(debris()-.5)*(edge?.047:ground?.156:rail?.26:end?.2:.538)-speed*age;
           const carried=ground?.075+.52*kick:rail?.129+.624*kick:.28+.827*kick;
           const forward=speed*carried+(debris()-.5)*(rail?1.02:ground?5.45:end?7:15)*hard;
           const lateral=(rail?0:carried*q.spot.across)+across*(rail?.037+wide**2*(1.01+6.67*hard):end?1.91+(2.8+9.79*hard)*wide:.68+5.7*wide*hard);
@@ -43257,12 +43520,22 @@ const tyreWake=(()=>{
              data[i+4+k]=forward*f[k]+lateral*r[k]+vy*u[k];
              data[i+8+k]=0
           }
+          if(q.cold){
+             const {n,t,r,motion,bark,pad}=q.cold;
+             const width=(wide-.5)*(pad?.44:.121),rise=(kick-.5)*(bark?.27:.18);
+             const flick=(seed-.5)*(.95+12.6*hard),hop=(debris()-.37)*(1.41+5.76*hard);
+             const normal=.17+debris()*hard*(bark?3.1:4.57);
+             for(let k=0;k<3;k++){
+                data[i+k]=source[k]+.014*n[k]+width*t[k]+rise*r[k];
+                data[i+4+k]=motion[k]+t[k]*flick+r[k]*hop+n[k]*normal
+             }
+          }
           data[i+3]=time-age;
           data[i+7]=flake?2.846+.986*seed:(.104+debris()**1.43*.237)*(.842+.309*hard)*(1.-.43*wet);
           data[i+11]=flake?1.87:1.42+2.8*wide;
           data[i+12]=flake?chip:spark+h*.25;
-          data[i+13]=flake?.009+.037*debris()**2:.00432+.00743*debris()**1.37;
-          data[i+14]=flake?.99:(.577+.709*hard)*(.714+.581*debris());
+          data[i+13]=flake?(q.cold&&!q.cold.bark?.76:1)*(.009+.037*debris()**2):edge?.00072+.00236*debris()**2:.00432+.00743*debris()**1.37;
+          data[i+14]=flake?.99:(edge?.61:1)*(.577+.709*hard)*(.714+.581*debris());
           data[i+15]=seed;
           if(flake){
              // A chip carries the paint of the body that lost it. The
@@ -43569,9 +43842,12 @@ void main(){
           // Dyed fragments from a broken rear lens inherit the
           // specular glint so their polished edges still catch the sun.
           vec3 tint=props.z>1.?vec3(.967,.032,.015):props.z<.88?vec3(.551,.937,.901):vec3(.728,.864,.967);
-          color=tint*(.18+.52*face)*(.97*fill+illumination+carsLight+.087);
-          color+=(beam+.17+carsLight)*pow(face,31.)*(1.89+1.07*seed);
-          alpha*=.57+.39*face;
+          // A thin, transmitting face shows the body through it. Only
+          // the short bevel and fleeting specular facet approach white.
+          color=tint*(.093+.37*face)*(.73*fill+illumination+carsLight+.066);
+          color=color/(1.+.57*max(max(color.r,color.g),color.b));
+          color+=min(vec3(1.7),beam+.107+carsLight)*pow(face,46.)*(.64+.83*seed);
+          alpha*=.43+.37*face;
        }
        sweep=radius*(.47+.73*seed);
        width*=.28+.72*face;
@@ -43746,10 +44022,16 @@ void main(){
     a*=e*max(0.,.84+1.25*stripe.y+1.56*thread.x)*smoothstep(0.,.52,st.z);
     a=min(.67,a*smoothstep(0.,.24,1.-r2));
  }else if(state.x==6.5){
-    // Uneven triangular slivers catch the light along one polished edge.
-    float edge=max(max(-p.x-.62,p.y+.414*p.x-.508),.558*p.x-.358-p.y);
-    a*=1.-smoothstep(-.079,.04,edge);
-    c*=1.+.91*smoothstep(-.206,-.062,edge);
+    // Tempered glass facets vary in cut and edge length. Filter the
+    // glint at the silhouette so a distant chip cannot flash full size.
+    vec2 skew=fract(state.y*vec2(33.58,19.71))-.5;
+    float joint=p.y+(.28+.53*skew.x)*p.x-(.54+.21*skew.y);
+    float bevel=max(.37*p.x-.42-p.y,p.x-.597+.41*p.y+.56*skew.y);
+    float edge=max(max(-p.x-.65+.36*skew.x*p.y,joint),bevel);
+    float px=clamp(fwidth(edge),.047,.41);
+    float rim=smoothstep(-.116-px,-.019,edge);
+    a*=(1.-smoothstep(-px,.34*px,edge))*(.642+rim*.41);
+    c+=vec3(.54,.79,.83)*rim*(joint>bevel?.83:.31);
  }else if(state.x>=6.){
     // Chipped pieces have hard, irregular edges even with blur disabled.
     float facet=abs(p.x*.55+p.y*.82)+state.y*.17;
@@ -44272,6 +44554,13 @@ void main(){
     }
     if(own||quality>.306)roots.push(frame)
  }
+ // The Garage can jump many ticks between pictures. Step the existing
+ // contact stream on the 120 Hz clock, retaining the bounded particle
+ // pool and the same random sequence across a pause or rewind.
+ function labStep(when){
+    if(!queue.length&&!effects.length&&!radiance)return;
+    stamp=when;expire();impacts(480);dirty=true
+ }
  function advance(cars,when=elapsed){
     if(mode==='setup'&&player?.testFlight?.wash){
        // Rebuild a single splash from its seed after a seek.
@@ -44446,6 +44735,7 @@ void main(){
     return 0
  }
  function draw(cam,cars,rows=canvas.height,echo=0){
+    if(cars[0]?.hideTrail)return;
     const countFX=effects.length+sheets;
     if(!countFX)return;
     if(!shader)init();
@@ -44503,7 +44793,7 @@ void main(){
     hot.set(frame.hot);wash.set(frame.wash);data.set(frame.data);dirty=true
  }
  function prepare(){if(!shader)init();shader.$spray=true}
- return {prepare,advance,reset,draw,wash,sea,basin,verge,wall,floor,hub,steelPiece,between,hot,reflected,fracture,glass,freeze,recall}
+ return {prepare,advance,reset,labStep,paneRelease,draw,wash,sea,basin,verge,wall,floor,steelPiece,between,hot,reflected,fracture,glass,freeze,recall}
 })();
 
 
@@ -45417,7 +45707,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:152,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:154,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -56166,7 +56456,12 @@ function fitCarrier(b,a,o,id){
        }
        last=r
     }
-    a.tag(first,1)
+    // Reserve (1.5,1.75] for the low lip, still part of the upright.
+    // Form the lower 15 mm together and blend into the web over 30 mm.
+    a.tag(first,rib?1:(_x,y)=>{
+       const w=clamp((.045-(y-hub[1]+ro))/.030);
+       return w>0?1.5+.25*w*w*(3-2*w):1
+    })
  }
  if(vintage||stage||id===1||id===2||id===4||id===7||id===8){
     const x=face-.008,shade=vintage?0x645b4d:stage?0x424f54:0x3b4147;
@@ -90685,6 +90980,51 @@ const crashLab=(()=>{
        glassLog.push({j,gone,at:index})
     }
  }
+ // Follow an aperture on the moving shell. The two marks reuse the
+ // test clock. No positions, meshes or simulated bodies are retained.
+ let paneCamera=null;
+ function openWindows(){
+    if(!car||focus||stand||exhibit||padOrbit||showFrame||movingEye||rails||peer||
+       car.testAero||car.testFlight||car.testWheel||car.testLeak)return [];
+    return glassLog.filter(e=>e.gone)
+ }
+ function glassTarget(){
+    return paneCamera&&openWindows().includes(paneCamera.hit)?paneCamera.hit:null
+ }
+ function closeGlass(){
+    if(!paneCamera)return;
+    [garageAngle,tilt,zoom,hidden]=paneCamera.orbit;paneCamera=null
+ }
+ function glassHome(hit){
+    garageAngle=hit.j===3?.218:hit.j===0?-1.78:1.78;
+    tilt=hit.j===3?.36:.151;zoom=1
+ }
+ function inspectGlass(){
+    if(paneCamera){closeGlass();readings();dirty=true;return}
+    const all=openWindows();
+    if(!all.length)return;
+    fullSound();
+    const hit=all.find(e=>e.at>=index)||all[0];
+    paneCamera={hit,orbit:[garageAngle,tilt,zoom,hidden]};
+    glassHome(hit);openList(false);hidden=true;
+    seek(hit.at)
+ }
+ function nextGlass(hit){
+    const list=openWindows();
+    if(index===hit.at)return {at:hit.at+15,hit,label:'To shards'};
+    const next=index===hit.at+15?list[(list.indexOf(hit)+1)%list.length]:hit;
+    return {at:next.at,hit:next,label:next===hit?'To break':'Next pane'}
+ }
+ function glassReport(){
+    const hit=glassTarget(),el=$('benchWindow');
+    el.hidden=!openWindows().length;
+    el.setAttribute('aria-pressed',String(!!hit));
+    el.textContent=hit?'Car view':'Glass view';
+    if(!hit)return;
+    const offset=index-hit.at;
+    const when=clean?'Before':!offset?'Break':Math.round(abs(offset)*dt*1000)+' ms '+(offset>0?'after break':'before break');
+    return paneNames[hit.j]+'  ·  '+when
+ }
  const paneNames=['Left glass','Right glass','Windscreen','Rear glass'];
  function cuePane(){
     if(!movingEye||!glassLog.length)return;
@@ -90733,7 +91073,7 @@ const crashLab=(()=>{
     seatReadings()
  }
  function seatView(){
-    leavePad();
+    closeGlass();leavePad();
     if(stand||showFrame||focus)return;
     if(movingEye)leaveSeat();
     else{
@@ -90744,7 +91084,7 @@ const crashLab=(()=>{
  }
  function showPad(){
     const panel=$('benchPad'),d=car.testCart;
-    panel.hidden=!d||!!(focus||movingEye||showFrame||stand);
+    panel.hidden=!d||!!(focus||movingEye||showFrame||stand||paneCamera);
     if(panel.hidden)return;
     const button=$('padInspect'),face=$('padBlocks');
     button.setAttribute('aria-pressed',String(!!padOrbit));
@@ -90783,7 +91123,7 @@ const crashLab=(()=>{
  }
  function switchPad(){
     if(!car?.testCart||focus||stand||movingEye||showFrame)return;
-    clean=false;
+    closeGlass();clean=false;
     if(padOrbit)leavePad();
     else{
        running=false;acc=0;priorPose=null;
@@ -90825,9 +91165,24 @@ const crashLab=(()=>{
     put('benchRearForce',forces?.deltaR,1450);
     put('benchDragForce',forces?.drag,3700)
  }
- let tyreEye=0;
+ let tyreEye=0,brakeEye=0,firstBrush=-1,firstRing=-1;
+ function brakeCamera(){
+    return brakeEye&&!focus&&!movingEye&&!stand&&!showFrame&&!exhibit
+ }
+ function inspectBrake(){
+    if(!car.testWheel||car.testFlight)return;
+    const back=brakeEye;
+    showFrame=clean=stand=false;fullSound();followPiece(null);
+    if(!back){
+       brakeEye=car.testWheel;
+       garageAngle=(brakeEye&1?-1:1)*(brakeEye<3?1.995:1.147);
+       tilt=.126;zoom=1
+    }
+    dirty=true;readings()
+ }
  function resetLook(){
-    tyreEye=0;
+    if(!seeking)closeGlass();
+    tyreEye=brakeEye=0;
     leaveSeat();
     if(exhibit){partStand.dispose();exhibit=null}
     const name=$('benchTarget').value,wall=name.endsWith('wall');
@@ -90858,6 +91213,9 @@ const crashLab=(()=>{
     if(!seeking){
        leavePad();
        visited=0;contactStep=-1;stand=false;savedOrbit=null;
+       firstBrush=firstRing=-1;
+       closeGlass();
+       if(brakeEye){brakeEye=0;if(car)resetLook()}
        if(exhibit){partStand.dispose();exhibit=null}
     }
     if(!seeking){clearPostLog();glassLog=[];lastCrack=null;clearCurve();clearTurns();clearBends()}
@@ -91534,6 +91892,17 @@ const crashLab=(()=>{
     return row?.free??row?.start
  }
  function jumpPart(){
+    const pane=glassTarget();
+    if(pane&&!clean){
+       const next=nextGlass(pane);
+       if(next.hit!==pane)glassHome(next.hit);
+       paneCamera.hit=next.hit;
+       seek(next.at);return
+    }
+    if(brakeCamera()&&firstBrush>=0&&!clean){
+       seek(firstRing>firstBrush&&index===firstBrush?firstRing:firstBrush);
+       return
+    }
     const moment=cueTime(focus);
     if(moment==null)return;
     seek(moment);
@@ -91761,7 +92130,7 @@ const crashLab=(()=>{
        car.testHit&&age-car.testHit.time<.57?.237:.831
  }
  function toggleFrame(){
-    leavePad();
+    closeGlass();leavePad();
     if(focus)return;
     leaveSeat();
     showFrame=!showFrame;
@@ -91926,7 +92295,7 @@ const crashLab=(()=>{
     readings();dirty=true
  }
  function standUp(){
-    leavePad();
+    closeGlass();leavePad();
     if(focus)return inspectPiece();
     if(!stand&&!car.testHit&&!car.testDrop&&!car.testRoll)return;
     leaveSeat();
@@ -92373,6 +92742,23 @@ const crashLab=(()=>{
        report=wheel?corner+'  ·  '+state+'  ·  '+len(sub(wheel.center,car.body.c)).toFixed(1)+' m from car':
          corner+(car.testVent?'  ·  Valve open at launch  ·  Release at 0.20 s':'  ·  Fasteners release at 0.20 s')
     }
+    const brakeView=brakeCamera();
+    const watchBrake=$('benchBrake');
+    watchBrake.hidden=!car.testWheel||!!car.testFlight||!!(movingEye||showFrame||stand||exhibit||clean);
+    watchBrake.setAttribute('aria-pressed',String(!!brakeView));
+    watchBrake.textContent=brakeView?'Car view':'Brake view';
+    if(brakeView){
+       const t=car.body.wheels[brakeEye-1];
+       if(!clean){
+          const fold=Math.round(1000*(t.shieldFold||0)),work=(t.discWork||0).toFixed(1);
+          report=!t.missing?'Watching brake  ·  Release at 0.20 s':
+             !t.discSurface?'Brake clear  ·  '+work+' kJ':
+             t.discSurface==='Shield'?'Shield  ·  '+fold+' mm fold  ·  '+work+' kJ':
+             t.discSurface+'  ·  '+(t.discLoad*car.body.mass).toFixed(1)+' kN  ·  '+work+' kJ';
+          $('benchParts').title='The departing wheel is hidden. Read support force and cumulative sliding work at the exposed brake.'
+       }
+       select.hidden=true
+    }else if($('benchParts').title)$('benchParts').removeAttribute('title');
     if(car.testCart&&!age)report='Stationary car  ·  Moving barrier';
     if(car.testRoll&&!age)report=car.testRoll.flip?
        '16° sled  ·  '+(car.testRoll.side>0?'Front':'Rear')+' wheels restrained':
@@ -92459,7 +92845,8 @@ const crashLab=(()=>{
           (faces[contact.surface]||'Contact')+'  ·  '+contact.speed.toFixed(1)+' m/s  ·  '+peak;
        if(wheel?.leak)report+='  ·  '+tyreReading(wheel)+' pressure'
     }
-    $('benchParts').textContent=report||(hit?'No major parts detached':rails?'Launch across a live breakaway section':'Drag to orbit  ·  Scroll or pinch to zoom');
+    const glass=glassReport();
+    $('benchParts').textContent=glass||report||(hit?'No major parts detached':rails?'Launch across a live breakaway section':'Drag to orbit  ·  Scroll or pinch to zoom');
     $('benchGo').textContent=done?'Replay':running?'Pause':age?'Resume':'Launch';
     $('benchCue').hidden=!focus||cueTime(focus)==null;
     const onClip=focus?.stays||focus?.arch;
@@ -92481,6 +92868,17 @@ const crashLab=(()=>{
        $('benchCue').title='Switch between the wheel coming off and a later disc separation (J)'
     }
     soundReadings();
+    if(glass&&!clean){
+       const cue=$('benchCue');cue.hidden=false;
+       cue.textContent=nextGlass(glassTarget()).label;
+       cue.title='Compare the first break with the same window 125 milliseconds later (J)'
+    }
+    if(brakeView&&!clean&&firstBrush>=0){
+       const next=firstRing>firstBrush&&index===firstBrush;
+       const cue=$('benchCue');cue.hidden=false;
+       cue.textContent=next?'To disc':'To road';
+       cue.title=next?'Jump to the first step riding on the disc (J)':'Jump to first brake contact with the road (J)'
+    }
     $('benchSolo').hidden=!focus||!!focus.beam;
     $('benchSolo').textContent=solo?'Show all':'Isolate';
     $('benchSolo').setAttribute('aria-pressed',String(solo));
@@ -92527,6 +92925,14 @@ const crashLab=(()=>{
        priorPose={rig:rig?{...rig,c:rig.c.slice(),f:rig.f.slice(),r:rig.r.slice(),pad:rig.pad?.slice()}:null}
     }
     testStep(player,dt);age=elapsed;index++;recordParticipant();
+    if(car.testWheel&&!car.testFlight){
+       const t=car.body.wheels[car.testWheel-1];
+       if(firstBrush<0&&t.discLoad>0)firstBrush=index;
+       if(firstRing<0&&t.discSurface==='Disc')firstRing=index;
+    }
+    // The test clock owns fragments on the collision pad. Keep long
+    // downhill runs and the bridge's seeded water replay independent.
+    if(!rails&&!car.testFlight&&!car.testAero)tyreWake.labStep(age);
     if(car.testPost||car.testBank)recordContact();
     if(peer){
        exchange();
@@ -92581,7 +92987,7 @@ const crashLab=(()=>{
     finishSite(false,true);
     partStand.dispose();exhibit=null;
     endClip();remove();car=peer=pairListener=null;watch=0;setPeerModel();spareLog=null;currentLog={};
-    $('hubValve').value='full';$('hubRig').hidden=true;
+    paneCamera=null;brakeEye=0;$('hubValve').value='full';$('hubRig').hidden=true;
     layer=1;$('benchLayers').value='1';running=showFrame=false;focus=rails=null;openList(false);showSite();
     clearPartsList();clearCurve();clearBends();clearTurns();releaseStep.clear();motorEvents.clear();
     items.clear();indicators.clear();
@@ -92620,7 +93026,7 @@ const crashLab=(()=>{
              if(jump&&(hunt?car.testFlight.first:car.testHit))break
           }
        });
-       hidden=!!car.testHit&&hide;readings();
+       hidden=!!(paneCamera||car.testHit)&&hide;readings();
        if(name){
           const entry=[...items.keys()].findIndex(a=>items.get(a)===name);
           if(entry>=0){
@@ -92881,6 +93287,8 @@ const crashLab=(()=>{
     Array.from($('benchLooks').children).forEach((button,j)=>{
        button.onclick=()=>{gazeAt(j-1);readings()}
     });
+    $('benchBrake').onclick=inspectBrake;
+    $('benchWindow').onclick=inspectGlass;
     $('benchHide').onclick=()=>{
        if(car.testDrop||car.testRoll||stand)return standUp();
        if(car.testWheel)return followPiece(car.parts?.shell?.nodes?.[6+car.testWheel]);
@@ -92993,7 +93401,7 @@ const crashLab=(()=>{
  function view(subject){
     const piece=subjectPart(focus),station=piece?(focus.s??car.s):car.s,lane=road(station),a=garageAngle;
     subject.testShutter=shutter();
-
+    subject.hideTrail=!!(clean||solo||showFrame||stand||exhibit||padOrbit);
     if(piece&&solo)subject.solo=isolateCode(car,focus);
     if(piece&&beforeBend&&(!focus.coreAtRelease||focus.free?.plastic))subject.parts={...subject.parts,asReleased:beforeBend};
     if(piece&&solo&&!exhibit&&focus.rotor)subject.rimSlice=+$('benchReveal').value*.01;
@@ -93066,6 +93474,19 @@ const crashLab=(()=>{
     const focal=duoRange?Math.min(1,reachLimit/duoRange):1;
     // Follow the sprung corner and the constant axle centre. The
     // compressed tread moves below it. Zoom out for a view of the pull.
+    const watchingBrake=brakeCamera();
+    if(watchingBrake&&!clean){
+       const j=brakeEye-1,h=subject.ride,shell=subject.parts?.shell;
+       // Keep the flying wheel live in the solver. Hide it and its
+       // moving footprint on this draw pose so we can see the brake.
+       if(shell?.nodes[7+j]?.free){
+          const nodes=shell.nodes.slice();nodes[7+j]=null;
+          subject.parts={...subject.parts,shell:{...shell,nodes,gone:shell.gone|(128<<j)}}
+       }
+       const point=mad(mad(mad(subject.p,subject.r,axleX[j]),subject.u,
+          hubCentre(subject.type)+h.lift[j]-.036),subject.f,axleZ[j]+(h.setback[j]||0));
+       aim=blend(aim,point,panelRamp(.34,.82,zoom))
+    }
     const watched=tyreEye||car.testLeak;
     const tyreView=watched&&!(car.parts?.shell?.open&(128<<(watched-1)))&&!mounted&&!piece&&!showFrame&&!tracking;
     if(tyreView){
@@ -93075,9 +93496,25 @@ const crashLab=(()=>{
           hubCentre(subject.type)+h.lift[j]-.043),subject.f,axleZ[j]+(h.setback[j]||0));
        aim=blend(aim,hub,panelRamp(.422,.927,zoom))
     }
-    const distance=tyreView?mix(6.8,isTruck(subject.type)?3.45:2.91,panelRamp(.422,.927,zoom)):duoRange?duoRange*focal:spread?9.67+spread*Math.max(1.36,H/W*1.26):mounted?7.35:piece?clamp(len(piece.shape.size)*(focus.rotor?6.35:5.52),focus.rotor?1.56:1.27,7.59):car.testCart?mix(11.32,8.26,car.testHit?panelRamp(0,.612,age-car.testHit.time):0):car.testRoll?10.28:8.67;
+    const pane=glassTarget();
+    if(pane){
+       // Keep the damaged aperture as the orbit centre during Before.
+       // Follow the shell and its actual roof line even while it rolls.
+       const sites=windowChords[car.type]?.[pane.j]?.points;
+       const center=sites?blend(sites[2],sites[3],.5):[pane.j<2?(pane.j?1:-1)*.82:0,1.12,pane.j<2?0:-1.38];
+       const q=car.parts?.structure;
+       const pt=q?.revision?displacedPoint(q,...center):center;
+       aim=mad(mad(mad(subject.p,subject.r,pt[0]),subject.u,pt[1]),subject.f,pt[2]);
+       spread=0
+    }
+    const brakeLens=watchingBrake&&!clean;
+    const distance=pane?(pane.j===3?3.41:2.79):brakeLens?mix(6.8,mix(isTruck(car.type)?2.97:2.55,1.69,panelRamp(.19,.31,age)),panelRamp(.34,.82,zoom)):tyreView?mix(6.8,isTruck(subject.type)?3.45:2.91,panelRamp(.422,.927,zoom)):duoRange?duoRange*focal:spread?9.67+spread*Math.max(1.36,H/W*1.26):mounted?7.35:piece?clamp(len(piece.shape.size)*(focus.rotor?6.35:5.52),focus.rotor?1.56:1.27,7.59):car.testCart?mix(11.32,8.26,car.testHit?panelRamp(0,.612,age-car.testHit.time):0):car.testRoll?10.28:8.67;
     const reach=distance*cos(tilt);
     let arm=mad(mad(mul(lane.r,reach*sin(a)),up,distance*sin(tilt)),lane.f,-reach*cos(a));
+    if(pane){
+       arm=bodyAxis([subject.r,subject.u,subject.f],[reach*sin(a),distance*sin(tilt),-reach*cos(a)]);
+       if(Math.hypot(arm[0],arm[2])<.05)arm[0]+=.106
+    }
     if(rails&&!mounted&&course?.terrain&&abs(piece?focus.x:car.x)>9){
        arm=shoreBoom(course.terrain,aim,arm,running?(piece||car.body):null,age)
     }
@@ -93159,13 +93596,13 @@ const crashLab=(()=>{
           arm=mul(arm,ratio);framing*=ratio
        }
     }
-    if((tyreView||followTyre)&&!rails){
+    if((pane||tyreView||followTyre||brakeLens)&&!rails){
        const path=road(station+footDot(arm,lane.f));
        arm=mad(arm,path.u,Math.max(0,.105-footDot(sub(add(aim,arm),path.o),path.u)))
     }
     const eye=add(aim,arm);
     const f=norm(sub(aim,eye)),r=norm(cross(up,f)),u=cross(f,r);
-    const scale=framing*zoom*Math.min(W*1.02,H*1.35)*(piece||rails||duoRange||tyreView?1:.866+.13*panelRamp(0,4.1,car.s));
+    const scale=framing*zoom*Math.min(W*1.02,H*1.35)*(piece||rails||duoRange||tyreView||brakeLens||pane?1:.866+.13*panelRamp(0,4.1,car.s));
     // Room for the graph beside the car. Moving the principal point
     // keeps the orbit axis and perspective unchanged on comparisons.
     const drawer=$('benchList');
@@ -93174,7 +93611,7 @@ const crashLab=(()=>{
     pairListener={aim,r};
     const postView=car.testPost&&!mounted&&!piece;
     const depth=duoRange?scale*focal*(1-inset)*Math.min(1,.95+.23*(W/H-1.48)):postView?scale*(1-.22*inset):scale;
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,followTyre?(W>H?.157:.105):tyreView?(W>H?.143:.1):postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,pane?(W>H?.175:.119):brakeLens?(W>H?.183:.133):followTyre?(W>H?.157:.105):tyreView?(W>H?.143:.1):postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
        sight:!mounted&&(peer||rails&&car.retired?.off||car.testRoll)?
           [...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):duoRange?Math.max(3.84,duoRange*.628):2.34+spread*.275,len(arm)]:null,
        loose:piece?(focus.free?focus:{free:piece}):null}
@@ -93191,6 +93628,7 @@ const crashLab=(()=>{
        [garageAngle,tilt,zoom]=partStand.initial(isolateCode(car,focus),focus);
        dirty=true
     }else if(focus){partAngle();dirty=true}
+    else if(glassTarget()){glassHome(glassTarget());dirty=true}
     else if(movingEye){gazeAt(0);readings()}
     else if(padOrbit)padHome()
     else resetLook()
@@ -95251,6 +95689,36 @@ function wingMount(p,j){
  const wing=typeof driverRigs!=='undefined'&&driverRigs[p.type]?.wings?.[j];
  return wing?.c||[j?1.11:-1.11,.983,.52]
 }
+// The glass cloud, the sound and the actual housing all start on the
+// struck car. Use the same material coordinates as the drawn module.
+function opticStation(p,j,lamp,rear){
+ const rig=typeof driverRigs!=='undefined'&&driverRigs[p.type];
+ const site=!lamp?wingMount(p,j):rear?rig?.tails?.[j]?.c||stopSites[p.type]:
+    rig?.units?.[j]?.c||(typeof beamProfiles!=='undefined'?beamProfiles[p.type]:[.728,.637,2.143]);
+ const local=[(j?1:-1)*abs(site[0]),site[1],site[2]],q=p.parts?.structure;
+ return worldAt(p.body,...(q?.revision?displacedPoint(q,...local):local))
+}
+// A module tearing straight off its clips never passes through the
+// wiring constraint. Give it the same moving, rolling parent frame.
+function startOptic(p,item,j,k,wall){
+ const b=p.body;
+ if(!b)return;
+ const side=j?1:-1,lamp=item.lamp,dir=item.rear?-1:1;
+ const x=item.p=opticStation(p,j,lamp,item.rear);
+ const arm=sub(x,b.c),lane=road(p.s),gap=sub(x,lane.o);
+ item.s=p.s+vdot(gap,lane.f);item.x=vdot(gap,lane.r);item.h=x[1]-point(item.s)[1];
+ item.frame=[b.r.slice(),b.u.slice(),b.f.slice()];
+ if(item.link){
+    item.axis=bodyAxis(item.frame,item.link.axis);
+    return
+ }
+ const axle=lamp?[1,-.441*side,.5*side]:[.74,-.87*side,.53];
+ item.axis=norm(bodyAxis(item.frame,axle));
+ const loose=lamp?[side*(1.41+2.93*k),.6+1.55*k,dir*(2.8+1.72*k)]:
+    [side*(wall?.67:1)*(1.29+2.37*k),1.32+2.25*k,-(wall?2.7:1.6)*k];
+ item.velocity=add(worldVelocity(b,arm),bodyAxis(item.frame,loose));
+ item.angular=mad(b.w,item.axis,item.spin)
+}
 function capFrame(piece){
  const co=cos(piece.turn),si=sin(piece.turn),k=piece.axis;
  const m=piece.m;
@@ -95312,11 +95780,27 @@ function partSoundRay(p,offset=0){
  const x=dx+offset*cos(axis),z=dz-offset*sin(axis);
  return [x*cos(yaw)-z*sin(yaw),z*cos(yaw)+x*sin(yaw)]
 }
-function unitCue(p,link,key,intensity){
+// A housing leaves its mounting before its first free integration.
+// Keep that last silent event outside the body for Hear part replay.
+const opticalReplay=new WeakMap();
+function unitCue(p,j,key,intensity,item,rear=item?.rear){
  if(typeof sound==='undefined'||!sound.cue||typeof player==='undefined')return;
- const [dx,ds]=partSoundRay(p,link.side*(link.lamp?.72:1.13));
+ if(typeof crashLab!=='undefined'&&crashLab.seeking){
+    if(item&&!item.link&&!item.free)opticalReplay.set(item,{key,intensity});
+    return
+ }
+ const side=j?1:-1,lamp=key==='shatter'||item?.lamp;
+ const optic=j+(lamp?(rear?4:2):0);
+ let at=item?.p;
+ if(p.body&&(key==='shatter'||key==='snap')){
+    // A cover can break while the housing stays in its pocket.
+    // Use the same car-local stations as the fragment emitter.
+    at=opticStation(p,j,lamp,rear)
+ }
+ if(at)return sound.cue(key,intensity,{part:item,owner:p,optic,opticAt:at});
+ const [dx,ds]=partSoundRay(p,side*(lamp?.72:1.13));
  const volume=intensity/(1+.013*(dx*dx+ds*ds));
- if(volume>.045)sound.cue(key,volume,{pan:clamp(dx/Math.hypot(1,dx,ds*.23),-.93,.93),distance:Math.hypot(dx,ds)})
+ if(volume>.045)sound.cue(key,volume,{part:item,optic,pan:clamp(dx/Math.hypot(1,dx,ds*.23),-.93,.93),distance:Math.hypot(dx,ds)})
 }
 function orientLink(item,origin,r,u,f){
  const map=v=>mad(mad(mul(r,v[0]),u,v[1]),f,v[2]);
@@ -95359,7 +95843,7 @@ function sever(p,item,extra=0){
     item.velocity=velocity;item.angular=mad(b.w,item.axis,item.spin)
  }
  item.age=0;item.link=null;
- unitCue(p,h,'rip',.61+.39*clamp(extra/13))
+ unitCue(p,h.j,'rip',.61+.39*clamp(extra/13),item)
 }
 function lampUnit(p,j,force,wall,rear){
  const rig=typeof driverRigs!=='undefined'&&driverRigs[p.type];
@@ -95382,6 +95866,7 @@ function lampUnit(p,j,force,wall,rear){
     vy:.6+1.55*k+(p.flight?.vy??lane.f[1]*p.v)};
  (bits.pods??=new Float32Array(4))[slot]=1;(bits.lights??=[null,null,null,null])[slot]=item;
  fitCable(item,p,j,force,true,wall,random);
+ startOptic(p,item,j,k,wall);
  capFrame(item)
 }
 // Project the measured outer shell against a contact plane. Use the
@@ -95529,6 +96014,12 @@ function freeHousing(p,a,id){
  const w=a.angular||mul(a.axis,a.spin);
  a.free={shape,frame,center,v:add(a.velocity||speed,cross(w,axis)),w,down:0,last:-1,settled:false};
  markFree(p,a);
+ const cue=opticalReplay.get(a);
+ if(cue){
+    opticalReplay.delete(a);
+    if(typeof crashLab!=='undefined'&&crashLab.microphone===a)
+       unitCue(p,id&1,cue.key,cue.intensity,a)
+ }
  return a.free
 }
 // Project a rotated body onto a contact plane. Use nearby vertices at
@@ -95617,6 +96108,8 @@ function looseCut(q,n,arm,closing,kick,surface){
  q.flat=q.collapse=0;q.grounded=false;
  return true
 }
+// Numerical stand-off from the road, shared with the contact shadow.
+function looseSkin(q){return q.metal?.0061:.00337}
 function treadToe(q,n,raw=false){
  const rings=treadRings(q);
  const axis=q.inclined?mad(mul(q.frame[1],cos(.318)),q.frame[2],-sin(.318)):q.frame[q.axle||0];
@@ -97473,7 +97966,7 @@ function bridgePiece(a,q,lane,x,step,rest,drag,from){
     if(abs(across-8.52)<radius+.33&&abs(y-.28)<radius+.53&&t>898&&t<1580)
        hit=Math.max(hit,fixedApproach(q,path,t,side,radius,rest,step));
     if(across<8.55&&y>-.28&&y<radius+.14)
-       hit=Math.max(hit,spanPavement(q,a.s,q.metal?.0061:.00337,rest,drag))
+       hit=Math.max(hit,spanPavement(q,a.s,looseSkin(q),rest,drag))
  }
  if(aboard&&across<11.4+radius){
     const R=mul(lane.r,side),skin=walkwaySkin();
@@ -97502,7 +97995,7 @@ function bridgePiece(a,q,lane,x,step,rest,drag,from){
           hit=Math.max(hit,fixtureTouch(q,o,rest,.4,step,'handrail'))
        }
     }
-    if(across<=8.5&&y>-.28&&y<radius+.18)hit=Math.max(hit,spanPavement(q,a.s,q.metal?.0061:.00337,rest,drag))
+    if(across<=8.5&&y>-.28&&y<radius+.18)hit=Math.max(hit,spanPavement(q,a.s,looseSkin(q),rest,drag))
  }
  if(!q.pastDeck&&(across>8.55||y<-1.15&&q.outside))q.pastDeck=side;
  if(q.pastDeck&&across<8.22&&y>-.08&&aboard){q.pastDeck=0;q.outside=0}
@@ -97700,7 +98193,7 @@ function tumbleHousing(p,a,id,dt){
              if(bottom<6.96)knock=Math.max(knock,touchHousing(q,normal,edge-abs(x),.378,.49,null,.085,'wall'))
           }else touchHousing(q,normal,trimRailFace(a.s,Math.sign(x))-abs(x),.461,.49,null,Infinity,'rail')
        }
-       const skin=q.metal?.0061:.00337;
+       const skin=looseSkin(q);
        let ground=lane.u,floor=footDot(info,lane.u);
        if(!stage&&!derbyEvent()&&abs(x)>4.86&&abs(x)<10.5&&floor<2.2&&
           floor+supportToe(q.shape,q.frame,ground).h<.14){
@@ -98152,7 +98645,7 @@ function settleWreckage(dt){
        if(at[1]-h.y<.012){
           const normal=[h.nx,h.ny,h.nz];
           const low=footDot(sub(q.center,at),normal)+(at[1]-h.y)*h.ny;
-          touchHousing(q,normal,low-(q.metal?.0061:.00337),.047,.71)
+          touchHousing(q,normal,low-looseSkin(q),.047,.71)
        }
        const x=footDot(sub(q.center,roadFrame.o),roadFrame.r);
        if(derbyEvent())bowlDebris(q,.07,.51);
@@ -98424,7 +98917,7 @@ function swingPart(p,item,dt){
  const origin=lane.at(p.x,bodyDatum(p.type)+deck);origin[1]+=p.flight?.height||0;
  if(p.body)orientLink(item,...wreckPose(p));else orientLink(item,origin,r,lane.u,f);
  if(knock>.61&&h.time>.2&&h.time-h.lastTouch>.196){
-    unitCue(p,h,'tap',clamp(.38*knock));h.lastTouch=h.time;
+    unitCue(p,h.j,'tap',clamp(.38*knock),item);h.lastTouch=h.time;
     h.rate-=Math.min(2.45,knock)*(lamp?.86:.59)
  }
  // Fatigue grows at the pins under load. Hard landings, a taut pull
@@ -98437,7 +98930,7 @@ function swingPart(p,item,dt){
     // First terminal pulls out. The remaining line takes the weight.
     h.open=dt;h.distance+=.025;h.rate+=1.1*side;
     v[0]+=side*.49;v[1]-=.36;
-    unitCue(p,h,'rip',.237)
+    unitCue(p,h.j,'rip',.237,item)
  }
 }
 function dropMirror(p,j,speed,wall){
@@ -98466,6 +98959,7 @@ function dropMirror(p,j,speed,wall){
  item.x=p.x+cos(theta)*mount[0]+sin(theta)*mount[2];
  item.h=pos[1]-point(item.s)[1];
  fitCable(item,p,j,speed,false,wall,loomSeed(p,j,speed,false));
+ startOptic(p,item,j,k,wall);
  capFrame(item);bits.state[2+j]=1;
  return true
 }
@@ -98489,7 +98983,11 @@ function driftPieces(p,parts,dt){
 function looseParts(p,dt){
  const parts=p.parts;
  if(!parts)return;
- if(p.done||p.cutAway){driftPieces(p,parts,dt);return}
+ if(p.done||p.cutAway){
+    driftPieces(p,parts,dt);
+    if(typeof tyreWake!=='undefined')tyreWake.paneRelease?.(p);
+    return
+ }
  if(parts.shell)movePressings(p,parts.shell,dt);
  if(parts.pipe)movePipe(p,parts.pipe,dt);
  if(parts.hardware)moveBay(p,parts.hardware,dt);
@@ -98506,6 +99004,7 @@ function looseParts(p,dt){
     piece.age+=dt;
     tumbleHousing(p,piece,i,dt)
  }
+ if(typeof tyreWake!=='undefined')tyreWake.paneRelease?.(p)
 }
 function breakAt(p,side,front,force,slide,other,offset,direct){
  if(!(force>0))return;
@@ -98516,15 +99015,6 @@ function breakAt(p,side,front,force,slide,other,offset,direct){
     nose=side*sin(p.angle)>.059;
     axial=abs(sin(p.angle))
  }
- const bench=onTestRig(p);
- const near=typeof player==='undefined'||!bench&&p===contactEar();
- const ray=near?null:partSoundRay(p,bench?(j?.9:-.9):0);
- const distance=near?0:Math.hypot(...ray);
- const pan=near?(j?1:-1)*.69:clamp(ray[0]/5,-.96,.96);
- const hit=(name,level,k=j)=>{
-    if(distance<30&&typeof sound!=='undefined'&&sound.cue)
-       sound.cue(name,level*(near?1:(bench?1:.64)/(1+.013*distance*distance)),{pan:near?(k?1:-1)*.69:pan,distance})
- };
  const lamp=(k,f,rear=false)=>{
     if(f<7.3)return;
     const parts=brokenParts(p);
@@ -98540,8 +99030,8 @@ function breakAt(p,side,front,force,slide,other,offset,direct){
     const stress=clamp((f-6.7)/8.55);
     cluster[k]=f>=14.6||was>.19&&f>9.3&&stress+was*.61>.879?1:Math.min(.82,Math.max(was,.19+.66*stress));
     if(cluster[k]===1){
-       hit('shatter',clamp(.63+f*.014),k);
        lampUnit(p,k,f,wall,rear);
+       unitCue(p,k,'shatter',clamp(.63+f*.014),parts.lights?.[k+(rear?2:0)],rear);
        if(typeof tyreWake!=='undefined')tyreWake.fracture?.(p,k,rear?'tail':'lamp',f)
     }
  };
@@ -98569,7 +99059,7 @@ function breakAt(p,side,front,force,slide,other,offset,direct){
  const load=wall?force+.053*Math.min(speed,65):force+.255*Math.min(34,speed);
  if(load<8.54||force<(wall?4.3:1.05)||wall&&speed<7)return;
  if(dropMirror(p,j,load,wall)){
-    hit('snap',clamp(.61+load*.017));
+    unitCue(p,j,'snap',clamp(.61+load*.017),p.parts.caps[j]);
     if(typeof tyreWake!=='undefined')tyreWake.fracture?.(p,j,'mirror',load)
  }
 }
@@ -103794,7 +104284,13 @@ function chassisRide(p,dt,rain){
     const t=wheelGeometry(b,j),g=t.road;
     const range=b.spec.travel?.[j>>1];
     const droop=-(range?.drop??b.spec.extension);
-    const compression=t.missing&&!p.bout?droop:t.hub??0;
+    // Resample the loaded corner after the sill settles and the
+    // shield yields. Do not feed a second impulse into the chassis.
+    if(t.missing&&t.discLoad>0&&!p.parts?.joints?.[43+j]?.active){
+       const support=bareEdge(p,b,t,j,t.hub),up=vdot(t.n,b.u);
+       if(support&&up>.35)t.hub=clamp(t.compression-(b.spec.radius+support.low)/up,droop,range?.bump??.041)
+    }
+    const compression=t.missing?(t.discLoad>0?t.hub:droop):t.hub??0;
     const previous=h.travel[j];
     h.travel[j]=-compression;
     h.vel[j]=(h.travel[j]-previous)/Math.max(.0002,dt);
@@ -103809,7 +104305,8 @@ function chassisRide(p,dt,rain){
     // the tyre shader so a loaded sidewall can move independently of
     // the rim. Convert the road normal into the steered wheel frame.
     const deflection=.0045-(t.restSquash||.006);
-    h.lift[j]=compression+deflection-.016;
+    // A bare rotor is rigid. It must not inherit static tyre squash.
+    h.lift[j]=compression+(t.missing?0:deflection)-.016;
     const nx=vdot(t.n,b.r),ny=vdot(t.n,b.u),nz=vdot(t.n,b.f);
     const c=cos(h.steer[j]),s=sin(h.steer[j]),k=4*j;
     // The hub datum stays fixed. The road probe already measured
@@ -104847,7 +105344,7 @@ function startDollyPress(p,b,d,arm,other,n,speed,shear,width,back,area){
 // Exchange equal and opposite impulses at one pressure centre.
 // Densification of the leading block limits further motion. Check
 // the actual contact again on the next step to avoid pulling across a gap.
-function dollyImpulse(b,d,point,n,dt){
+function dollyImpulse(p,b,d,point,n,dt){
  const s=d.press,arm=sub(point,b.c),other=sub(point,d.c);
  const relative=contactVelocity(b,arm,d,other),speed=-vdot(relative,n);
  if(speed<=0)return;
@@ -104858,6 +105355,10 @@ function dollyImpulse(b,d,point,n,dt){
  const before=k(),j=solveImpact(b,arm,d,other,n,0,.238,reserve);
  if(j<=0)return;
  d.v=mad(d.v,d.u,-vdot(d.v,d.u));
+ if(!s.pass&&speed>3.2&&typeof tyreWake!=='undefined'){
+    const carry=mul(add(worldVelocity(b,arm),worldVelocity(d,other)),.5);
+    tyreWake.verge?.(p,d,point,speed,n,carry)
+ }
  d.normal+=j;
  s.work+=before-k();d.loss=s.work;
  s.peak=Math.max(s.peak,j);
@@ -104920,7 +105421,7 @@ function padAgainstCar(p,b,d,dt,sample=false){
  if(!active)return false;
  if(sample)return true;
  const center=mad(mad(mad(start,d.r,x/weight),d.u,y/weight),n,-z/weight);
- dollyImpulse(b,d,center,n,dt);
+ dollyImpulse(p,b,d,center,n,dt);
  if(maxDepth>0){
     const share=d.mass/(b.mass+d.mass);
     linearAdd(b.c,n,maxDepth*share);linearAdd(d.c,n,-maxDepth*(1-share))
@@ -104951,7 +105452,7 @@ function dollyContact(p,b,dt,report){
  if(start){
     const shear=vdot(relative,cross(up,n)),width=clamp(hit.width||1.58,.187,2*d.faceWidth);
     startDollyPress(p,b,d,arm,other,n,speed,shear,width,back,area);
-    dollyImpulse(b,d,point,n,dt)
+    dollyImpulse(p,b,d,point,n,dt)
  }else{
     // An oblique strike on the backing after the cart has rotated.
     solveImpact(b,arm,d,other,n,.038,.238);
@@ -105583,7 +106084,7 @@ function stageContact(p,b,g,dt,report){
  // A glancing strike on a boulder's skirt can leave most of a step
  // to run. Sweep the remaining path against the crown as well. The
  // larger impulse owns damage and sound so one stone gets one cue.
- let strike=null;
+ let strike=null,chips=null;
  for(let pass=0;pass<2;pass++){
     const back=touch.rewind||0;
     if(back){linearAdd(b.c,b.v,-back);linearAdd(touch.a.c,b.v,-back)}
@@ -105651,7 +106152,15 @@ function stageContact(p,b,g,dt,report){
        impulse=slidingBarrier(p,b,q,normal,obj.side,shear,tangent,impulse,.125,.049,report);
        const work=(b.grinding||0)-prior;
        if(work>0&&typeof transferParapet==='function')transferParapet(p,b,obj,point,work)
-    }    if(back)linearAdd(b.c,b.v,back);
+    }
+    // The pole and the two faces of a rock can each produce more than
+    // one solver row. Keep only the strongest loaded patch. Take the
+    // pressure centre before advancing the unused portion of the step.
+    if(report&&impulse>0&&(obj.post||obj.type==='rock')&&closing>2.84&&(!chips||impulse>chips.impulse)){
+       const force=Math.min(closing,.43*closing+.96*impulse/b.mass);
+       if(force>2.84)chips={obj,point:add(b.c,p.testPost?.pressureArm||q),normal,force,impulse,v}
+    }
+    if(back)linearAdd(b.c,b.v,back);
     if(touch.depth>0){
        // Correct the geometry separately. A vertical trunk cannot
        // lift a car on a slope through a side penetration correction.
@@ -105665,6 +106174,10 @@ function stageContact(p,b,g,dt,report){
     if(!other)break;
     touch=sweptBoxes(boxesOf(p,b),[other],b.v,back);
     if(!touch)break
+ }
+ if(chips&&typeof tyreWake!=='undefined'){
+    const {obj,point,normal,force,v}=chips;
+    tyreWake.verge?.(p,obj,point,force,normal,mul(v,.26))
  }
  if(strike){
     const {q,normal,obj,shear,closing,impulse}=strike;
@@ -106733,6 +107246,7 @@ function springLoads(p,b,dt){
     t.missing=(missing>>j)&1;
     t.support=t.load=0;
     if(t.missing){
+       t.discLoad=t.discSpeed=0;t.discArm=t.discSurface=null;
        t.hub=-(spec.travel?.[j>>1].drop??spec.extension);t.rate=0;continue
     }
     const fault=damage?.spring[j]||0;
@@ -109167,8 +109681,6 @@ function railFeedback(p,b,dt,g,q,n,side,tangent,closing,j,tear,obstacle=null,bac
  if(severity>2.84){
     if(b.wall<=0){
        p.crashes++;p.contact=.83;
-       if((obstacle?.post||obstacle?.type==='rock')&&typeof tyreWake!=='undefined')
-          tyreWake.verge?.(p,obstacle,add(b.c,q),severity)
     }
     const cue={front:vdot(q,b.f)>0,side,slide:tangent,bowl:derbyEvent(),surface:obstacle?.type};
     // The test rig shares its round collision surface with roadside
@@ -109195,68 +109707,126 @@ function railFeedback(p,b,dt,g,q,n,side,tangent,closing,j,tear,obstacle=null,bac
 // The rim and tyre leave together. The brake carrier stays bolted
 // to the arms. It can slide on the floor without becoming a powered
 // wheel, contributing tyre grip or holding the opposite hub still.
+// The stationary brake shield and caliper share the upright's steer
+// and camber. The disc is circular, so changing spin cannot move its
+// support. All distances below are relative to the spindle centre.
+function bareEdge(p,b,t,j,stroke){
+ const n=t.n,turn=p.ride?.steer[j]||0,axle=contactAxle(p,b,j,stroke);
+ const f=mad(mul(b.f,cos(turn)),b.r,sin(turn)),u=cross(f,axle);
+ const x=vdot(axle,n),y=vdot(u,n),z=vdot(f,n);
+ const side=j&1?1:-1,back=j>=2,disc=roadRotor(p.type,back);
+ const radial=sqrt(Math.max(.00001,1-x*x)),joints=p.parts?.joints;
+ const cx=axleX[j],cy=hubCentre(p.type),cz=axleZ[j];
+ let low=Infinity,mode='',a=0,d=0,e=0;
+ if(!joints?.[59+j]?.active){
+    // The two lathed friction rings sit at -78 and -54 mm from
+    // the brake face in wheelDetails. Use the lower outer edge.
+    a=side*(back?.903:.912)-cx-.012*clamp(x/.005,-1,1);
+    d=-disc*y/radial;e=-disc*z/radial;
+    low=x*a+y*d+z*e;mode='Disc'
+ }
+ // The collision samples are unique per model and axle. A cold
+ // shield can strike first, then yield until the disc takes over.
+ for(let k=0;k<2;k++){
+    const slot=(k?55:43)+j;
+    if(joints?.[slot]?.active)continue;
+    const shape=jointCloud(p.type,slot);
+    if(!shape)continue;
+    const pts=shape.points,o=shape.center;
+    const edge=cy-o[1]+shape.size[1];
+    for(let i=0;i<pts.length;i+=3){
+       const hx=o[0]+pts[i]-cx,hz=o[2]+pts[i+2]-cz;
+       let hy=o[1]+pts[i+1]-cy;
+       const shield=!k&&edge>disc+.002&&hy+edge<.045&&abs(abs(hx+cx)-(back?.877:.886))<.012;
+       if(shield&&t.shieldFold)hy+=t.shieldFold*(1-panelRamp(.015,.045,hy+edge));
+       const dist=hx*x+hy*y+hz*z;
+       if(dist>=low-.00012)continue;
+       low=dist;mode=shield?'Shield':k?'Caliper':'Carrier';a=hx;d=hy;e=hz
+    }
+ }
+ if(!mode)return;
+ const point=mad(mad(mul(axle,a),u,d),f,e);
+ return {point,low,mode,axle,radial,x,disc}
+}
 function bowlDisc(p,b,t,j,dt){
  const spec=b.spec,lim=spec.travel?.[j>>1],drop=lim?.drop??spec.extension;
- t.discLoad=0;
- // A sheared upright or rotor is supported only by its loose body.
  const joints=p.parts?.joints;
- if(joints?.[43+j]?.active||joints?.[59+j]?.active)return;
+ if(joints?.[43+j]?.active)return;
+ // IntegrateBody has moved the corner since the spring pass. Probe
+ // the road again here so that sparks and support use this pose.
+ wheelGeometry(b,j,-1);
  const n=t.n,up=vdot(b.u,n);
- if(up<.35)return;
- const disc=roadRotor(p.type,j>1);
- // Project the circular edge into the contact plane. There is no
- // contact when the disc at full extension is still above the road.
- const axle=contactAxle(p,b,j,t.hub||0);
- const lean=vdot(axle,n),radial=sqrt(Math.max(.01,1-lean*lean));
- const lift=t.compression-(spec.radius-disc*radial)/up;
+ if(up<.35||t.compression+drop<(spec.radius-.367)/up)return;
+ let seat=bareEdge(p,b,t,j,-drop);
+ if(!seat)return;
+ let lift=t.compression-(spec.radius+seat.low)/up;
  if(lift<=-drop)return;
- t.hub=Math.min(lim?.bump??.041,lift);
+ const bump=lim?.bump??.041;
+ t.hub=Math.min(bump,lift);
+ // Resolve the small camber change as the remaining spring closes.
+ seat=bareEdge(p,b,t,j,t.hub);
+ lift=t.compression-(spec.radius+seat.low)/up;
+ t.hub=clamp(lift,-drop,bump);
+ if(lift<=-drop)return;
+ const {axle,radial,x:lean,disc,mode}=seat;
  const arm=massArm(b,axleX[j],spec.radius-bodyDatum(p.type)+t.hub,axleZ[j]+t.setback);
- linearAdd(arm,mad(n,axle,-lean),-disc/radial);
+ linearAdd(arm,seat.point,1);
  const closing=-vdot(worldVelocity(b,arm),n);
  const stroke=lift+drop,bite=Math.max(0,lift-t.hub);
  const k=spec.spring*(t.front?spec.bias:2-spec.bias);
  const support=clamp(k*stroke+spec.damping*closing+3700*bite,0,137)*t.share;
  if(support<=0)return;
- // Use a passive spring together with a stop that cannot kick the
- // car up harder than the running gear will allow on rebound.
  const inv=impactMass(b,arm,n);
  const jn=Math.min(support*b.mass*dt,Math.max(0,closing+stroke*7.5)/inv);
  if(jn<=0)return;
  impulseAt(b,arm,n,jn);
- t.discLoad=jn/(b.mass*dt);
+ t.discLoad=jn/(b.mass*dt);t.discSurface=mode;t.discArm=arm;
+ t.discFirst??=b.clock;
+ if(mode==='Disc')t.ringFirst??=b.clock;
  b.shellOnGround=true;
  const v=worldVelocity(b,arm),slide=mad(v,n,-vdot(v,n));
  const speed=sqrt(magSq(slide));
  if(speed<.0001)return;
- // The remaining rotor can still turn on its edge. It bites more
- // across the edge than along it, so a steered upright gives limited
- // directional control. The caliper and spindle keep dragging and a
- // locked brake goes back to sliding in every direction. There is
- // never any drive torque, tread load or propulsion at a missing tire.
+ // Only the rotor turns against the floor. A fixed backing plate,
+ // carrier or caliper slides in any direction, even with brakes off.
  const grip=(copperPit()?.47:.54)-.15*wetness();
  const pressure=clamp((b.pedal||0)+(j>1?p.rearBrake||0:0));
  const side=norm(mad(axle,n,-lean));
  const across=vdot(slide,side);
- const free=(1-pressure)*clamp((radial-.44)*2.2);
+ const free=mode==='Disc'?(1-pressure)*clamp((radial-.44)*2.2):0;
  const ratio=.51*free;
  const tangent=norm(mad(mul(slide,1-ratio),side,(ratio+.86*free)*across));
  const forward=vdot(slide,tangent);
  const scrape=1-ratio*(1-(across/speed)**2);
- const drag=Math.min(grip*jn*scrape,forward/impactMass(b,arm,tangent));
+ const inverse=impactMass(b,arm,tangent);
+ const drag=Math.min(grip*jn*scrape,forward/inverse);
  impulseAt(b,arm,tangent,-drag);
- // A passive hub follows only the rolling component. Its speed is
- // for the brake mesh. No wheel force is fed back into the motor.
- const rate=vdot(slide,cross(side,n))*free/disc;
+ // Work of this tangential impulse in kJ. The folded edge and its
+ // sound consume this budget. Neither applies another chassis impulse.
+ const work=drag*Math.max(0,forward-.5*drag*inverse);
+ t.discWork=(t.discWork||0)+work;
+ t.discSpeed=speed;
+ if(mode==='Shield'){
+    // Leave a permanent crease only in the last few millimetres of
+    // sheet. Limit its travel per step so the load transfers gradually.
+    const shape=jointCloud(p.type,43+j);
+    const edge=hubCentre(p.type)-shape.center[1]+shape.size[1]-disc;
+    const settle=jn*Math.max(0,closing-.5*jn*inv);
+    t.shieldFold=Math.min(edge+.003,(t.shieldFold||0)+Math.min(.31*dt,.031*work+.046*settle))
+ }
+ // Preserve the carrier's free spin on a shield scrape. Grounded
+ // discs have their own rate, independent of the departed wheel.
  const h=p.ride;
- h.spin[j]=mod(h.spin[j]+(rate-h.rpm[j])*dt,TAU);
- h.rpm[j]=rate;
+ let rate=h.rpm[j];
+ if(mode==='Disc'){
+    rate=vdot(slide,cross(side,n))*free/disc;
+    h.spin[j]=mod(h.spin[j]+(rate-h.rpm[j])*dt,TAU);
+    h.rpm[j]=rate
+ }
  if(speed<2.4||t.discLoad<.12)return;
  b.scrape=.074;
  if(typeof tyreWake!=='undefined')tyreWake.floor?.(p,arm,clamp(.86+.13*t.discLoad,1,3.4),dt,j+1);
- if(p===contactEar()&&p.scrapeSound<=0){
-    sound.cue('scrape');p.scrapeSound=.39
- }
+ sound.discDrag?.(p,t,j,speed,rate,drag/(b.mass*dt),arm)
 }
 // Several tires can reach the bump stops together. Giving the first
 // tire its full rebound before loading its neighbour can roll a truck
@@ -111366,7 +111936,6 @@ function idleWreck(p,dt){
  if(state.derby)return;
  if(state.wheel<0){if(p!==player&&state.age>6.2&&p.v<2)p.done=true;return}
  state.drop=clamp(state.age*4);
- if(p.v>1&&p.body.shellOnGround&&typeof tyreWake!=='undefined')tyreWake.hub?.(p,state.wheel,dt);
  if(!derbyEvent()&&p!==player&&state.age>6.2&&p.v<2)p.done=true
 }
 
@@ -114195,7 +114764,7 @@ function displayParts(parts,chassis,r,u,f,frame,owner){
     }
     if(a.free){
        if(!q?.center||a.free.settled)return a;
-       const free={...a.free,center:blend(q.center,a.free.center,t)};
+       const free={...a.free,sampledFrom:a.free,center:blend(q.center,a.free.center,t)};
        const z=norm(blend(q.f,free.frame[2],t));
        const y=norm(cross(z,blend(q.r,free.frame[0],t)));
        free.frame=[cross(y,z),y,z];
