@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 169</title>
+<title>Coast Rush · 170</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -11087,6 +11087,28 @@ class RaceAudio {
              flange(.003,.563,.923*shift);
              spot(['tin','fan','lid'][pick],.003,.563,.756/shift,0,.082)
           }
+       }else if(part==='doorRip'||part==='lidRip'){
+          // The pin strains first. A slower pull has time for more
+          // individual tears before the last flange slips. Road and
+          // body contacts have their own voices in the debris solver.
+          const door=part==='doorRip',last=[.016,.046,.091][pick];
+          const tune=door?.873:1.107;
+          spot('seam',0,[.78,.71,.57][pick],tune*(1.13-.161*pick),.017,.026+last*.57);
+          spot('lug',.002,door?.68:.35,tune*.896,.008,.038);
+          for(let i=0;i<pick+1;i++){
+             const u=(.24+i*(1-.09*i))/(pick+1);
+             spot(i===0?'pin':'snap',.002+u*last,.512-.073*i,tune*(1.32-.137*i),.002+i*.005,.019);
+          }
+          spot('snap',last,.92,tune*.967,.003,.047);
+          spot(door?'wedge':'tin',last+.003,.73,tune*.98,.007,door?.057:.097);
+          flange(last+.003,door?.953:1.172,tune);
+          if(door){
+             spot('drive',last+.013,.691,.821,.003,.061);
+             spot('lug',last+.028,.453,.918,.007,.044)
+          }else{
+             spot('lid',last+.009,.733,.816,.013,.109);
+             flange(last+.023,.427,1.138)
+          }
        }else if(part==='tear'){
           spot('snap',0,.82,1.062*shift,0,.055);
           spot('seam',.002,.714,1.141/shift,.011+.026*pick,.071);
@@ -11245,7 +11267,7 @@ class RaceAudio {
     // Bake short takes in the same 24 kHz bank once in the
     // existing worker. Leave the seeded stream for the tyres unchanged.
     for(const [key,seconds] of [['cast',.218],['fins',.15],['clink',.113],['trim',.077],['earth',.173],['rock',.125],['girder',.462],
-         ['barrel',.402],['disc',.231],['rotor',.211],['caliper',.187],['bottle',.398],['puncture',.522],['flap',.118]]){
+         ['barrel',.402],['disc',.231],['rotor',.211],['caliper',.187],['bottle',.398],['puncture',.522],['flap',.118],['doorRip',.328],['lidRip',.363]]){
       const single=key==='rock'||key==='earth'||key==='flap';
       for(let pick=0;pick<(single?1:key==='girder'?4:3);pick++){
         const b=make(seconds),x=b.getChannelData(0),scale=[1,.919,1.084][pick];
@@ -11257,6 +11279,14 @@ class RaceAudio {
           mode(b,.005,311,.108*damping,.083);
           mode(b,.006,319,.092*damping,.057);
           mode(b,.001,763,.093*damping,-.039)
+        }else if(key==='doorRip'||key==='lidRip'){
+          const d=key==='doorRip',start=[.016,.046,.091][pick];
+          // The closed door box gives a short low knock. A much
+          // wider, thin lid rings at two close frequencies for longer.
+          mode(b,start,d?123:214,d?.047:.064,d?.333:.161);
+          mode(b,start+.002,d?212:361,d?.038:.072,-.174);
+          mode(b,start+.004,d?377:373,d?.021:.056,.135);
+          mode(b,start+.007,d?583:918,d?.032:.049,-.083)
         }else if(key==='flap'){
           mode(b,.001,82,.018,.315);
           mode(b,.005,131,.021,-.19);
@@ -11304,7 +11334,7 @@ class RaceAudio {
           mode(b,0,(key==='fins'?585:894)*scale,.014,.099);
           mode(b,.003,1743/scale,.011,-.061)
         }
-        const high=key==='cast'||key==='girder'||key==='barrel'||key==='puncture'||single?.007:key==='trim'?.043:.067;
+        const high=key==='doorRip'?.018:key==='lidRip'?.026:key==='cast'||key==='girder'||key==='barrel'||key==='puncture'||single?.007:key==='trim'?.043:.067;
         let dc=0;
         for(let i=0;i<x.length;i++){
           dc+=high*(x[i]-dc);
@@ -11749,6 +11779,15 @@ class RaceAudio {
     if(id)return release?'tear':'sheet';
     return 'fitting'
   }
+  hingeRelease(a,load){
+    // In the last attached frame only relative hinge motion pulls
+    // the metal apart. Exclude the parent car's yaw and flight.
+    const sweep=len(cross(bracketSpin(a),a.arm));
+    const pull=this.unit(sweep/3.55)*(.76+.24*load);
+    const door=a.id===5||a.id===6;
+    return {surface:door?'doorRip':'lidRip',take:pull>.68?0:pull>.205?1:2,
+      speed:sweep,rate:.91+.193*pull,gain:1+.12*pull*load}
+  }
   fractureCue(name,strength,contact){
     const m=this.fractureMix();
     if(!m)return;
@@ -11797,7 +11836,9 @@ class RaceAudio {
     const nearGlass=(kind==='pane'||kind==='fissure')&&dist<2.5&&!a?.free&&
        (m.bench?m.cockpit||dist<1.78:!dist||m.cockpit);
     const priority=level*(nearGlass?1.86:release||kind==='pane'?1.37:kind==='lens'?1.14:name==='clack'?.74:1);
-    const mass=a?.mass*1000||0;
+    // A pressing normally has its mass on the shell table. Use the
+    // same kg on separation and on the first landing.
+    const mass=kind==='tear'&&a?.free?.metal?pieceMass(a)*1000:a?.mass*1000||0;
     const rate=(name==='tap'?(a?.slot===48?.92:1.19):kind==='stud'?1.351:heavy?1.012:kind==='tear'?1.148:1.054)-.129*this.unit(strength);
     const action=name==='window'||name==='crack'?name:release?'release':contact?.optic!=null?name:'load';
     // Give a large panel's last fastener room above small loose clips.
@@ -11805,6 +11846,13 @@ class RaceAudio {
     const panel=kind==='tear'&&a?.free?.metal&&a.id>0;
     const wing=panel&&a.id===4&&a.free.alloy?.flexion>.4;
     const lid=panel&&(a.id===1||a.id===12);
+    if(panel&&release&&(lid||a.id===5||a.id===6)&&a.arm&&a.axis){
+       // Listener distance changes gain only. The same break sounds
+       // like the same part in the workshop, in the cabin and outside.
+       const raw=this.unit(contact?.raw??strength),rip=this.hingeRelease(a,raw);
+       return this.queueBreak(m,a,kind,pan,dist,level*rip.gain,priority*(lid?1.31:1.17)*rip.gain,
+          (1.148-.129*raw)*rip.rate,mass,action,rip.take,0,rip.surface)
+    }
     const post=name==='hit'&&m.bench&&contact?.poleRadius;
     const plate=post?(post<.215?0:post<.265?1:2):panel?(wing?0:lid?1:2):undefined;
     if(post&&(contact.casing||contact.brakeFace)){
@@ -12248,7 +12296,8 @@ class RaceAudio {
       const k=q.kind,strike=q.action==='strike',block=k==='mount'&&strike;
       const fins=strike&&(q.a?.free?.core||q.a?.slot===64);
       const s=q.surface;
-      const landing=s==='fixture'?'barrel':block?'cast':fins?'fins':!strike?k:
+      const hinge=k==='tear'&&(s==='doorRip'||s==='lidRip');
+      const landing=hinge?s:s==='fixture'?'barrel':block?'cast':fins?'fins':!strike?k:
         k==='disc'?'rotor':k==='caliper'?'cast':k==='clip'?'trim':k==='fitting'?'clink':k;
       let key=landing;
       if(block){
@@ -12259,7 +12308,7 @@ class RaceAudio {
       }
       if(!drag&&key===landing){
         const pick=m.variants[key]==null?Math.floor(random()*3):(m.variants[key]+1+(random()>.5?1:0))%3;
-        const repeat=!block&&s!=='fixture'&&m.variants[key]===q.plate&&(q.trim||k==='tear'&&now-(m.lastTear??-1)<.121);
+        const repeat=!hinge&&!block&&s!=='fixture'&&m.variants[key]===q.plate&&(q.trim||k==='tear'&&now-(m.lastTear??-1)<.121);
         const take=q.plate==null||repeat?pick:q.plate;
         if(k==='tear')m.lastTear=now;
         m.variants[key]=take;key+=take
@@ -18090,6 +18139,28 @@ function surfaceSource(source){
 
 
 // Fallback materials share the live car rig, depth, lighting, dirt and texture bindings.
+function looseClearcoat(){return `
+// New flakes on a released pressing. A stretched edge opens up
+// to bright metal. Compression breaks the lacquer into darker chips.
+// The patch lives in the original metal even when the part turns over.
+vec3 buckleFinish(vec3 finish,vec3 p,float strain,vec3 n,vec3 ray,vec3 light){
+ float level=smoothstep(.045,.242,abs(strain));
+ vec2 st=vec2(.91*p.x+.311*p.y+.76*p.z,.87*p.y-.46*p.z+.17*p.x);
+ vec2 coarse=texture(noiseTex,(st*vec2(26.,43.)+vec2(141.,37.))/256.).rg-.5;
+ vec2 grit=texture(noiseTex,(st*vec2(114.,242.)+vec2(73.,101.))/256.).rg-.5;
+ vec2 grain=texture(noiseTex,st*vec2(311.,453.)/256.).rg-.5;
+ float vein=abs(abs(strain)-.12+.096*coarse.x+.054*grit.y);
+ float jagged=1.-smoothstep(.001,.021,vein+.007*grain.x);
+ float flake=smoothstep(.133,.392,.69*coarse.y+.62*grit.x+.46*grain.y+.171*level);
+ float cut=smoothstep(.092,.334,abs(strain)+.124*coarse.x+.096*grain.y);
+ float edge=1.-abs(dot(n,ray));
+ vec3 primer=vec3(.073,.077,.079)*(light+.153);
+ vec3 steel=vec3(.418,.438,.459)*(light+.16+.25*edge);
+ vec3 chip=mix(primer,steel,clamp((strain>0.?.43:.08)+.68*cut+.31*grit.y,0.,1.));
+ float loss=clamp(level*flake+(.39+.46*cut)*jagged+.106*level,0.,.947);
+ return mix(finish,chip,loss*smoothstep(.045,.072,abs(strain)))+vec3(.145,.158,.172)*level*jagged;
+}
+`}
 const compatibleCar=({trim,panes})=>`
 uniform mat3 model,vehicleAxes;
 uniform vec3 loc,paint,prismEdge;
@@ -18118,6 +18189,7 @@ vec4 surfaceDrops(vec3 local,vec3 n){
 }
 in vec4 wheelData;
 in vec3 panelShift,trimRest;
+${trim||panes?'':looseClearcoat()}
 ${trim?'#define UPHOLSTERY\n'+gaugeShader:''}
 vec4 finishCar(int m,vec3 n,vec3 ray,vec3 shade,float direct){
     vec3 here=(world-loc)*model-panelShift;
@@ -18163,8 +18235,13 @@ vec4 finishCar(int m,vec3 n,vec3 ray,vec3 shade,float direct){
         c=color*shade*vcoat*(.856-.61*shine)*spark+
           shine*gleam+spec*(.53-.44*matte);
         c+=env*color*(.066+.021*grain);
-        float tear=smoothstep(.002,.16,length(panelShift));
+        // Match the drawn and released panel on both rendering paths.
+        // Stroke length belongs to the original crush, before the local folds.
+        float tear=smoothstep(.002,.16,length(wheelData.xyz));
         c=mix(c,vec3(.295,.281,.261)*shade+env*.13,tear*(.391+.16*grain));
+        ${trim||panes?'':`
+        if(passID==0&&abs(uv.x)!=9.&&wheelData.z<9.5&&abs(wheelData.w)>.045)
+           c=buckleFinish(c,trimRest,wheelData.w,n,ray,shade);`}
     }else if(m==45){
         float cover=uv.x>2.5?.39:1.;
         bool cabinView=eyeView&&body>.5&&uv.x<2.5;
@@ -20362,16 +20439,16 @@ vec3 buckleCore(vec3 v,bool normalOnly){
 // rows as well. The same code runs in the depth and colour shaders.
 layout(std140) uniform FreeMetal{highp vec4 foldRows[${reliefStride*shellCount}];};
 uniform highp int freeMetal;
-void applyFreeBend(int slab,inout vec3 p,inout vec3 face,bool shade){
+float applyFreeBend(int slab,inout vec3 p,inout vec3 face,bool shade){
  int item=slab;
- if(item>=7&&item<=10)return;
+ if(item>=7&&item<=10)return 0.;
  if(item<=0){
     if(freedJoint==51||freedJoint==52)item=freedJoint-43;
     else if(freedJoint==64)item=10;
     else if(mat.y==-129.&&bayPhase.y>1.5)item=7;
-    else return;
+    else return 0.;
  }
- if((freeMetal&(1<<item))==0)return;
+ if((freeMetal&(1<<item))==0)return 0.;
  int start=(item-1)*${reliefStride};
  bool kit=item>=7&&item<=10;
  mat3 rot=mat3(1.);
@@ -20384,9 +20461,10 @@ void applyFreeBend(int slab,inout vec3 p,inout vec3 face,bool shade){
  vec3 offset=-head.xyz;
  if((item==5||item==6||item==12)&&mat.x==45.&&abs(mat.y)<2.5&&(freeMetal&(1<<(item+16)))!=0){
     p+=offset;
-    return;
+    return 0.;
  }
  mat3 jac=mat3(1.);
+ vec3 curl=vec3(0.);
  for(int k=0;k<${foldCount};k++){
     if(k>=int(head.w))break;
     int row=start+1+2*k;
@@ -20396,15 +20474,31 @@ void applyFreeBend(int slab,inout vec3 p,inout vec3 face,bool shade){
     if(s<=0.)continue;
     vec3 shift=foldRows[row+1].xyz;
     offset+=shift*(s*s);
-    if(shade)jac+=outerProduct(shift,r*(-4.*s*mark.w));
+    if(shade){
+       float grad=-4.*s*mark.w;
+       jac+=outerProduct(shift,r*grad);
+       // Second derivative along the circular contour of this
+       // stamp. A dent can curve sharply with very little stretch.
+       curl+=shift*grad;
+    }
  }
  p+=kit?offset*rot:offset;
  if(shade){
     // Cofactor(J) is the inverse transpose up to a positive scale.
     mat3 co=mat3(cross(jac[1],jac[2]),cross(jac[2],jac[0]),cross(jac[0],jac[1]));
     vec3 normalVector=co*(kit?rot*face:face);
-    face=(kit?normalVector*rot:normalVector)*inversesqrt(max(1.e-12,dot(normalVector,normalVector)));
+    // The cofactor also gives the area of the displaced tangent
+    // plane. Rigid motion and the change of mass centre do not strain
+    // the sheet. Preserve the sign to distinguish compression.
+    float a=dot(face,face),b=dot(normalVector,normalVector);
+    float drawn=(b-a)/max(1.e-12,a+b);
+    // Use a short section of the pressing to estimate the change
+    // of angle. It is a finish mask, not a sheet thickness model.
+    float flex=-.163*dot(face,curl)*inversesqrt(max(a,1.e-12));
+    face=(kit?normalVector*rot:normalVector)*inversesqrt(max(1.e-12,b));
+    return drawn+flex;
  }
+ return 0.;
 }
 vec3 mountedPart(vec3 v,bool normalOnly){
  bool driven=body>.5&&bayPhase.x<1.5;
@@ -21566,8 +21660,11 @@ ${compactGraphics?'vec3 col=meshTint();':''}
  }
  }
  vec3 prePose=slab==4?wheel(nor,true):outletSteel?nor:settledMetal()?fixedN:bendNormal(wheel(nor,true),rest,moved);
+ // Preserve the crush as it was when the last hinge failed. The
+ // travel needed to draw the panel on the stand is not compression.
+ vec4 paintMove=vec4(panelShift,0.);
  if(freeMetal!=0){
-    applyFreeBend(slab,moved,prePose,true);
+    paintMove.w=applyFreeBend(slab,moved,prePose,true);
     world=loc+partBasis()*moved;
     panelShift=moved-rest;
  }
@@ -21698,6 +21795,8 @@ ${compactGraphics?'vec3 col=meshTint();':''}
  if(passID==5)gl_Position=vec4(q.xy*lens,(q.z-7.)*.3125,1.);
  if(eyeView&&body>.5&&mat.y==-81.)gl_Position=vec4(2.,2.,2.,1.);
  ${rollingSurfaceVS()}
+ // Paint does not need spindle data. Reuse that lane on painted faces.
+ if(code==4&&abs(uv.x)!=9.&&wheelData.z<9.5)wheelData=paintMove;
  if(mat.x==57.25&&detached>.5)wheelData=vec4(mat.z,col.z,0.,0.);
  ${layer==='opaque'?`if((code>=177&&code<=190)||(code==0&&mat.y==-88.&&mat.z>2.5))wheelData.xy=mat.yz;`:''}
  ${smoothIDs?'partID=float(reveal);':''}
@@ -23967,6 +24066,7 @@ vec3 stressedPaint(vec3 finish,vec3 p,vec3 shift,vec3 n,vec3 ray,vec3 light){
  vec3 exposed=mix(crack,fleck,smoothstep(-.001,.0017,depth));
  return mix(finish,exposed,clamp(thread,0.,.94))+edge*visibility*vec3(.13,.145,.166);
 }
+${looseClearcoat()}
 vec3 scuffedFinish(vec3 base,vec3 p,vec3 n,vec3 ray,vec3 lighting,float sunlit){
    float pressure=0.;
    vec2 track=vec2(0.);
@@ -27726,9 +27826,13 @@ ${rallyFloor&&layer!=='road'?`
        vec3 contactNormal=savedStart<0?n*model:normalize(trimFace);
        c=scuffedFinish(c,sheet,contactNormal,ray,lighting,shadowing);
     }
-    if(code==4&&passID==0&&dot(panelShift,panelShift)>.00114)
-       c=stressedPaint(c,sheet,panelShift,n,ray,lighting);
+    if(code==4&&passID==0&&dot(wheelData.xyz,wheelData.xyz)>.00114)
+       c=stressedPaint(c,trimRest,wheelData.xyz,n,ray,lighting);
  }
+ // A hinge may open in the air. Only a subsequent local fold can
+ // shed primer on that panel, even if the parent car was untouched.
+ if(code==4&&passID==0&&!cabin&&abs(uv.x)!=9.&&wheelData.z<9.5&&abs(wheelData.w)>.045)
+    c=buckleFinish(c,trimRest,wheelData.w,n,ray,lighting);
  // Raw aluminium, the inward return, black e-coat, the inner stiffener
  // and the edge of the broken primer each catch a different highlight.
  if(code==191){
@@ -46462,7 +46566,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:169,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:170,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
