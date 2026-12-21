@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 151</title>
+<title>Coast Rush · 152</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3426,6 +3426,21 @@ body:has(#setupPage.testing) #songToast{display:none}
 #impactLab :is(#postPicker,#postLog)[hidden]{display:none}
 #postPicker{display:flex;align-items:center;white-space:nowrap;gap:.72em;pointer-events:auto}
 #postPicker svg{width:6.2em}
+#impactLab #hubRig[hidden]{display:none}
+#hubRig{display:flex;align-items:center;gap:1.42em;white-space:nowrap;pointer-events:auto;color:#cbdcf1;font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:.79em}
+#impactLab #hubValve{display:block;padding-inline:.69em;font-size:1.27em;height:2.08em;margin-top:.17em;background:#0d253ae0;min-width:9em}
+#hubRig>div{text-align:right;font-variant-numeric:tabular-nums}
+#hubPressure{display:block;font-size:1.92em;letter-spacing:-.015em;color:#77f3dc;line-height:1.48}
+#hubRig[data-soft] #hubPressure{color:#ffcf5f}
+@media(max-width:880px){
+ #impactLab:has(#hubRig:not([hidden])) #benchBack+div{display:none}
+ #impactLab:has(#hubRig:not([hidden])) header{gap:.74em}
+ #hubRig{gap:.88em}
+}
+@media(max-width:710px){
+ #impactLab:has(#hubRig:not([hidden])) header{flex-wrap:wrap}
+ #hubRig{margin-left:auto}
+}
 #postPicker label,#impactLab #postChart span{font-size:.79em;font-weight:800;letter-spacing:.08em;color:#cbdaeb;text-transform:uppercase}
 #impactLab #postSize{display:block;font-size:1.3em;height:2.07em;margin-top:.19em;background:#0d253ae0;padding-inline:.58em;min-width:7.4em}
 #impactLab #postChart{min-height:3.54em;height:auto;min-width:8.78em;padding:.3em .78em;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.2em;text-align:left;background:#0c2237ef;border-color:#77e4d384;line-height:1.15}
@@ -3446,7 +3461,7 @@ body:has(#setupPage.testing) #songToast{display:none}
 #postLog summary{color:#ffe078;font-weight:800;font-size:1em;cursor:pointer;padding:.82em .55em}
 #postAmount{color:#78efda;float:right;font-variant-numeric:tabular-nums}
 #postLog .postRead{font-weight:600;line-height:1.4;font-size:.93em;color:#c6d9ed;margin:0 .6em .68em}
-#postLog :is(.postCols,#postSteps button){display:grid;grid-template-columns:10fr 16fr 38fr 36fr;align-items:center;text-align:right;gap:.42em;font-variant-numeric:tabular-nums;width:100%;letter-spacing:0}
+#postLog .postCols,#postLog #postSteps button{display:grid;grid-template-columns:10fr 16fr 38fr 36fr;align-items:center;text-align:right;gap:.42em;font-variant-numeric:tabular-nums;width:100%;letter-spacing:0}
 #postLog .postCols{font-weight:800;color:#a5c5e5;background:#172c45;padding:.52em .5em;font-size:.83em}
 #impactLab #postLog #postSteps button{min-height:0;box-sizing:border-box;line-height:1.14;border-radius:0;border:1px solid transparent;height:2.26em;text-transform:none;font-size:.89em;background:linear-gradient(90deg,#1c736f61 var(--work),#112a4300 var(--work)),#0c2137;padding:.29em .38em;margin:.09em 0}
 #postSteps button span:first-child{color:#d2e6fa}
@@ -4219,6 +4234,12 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    <button type="button" id="benchA" aria-keyshortcuts="X" aria-pressed="true">A</button>
    <button type="button" id="benchB" aria-keyshortcuts="X" aria-pressed="false">B</button>
   </span></div>
+ </div>
+ <div id="hubRig" hidden>
+  <label>At launch<select id="hubValve" aria-label="Tyre at launch" title="Compare the same wheel with and without a puncture">
+    <option value="full">Inflated tyre</option><option value="vent">Puncture</option>
+  </select></label>
+  <div>Pressure<strong id="hubPressure">100%</strong></div>
  </div>
  <div id="postPicker" role="group" aria-label="Pole test" hidden>
   <svg viewBox="0 0 96 46" aria-hidden="true" fill="none" stroke="#c6dbf5" stroke-width="1.7" stroke-linejoin="round">
@@ -11487,7 +11508,12 @@ class RaceAudio {
       const grip=this.unit(1.16-2.42*slip/speed);
       kind='rolling';
       level=.107*grip*this.unit(q.down*28)*Math.sqrt(this.unit((speed-1.25)/17));
-      rate=.317+.854*this.unit(Math.hypot(w[0],w[1],w[2])/64)
+      rate=.317+.854*this.unit(Math.hypot(w[0],w[1],w[2])/64);
+      if(q.flat>.046&&!q.axle){
+        if(!q.grounded)return;
+        this.looseCasing(a,q,m,level);
+        level*=1-.44*q.flat
+      }
     }else{
       // An accepted permanent stroke can span several solver steps.
       // Use it once, even when the lab is running in slow motion.
@@ -11505,6 +11531,16 @@ class RaceAudio {
     if(level>.017&&(!m.rub||level>m.rub.level))m.rub={kind,level,pan,dist,rate}
   }
   debrisStep(a,q){
+    // A puncture of a loose assembly comes from the assembly's
+    // position. A carried puncture has already sounded on the car.
+    if(q.wheel&&q.burstTick!=null&&q.burstTick===elapsed){
+      const m=this.fractureMix(),ray=m&&this.freeRay(m.ear,a);
+      if(ray&&(!m.bench||crashLab.playback)){
+        const {pan,dist}=ray;
+        const level=.483/(1+.011*dist*dist);
+        this.queueBreak(m,a,'puncture',pan,dist,level,level*1.32,1.021,0,'vent',undefined,0,'sidewall')
+      }
+    }
     if(q.wheel||q.plastic?.changing)this.debrisTexture(a,q);
     const s=this.pieceTraces?.get(q);
     if(!s||!s.impact&&!s.rub)return;
@@ -11636,6 +11672,27 @@ class RaceAudio {
     }
     const t=typeof elapsed==='number'?elapsed:0;
     queue[index<0?queue.length:index]={kind,a,action,level,rate,priority,side,pan,dist,mass,t,plate,trim,surface}
+  }
+  // A loose casing can slap only when the tread rolls under load.
+  // Project angular velocity onto the axle so a tumbling tyre cannot
+  // set the beat from a sideways rotation. Reuse the loudest flap.
+  looseCasing(a,q,m,roll){
+    if(!this.contacts?.flap||!q.grounded||!q.contactNormal||!(roll>0)||
+       !q.frame||m.bench&&!crashLab.playback)return;
+    const [axle,y,z]=q.frame,n=q.contactNormal;
+    const spin=vdot(q.w,axle),hz=Math.abs(spin)/6.283185307;
+    const tilt=Math.abs(vdot(axle,n));
+    if(!(hz>.72&&tilt<.82))return;
+    const ray=this.freeRay(m.ear,a);if(!ray)return;
+    const {pan,dist}=ray;
+    const load=this.unit((q.collapse||0)/.03);
+    const level=1.91*roll*q.flat*Math.sqrt(load)*this.unit((.82-tilt)*2.5)*
+        this.unit((hz-.72)/1.812)/(1+.014*dist*dist);
+    if(level<=.009||m.pulse&&level<=m.pulse.level)return;
+    // In wheel space the support normal moves against the spin.
+    const turn=-Math.atan2(vdot(n,z),vdot(n,y))*Math.sign(spin)/6.283185307;
+    const length=this.contacts.flap.duration;
+    m.pulse={kind:'flap',level,pan,dist,rate:hz*length,offset:(turn-Math.floor(turn))*length}
   }
   casing(car,t,j,weight,phase){
     if(this.breakEar()!==car||!this.contacts?.flap)return;
@@ -19814,9 +19871,13 @@ vec3 wheel(vec3 v,bool normalOnly){
  bool front=pos.z>0.;
  int i=(front?0:2)+(mat.y>0.?1:0);
  float side=sign(mat.y);
- float a=body>.125?wheelPhase[i]:spin;
- float steer=body>.125?wheelSteer[i]:(front?rack:0.);
- float camber=body>.125?wheelCamber[i]:0.;
+ // Only rubber can flex after release. Its matrix already supplies
+ // the whole rigid motion, and the wheel housing stays with the car.
+ bool looseTyre=mat.x==46.&&(liftedMask&(128<<i))!=0;
+ if(looseTyre&&(body<=.125||tyreCollapse[i]<=.00005))return v;
+ float a=looseTyre?0.:body>.125?wheelPhase[i]:spin;
+ float steer=looseTyre?0.:body>.125?wheelSteer[i]:(front?rack:0.);
+ float camber=looseTyre?0.:body>.125?wheelCamber[i]:0.;
  bool dirtWheel=truckAxle>.5;
  if(mat.x>=177.&&mat.x<=189.&&mat.z>=2.){
     if(body<=.125)return v;
@@ -19838,7 +19899,7 @@ vec3 wheel(vec3 v,bool normalOnly){
  // A sustained grind crushes a short arc on the outer flange. Bend the
  // bead with it. Work in the unrotated forming coordinates, then spin
  // and steer the wheel as usual. Fade the runout into the shutter.
- if(!normalOnly&&body>.125&&rimLoss[i]>.22&&(mat.x==47.||mat.x==46.)){
+ if(!looseTyre&&!normalOnly&&body>.125&&rimLoss[i]>.22&&(mat.x==47.||mat.x==46.)){
     float offset=abs(pos.x)-(front?1.054:1.082);
     float R=length(v.yz);
     float rim=R-beadRadius;
@@ -19875,7 +19936,7 @@ vec3 wheel(vec3 v,bool normalOnly){
     float rad=length(pos.yz-vec2(hub,front?1.395:-1.435));
     float layer=(rad-beadRadius)/height;
     float flex=smoothstep(.045,.31,layer);
-    float clampSide=sign(tyreClamp[i]);
+    float clampSide=looseTyre?0.:sign(tyreClamp[i]);
     float bite=min(.84*height,abs(tyreClamp[i]));
     float spread=smoothstep(front?.076:.122,front?.114:.16,abs(skin.x));
     if(clampSide!=0.){
@@ -19892,7 +19953,7 @@ vec3 wheel(vec3 v,bool normalOnly){
     }
     if(normalOnly){
        vec4 plane=contactPatch[i];
-       if(tyreCollapse[i]>.0001&&plane.w>.1&&plane.w<R){
+       if(tyreCollapse[i]>.0001&&plane.w>.1&&(looseTyre||plane.w<R)){
           float h=dot(skin,plane.xyz)+plane.w;
           float contactArea=flex*(1.-smoothstep(-.01,.019,h))*smoothstep(.001,.017,tyreCollapse[i]);
           v=mix(v,-plane.xyz,.868*contactArea*max(0.,-dot(v,plane.xyz)));
@@ -19919,7 +19980,7 @@ vec3 wheel(vec3 v,bool normalOnly){
              // Keep the bead seated. Most of the sidewall rolls out at
              // mid-height, with a smaller spread at the tread shoulder.
              float crown=dirtWheel?.4605:.3785;
-             float sag=min(loss,max(0.,crown-floorPlane.w));
+             float sag=looseTyre?loss:min(loss,max(0.,crown-floorPlane.w));
              float band=(length(pos.yz-pivot.yz)-beadRadius)/max(.05,crown-beadRadius);
              float flex=mix(1.,smoothstep(.03,.32,band),smoothstep(0.,.008,sag));
              float roll=1.-smoothstep(.52,.97,band);
@@ -19946,11 +20007,11 @@ vec3 wheel(vec3 v,bool normalOnly){
        if(mat.x==46.)v.x+=sign(v.x)*footprint*.0034*smoothstep(front?.076:.122,front?.114:.16,abs(v.x));
        v.y=mix(max(v.y,(dirtWheel?-.456:-.374)+recess),v.y,unweighted);
     }
-    v.y+=wheelLift[i];
+    if(!looseTyre)v.y+=wheelLift[i];
  }
  v.xz=mat2(cos(steer),-sin(steer),sin(steer),cos(steer))*v.xz;
  v+=pivot;
- if(!normalOnly&&body>.125)v.z+=wheelSetback[i];
+ if(!looseTyre&&!normalOnly&&body>.125)v.z+=wheelSetback[i];
  if(mat.x>=177.&&mat.x<=189.){
     // A parted flex hose has two sealed ends. Relax the chassis end
     // back into the arch when its upright leaves. A live hose uses
@@ -20240,7 +20301,7 @@ void main(){
  int slab=detached>.5?0:pressingIndex();
  if(slab>0)chooseSheet(int(pressing));
  if(detached>1.5||slab<0){gl_Position=vec4(2.,2.,2.,1.);return;}
- vec3 bent=slab==4?wheel(pos,false):freeRim(slab)||(int(pressing)&15)==15?pos:settledMetal()?fixedP:deform(wheel(bendVegetation(pos),false));
+ vec3 bent=slab==4?wheel(pos,false):(freeRim(slab)&&mat.x!=46.)||(int(pressing)&15)==15?pos:settledMetal()?fixedP:deform(wheel(bendVegetation(pos),false));
  if(freeMetal!=0){vec3 dummy=vec3(0.);applyFreeBend(slab,bent,dummy,false);}
  
 vec3 w=detached>.5?flung(pos,1.):slab>0?vec4(bent,1.)*pressingPose[slab-1]:loc+partBasis()*bent;
@@ -20793,7 +20854,7 @@ ${compactGraphics?'vec3 col=meshTint();':''}
  int slab=detached>.5?0:pressingIndex();
  if(slab>0)chooseSheet(int(pressing));
  if(detached>1.5||slab<0){gl_Position=vec4(2.,2.,2.,1.);return;}
- vec3 rest=freeRim(slab)?pos:wheel(bendVegetation(pos),false);
+ vec3 rest=freeRim(slab)&&mat.x!=46.?pos:wheel(bendVegetation(pos),false);
  // A released rigid wing has its own mounts and orientation. Keep
  // its spar independent of subsequent damage to the rear deck.
  bool outletSteel=slab==4||(int(pressing)&15)==15;
@@ -20852,7 +20913,7 @@ ${compactGraphics?'vec3 col=meshTint();':''}
  }
  if(slab>0){
     mat3x4 partMatrix=pressingPose[slab-1];
-    vec3 turned=(slab==4?prePose:freeRim(slab)?nor:outletSteel?prePose:transpose(model)*normal)*mat3(partMatrix);
+    vec3 turned=(slab==4?prePose:freeRim(slab)?(mat.x==46.?prePose:nor):outletSteel?prePose:transpose(model)*normal)*mat3(partMatrix);
     vec3 lifted=vec4(moved,1.)*partMatrix;
     if(slab==13||slab==14){
        float blend=carrierTravel(slab,pos.x);
@@ -40942,6 +41003,35 @@ function installSeats(program,frame,type,post,pose){
  if(loose?.[2])gl.uniformMatrix3x4fv(program.cellSeat,false,seatInBody(pose,loose[2],m.cooler));
  gl.uniform2f(program.rackSeats,frame[0],frame[1])
 }
+// The released wheel already carries spin, steer, camber and lift in
+// its own pose. Re-express the support plane there, including the offset
+// from the collision cloud centre to the mesh hub. Never write back to
+// the owner's suspension or to another sample of the same replay.
+function bindTyreContact(p,pose,h){
+ const where=p['contactPatch[0]'];
+ if(!where&&!p.tyreCollapse)return;
+ const shell=pose.parts?.shell,open=(shell?.open&~shell?.gone)&(15<<7);
+ let planes=h.planes,loss=h.collapse||intactParts;
+ if(open){
+    const pack=p.looseTread??={planes:new Float32Array(16),loss:new Float32Array(4)};
+    pack.planes.set(planes);pack.loss.set(loss);
+    planes=pack.planes;loss=pack.loss;
+    for(let j=0;j<4;j++)if(open&(128<<j)){
+       // Even the first interpolated pose must drop the old axle load.
+       loss[j]=0;
+       const part=shell.nodes[j+7],q=part?.free,n=q?.contactNormal;
+       if(!n||!(q.collapse>.00005)||!q.wheel)continue;
+       const k=4*j,c=q.shape.center,m=part.mount;
+       const x=dot(n,q.frame[0]),y=dot(n,q.frame[1]),z=dot(n,q.frame[2]);
+       planes[k]=x;planes[k+1]=y;planes[k+2]=z;
+       planes[k+3]=-treadToe(q,n).h+x*(axleX[j]-m[0]-c[0])+
+          y*(hubCentre(pose.type)-m[1]-c[1])+z*(axleZ[j]-m[2]-c[2]);
+       loss[j]=q.collapse
+    }
+ }
+ if(where)gl.uniform4fv(where,planes);
+ if(p.tyreCollapse)gl.uniform4fv(p.tyreCollapse,loss)
+}
 function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
  const inside=pose.solo>=95&&pose.solo<=97?enclosedFitting(pose):0;
  const inserts=(inside||pose.structureOnly||pose.parts?.shell?.open)&&!panes&&p!==solid&&p!==trimShader&&p!==cabinDepth?openingDraws(mesh,pose,driverRange,inside):null;
@@ -41049,8 +41139,7 @@ function draw(p,mesh,pose=identity,panes=false,clip,optics,driverRange){
    if(pose.dents&&pose.joints)gl.uniformMatrix3x4fv(p['joints[0]'],false,pose.joints);
    gl.uniform4fv(p.wheelPhase,h.spin);gl.uniform4fv(p.wheelLift,h.lift);
    if(p.wheelSetback)gl.uniform4fv(p.wheelSetback,h.setback);
-   if(p['contactPatch[0]'])gl.uniform4fv(p['contactPatch[0]'],h.planes);
-   if(p.tyreCollapse)gl.uniform4fv(p.tyreCollapse,h.collapse||intactParts);
+   bindTyreContact(p,pose,h);
    if(p.tyreClamp)gl.uniform4fv(p.tyreClamp,h.clampFace||intactParts);
    gl.uniform4fv(p.wheelCamber,h.camber);gl.uniform4fv(p.wheelSteer,h.steer)
  }
@@ -41555,7 +41644,9 @@ function bindLooseContacts(cars,cam){
        r0=Math.min(r0,r);r1=Math.max(r1,r);
        s0=Math.min(s0,s);s1=Math.max(s1,s)
     }
-    const toe=supportToe(shape,f,u),gap=Math.max(.0,h+toe.h);
+    const q=a.free;
+    const toe=q?.wheel&&q.contactNormal&&q.collapse>.00005?treadToe(q,u):supportToe(shape,f,u);
+    const gap=Math.max(.0,h+toe.h);
     const r=(r0+r1)*.5,s=(s0+s1)*.5;
     const pointX=c[0]+r*x-s*z,pointZ=c[2]+r*z+s*x;
     const k=n++*16;
@@ -45326,7 +45417,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:151,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:152,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -89948,6 +90039,7 @@ const partStand=(()=>{
        const part={...b,p:move(b.p),frame:b.frame.map(turn),sampled:true};
        if(b.axis)part.axis=turn(b.axis);
        if(b.free)part.free={...b.free,center:aim,frame,v:[0,0,0]};
+       if(b.free?.contactNormal)part.free.contactNormal=turn(b.free.contactNormal);
        if(b.m?.length===16){
           part.m=b.m.slice();
           for(let j=0;j<16;j+=4){
@@ -90797,7 +90889,7 @@ const crashLab=(()=>{
     }else if(target.startsWith('flat')){
        instrumentLeak(car,speed,+target.slice(4))
     }else if(target.startsWith('hub')){
-       instrumentWheel(car,speed,+target.slice(3))
+       instrumentWheel(car,speed,+target.slice(3),$('hubValve').value==='vent')
     }else if(postTests[target]){
        mesh=build(instrumentPillar(car,speed,postTests[target],$('benchAim').value))
     }else if(roofRigs[target]){
@@ -92238,6 +92330,12 @@ const crashLab=(()=>{
     $('benchImpact').textContent=hit?Math.round(hit.speed*3.6)+' km/h':'—';
     const tyre=car.testWheel&&bits?.shell?.nodes?.[6+car.testWheel],wheel=tyre?.free;
     const casing=car.testLeak&&car.body.wheels[car.testLeak-1];
+    if(car.testWheel&&!car.testFlight){
+       const active=wheel||car.body.wheels[car.testWheel-1];
+       const value=tyreReading(active);
+       if($('hubPressure').textContent!==value)$('hubPressure').textContent=value;
+       $('hubRig').toggleAttribute('data-soft',active.flat>.15)
+    }
     $('benchDepth').textContent=casing?Math.round(100*(1-(casing.flat||0)))+'%':car.testAero?(car.v*3.6).toFixed(1)+' km/h':car.testWheel?(wheel?Math.round(3.6*len(wheel.v))+' km/h':'—'):rails?Math.round(car.retired?.metres||0)+' m':car.testRoll?String(car.rollovers||0):hit?Math.max(0,Math.round(loss*100))+' cm':'—';
     $('benchCount').textContent=String(items.size-(rails?.scraps.length||0));
     if(car.testPost||car.testBank)contactReadings();
@@ -92269,11 +92367,11 @@ const crashLab=(()=>{
     }
     if(car.testWheel&&!focus){
        const corner=panelLabel(car.type,car.testWheel+6);
-       const state=wheel?.settled?'At rest':!wheel?.down?'Airborne':
+       const state=wheel?.settled?'At rest':(wheel?.leak?(!wheel.grounded&&!wheel.down):!wheel?.down)?'Airborne':
           abs(footDot(wheel.frame[0],road(tyre.s).u))>.677?'On side':
           wheel.toe&&len(add(wheel.v,cross(wheel.w,wheel.toe)))>.31*len(wheel.v)?'Sliding':'Rolling';
        report=wheel?corner+'  ·  '+state+'  ·  '+len(sub(wheel.center,car.body.c)).toFixed(1)+' m from car':
-         corner+'  ·  Fasteners release at 0.20 s'
+         corner+(car.testVent?'  ·  Valve open at launch  ·  Release at 0.20 s':'  ·  Fasteners release at 0.20 s')
     }
     if(car.testCart&&!age)report='Stationary car  ·  Moving barrier';
     if(car.testRoll&&!age)report=car.testRoll.flip?
@@ -92311,6 +92409,12 @@ const crashLab=(()=>{
        if(focus===tyre&&wheel&&!wheel.settled){
           const rpm=abs(footDot(wheel.w,wheel.frame[0]))*60/TAU;
           report=Math.round(rpm)+' rpm  ·  '+len(sub(wheel.center,car.body.c)).toFixed(1)+' m from car'
+       }
+       if(focus.free?.wheel&&focus.free.leak){
+          const q=focus.free;
+          const patch=q.settled?'At rest':q.grounded?Math.round(1000*q.collapse)+' mm compression':
+             q.down&&abs(footDot(q.frame[0],road(focus.s).u))>.677?'On side':'Airborne';
+          report=(car.testWheel?Math.round(abs(footDot(q.w,q.frame[0]))*60/TAU)+' rpm':tyreReading(q)+' pressure')+'  ·  '+patch
        }
        if(focus.pivots){
           const m=focus.pivots;
@@ -92352,7 +92456,8 @@ const crashLab=(()=>{
        const peak=rig.wash?'Hub '+(level>=0?'+':'')+level.toFixed(2)+' m':'Peak '+rig.peak.toFixed(2)+' m';
        report=!hit?'40° wheel launch  ·  '+rig.title+'  ·  Try 84 km/h':
           !contact?'In flight  ·  '+peak:
-          (faces[contact.surface]||'Contact')+'  ·  '+contact.speed.toFixed(1)+' m/s  ·  '+peak
+          (faces[contact.surface]||'Contact')+'  ·  '+contact.speed.toFixed(1)+' m/s  ·  '+peak;
+       if(wheel?.leak)report+='  ·  '+tyreReading(wheel)+' pressure'
     }
     $('benchParts').textContent=report||(hit?'No major parts detached':rails?'Launch across a live breakaway section':'Drag to orbit  ·  Scroll or pinch to zoom');
     $('benchGo').textContent=done?'Replay':running?'Pause':age?'Resume':'Launch';
@@ -92476,6 +92581,7 @@ const crashLab=(()=>{
     finishSite(false,true);
     partStand.dispose();exhibit=null;
     endClip();remove();car=peer=pairListener=null;watch=0;setPeerModel();spareLog=null;currentLog={};
+    $('hubValve').value='full';$('hubRig').hidden=true;
     layer=1;$('benchLayers').value='1';running=showFrame=false;focus=rails=null;openList(false);showSite();
     clearPartsList();clearCurve();clearBends();clearTurns();releaseStep.clear();motorEvents.clear();
     items.clear();indicators.clear();
@@ -92587,6 +92693,7 @@ const crashLab=(()=>{
     }
  }
  function sizePicker(){
+    $('hubRig').hidden=!car.testWheel||!!car.testFlight;
     const info=car.testPost;
     const log=$('postLog');
     $('postPicker').hidden=!info;log.hidden=!info&&!car.testBank;
@@ -92743,6 +92850,7 @@ const crashLab=(()=>{
     $('benchSpeed').oninput=()=>{const follow=focus;reset();if(follow)resetLook()};
     installSurvey();
     $('benchTarget').onchange=()=>{watch=0;pairOptions();reset();resetLook()};
+    $('hubValve').onchange=()=>{reset();resetLook()};
     $('benchInspect').onclick=inspectPiece;
     $('benchSolo').onclick=isolatePiece;
     $('benchListen').onclick=hearPart;
@@ -92782,7 +92890,7 @@ const crashLab=(()=>{
  function key(e,down){
     if(!down||e.altKey||e.ctrlKey||e.metaKey)return; // Native range and select navigation stays available.
     if(survey)return selectSiteKey(e);
-    if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchTwins,#pillarPicker,#benchRotation,#benchBend,#bendLog,#padInspect,#postPicker,#postLog'))return;
+    if(e.code==='Space'&&e.target.closest?.('#benchRailBar,#benchTwins,#pillarPicker,#benchRotation,#benchBend,#bendLog,#padInspect,#postPicker,#postLog,#hubRig'))return;
     if(movingEye&&!e.target.matches?.('select')&&e.code==='KeyN'){
        e.preventDefault();if(!e.repeat)cuePane();return
     }
@@ -92833,7 +92941,18 @@ const crashLab=(()=>{
     else return;
     e.preventDefault()
  }
+ function followsHub(){
+    return car.testWheel&&!car.testFlight&&focus?.free?.wheel&&focus===car.parts.shell.nodes[6+car.testWheel]
+ }
  function partAngle(){
+    // Look in from the wheel's own side. A clear angle chosen when
+    // the car is distant can put its bonnet over the wheel on rewind.
+    // Set the orbit once so scrubbing still preserves a manual view.
+    if(followsHub()){
+       const j=car.testWheel;
+       garageAngle=(j%2?-1:1)*(j>2?1.123:2.019);tilt=.157;zoom=1.163;
+       return
+    }
     if(car.testFlight?.across&&focus===car.parts.shell.nodes[8]){
        garageAngle=-.633;tilt=.347;zoom=1;return
     }
@@ -93029,7 +93148,18 @@ const crashLab=(()=>{
        arm=mad(arm,path.u,limitY-(at+axis))
        }
     }
-    if(tyreView&&!rails){
+    const followTyre=piece&&followsHub();
+    if(followTyre&&!solo){
+       // Avoid parking the camera behind a guardrail. Shorten the
+       // arm and focal length together near the road edge.
+       const side=footDot(arm,lane.r),over=footDot(sub(aim,lane.o),lane.r)*Math.sign(side);
+       const margin=7.84-over;
+       if(abs(side)>margin){
+          const ratio=clamp(margin/Math.max(.001,abs(side)),.29,1);
+          arm=mul(arm,ratio);framing*=ratio
+       }
+    }
+    if((tyreView||followTyre)&&!rails){
        const path=road(station+footDot(arm,lane.f));
        arm=mad(arm,path.u,Math.max(0,.105-footDot(sub(add(aim,arm),path.o),path.u)))
     }
@@ -93044,7 +93174,7 @@ const crashLab=(()=>{
     pairListener={aim,r};
     const postView=car.testPost&&!mounted&&!piece;
     const depth=duoRange?scale*focal*(1-inset)*Math.min(1,.95+.23*(W/H-1.48)):postView?scale*(1-.22*inset):scale;
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,tyreView?(W>H?.143:.1):postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,followTyre?(W>H?.157:.105):tyreView?(W>H?.143:.1):postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
        sight:!mounted&&(peer||rails&&car.retired?.off||car.testRoll)?
           [...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):duoRange?Math.max(3.84,duoRange*.628):2.34+spread*.275,len(arm)]:null,
        loose:piece?(focus.free?focus:{free:piece}):null}
@@ -95441,7 +95571,53 @@ function treadRings(q){
  treadProfiles.set(shape,rings);
  return rings
 }
-function treadToe(q,n){
+// Keep pressure and the loaded contact local to this released wheel.
+// The other three wheels, the collision cloud, the rim and the bearing
+// all retain their original geometry. A spare is a separate joint.
+function carryCasing(p,a,j){
+ const t=p.body?.wheels[j],q=a.free;
+ if(!q?.wheel||q.axle)return;
+ q.casingLimit=p.body?.spec.travel?.091:.058;
+ if(!t?.leak)return;
+ q.flat=t.flat||0;q.leak=t.leak;
+ q.cutBy=t.cutBy;q.cutAt=t.cutAt;q.seam=t.seam||0;
+ q.grounded=false;q.casingStep=0;
+ q.collapse=clamp(t.collapse||0,0,q.casingLimit);
+ q.contactNormal=(t.n||p.body.u).slice();
+ q.patchRadius=tyreSection(q).rad
+}
+// Only the loaded sector flattens. Clip the tread against the plane
+// of the fold along its radial axis. Keep the signed support distance
+// and the arm used for torque in agreement, including on a sloping deck.
+function pressedTread(q,n,toe){
+ const normal=q.contactNormal;
+ if(!normal||!(q.collapse>.00001))return toe;
+ const axis=q.frame[0],x=footDot(normal,axis);
+ if(abs(x)>=.84)return toe;
+ const u=mul(mad(normal,axis,-x),1/sqrt(1-x*x));
+ const toward=footDot(n,u);
+ if(toward<=.14)return toe;
+ const delta=Math.min(q.collapse,q.collapse-q.patchRadius-footDot(toe.r,u));
+ if(delta<=0)return toe;
+ return {h:toe.h+toward*delta,r:mad(toe.r,u,delta)}
+}
+// A second impact can break the casing on an already detached rim.
+ // Require travel into a solid obstacle and a blow at the outside of
+ // the wheel. Spin by itself and a side-on tap of the hub do no damage.
+function looseCut(q,n,arm,closing,kick,surface){
+ if(!q.casingLimit||q.leak||surface==='ground'||surface==='slope'||surface==='water')return false;
+ const axle=q.frame[0],rad=tyreSection(q).rad;
+ const cut=q.casingLimit>.07?20.84:15.38;
+ if(closing<cut||kick<cut*.58||-footDot(q.v,n)<cut*.66)return false;
+ const along=footDot(arm,axle);
+ if(magSq(arm)-along*along<(rad-q.casingLimit)**2)return false;
+ q.leak=3.18+3.64*clamp((kick-cut*.58)/6.4);
+ q.cutBy=overheadFaces[surface]||(surface==='post'?'Post':surface==='rail'?'Rail':'Obstacle');
+ q.cutAt=q.burstTick=elapsed;
+ q.flat=q.collapse=0;q.grounded=false;
+ return true
+}
+function treadToe(q,n,raw=false){
  const rings=treadRings(q);
  const axis=q.inclined?mad(mul(q.frame[1],cos(.318)),q.frame[2],-sin(.318)):q.frame[q.axle||0];
  const x=clamp(footDot(n,axis),-1,1);
@@ -95455,23 +95631,59 @@ function treadToe(q,n){
     if(weight<=0)continue;
     ax+=weight*rings[i];r+=weight*rings[i+1];sum+=weight
  }
- return {h,r:mad(mul(axis,ax/sum),radial,-r/(sum*Math.max(.017,m)))}
+ const toe={h,r:mad(mul(axis,ax/sum),radial,-r/(sum*Math.max(.017,m)))};
+ return raw||!q.collapse?toe:pressedTread(q,n,toe)
 }
 function touchHousing(q,n,depth,rest,friction,point=null,limitStep=Infinity,surface='ground'){
- const a=point||(q.wheel?treadToe(q,n):supportToe(q.shape,q.frame,n));
- const distance=depth+a.h;
+ const loaded=q.leak&&q.wheel&&q.casingStep>0&&q.flat>.002&&
+    (surface==='ground'||surface==='slope')&&n[1]>.19&&abs(footDot(n,q.frame[0]))<.84;
+ let a=point||(q.wheel?treadToe(q,n,loaded):supportToe(q.shape,q.frame,n));
+ let distance=depth+a.h;
  if(distance>.00001)return -1;
+ let springTravel=0;
+ if(loaded){
+    // Use the undeformed ring for each new support sample. The wheel
+    // compresses by the current penetration only, never by last tick's
+    // contact plus this one. A lateral hit still meets the rigid rim.
+    const axis=q.frame[0],x=footDot(n,axis),m=sqrt(1-x*x);
+    const radial=mul(mad(n,axis,-x),1/m);
+    const reach=-footDot(a.r,radial);
+    const rubber=tyreSection(q).rad-reach;
+    const room=q.casingLimit*q.flat-Math.max(0,rubber);
+    if(room>0){
+       const d=clamp(-distance/m,0,room);
+       q.contactNormal=n.slice();q.patchRadius=reach;q.collapse=d;
+       q.grounded=true;
+       springTravel=d*m;
+       distance+=springTravel;
+       a={h:a.h+springTravel,r:mad(a.r,radial,d)}
+    }
+ }
  if(q.above&&n[1]>.54)q.onRoof=true;
  q.center=mad(q.center,n,Math.min(limitStep,-distance));
  q.toe=a.r;
  const v=add(q.v,cross(q.w,a.r)),approach=-footDot(v,n);
- if(approach<0)return 0;
+ if(approach<0&&!springTravel)return 0;
  const calc=direction=>{
     const torque=cross(a.r,direction),[x,y,z]=q.frame,inv=q.shape.inertia;
     const spin=bodyAxis(q.frame,[inv[0]*footDot(x,torque),inv[1]*footDot(y,torque),inv[2]*footDot(z,torque)]);
     return {spin,frac:1/(1+footDot(torque,spin))}
  };
- const spring=calc(n),bounce=approach*(1+rest*clamp((approach-.61)/2.53))*spring.frac;
+ const spring=calc(n);
+ // The first rupture also consumes rebound energy. Leave normal
+ // impulse and friction coupled through the same contact arm.
+ if(q.wheel&&approach>15&&looseCut(q,n,a.r,approach,approach*spring.frac,surface))rest*=.54;
+ let bounce=approach*(1+rest*clamp((approach-.61)/2.53))*spring.frac;
+ if(springTravel){
+    // Implicit spring and dashpot in units per kilogram. A loose
+    // wheel supports its own weight. At full travel a harder stop
+    // carries any remaining inward motion. Never pull on the ground.
+    const h=q.casingStep,k=9.81/(q.casingLimit*.317*q.flat);
+    const damping=1.43*sqrt(k)+h*k;
+    const push=h*(k*springTravel+damping*approach)/(1+h*damping);
+    const end=distance<-.000001?approach*(1+rest*(1-.72*q.flat)*clamp((approach-.61)/2.53)):0;
+    bounce=Math.max(0,push,end)*spring.frac
+ }
  q.v=mad(q.v,n,bounce);q.w=mad(q.w,spring.spin,bounce);
  const slip=add(q.v,cross(q.w,a.r)),along=mad(slip,n,-footDot(slip,n));
  const speed=len(along);
@@ -96648,7 +96860,9 @@ function spanPavement(q,s,skin,rest,drag){
  if(q.wheel){
     // Stay on the actual step at a raised curb. A continuous face
     // across the tyre can use the full tread rather than a corner.
-    const toe=treadToe(q,n),a=add(c,toe.r);
+    // Compare uncompressed heights at a kerb. touchHousing takes up
+    // the actual deflection on the chosen face, including point probes.
+    const toe=treadToe(q,n,true),a=add(c,toe.r);
     const g=roadProbe(s,a[0],a[2],patch,true);
     const d=(a[1]-g.y)*g.ny-skin;
     if(abs(d-gap)<.012&&nx*g.nx+ny*g.ny+nz*g.nz>.999)
@@ -96813,7 +97027,7 @@ function looseRidge(path,q,i,t,span,rest,drag){
     if(d2>span*span||best&&d2>=best.d2)return;
     const d=sqrt(d2);
     const n=along<=0||d<.00001?normal:mul(off,1/d);
-    const toe=q.wheel?treadToe(q,n):supportToe(q.shape,q.frame,n);
+    const toe=q.wheel?treadToe(q,n,true):supportToe(q.shape,q.frame,n);
     const gap=along<=0?along:d;
     if(gap+toe.h<=0)best={n,gap,toe,d2}
  };
@@ -97379,6 +97593,10 @@ function tumbleHousing(p,a,id,dt){
  if(q.alloy)foldStep(q,dt);
  if(q.loosePane){rackGlass(q);growGlass(p,a,dt)}
  if(q.wheel)q.jointHit=0;
+ if(q.leak&&q.wheel){
+    q.flat=1-(1-q.flat)*Math.exp(-dt*q.leak);
+    q.grounded=false
+ }
  if(q.settled)checkSupport(q);
  const nearby=looseCars(p,a,q,dt);
  let cowl=null;
@@ -97397,6 +97615,7 @@ function tumbleHousing(p,a,id,dt){
  const count=Math.max(normal,fixtureTicks(p,a,q,dt)),step=dt/count;
  let lane=road(a.s),knock=0;
  for(let tick=0;tick<count;tick++){
+    if(q.leak&&q.wheel){q.casingStep=step;q.grounded=false}
     const from=q.settled?q.center.slice():q.center;
     if(q.settled){
        for(const car of nearby)knock=Math.max(knock,deflectPiece(p,a,q,car,(tick+1)*step,step));
@@ -97507,11 +97726,25 @@ function tumbleHousing(p,a,id,dt){
           footDot(lane.u,q.frame[q.axle||0]))<.677;
        q.w=mul(q.w,Math.exp(-step*(roll?.189:2.96+rock*9.12)));
        q.v=mul(q.v,Math.exp(-step*(roll?.181:.298+.42*rock)));
+       if(roll&&q.grounded&&q.collapse>0){
+          // A compressed casing dissipates work each revolution. Scale
+          // both components of roll together to avoid adding slip.
+          const fold=clamp(q.collapse/(.317*q.casingLimit));
+          const loss=Math.exp(-step*2.32*fold/Math.max(4.6,len(q.v)));
+          q.v=mul(q.v,loss);
+          const axle=q.frame[0];
+          q.w=mad(q.w,axle,(loss-1)*footDot(q.w,axle))
+       }
        if(q.down>.11&&len(q.v)<.161&&len(q.w)<1.19){
           q.settled=true;q.v=[0,0,0];q.w=[0,0,0];q.restCheck=4;break
        }
-    }else q.down=Math.max(0,q.down-step*2.1)
+    }else q.down=Math.max(0,q.down-step*2.1);
+    if(q.leak&&q.wheel&&!q.grounded){
+       q.collapse*=Math.exp(-step*43);
+       if(q.collapse<.00004)q.collapse=0
+    }
  }
+ if(q.leak&&q.wheel)q.casingStep=0;
  if(q.freshWater)showPartWash(p,a,q);
  if(q.blade&&q.down)settleBlade(q);
  if(q.wheel)q.jointHit=knock;
@@ -99805,7 +100038,10 @@ function tearPanel(p,a,power=0){
  pressSound(p,a,'rend',clamp(.4+.018*power));
  if(!sh.cue||wheel||door)sh.cue=.131
  sh.last=id;
- if(wheel&&typeof wheelFailure==='function'){splitCorner(p,a,a.hit);wheelFailure(p,id-7,a.hit)}
+ if(wheel&&typeof wheelFailure==='function'){
+    carryCasing(p,a,id-7);
+    splitCorner(p,a,a.hit);wheelFailure(p,id-7,a.hit)
+ }
 }
 
 // The fascia hangs from retainers by the two wheel openings and a
@@ -104379,7 +104615,10 @@ function instrumentLeak(p,speed,corner){
  p.v=p.ride.lastSpeed=speed/3.6;
  bodyOf(p)
 }
-function instrumentWheel(p,speed,corner){
+function instrumentWheel(p,speed,corner,vent=false){
+ // Use the same fastener failure with either casing. A test valve
+ // opens on the first live step and follows the ordinary leak path.
+ if(vent)p.testVent=true;
  p.testWheel=corner;p.testSpeed=speed;p.testTarget=[];
  p.v=p.ride.lastSpeed=speed/3.6;
  bodyOf(p)
@@ -104885,6 +105124,8 @@ function fixtureStep(p,dt){
     p.testHit={kind:'puncture',side:i&1?1:-1,time:p.body.clock+dt,speed:len(p.body.v)};
     openCasing(p,i,4.593,'Valve')
  }
+ if(p.testVent&&!p.testHit&&!p.body.wheels[p.testWheel-1].leak)
+    openCasing(p,p.testWheel-1,4.593,'Valve');
  if(p.testWheel&&!p.testHit&&p.body.clock+dt>=.2-1e-8){
     const i=p.testWheel-1;
     p.testHit={kind:'wheel',side:i&1?1:-1,time:p.body.clock+dt,speed:len(p.body.v)};
