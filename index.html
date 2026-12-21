@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 168</title>
+<title>Coast Rush · 169</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3562,9 +3562,22 @@ body:has(#setupPage.testing) #songToast{display:none}
 #pillarPicker svg{width:6em}
 #pillarPicker span{color:#cbdcf1;font-size:.81em;font-weight:800;letter-spacing:.089em;text-transform:uppercase}
 #impactLab #benchAim{display:block;font-size:1.28em;margin-top:.25em;height:2.14em;padding-inline:.57em;background:#0d253ae0}
-#impactLab #sideMeasures{margin:.6em 0;display:grid;grid-template-columns:repeat(3,1fr);gap:.25em}
-#sideMeasures span{font-weight:700;font-size:.9em;color:#c6d9f2;letter-spacing:.01em}
-#sideMeasures b{display:block;font-size:1.13em;color:white;margin-top:.18em;font-variant-numeric:tabular-nums}
+#impactLab #sideMeasures{margin:.41em .29em .74em;padding:0;display:grid;gap:.25em;line-height:1.22}
+#impactLab #sideMeasures button{display:grid;grid-template-columns:5.45em 1fr 4.62em;align-items:center;gap:.44em;min-width:0;min-height:2.24em;margin:0;padding:.31em .49em;background:#162e49;color:#c6d9f2;font:700 1em/1.18 Arial,sans-serif;letter-spacing:0;text-transform:none;border-radius:.47em;border:1px solid transparent;text-align:left;cursor:pointer}
+#impactLab #sideMeasures button:hover,#impactLab #sideMeasures button:focus-visible{background:#305073}
+#impactLab #sideMeasures button[aria-pressed=true]{background:#30353e;color:#ffdc66;border-color:#ffdc6688}
+#sideMeasures b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+#sideMeasures i{display:block;border-radius:3px;height:.61em;background:linear-gradient(90deg,currentColor var(--travel,0%),#08192e var(--travel,0%))}
+/* On a short desktop keep the plot, its jumps and the four heights
+   in the same scroll window. Keep the larger touch targets on phones. */
+@media (max-height:720px) and (min-width:881px) and (pointer:fine){
+ #impactLab #benchRoof:has(#sideMeasures:not([hidden])) #benchCurve{padding:.24em .53em;gap:.21em;margin:0 .29em .3em}
+ #impactLab #benchRoof:has(#sideMeasures:not([hidden])) #curvePlot[aria-disabled=false]{height:3.56em;aspect-ratio:auto}
+ #impactLab #benchRoof:has(#sideMeasures:not([hidden])) .curveJumps label{display:flex;align-items:center;justify-content:space-between;gap:.21em;padding:.24em .38em;white-space:nowrap}
+ #impactLab #benchRoof:has(#sideMeasures:not([hidden])) .curveJumps input{max-width:5.3em;font-size:1.07em}
+ #impactLab #sideMeasures{margin-top:0;gap:.17em}
+ #impactLab #sideMeasures button{padding:.21em .48em;min-height:2.12em}
+}
 @media(max-width:960px){#pillarPicker svg{display:none}#impactLab:has(#pillarPicker:not([hidden])) #benchStats{gap:.73em}}
 @media(max-width:822px){#impactLab:has(#pillarPicker:not([hidden])) #benchBack+div{display:none}}
 @media(max-width:645px){#impactLab #pillarPicker{margin-left:auto}#impactLab:has(#pillarPicker:not([hidden])) header{flex-wrap:wrap}}
@@ -4469,7 +4482,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <summary>Roof &amp; pillars<span id="benchBrace"></span></summary>
  <section id="benchCurve" aria-label="Body movement">
   <label>History<select id="curveChannel" aria-label="Compare body movement">
-    <option data-side value="7" hidden disabled>Mid-door</option><option data-side value="8" hidden disabled>Sill</option><option data-side value="9" hidden disabled>Beltline</option>
+    <option data-side value="7" hidden disabled>Mid-door</option><option data-side value="8" hidden disabled>Sill</option><option data-side value="9" hidden disabled>Beltline</option><option data-side value="10" hidden disabled>Roof rail</option>
     <option value="0">Vertical crush</option><option value="1">Panel bend</option><option value="2">Post travel</option>
   </select></label>
   <section class="readCurve">
@@ -4482,7 +4495,12 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
    <label>After load<input type="button" id="curveAfter" value="—" disabled></label>
   </section>
  </section>
- <div id="sideMeasures" hidden><span>Sill<b></b></span><span>Mid-door<b></b></span><span>Beltline<b></b></span></div>
+ <div id="sideMeasures" hidden role="group" aria-label="Movement into the cabin. Choose a height to see its history.">
+  <button type="button" data-level="10"><span>Roof rail</span><i></i><b></b></button>
+  <button type="button" data-level="9"><span>Beltline</span><i></i><b></b></button>
+  <button type="button" data-level="7"><span>Mid-door</span><i></i><b></b></button>
+  <button type="button" data-level="8"><span>Sill</span><i></i><b></b></button>
+ </div>
  <p>Vertical crush · cm</p>
  <table id="benchMap" aria-label="Largest vertical crush in each section in centimetres"><thead><tr><th></th><th>Left</th><th>Centre</th><th>Right</th></tr></thead>
  <tbody><tr><th scope="row">Front</th><td></td><td></td><td></td></tr><tr><th scope="row">Middle</th><td></td><td></td><td></td></tr><tr><th scope="row">Rear</th><td></td><td></td><td></td></tr></tbody></table>
@@ -19792,7 +19810,15 @@ vec4 bandAt(float side){
 }
 float pillarPress(vec3 p,vec4 b,float wide){
  float grade=sheetRead(31,shellNodes[21]).w;
- float flex=grade==4.?.47:grade==3.||grade==6.?.64:grade==2.||grade==7.?.79:1.;
+ float flex=grade==4.?.47:grade==3.||grade==6.?.64:1.;
+ if(grade==2.||grade==7.){
+    float h=smoothstep(cabinPosts[0].w,shellLimits.x,p.y);
+    vec3 posts=mix(cabinPosts[0].xyz,cabinPosts[1].xyz,h);
+    float offset=p.z-posts.y;
+    float span=abs((offset>0.?posts.x:posts.z)-posts.y);
+    float support=mix(.791,offset>0.?.096:.441,smoothstep(0.,span,abs(offset)));
+    flex=.79+.30*(.791-support);
+ }
  float stress=flex*smoothstep(.13,.719,b.w)*(1.-smoothstep(.008,.196,wide));
  return stress*smoothstep(.201,.443,p.y)*(1.-smoothstep(.64,.845,p.y/shellLimits.x))*
     (1.-smoothstep(.923,1.282,abs(p.z)));
@@ -19817,8 +19843,9 @@ vec3 aperture(vec3 p,float rim,float brace){
     float dist=abs(p.z-band.x-.036*(p.y-band.y));
     float face=1.-smoothstep(.011,.243,dist),lip=1.-smoothstep(0.,.131,abs(dist-.247));
     float sheet=pillarPress(p,band,wide)*e*brace;
-    shift.x-=sign(p.x)*sheet*.056*face;
-    shift.y+=sheet*(.012*lip-.019*face);
+    float draw=smoothstep(.31,.85,band.w);
+    shift.x-=sign(p.x)*sheet*(.056*face+draw*(.021*face*face-.012*lip));
+    shift.y+=sheet*(.012*lip-.019*face+draw*(.011*lip-.009*face));
  }
  return shift;
 }
@@ -46435,7 +46462,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:168,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:169,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -93248,15 +93275,11 @@ const crashLab=(()=>{
  }
  // Store readings, never car models. Revisiting a point still uses
  // the fixed-step collision solver with the identical launch conditions.
- let roofCurve=[],stationMax=Array(10).fill(0);
- const roofChannels=[0,1,2],sideChannels=[0,1,2,7,8,9];
- const originCurve=Array(13).fill(0);
- // Compare all three heights in one transverse section. The same
- // rest position is used even after the door gives up its final hinge.
+ let roofCurve=[],stationMax=Array(11).fill(0);
+ const roofChannels=[0,1,2],sideChannels=[0,1,2,7,8,9,10];
+ const originCurve=Array(15).fill(0);
  function pillarReadings(shape){
-    const x=car.testSide,z=car.testAim;
-    const at=y=>Math.max(0,1-x*displacedPoint(shape,x,y,z)[0]);
-    return [at(.759),at(.315),at(Math.max(.801,shape.posts[3]))]
+    return measureSide(shape,car.testSide,car.testAim)
  }
  let firstRoof=-1,graphLo=0,graphHi=0,chartStamp='';
  function clearCurve(){
@@ -93300,7 +93323,8 @@ const crashLab=(()=>{
  }
  function traceRoof(){
     const {j,peak,after}=loadedSteps();
-    const stamp=[index,visited,peak,after,j].join(',');
+    const set=j+(j<3?3:4);
+    const stamp=[index,visited,peak,after,j,car.type,car.testAim,car.testSide].join(',');
     if(chartStamp===stamp)return;
     chartStamp=stamp;
     const screen=$('curvePlot'),g=screen.getContext('2d');
@@ -93308,8 +93332,21 @@ const crashLab=(()=>{
     const fmt=x=>(100*x).toFixed(1)+' cm';
     const current=roofCurve[index]||originCurve;
     if(car.testAim!=null){
+       const label=upperGauge(car.type,car.testAim)[3];
+       const option=$('curveChannel').querySelector('[value="10"]');
+       if(option.textContent!==label)option.textContent=label;
+       // Use one scale for all four readings even while scrubbing.
        const cells=$('sideMeasures').children;
-       for(const [i,c] of [8,7,9].entries())cells[i].lastElementChild.textContent=fmt(current[c])
+       const scale=Math.max(.32,...[7,8,9,10].map(c=>roofCurve[stationMax[c]]?.[c]||0));
+       for(const cell of cells){
+          const c=+cell.dataset.level,v=current[c];
+          if(c===10&&cell.firstElementChild.textContent!==label)cell.firstElementChild.textContent=label;
+          cell.lastElementChild.textContent=fmt(v);
+          cell.style.setProperty('--travel',(v/scale*100).toFixed(2)+'%');
+          cell.setAttribute('aria-pressed',String(c===j));
+          const top=c===10?' upper joint':'';
+          cell.title=cell.firstElementChild.textContent+top+' inward · '+fmt(v)+' now · '+fmt(current[c+4])+' permanent';
+       }
     }
     const point=(name,k,none)=>{
        const btn=$(name),label=k?fmt(roofCurve[k][j]):none;
@@ -93321,7 +93358,7 @@ const crashLab=(()=>{
     point('curvePeak',peak,'—');
     point('curveAfter',after,peak?'In motion':'—');
     $('curveLoad').textContent=fmt(current[j]);
-    $('curveSet').textContent=fmt(current[j+3]);
+    $('curveSet').textContent=fmt(current[set]);
     const note=$('curveSpan');
     screen.disabled=!peak;screen.tabIndex=peak?0:-1;
     screen.setAttribute('aria-disabled',String(!peak));
@@ -93340,7 +93377,7 @@ const crashLab=(()=>{
        graphHi=Math.min(visited,Math.max(peak+48,after||visited))
     }
     const height=H-34,span=graphHi-graphLo;
-    const high=Math.max(.001,roofCurve[peak][j],...roofCurve.slice(graphLo,graphHi+1).map(r=>r?.[j+3]||0).filter(Number.isFinite));
+    const high=Math.max(.001,roofCurve[peak][j],...roofCurve.slice(graphLo,graphHi+1).map(r=>r?.[set]||0).filter(Number.isFinite));
     const x=k=>10+(W-20)*(k-graphLo)/span,y=v=>H-12-height*v/high;
     g.strokeStyle='#87a2bd40';g.lineWidth=1.6;g.beginPath();
     for(let k=0;k<=4;k++){g.moveTo(8,y(high*k*.25));g.lineTo(W-8,y(high*k*.25))}
@@ -93354,7 +93391,7 @@ const crashLab=(()=>{
        }
        g.stroke()
     }
-    line(j,'#ffdc66');g.setLineDash([11,6]);line(j+3,'#61e4d6');g.setLineDash([]);
+    line(j,'#ffdc66');g.setLineDash([11,6]);line(set,'#61e4d6');g.setLineDash([]);
     if(index>=graphLo&&index<=graphHi){
        g.lineWidth=2.4;g.strokeStyle='#fff';g.beginPath();
        g.moveTo(x(index),5);g.lineTo(x(index),H-7);g.stroke()
@@ -93368,13 +93405,17 @@ const crashLab=(()=>{
     screen.setAttribute('aria-valuemax',String(graphHi));
     screen.setAttribute('aria-valuemin',String(graphLo));
     screen.setAttribute('aria-valuenow',String(clamp(index,graphLo,graphHi)));
-    screen.setAttribute('aria-valuetext',curveTime(index)+' · '+fmt(current[j])+' now, '+fmt(current[j+3])+' permanent')
+    screen.setAttribute('aria-valuetext',curveTime(index)+' · '+fmt(current[j])+' now, '+fmt(current[set])+' permanent')
  }
  function installCurve(){
     const plot=$('curvePlot');
     $('curvePeak').onclick=()=>inspectCurve(loadedSteps().peak);
     $('curveAfter').onclick=()=>inspectCurve(loadedSteps().after);
     $('curveChannel').onchange=traceRoof;
+    for(const cell of $('sideMeasures').children)cell.onclick=()=>{
+       $('curveChannel').value=cell.dataset.level;
+       traceRoof()
+    };
     plot.onclick=e=>{
        if(plot.disabled)return;
        const r=plot.getBoundingClientRect();
@@ -94773,7 +94814,7 @@ const crashLab=(()=>{
  // A rewind replays both owners from launch on the same 120 Hz clock.
  function emptyLog(){
     return {bends:new Map(),releaseStep:new Map(),motorEvents:new Map(),releases:[],glassLog:[],roofCurve:[],
-       stationMax:Array(10).fill(0),firstRoof:-1,rotation:rotationRecord(true)}
+       stationMax:Array(11).fill(0),firstRoof:-1,rotation:rotationRecord(true)}
  }
  function exchange(){
     const left=car;car=peer;peer=left;
@@ -109176,6 +109217,20 @@ function pillarSpeed(p,b,q){
  const room=q.sideRoom=Math.max(0,Math.min(q.sideTravel*(1-q.phase),at-q.sideLimit));
  return Math.min(q.velocity*q.sideScale,room/q.sideStep)
 }
+// A vertical post can catch in the door as well as between the front
+// rails. Sample the live folded opening on either side of this contact.
+// A flat sheet, the lip of an old dent, or one unsupported shoulder
+// cannot carry a couple. Do not retain a constraint after separation.
+function sideCup(s,b,arm,n,r){
+ if(!s?.pillar||abs(n[1])>.219||b.u[1]<.82||!(r>.018&&r<.295))return 0;
+ const x=vdot(arm,b.r),sign=x>0?1:-1,i=sign>0?4:0;
+ if(sign*x<.41||sign*vdot(n,b.r)>-.756||s.bands[i+2]>=0)return 0;
+ const z=vdot(arm,b.f)+b.spec.dz,y=vdot(arm,b.u)+b.spec.dy;
+ if(abs(z-s.bands[i])>r+.073||abs(z)>=1.282)return 0;
+ const depth=where=>sign*displacedPoint(s,sign,y,where)[0];
+ const cup=Math.min(depth(z-r),depth(z+r))-depth(z);
+ return Math.min(r,Math.max(0,cup))
+}
 // A direct strike first slows to the speed of the yielding structure.
 // Its remaining normal work is spent as the stroke runs out. A separated
 // patch cannot pull the car back, even if the sheet is still folding.
@@ -109195,7 +109250,13 @@ function postImpulse(p,b,obj,arm,n,pulse,bearing=null){
  if(gap<=1e-7)return 0;
  const set=p.parts?.structure,impression=vdot(arm,b.f)>0?set?.post:set?.rearPost;
  const flank=impression?abs(vdot(arm,b.r)-impression[0]):2;
- const wrap=impression&&abs(n[1])<.85?panelRamp(.015,.31,impression[2])*(1-panelRamp(.12,.52,flank))*panelRamp(.56,.91,abs(vdot(n,b.f))):0;
+ const cup=sideCup(set,b,arm,n,obj.size[0]);
+ // Chord of the actual shaft at the shallower shoulder. Keep the
+ // velocity constraint on the face of the door. The shoulders can
+ // oppose yaw without shifting the point where slip must stop.
+ const rise=cup/obj.size[0];
+ const wrap=cup?panelRamp(.015,.123,rise)*sqrt(rise*(2-rise)):
+    impression&&abs(n[1])<.85?panelRamp(.015,.31,impression[2])*(1-panelRamp(.12,.52,flank))*panelRamp(.56,.91,abs(vdot(n,b.f))):0;
  const elastic=(pulse?0:.074)*(1-.93*wrap),mu=.341+.36*wrap;
  if(!wrap)return solveImpact(b,arm,null,null,n,elastic,mu,reserve);
  // Tangential slip and rolling about a trapped trunk are different
@@ -109203,8 +109264,8 @@ function postImpulse(p,b,obj,arm,n,pulse,bearing=null){
  // sliding patch spends its entire friction allowance resisting slip.
  // As the two sides of a V steepen, their normal loads oppose one
  // another. Bound total pressure by the side slope of the impression.
- const squeeze=Math.hypot(1,wrap*impression[2]/obj.size[0]);
- arm=mad(arm,n,-obj.size[0]*wrap);
+ const squeeze=Math.hypot(1,wrap*(cup||impression[2])/obj.size[0]);
+ if(!cup)arm=mad(arm,n,-obj.size[0]*wrap);
  const v=worldVelocity(b,arm),t=norm(cross(up,n)),u=cross(n,t);
  if(p.testPost){p.testPost.pressureArm=arm;p.testPost.pointVelocity=v}
  const k=patchResponse(b,arm,n),l=patchResponse(b,arm,t),m=patchResponse(b,arm,u);
@@ -109215,7 +109276,7 @@ function postImpulse(p,b,obj,arm,n,pulse,bearing=null){
  const side=len(mad(force,n,-normal));
  const left=mu*squeeze*normal-side;
  if(side>mu*normal)return solveImpact(b,arm,null,null,n,elastic,mu,reserve);
- // Once the wings wrap around the trunk, opposing friction at the
+ // Once the sheet wraps around the trunk, opposing friction at the
  // shoulders supplies a limited couple. Compensate its point velocity
  // so the patch neither accelerates nor penetrates the surface.
  const spin=mul(inverseInertia(b,up),1/b.mass);
@@ -109598,6 +109659,10 @@ function stageContact(p,b,g,dt,report){
        obj.post?postImpulse(p,b,obj,q,normal,forming,bearing):
        fixed?solveImpact(b,q,null,null,normal,0,.125,fixed.reserve):
        solveImpact(b,q,null,null,normal,rebound,rub||yielding?0:wall?.125:.389);
+    // At a loaded flank the post can arrest a broadside skid in a
+    // fraction of the tread relaxation time. Discard sliding travel
+    // beyond elastic saturation on the next footprint calculation.
+    if(impulse>0&&forming?.pillar)b.sideUnload=true;
     if((rub||yielding)&&impulse>0){
        const prior=b.grinding||0;
        const aimed=along?clamp(closing/Math.max(1,len(v))):0;
@@ -110892,6 +110957,8 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
  const v=p.v,bodySpeed=vdot(b.v,b.f);
  const damage=p.parts?.mechanical;
  const id=p.type,spec=b.spec,h=p.ride;
+ const unload=b.sideUnload;
+ if(unload)b.sideUnload=false;
  const share=axleShare[id],drifting=driftEvent();
  const grip=vehicle.grip*(damage?.grip??1)*(1-.237*wet);
  const kit=driftKit();
@@ -111027,7 +111094,17 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const sliding=tyreRamp((slideSpeed/speedRef-.047)/.263);
        const transient=tyre?moving:kit?active:0;
        const hold=Math.exp(-speedRef*dt/memory*(1.+0.72*sliding*transient));
-       const slipAngle=t.shearAngle=mix(incoming,t.shearAngle||0,hold);
+       let strain=t.shearAngle||0;
+       if(unload){
+          // A tyre can give back its elastic distortion, never the
+          // entire skid distance. Keep the current slip if the wheel
+          // is still being dragged. Use the force law's 96% point
+          // (tanh(2)) for the remaining stretch, including a flat.
+          const limit=Math.max(0,Math.sign(strain)*incoming,
+             2*(front?frontFlex:rearFlex)*(1+.574*flat));
+          strain=clamp(strain,-limit,limit)
+       }
+       const slipAngle=t.shearAngle=mix(incoming,strain,hold);
        const patch=derbyEvent()||rallyRoad?0:clamp((abs(t.road.x)-7.062)*1.95);
        const grass=trialRails&&abs(t.road.x)>8.55;
        // Vertical impact loads can briefly exceed ten times the static
@@ -112413,6 +112490,20 @@ function roofBrace(id,station){
  if(grade===5)return .216;
  return 0
 }
+// A narrow post can bear on the front of the opening, on the main
+// hoop or out on a stay. Read the same three stations as the welded
+// structure at this height. A hoop inside the patch takes its full
+// share. The door beam transfers load between the nearest two posts.
+function sideBraceAt(type,y,z,width){
+ const middle=roofBrace(type,1);
+ const rails=sideRails[type],high=panelRamp(rails[3],crownHeight[type],y);
+ const at=j=>mix(rails[j],rails[j+4],high);
+ const offset=z-at(1),k=offset>0?0:2,near=roofBrace(type,k);
+ if(near===middle)return middle;
+ const span=abs(at(k)-at(1));
+ const radius=Math.min(width*.5,span*.28,.148);
+ return mix(middle,near,panelRamp(radius,span-radius,abs(offset)))
+}
 function roofPress(p,b,shape,site,incident,width){
  const id=p.type,{x,y,z,axis:[nx,ny]}=site,h=shape.height;
  const down=clamp(-ny),edge=abs(nx)*panelRamp(.676,.918,y/h);
@@ -112641,7 +112732,7 @@ function loadStructure(p,b,site,arm,n,speed,width=0,post=false){
  // A pole first wrinkles the sheet between welds. The stiffer
  // sill and roof posts take the rest. Keep both terms conditional
  // on real normal work. An arm at the rear wheel can turn away.
- const brace=pillar||crossLoad?roofBrace(p.type,1):0;
+ const brace=pillar?sideBraceAt(p.type,y,z,width):crossLoad?roofBrace(p.type,1):0;
  const work=pillar||crossLoad?force*(pillar?231:424)*clamp(b.mass/1.44,.79,1.28):0;
  const amount=pillar?.655*(1-Math.exp(-work/(24+19*brace)))+
     .345*(1-Math.exp(-work/(184+79*brace))):
@@ -112874,7 +112965,11 @@ function flankWidth(v){return v<0?Math.max(0,-v-.25):v}
 // and inner brace. Work from the stored contact for released panels.
 function pillarPress(shape,b,k,y,z,wide){
  const grade=shape.skin?roofGrade(shape.model):0;
- const flex=grade===4?.47:grade===3||grade===6?.64:grade===2||grade===7?.79:1;
+ // On a rear hoop the panel between the dash and door beam has
+ // less backing than the latch. Evaluate this at the material point
+ // so a torn panel retains the same crease as it had on the shell.
+ const flex=grade===4?.47:grade===3||grade===6?.64:grade===2||grade===7?
+    .79+.30*(.791-sideBraceAt(shape.model,y,z,0)):1;
  const stress=flex*panelRamp(.13,.719,b[k+3])*(1-panelRamp(.008,.196,wide));
  return stress*panelRamp(.201,.443,y)*(1-panelRamp(.64,.845,y/shape.height))*
     (1-panelRamp(.923,1.282,abs(z)))
@@ -112968,8 +113063,11 @@ function displacedPoint(shape,x,y,z){
        const d=abs(z-band[k]-.036*(y-band[k+1]));
        const face=1-panelRamp(.011,.243,d),lip=1-panelRamp(0,.131,abs(d-.247));
        const sheet=pillarPress(shape,band,k,y,z,wide)*e*join;
-       sink-=Math.sign(x)*sheet*.056*face;
-       crease+=sheet*(.012*lip-.019*face)
+       // A sharper valley between two rolled shoulders develops as
+       // the broad first impression draws more metal into the fold.
+       const draw=panelRamp(.31,.85,concave);
+       sink-=Math.sign(x)*sheet*(.056*face+draw*(.021*face*face-.012*lip));
+       crease+=sheet*(.012*lip-.019*face+draw*(.011*lip-.009*face))
     }
  }
  // Mirror wrapPost() in all three rendering passes. Retain a continuous
@@ -113115,6 +113213,22 @@ function contactHull(p){
 // supports. Open spans deliberately have no samples. Read the moving
 // contact hull, so a pause on the first tick shows the initial movement.
 const roofReadings=new WeakMap();
+// A transverse gauge follows the opening, including after the door
+// has gone. The upper beam spans its welded joints, never beyond an
+// end. With no continuous roof, read the nearest screen frame or hoop.
+function upperGauge(type,z){
+ const [,,,,a,b,c]=sideRails[type],open=roofGrade(type)>=8;
+ if(z>=a||open&&z>(a+b)/2)return [8,8,0,open?'Screen':'A-post'];
+ if(open)return [14,14,0,'Hoop'];
+ if(z<=c)return [10,10,0,'C-post'];
+ return z>b?[14,8,panelRamp(b,a,z),'Roof rail']:[10,14,panelRamp(c,b,z),'Roof rail']
+}
+function measureSide(s,sign,z){
+ const at=y=>Math.max(0,1-sign*displacedPoint(s,sign,y,z)[0]);
+ const [a,b,f]=upperGauge(s.model,z);
+ const top=j=>-sign*s.field[4*(j+ +(sign>0))];
+ return [at(.759),at(.315),at(Math.max(.801,s.posts[3])),Math.max(0,mix(top(a),top(b),f))]
+}
 function measureRoof(p){
  const id=p.type,s=p.parts?.structure,key=s||p;
  let q=roofReadings.get(key);
