@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 160</title>
+<title>Coast Rush · 161</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -4573,6 +4573,10 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
   <option value="throwLight">Tunnel lights</option><option value="throwBeam">Bridge beam</option>
   <option value="throwGate">Finish gantry</option><option value="throwClear">Open sky</option>
   <option value="throwAcross">Bridge edge</option><option value="throwPier">Bridge pier</option><option value="throwWire">Bridge cable</option>
+ </optgroup>
+ <optgroup id="benchSigns" label="Wheel and sign">
+  <option value="markPost">Sign · Post</option><option value="markFace">Sign · Face</option>
+  <option value="markClear">Sign · Gap</option>
  </optgroup>
  <optgroup label="Tilt platform"><option value="rollL">Roll · Left</option><option value="rollR">Roll · Right</option></optgroup>
  <optgroup label="End over end"><option value="flipF">Flip · Nose</option><option value="flipB">Flip · Tail</option></optgroup>
@@ -11436,6 +11440,58 @@ class RaceAudio {
       }
       bank[top?'roofRub':'sillRub']=finish(take,.213)
     }
+    // The road sign is a thin aluminium panel bolted onto a much
+    // stiffer channel. Bake the socket, sheet and landing separately.
+    for(let part=0;part<3;part++){
+       const face=part===1,land=part===2;
+       const b=make(land?.36:face?.59:.484),v=b.getChannelData(0);
+       const contact=face?[[0,.88],[.007,-.54],[.018,.68],[.031,-.54],[.048,.31],[.092,.17]]:
+          land?[[0,.94],[.013,.68],[.029,-.48],[.075,.342],[.098,.246],[.155,.19]]:
+          [[0,1],[.004,-.7],[.029,.65],[.034,-.55],[.064,.38],[.13,-.23]];
+       const modes=land?[[97,.026,.744],[183,.014,.46],[376,.028,-.26],[641,.026,.23],[927,.022,.17],[1562,.012,.173]]:
+          face?[[117,.038,.476],[211,.057,-.392],[317,.055,.263],[451,.049,-.261],[765,.041,.31],[842,.047,-.265],
+               [1279,.066,.29],[1344,.063,.19],[1951,.028,-.19],[2531,.03,.149],[3421,.028,-.112]]:
+          [[83,.014,.5],[154,.016,-.38],[299,.024,.31],[648,.038,-.31],[997,.039,.299],[1481,.04,.18],
+               [1857,.025,-.256],[2074,.047,.173],[2825,.031,-.164],[4061,.022,.145]];
+       for(const [at,force]of contact){
+          const t=at*(.96+.112*rnd());
+          crack(b,t,land?.009:face?.005:.0033,force*(land?2.17:face?1.77:2.61),land?.425:face?.763:.813);
+          crack(b,t+.002,land?.0097:.0069,force*3.56,.131);
+          for(const [hz,life,amp]of modes){
+             const pitch=1-.046*rnd()-.052*at;
+             mode(b,t+.002*rnd(),hz*pitch,life*(.79+.312*rnd()),amp*force*(.69+.59*rnd()))
+          }
+       }
+       // Two clips moving against the back of the panel. Their
+       // spacing and damping change as each settles into its seat.
+       for(let j=0;j<10;j++){
+          const t=land?.008+.159*rnd():face?.005+.11*rnd():.035+.133*rnd();
+          const level=(land?.314:face?.35:.41)*(.31+rnd())*Math.exp(-8*t);
+          crack(b,t,.0015+.0029*rnd(),4.8*level,.791);
+          mode(b,t,1322+631*rnd(),.009,.83*level);
+          mode(b,t+.0007,2931+847*rnd(),.0065,-.64*level)
+       }
+       if(face){
+          // Oil-canning. The lowest mode drops as the face flexes.
+          let phase=0;
+          for(let i=0;i<5170;i++){
+             const t=i/rate;
+             phase+=6.2831853*(117+129*Math.exp(-47*t)-23*Math.sin(t*167)*Math.exp(-21*t))/rate;
+             v[i]+=.661*Math.sin(phase)*Math.exp(-23*t)
+          }
+       }
+       const edge=land?.017:face?.027:.033;
+       // A short loose-plate ring continues after the strike.
+       for(let j=0;j<7;j++){
+          const k=j%3,base=land?[513,1026,1631]:face?[410,927,1742]:[620,1429,2357];
+          mode(b,edge+.006*rnd(),base[k]*(1+.023*rnd()),land?.044:face?.097:.072,
+             (j%2?1:-1)*(.143+.11*rnd())*(land?.37:1))
+       }
+       // The first few reflections are diffuse and much quieter.
+       const lag=(land?.019:face?.033:.026)*rate|0;
+       for(let i=v.length-1;i>=lag;i--)v[i]+=.106*v[i-lag];
+       bank['marker'+part]=finish(b,.177)
+    }
     return bank
   }
   // The Garage isolates its test subject only while stepping physics.
@@ -12486,7 +12542,7 @@ class RaceAudio {
     return {left,right,head,side,rush:this.unit(Math.hypot(head,side)/14)}
   }
   // The thin chevron rings once where its breakaway socket lets go.
-  signStrike(sign,speed){
+  signStrike(sign,speed,source=null,face=false,landed=false){
     const mix=this.fractureMix(),b=mix?.ear.body;
     if(!b||speed<1.1)return;
     const x=sign.c[0]-b.c[0],z=sign.c[2]-b.c[2];
@@ -12497,7 +12553,13 @@ class RaceAudio {
     const pan=.93*across/Math.hypot(1.06,across,.23*distance);
     const amount=this.unit(speed/31);
     const level=(.056+.254*Math.sqrt(amount))/(1+.026*distance*distance);
-    this.queueBreak(mix,sign,'sheet',pan,distance,level,level,1.22-.11*amount,2.6,'strike')
+    if(!source)return this.queueBreak(mix,sign,'sheet',pan,distance,level,level,1.22-.11*amount,2.6,'strike');
+    // A wheel microphone hears its own hit. Keep the sign as the
+    // gate during normal play so nearby debris has its own voice.
+    const who=mix.mic===source?source:sign;
+    const gain=level*(landed?.88:1.18);
+    this.queueBreak(mix,who,'marker',pan,distance,gain,gain,1.037-.09*amount,
+       9,'strike',landed?2:face?1:0,0,'marker')
   }
   // The stereo wind loop already has two independent noise channels.
   // Blend one for each verge. The gaps between trees stay quiet.
@@ -42365,9 +42427,9 @@ function render(cam,cars,chunks,distant,models){
  };
  car=cars[0];lighting=lightProfile();sun=lighting.sun;
  lighting.beams=mode==='setup'&&inspecting&&inspectBeam!=null?inspectBeam:lighting.air[3];
- // The donor points straight at the concrete on the cross-span jig.
- // Leave its parking lights on without flooding the contact face.
- if(mode==='setup'&&player.testFlight?.across)lighting.beams*=.067;
+ // Parked donor lights otherwise bleach the metal directly in
+ // front of the cross-span and wheel-launch fixtures.
+ if(mode==='setup'&&(player.testFlight?.across||player.testFlight?.arrow))lighting.beams*=.067;
  const period=trackLen/Math.ceil(trackLen/40);
  frameSlice?.mark(7,true);
  let fixtures=[];
@@ -45878,7 +45940,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:160,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:161,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -59136,6 +59198,15 @@ function decals(){
        g.closePath();g.fillStyle=j===1?'#fff8b255':'#8e350734';g.fill()
     }
  }
+ // The die-cut black chevron sits on top of the cells and under
+ // the final film. The UVs on the opposite verge mirror the ink.
+ g.save();
+ g.fillStyle='#101820';
+ g.beginPath();
+ g.moveTo(291,116);g.lineTo(526,116);g.lineTo(718,244);
+ g.lineTo(526,373);g.lineTo(291,373);g.lineTo(480,244);
+ g.closePath();g.fill();
+ g.restore();
  film(1002,492);
  for(let x of [134,868])fastener(x,247,20.2);
  g.restore();
@@ -82619,7 +82690,8 @@ function drawStageSigns(rack,time){
     if(!h)rack.moving.delete(m);
     else if(age>0){
        const t=age-h.duration;
-       if(t<0)angle=h.rest*(1-(-t/h.duration)**1.38);
+       if(t<0&&h.kick)angle=age*(h.kick.spin+3.4*age);
+       else if(t<0)angle=h.rest*(1-(-t/h.duration)**1.38);
        else if(t<.32)angle=h.rest-h.bounce*Math.exp(-11*t)*abs(sin(28*t));
        else{angle=h.rest;rack.moving.delete(m)}
     }
@@ -84274,7 +84346,7 @@ function uploadScenery(batch,roadside=false){
 // A folded sign cassette mounted plumb, including on the steep grades.
 // The face is canted towards the approaching lane. Both sides carry
 // the same reflectors and a solid aluminium back.
-function trackBoard(B,J,side,k,bridge,station){
+function trackBoard(B,J,side,k,bridge,station,fixture=null){
  const bend=k<0,start=B.n;
  const angle=J.yaw+side*(bend?.33:.224),right=[cos(angle),0,-sin(angle)],back=[sin(angle),0,cos(angle)];
  const width=bend?.246:1.021,height=bend?.207:.459,cut=bend?.035:.053;
@@ -84284,7 +84356,7 @@ function trackBoard(B,J,side,k,bridge,station){
  const rim=[[-width+cut,height],[width-cut,height],[width,height-cut],[width,cut-height],
             [width-cut,-height],[cut-width,-height],[-width,cut-height],[-width,height-cut]];
  const skin=rim.map(([a,b])=>P(a,y+b)),shell=rim.map(([a,b])=>P(a,y+b,.058));
- const nx=mul(back,-1),sx=1;
+ const nx=mul(back,-1),sx=bend?-side:1;
  const x0=bend?512:128+256*(k%2),y0=bend?768:64+128*(k>>1);
  // The high-gain material flag lives in the red channel above unity.
  const tint=bend?[1.034,1.043,1.049]:[1.104,1.109,1.103];
@@ -84308,7 +84380,10 @@ function trackBoard(B,J,side,k,bridge,station){
     // Pressed channel on galvanised U-bolts. Keep the slot at a
     // fixed height on both sides of the post, clear of the rails.
     const point=(u,v,z)=>P(dx+u*half,v,z);
-    const lo=bridge?.94:-.287,hi=y+height*.803;
+    // A folding post ends at the sleeve. A buried length swinging
+    // out of the road would protrude behind the socket on landing.
+    const folds=bend&&!bridge&&(fixture||rallyRoad)&&Number.isFinite(station);
+    const lo=bridge?.94:folds?.128:-.287,hi=y+height*.803;
     const profile=[[-.8,.102],[-1,.125],[-1,.199],[-.72,.22],[.72,.22],[1,.199],[1,.125],[.8,.102]];
     for(let i=0;i<8;i++){
        const [a,u]=profile[i],[b,v]=profile[(i+1)%8];
@@ -84325,8 +84400,19 @@ function trackBoard(B,J,side,k,bridge,station){
     }
     // Reserve the cassette and channel in both indexed scenery formats.
     // Only the socket stays in the stationary landscape shadow.
-    if(bend&&!bridge&&rallyRoad&&Number.isFinite(station)){
-       const rack=rallyRoad.signs??={objects:[],cells:new Map(),hits:[],moving:new Set()};
+    if(folds){
+       // The recessed web is visible through the slot. Keep its
+       // punch marks and washers in the moving range for close shots.
+       if(fixture){
+          const tab=(x,h,u,v,z,c)=>B.quad(point(x-u,h-v,z),point(x-u,h+v,z),point(x+u,h+v,z),point(x+u,h-v,z),c);
+          tab(0,.595,.565,.429,.098,0x465360);
+          for(let j=0;j<10;j++)tab(0,.251+.0762*j,.194,.011,.095,0x16202b);
+          for(const h of [.201,.981]){
+             tab(0,h,.4,.014,.094,0x253345);
+             tab(0,h,.249,.009,.091,0xb4bdc1)
+          }
+       }
+       const rack=fixture||(rallyRoad.signs??={objects:[],cells:new Map(),hits:[],moving:new Set()});
        const axes=[right,up,back],pivot=P(0,.142,.159);
        const part=(v,z,w,h,d)=>({c:P(0,v,z),axes,size:[w,h,d],bound:Math.hypot(w,h,d)});
        // The two overlapping rectangles leave the clipped corners open.
@@ -84340,7 +84426,16 @@ function trackBoard(B,J,side,k,bridge,station){
        (B.beams??=[]).push(sign)
     }
     // Cast socket, set below the grade to follow a sloping shoulder.
-    if(!bridge)B.box(P(dx,-.083,.159),half*3.7,.496,.223,0x8a877e,0,angle)
+    if(!bridge){
+       if(fixture){
+          // Fixed cast sleeve, a shallow welded rim and a thicker base.
+          B.box(P(dx,.061,.159),half*3.24,.164,.194,0x46525c,0,angle);
+          B.box(P(dx,.147,.159),half*3.7,.035,.223,0x25303c,0,angle);
+          B.box(P(dx,.158,.159),half*3.23,.015,.18,0x10171e,0,angle);
+          B.box(P(dx,.009,.159),half*3.7,.032,.223,0x252b30,0,angle);
+          for(const d of [-1,1])B.tube(P(dx+.064*d,.063,.159),P(dx+.077*d,.063,.159),.022,.018,0x9ba8b3,0,6,true)
+       }else B.box(P(dx,-.083,.159),half*3.7,.496,.223,0x8a877e,0,angle)
+    }
  }
 }
 
@@ -90794,7 +90889,10 @@ const crashLab=(()=>{
     return batch.upload()
  }
  function launcher(rig){
-    const B=new Batch(),{base,f,r,u}=rig;
+    // Put the marker into the same buffer as the launcher. Its
+    // opening range moves without touching the fixed ground socket.
+    const B=rig.board||new Batch(),{base,f,r,u}=rig;
+    rig.board=null;
     const navy=0x172334,steel=0x8f9aa6,orange=0xffae21,black=0x202532;
     const pt=(x,h,z)=>mad(mad(mad(base,r,x),u,h),f,z);
     const deck=(x,h,z,w,t,d,col)=>{
@@ -90822,7 +90920,11 @@ const crashLab=(()=>{
        rod(x,.106,-.747,x,.106,-.282,steel);
        for(let j=0;j<3;j++)rod(x,.103,-.74+j*.27,d*.383,.103,-.74+j*.27,steel)
     }
-    return B.upload()
+    const out=B.upload();
+    if(rig.arrow){
+       rig.arrow.mesh={buf:out.buf};rig.arrow.vertex=rig.arrow.start/12
+    }
+    return out
  }
  function trolley(d,roll){
     // One dynamic buffer throughout a launch. Wheel angles come from
@@ -91639,7 +91741,7 @@ const crashLab=(()=>{
        garageAngle=(corner%2?-1:1)*(corner>2?.988:2.177);
        tilt=car.testLeak?.134:.197;zoom=car.testLeak?1.143:.99
     }
-    if(car.testFlight){garageAngle=car.testFlight.across?.329:-1.074;tilt=.192;zoom=.953}
+    if(car.testFlight){garageAngle=car.testFlight.across?.329:car.testFlight.arrow?-.92:-1.074;tilt=.192;zoom=.953}
     if(car.testAero){
        const way=car.testAero,front=way==='Hood'||way==='Splitter'||way==='Clean';
        garageAngle=front?2.302:way==='Right'?.724:-.724;
@@ -92362,7 +92464,16 @@ const crashLab=(()=>{
     if(index===(firstPost>=0?firstPost:contactStep))return {key:'+125 ms',at:index+15};
     return {key:first,at:contactStep}
  }
+ function markerCue(){
+    const rig=car.testFlight,pass=rig?.crossed;
+    if(!pass||focus||stand||exhibit||showFrame||movingEye||clean)return;
+    if(index===pass.step)return {at:index+15,key:'+125 ms'};
+    const h=rig.arrow.hit;
+    if(h&&index===pass.step+15)return {at:Math.ceil((h.at+h.duration+.33)/dt),key:'At rest'};
+    return {at:pass.step,key:'First pass'}
+ }
  function jumpPart(){
+    const sign=markerCue();if(sign){seek(sign.at);return}
     const pad=glanceCue();if(pad){seek(pad.at,false,pad.scan);return}
     const hub=hubCue();if(hub){seek(hub.at,hub.scan);return}
     const pane=glassTarget();
@@ -93194,7 +93305,8 @@ const crashLab=(()=>{
        $('hubRig').toggleAttribute('data-soft',active.flat>.15)
     }
     const swinging=car.testSwipe&&bits?.shell?.nodes?.[car.testSwipe.id],strike=swinging?.passHit;
-    $('benchDepth').textContent=car.testPost?.tilt?car.testPost.cornerWork.toFixed(1)+' kJ':swinging?(strike?Math.round(1000*strike.drag)+' J':'—'):corner?tyreReading(corner):casing?Math.round(100*(1-(casing.flat||0)))+'%':car.testAero?(car.v*3.6).toFixed(1)+' km/h':car.testWheel?(wheel?Math.round(3.6*len(wheel.v))+' km/h':'—'):rails?Math.round(car.retired?.metres||0)+' m':car.testRoll?String(car.rollovers||0):hit?Math.max(0,Math.round(loss*100))+' cm':'—';
+    const pass=car.testFlight?.crossed;
+    $('benchDepth').textContent=car.testFlight?.arrow?(pass?Math.round(pass.loss)+' J':'—'):car.testPost?.tilt?car.testPost.cornerWork.toFixed(1)+' kJ':swinging?(strike?Math.round(1000*strike.drag)+' J':'—'):corner?tyreReading(corner):casing?Math.round(100*(1-(casing.flat||0)))+'%':car.testAero?(car.v*3.6).toFixed(1)+' km/h':car.testWheel?(wheel?Math.round(3.6*len(wheel.v))+' km/h':'—'):rails?Math.round(car.retired?.metres||0)+' m':car.testRoll?String(car.rollovers||0):hit?Math.max(0,Math.round(loss*100))+' cm':'—';
     $('benchCount').textContent=String(items.size-(rails?.scraps.length||0));
     if(car.testPost||car.testBank)contactReadings();
     const state=turnCut&&running?(priorRate==null?'Replay':bendCut?'Replay ⅛×':'Replay ¼×'):beforeBend?'Release shape':clean?'Before':!age?'Ready':done?'Complete':!running?'Paused':car.retired?.wave?'Splash':
@@ -93381,6 +93493,11 @@ const crashLab=(()=>{
        report=!hit?'40° wheel launch  ·  '+rig.title+'  ·  Try 84 km/h':
           !contact?'In flight  ·  '+peak:
           (faces[contact.surface]||'Contact')+'  ·  '+contact.speed.toFixed(1)+' m/s  ·  '+peak;
+       if(rig.arrow){
+          const pass=rig.crossed;
+          const result=pass?.status||(hit?'Approaching sign':rig.title+'  ·  Try 96 km/h');
+          report=pass?result+'  ·  '+Math.round(3.6*len(wheel.v))+' km/h':result
+       }
        if(wheel?.leak)report+='  ·  '+tyreReading(wheel)+' pressure'
     }
     if(car.testRoll&&!isTruck(car.type))doorGauge();
@@ -93419,6 +93536,11 @@ const crashLab=(()=>{
        cue.title=door.key?'Review the catch, the hinge release if it comes later, and the next 125 milliseconds (J)':
           'Switch between the first door strike and 125 milliseconds later (J)'
     }
+    const sign=markerCue();
+    if(sign){
+       const cue=$('benchCue');cue.hidden=false;cue.textContent=sign.key;
+       cue.title='Jump between the marker, 125 milliseconds later and the fallen sign (J)'
+    }
     const glance=glanceCue();
     if(glance){
        const cue=$('benchCue');cue.hidden=false;cue.textContent=glance.key;
@@ -93448,7 +93570,7 @@ const crashLab=(()=>{
     $('benchDelta').textContent=(dtMs>0&&contactStep>=0?'+':'')+dtMs+' ms';
     $('benchDelta').title=contactStep<0?'Since launch':car.testAero==='Clean'?'From coast mark':car.testAero?'From release':car.testLeak?'From puncture':car.testWheel?'From wheel release':'From first contact';
     slider.setAttribute('aria-valuetext',dtMs+' milliseconds '+$('benchDelta').title.toLowerCase());
-    $('benchJump').textContent=car.testFlight?'To strike':car.testAero==='Clean'?'To 0.20 s':car.testLeak?'To puncture':car.testWheel||car.testAero?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
+    $('benchJump').textContent=car.testFlight?.arrow?'To sign':car.testFlight?'To strike':car.testAero==='Clean'?'To 0.20 s':car.testLeak?'To puncture':car.testWheel||car.testAero?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
     liftPart.hidden=!focus||!!focus.beam;
     $('benchTurnbar').hidden=!focus||!exhibit;
     $('benchSlice').hidden=!focus?.rotor||focus.exposed||!solo||!!exhibit;
@@ -93537,6 +93659,7 @@ const crashLab=(()=>{
     }
     const available=settings.track===0&&!rallyRoad&&!duelEvent()&&!derbyEvent();
     $('benchFlights').hidden=$('benchFlights').disabled=!available;
+    $('benchSigns').hidden=$('benchSigns').disabled=!available;
     if(!available&&flightSites[$('benchTarget').value])$('benchTarget').value='0';
     $('benchRails').hidden=$('benchRails').disabled=!rail;
     if(rail)$('benchRails').label=railSiteNames[settings.track]+' · Breakaway rail';
@@ -93576,7 +93699,8 @@ const crashLab=(()=>{
     beforeBend=0;endClip();
     const jump=n==null;
     const hunt=jump&&car.testFlight;
-    if(hunt)n=car.testFlight.first?.step??Math.ceil((car.testFlight.across?10:4.2)/dt);
+    const stop=()=>car.testFlight.arrow?car.testFlight.crossed:car.testFlight.first;
+    if(hunt)n=stop()?.step??Math.ceil((car.testFlight.across?10:4.2)/dt);
     else if(jump)n=contactStep>=0?contactStep:4/dt;
     n=clamp(Math.round(n),0,11/dt+1);
     const name=focus&&(items.get(focus)||focus.legend),hide=hidden,soloBefore=solo;
@@ -93588,7 +93712,7 @@ const crashLab=(()=>{
              step();
              if(findPole&&car.testPost?.sample)break;
              if(stopAtWheel&&hubBreak()===index)break;
-             if(jump&&(hunt?car.testFlight.first:car.testHit))break
+             if(jump&&(hunt?stop():car.testHit))break
           }
        });
        hidden=!!(paneCamera||car.testHit)&&hide;readings();
@@ -93792,8 +93916,8 @@ const crashLab=(()=>{
     row.hidden=!peer;
     $('benchImpact').parentNode.firstChild.textContent=peer?'Closing':car.testAero==='Clean'?'At 0.20 s':car.testLeak?'Puncture':car.testWheel||car.testAero?'Release':'Impact';
     $('benchValue').parentNode.firstChild.textContent=peer?'Launch A ':'Launch ';
-    $('benchMetric').title=car.testPost?.tilt?'Energy lost where the pole struck the exposed corner. Contact with the body is measured separately.':car.testSwipe?'Energy lost to sliding on the strongest door strike. The normal impact is measured separately.':'';
-    $('benchMetric').textContent=car.testPost?.tilt?'Hub loss':car.testSwipe?'Friction':car.testLeak||car.testCorner?'Pressure':car.testAero?'Car speed':car.testWheel?'Wheel speed':car.testDrop||car.testRoof?roofGrade(car.type)>=8?'Hoop drop':'Roof crush':rails?'Drop':car.testRoll?.flip?'Inversions':car.testRoll?'Rollovers':car.testSide?'Side crush':car.testRear?'Rear crush':'Nose crush';
+    $('benchMetric').title=car.testFlight?.arrow?'Wheel energy transferred at the sign, including friction.':car.testPost?.tilt?'Energy lost where the pole struck the exposed corner. Contact with the body is measured separately.':car.testSwipe?'Energy lost to sliding on the strongest door strike. The normal impact is measured separately.':'';
+    $('benchMetric').textContent=car.testFlight?.arrow?'Energy lost':car.testPost?.tilt?'Hub loss':car.testSwipe?'Friction':car.testLeak||car.testCorner?'Pressure':car.testAero?'Car speed':car.testWheel?'Wheel speed':car.testDrop||car.testRoof?roofGrade(car.type)>=8?'Hoop drop':'Roof crush':rails?'Drop':car.testRoll?.flip?'Inversions':car.testRoll?'Rollovers':car.testSide?'Side crush':car.testRear?'Rear crush':'Nose crush';
     $('benchModel').textContent=(peer?(watch?'B · ':'A · '):'')+GARAGE[car.type].name+(rails?'  ·  '+railSiteNames[settings.track]:'');
     if(!peer)return;
     for(let i=0;i<2;i++){
@@ -94033,11 +94157,20 @@ const crashLab=(()=>{
     const origin=saved?blend(saved,piece.center,t):piece?.center;
     let aim=piece?origin:rails?center:mad(mad(subject.p,up,.71),lane.f,.81+Math.max(0,4.1-car.s)*.37);
     const rigWheel=car.testFlight&&!piece&&!stand&&!clean&&!tracking&&!showFrame&&car.parts.shell.nodes[8];
+    if(car.testFlight?.signs)drawStageSigns(car.testFlight.signs,shot?.time??age);
     if(rigWheel){
        const q=rigWheel.free,prev=shot&&partHistory.get(rigWheel)?.center;
        const pos=prev?blend(prev,q.center,t):q.center;
        const path=road(rigWheel.s),progress=panelRamp(.19,.54,age);
-       aim=mad(mad(pos,path.u,.059),car.testFlight.across?path.r:path.f,mix(-.92,.112,progress))
+       const rig=car.testFlight;
+       if(rig.arrow){
+          // Hold the marker in frame after the wheel rolls away.
+          // Follow wheel switches to the independent part camera.
+          const pass=rig.crossed;
+          const approach=clamp(vdot(sub(pos,rig.base),rig.axis)/2.86);
+          const tip=pass?.loss?panelRamp(pass.at,pass.at+.51,age):0;
+          aim=mad(mad(rig.arrow.c,rig.axis,mix(-1.19,.35*tip,approach)),up,-.16*tip)
+       }else aim=mad(mad(pos,path.u,.059),rig.across?path.r:path.f,mix(-.92,.112,progress))
     }
     let rig=car.testCart||car.testRoll;
     if(mesh?.follow){
@@ -94234,9 +94367,10 @@ const crashLab=(()=>{
           if(fall&&aim[1]<.128)aim=[aim[0],.128,aim[2]];
           if(fall&&aim[1]+arm[1]<.29)arm[1]=.29-aim[1]
        }else{
-       const path=road(rigWheel?rigWheel.s:station),d=sub(aim,path.o);
+       const pivot=rigWheel?car.testFlight.arrow?car.testFlight.s:rigWheel.s:station;
+       const path=road(pivot),d=sub(aim,path.o);
        if(rigWheel){
-          const near=mix(7.54,4.28,panelRamp(.19,.51,age));
+          const near=car.testFlight.arrow?mix(4.78,3.91,panelRamp(.19,.46,age)):mix(7.54,4.28,panelRamp(.19,.51,age));
           arm=mad(mad(mul(path.r,near*cos(tilt)*sin(a)),path.u,near*sin(tilt)),path.f,-near*cos(tilt)*cos(a))
        }
        const x=footDot(d,path.r),side=footDot(arm,path.r);
@@ -94248,7 +94382,7 @@ const crashLab=(()=>{
        // Stay inside the bore on the ascent. Pitch the eye underneath
        // the lamp or fan as a wheel reaches the top of its flight.
        const at=footDot(d,path.u),axis=footDot(arm,path.u);
-       const s=mod((rigWheel?rigWheel.s:station)+footDot(arm,path.f),trackLen);
+       const s=mod(pivot+footDot(arm,path.f),trackLen);
        const high=inBore(s,rideSections().ds)?4.84:s>58&&s<67?4.97:s>1030&&s<1060?7.89:Infinity;
        const height=rigWheel?at+axis-2.36*panelRamp(1.3,5.25,at):at+axis;
        const limitY=clamp(height,.29,high);
@@ -94281,7 +94415,7 @@ const crashLab=(()=>{
     pairListener={aim,r};
     const postView=car.testPost&&!car.testPillar&&!mounted&&!piece;
     const depth=duoRange?scale*focal*(1-inset)*Math.min(1,.95+.23*(W/H-1.48)):postView?scale*(1-.22*inset):scale;
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,pane?.leaf?(W>H?.257:.135):pane?(W>H?.175:.119):brakeLens?(W>H?.183:.133):followTyre?(W>H?.157:.105):tyreView?(W>H?.143:.1):postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?car.testFlight.arrow?car.testFlight.s:rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,pane?.leaf?(W>H?.257:.135):pane?(W>H?.175:.119):brakeLens?(W>H?.183:.133):followTyre?(W>H?.157:.105):tyreView?(W>H?.143:.1):postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
        sight:!mounted&&(peer||rails&&car.retired?.off||car.testRoll)?
           [...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):duoRange?Math.max(3.84,duoRange*.628):2.34+spread*.275,len(arm)]:null,
        loose:piece?(focus.free?focus:{free:piece}):null}
@@ -98688,6 +98822,117 @@ function bridgePiece(a,q,lane,x,step,rest,drag,from){
  const support=q.onRoof;q.onRoof=false;
  return support?hit:-1
 }
+// A light roadside marker breaks at its socket. It can take energy
+// and angular momentum from a small part without acting as a fixed
+// wall. Masses are tonnes. Work is in kJ and inertia is in t m².
+// The sleeve load and moving mass are tuneable game values.
+function yieldToSign(a,q,m,point,arm,n){
+ const mass=pieceMass(a),moment=.00165;
+ const speed=()=>add(q.v,cross(q.w,arm));
+ const response=d=>{
+    const r=cross(arm,d);
+    const rot=bodyAxis(q.frame,q.frame.map((v,j)=>vdot(v,r)*q.shape.inertia[j]));
+    return {rot,k:(1+vdot(rot,r))/mass}
+ };
+ const closing=-vdot(speed(),n);
+ if(closing<=.025)return null;
+ const axis=cross(sub(point,m.pivot),n),lever=Math.hypot(axis[0],axis[2]);
+ const gain=response(n);
+ // The part can either yield against hinge inertia or split the
+ // socket first. Do not reverse the surface velocity. Limit the
+ // energy spent on a perforating hit, even on a fast spinning edge.
+ const shared=closing/(gain.k+lever*lever/moment);
+ const limit=.36/(closing+sqrt(Math.max(0,closing*closing-.36*gain.k)));
+ const push=Math.min(shared,limit,.31*closing/gain.k);
+ const work=push*(closing-.5*push*gain.k);
+ if(!(work>.006))return null;
+ const apply=(d,f,h)=>{
+    linearAdd(q.v,d,f/mass);linearAdd(q.w,h.rot,f/mass)
+ };
+ apply(n,push,gain);
+ let drag=0;
+ const slip=speed(),t=mad(slip,n,-vdot(slip,n)),skid=len(t);
+ if(skid>.0001){
+    const dir=mul(t,-1/skid),h=response(dir);
+    const rub=Math.min(.22*push,skid/h.k);
+    apply(dir,rub,h);
+    drag=rub*(skid-.5*rub*h.k)
+ }
+ // The sign gets at most the work left after releasing the sleeve.
+ const spin=Math.min(push*lever/moment,sqrt(2*(work-.006)/moment));
+ return {spin,work,drag,push}
+}
+// Split off a lightweight sign only after an actual support or face
+// crossing. The scenery socket remains below the ground and stationary.
+// The collision mask and replay history are shared with chassis hits.
+function freeSignStart(rack,q,from,dt){
+ if(!rack||q.settled)return null;
+ const local=rack.cells.get(stageKey(from[0],from[2]));
+ if(!local)return null;
+ const reach=(q.radius??len(q.shape.size))+dt*len(q.v)+.112;
+ for(const m of local){
+    if(m.hit||(m.c[0]-from[0])**2+(m.c[2]-from[2])**2>(reach+m.bound)**2)continue;
+    if(abs(m.c[1]-from[1])<=reach+m.bound)
+       return {local,reach,frame:q.frame.slice(),w:q.w.slice(),v:q.v.slice()}
+ }
+ return null
+}
+function freeSignStroke(rack,start,a,q,from,dt,lead){
+ // Use the path after the barrier solver. A bumper or tree that
+ // stopped the wheel also blocks signs that lie beyond it.
+ const path=sub(q.center,from),travel=len(path);
+ const spin=len(start.w),radius=len(q.shape.size);
+ if(travel<.00001&&spin*radius*dt<.00001)return;
+ const count=Math.min(22,Math.max(1,Math.ceil(spin*dt*radius/.021)));
+ const advance=mul(path,1/count),rotation=spin>.0001?mul(start.w,1/spin):null;
+ const sample={shape:q.shape};
+ for(const m of start.local){
+    if(m.hit||magSq(sub(m.c,from))>(start.reach+m.bound)**2)continue;
+    for(let i=1;i<=count;i++){
+       const at=i/count;
+       sample.center=mad(from,path,at);
+       if(i===count)sample.frame=q.frame;
+       else{
+          const angle=dt*spin*at,c=cos(angle),s=sin(angle);
+          sample.frame=start.frame.map(v=>hingeRotate(rotation,v,c,s))
+       }
+       let first=null;
+       for(const part of m.parts){
+          // The upright channel is much narrower than the plate.
+          // Never use the whole sign bounds as a contact surface.
+          if(magSq(sub(part.c,sample.center))>(radius+part.bound+travel/count+.032)**2)continue;
+          const fixed=fixtureSkin(part);
+          let load=skinContact(sample,fixed,null,advance);
+          if(!load){
+             load=skinContact(sample,fixed,{n:part.axes[2]});
+             if(!load)continue;
+             load.fraction=0
+          }
+          if(!first||load.fraction>first.load.fraction)first={load,part,fixed}
+       }
+       if(!first)continue;
+       const {load,part,fixed}=first,n=load.n,time=(i-load.fraction)/count;
+       sample.center=mad(from,path,time);
+       const tip=supportToe(sample.shape,sample.frame,n);
+       const point=skinPatch(sample,fixed,n,load.depth||0,tip,{h:-boxRadius(part,n)});
+       const arm=sub(point,sample.center);
+       const speed=add(start.v,cross(start.w,arm)),closing=-vdot(speed,n);
+       // A lightweight fragment drifting through the support cannot
+       // bring down the whole cassette. A spinning edge can.
+       if(closing>.025){
+          const kick=yieldToSign(a,q,m,point,arm,n);
+          if(!kick)continue;
+          tipStageSign(rack,m,sample.center,n,speed,closing,-lead-dt*time,a,part!==m.parts[0]);
+          (rack.landing??=new Map()).set(m,a);
+          const h=m.hit;h.kick=kick;h.high=part!==m.parts[0];
+          // Gravity finishes the fall after the part clears the face.
+          h.duration=2*h.rest/(kick.spin+sqrt(kick.spin*kick.spin+13.6*h.rest));
+          h.bounce=.024+.105*clamp(kick.spin/12);
+          break
+       }
+    }
+ }
+}
 function fixtureTicks(p,a,q,dt){
  if(q.settled)return 0;
  const stage=typeof rallyRoad!=='undefined'&&rallyRoad;
@@ -98779,9 +99024,11 @@ function tumbleHousing(p,a,id,dt){
  const normal=Math.min(q.blade?12:8,Math.max(q.blade?bladeTicks(q,dt):0,1,Math.ceil(dt*192-.00001)));
  const count=Math.max(normal,fixtureTicks(p,a,q,dt)),step=dt/count;
  let lane=road(a.s),knock=0;
+ const signs=q.flight?.signs||(!p.testTarget&&typeof rallyRoad!=='undefined'&&rallyRoad?.signs);
  for(let tick=0;tick<count;tick++){
     if(q.leak&&q.wheel){q.casingStep=step;q.grounded=false}
     const from=q.settled?q.center.slice():q.center;
+    const start=signs&&freeSignStart(signs,q,from,step);
     if(q.settled){
        for(const car of nearby)knock=Math.max(knock,deflectPiece(p,a,q,car,(tick+1)*step,step));
        if(q.settled)continue;
@@ -98846,6 +99093,7 @@ function tumbleHousing(p,a,id,dt){
        pinned=bounce>=0;
        if(bounce>0)knock=Math.max(knock,bounce)
     }
+    if(start)freeSignStroke(signs,start,a,q,from,step,tick*step);
     if(cowl)knock=Math.max(knock,seatLooseBonnet(p,a,q,cowl,(tick+1)*step,step,pinned));
     if(coast&&sidewall)knock=Math.max(knock,bridgeEnd(q,a.s,x,rest,drag));
     const deck=coast&&(q.pastDeck||(sidewall||q.outside)&&overViaduct(a.s));
@@ -106181,19 +106429,45 @@ function releaseAero(p,dt){
 // The disc stays behind when the fasteners are removed. The rig sets
 // initial velocity. A slow shot can miss high fixtures or land short of them.
 const flightSites={
+   markPost:[150,.9,'Low shot',false,'post'],markFace:[150,.9,'High shot',false,'face'],
+   markClear:[150,.9,'Offset',false,'gap'],
    throwRoof:[1996,2.84,'Roof'],throwFan:[1956.04,.751,'Fan'],
    throwLight:[1979.73,4,'Lights'],throwBeam:[1036.02,3,'Beam'],
    throwGate:[56.9,2.84,'Gantry'],throwClear:[150,.9,'Open road'],
    throwAcross:[1226,3.25,'Open span',true],throwPier:[1172.123,3.25,'Pier',true],
    throwWire:[1196.93,3.25,'Stay',true]
 };
+// Built with the same pressed channel, clipped face and pivot as
+// the rally chevrons. None of these fixtures enter the road grid.
+function launchBoard(rig,lane,choice){
+ const rack=rig.signs={objects:[],cells:new Map(),hits:[],moving:new Set()};
+ const pad=mad(lane.at(rig.x,0),rig.axis,2.92);
+ const centre=mad(pad,rig.r,choice==='gap'?.336:0);
+ const floor=roadProbe(rig.s+2.92,centre[0],centre[2],{});
+ centre[1]=floor.y;
+ const anchor={yaw:lane.yaw-.33,at:()=>centre};
+ const batch=rig.board=new Batch();
+ trackBoard(batch,anchor,1,-1,false,floor.s,rack);
+ rig.arrow=rack.objects[0];rig.marker=choice
+}
+function readBoard(rig,q,dt){
+ const board=rig.arrow;
+ if(rig.crossed)return;
+ const delta=sub(q.center,board.pivot),passed=vdot(delta,rig.axis);
+ const hit=board.hit;
+ if(!hit&&passed<0)return;
+ const step=Math.round(elapsed/dt)+1;
+ const paid=hit?.kick;
+ rig.crossed={step,at:hit?.at??elapsed+dt,loss:paid?(paid.work+paid.drag)*1000:0,
+    status:hit?hit.high?'Face struck':'Post struck':'Passed clear'}
+}
 function instrumentFlight(p,speed,key){
- const [s,x,title,across]=flightSites[key];
+ const [s,x,title,across,marker]=flightSites[key];
  p.s=across?s:s-4.4;p.x=across?x-4.4:x;
  if(across)p.travel=p.angle=PI*.5;
  p.v=p.ride.lastSpeed=0;p.shift.gear=1;
  p.testWheel=2;p.testSpeed=speed;
- const b=bodyOf(p),lane=road(s),angle=40*PI/180;
+ const b=bodyOf(p),lane=road(s),angle=marker?0:40*PI/180;
  const shaft=across?mul(lane.f,-1):lane.r,axis=across?lane.r:lane.f;
  const f=mad(mul(axis,cos(angle)),lane.u,sin(angle)),u=cross(f,shaft);
  releaseWheel(p,1);
@@ -106201,8 +106475,9 @@ function instrumentFlight(p,speed,key){
  const a=p.parts.shell.nodes[8],q=a.free;
  q.frame=[shaft,lane.u,axis];q.w=[0,0,0];q.v=[0,0,0];
  const radius=-treadToe(q,u).h;
- const base=lane.at(x,.634),center=mad(base,u,radius+.004);
+ const base=lane.at(x,marker?marker==='face'?.88:.128:.634),center=mad(base,u,radius+.004);
  const rig=p.testFlight=q.flight={s,x,title,f,u,r:shaft,axis,across,base,radius,peak:0,first:null};
+ if(marker)launchBoard(rig,lane,marker);
  q.center=center;q.clearOfMount=true;q.settled=false;
  a.s=s+footDot(sub(center,lane.o),lane.f);a.x=x;
  syncLoose(a,q,road(a.s));
@@ -106788,6 +107063,10 @@ function fixtureStep(p,dt){
  }
  if(p.testBank&&trialRails?.scraps.length)looseSteel(dt);
  if(p.parts){looseParts(p,dt);updateChassis(p,dt);settleWreckage(dt)}
+ if(p.testFlight?.arrow){
+    readBoard(p.testFlight,p.parts.shell.nodes[8].free,dt);
+    landStageSigns(p.testFlight.signs,elapsed+dt)
+ }
  driveTestBody(p,dt);
  updateGearbox(p,dt);updateRide(p,dt,roadWet(p));
  elapsed+=dt
@@ -107196,17 +107475,35 @@ function foldStageSign(rack,m,b,boxes,dt,stop){
  const arm=sub(overlapPoint(q),mad(b.c,b.v,-back));
  const v=worldVelocity(b,arm),closing=Math.max(0,-vdot(v,q.n));
  if(closing<.025)return;
+ tipStageSign(rack,m,b.c,q.n,v,closing,back)
+}
+function tipStageSign(rack,m,center,n,v,closing,back,source=null,face=false){
+ if(m.hit)return;
  // The closing component pushes the base away from the fender.
  // Tangential speed sweeps the head along on a grazing pass.
- let x=.41*v[0]-closing*q.n[0],z=.41*v[2]-closing*q.n[2];
- if(x*x+z*z<.0001){x=m.pivot[0]-b.c[0];z=m.pivot[2]-b.c[2]}
+ let x=.41*v[0]-closing*n[0],z=.41*v[2]-closing*n[2];
+ if(x*x+z*z<.0001){x=m.pivot[0]-center[0];z=m.pivot[2]-center[2]}
  const length=Math.hypot(x,z);
  if(length>.0001){x/=length;z/=length}else{x=m.axes[2][0];z=m.axes[2][2]}
  const speed=.64*closing+.36*Math.hypot(v[0],v[2]);
  m.hit={x,z,at:elapsed-back,rest:signRest(m,x,z),duration:1/Math.min(42,2.4+.62*speed),
     bounce:.054+.112*clamp(speed/25)};
  rack.hits.push(m);rack.moving.add(m);
- if(typeof sound!=='undefined')sound.signStrike?.(m,speed)
+ if(typeof sound!=='undefined')sound.signStrike?.(m,speed,source,face)
+}
+// Use race time so slow motion, pausing and scrubbing also govern
+// the second transient. No background timers or permanent voices.
+function landStageSigns(rack,now){
+ if(!rack?.landing?.size)return;
+ for(const [m,source]of rack.landing){
+    const h=m.hit;
+    if(h&&now<h.at+h.duration)continue;
+    rack.landing.delete(m);
+    if(h?.kick&&typeof sound!=='undefined'){
+       const closing=h.kick.spin+6.8*h.duration;
+       sound.signStrike?.(m,closing,source,h.high,true)
+    }
+ }
 }
 // A tonne times (m/s)^2 is a kilojoule. Include the rigid body and
 // the wheel spin coupled to this particular impulse. Tyre braking
@@ -107490,7 +107787,7 @@ function resetBreakaways(){
     const rack=rallyRoad.signs;
     if(rack){
        for(const m of rack.hits){m.hit=null;rack.moving.add(m)}
-       rack.hits.length=0
+       rack.hits.length=0;rack.landing?.clear()
     }
     rallyRoad.brush=null;return
  }
@@ -116700,6 +116997,7 @@ function raceStep(dt){
  if(p.parts||field.some(ai=>ai.parts))settleWreckage(dt);
  frameSlice?.mark(1);
  elapsed+=dt;p.cooldown-=dt;shake*=Math.exp(-dt*7.5);
+ if(rallyRoad?.signs?.landing?.size)landStageSigns(rallyRoad.signs,elapsed);
  if(noticeTime>0&&(noticeTime-=dt)<=0)setMessage('','',false,0);
  if(trialRails?.scraps.length)looseSteel(dt);
  if(p.retired){
