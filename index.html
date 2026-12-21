@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 162</title>
+<title>Coast Rush · 163</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -3208,6 +3208,9 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 @media(max-width:450px) and (orientation:portrait){#impactLab #partMic{top:10.8em}}
 #benchMounts{position:absolute;top:4.6em;left:0;display:grid;gap:.48em;min-width:11em;max-width:21vw;text-align:left;text-shadow:0 1px 3px #03091f;pointer-events:none}
 #benchMounts span{background:linear-gradient(100deg,#091a30eb,#0c1e39ba);box-shadow:0 2px 8px #0002;border-left:.26em solid var(--status);padding:.6em .84em;border-radius:.18em .48em .48em .18em;line-height:1.26;color:white}
+#impactLab #benchMounts button{display:block;pointer-events:auto;font:inherit;font-size:.89em;font-weight:750;color:#a2ede5;min-height:1.82em;padding:.17em .36em;background:#163349;border:1px solid #518298;border-radius:.32em;margin:.48em 0 0;white-space:nowrap;text-align:left;width:100%;text-shadow:none}
+#impactLab #benchMounts button:hover,#impactLab #benchMounts button:focus-visible{color:#0d2138;background:#abeadc;border-color:white}
+#impactLab #benchMounts button[hidden]{display:none}
 #benchMounts b{display:block;text-transform:uppercase;font-size:.76em;letter-spacing:.09em;color:var(--status)}
 #benchMounts em{font-size:.95em;font-style:normal}
 #benchMounts i{display:block;height:.17em;overflow:hidden;border-radius:1em;background:#dae8ff30;margin-top:.45em}
@@ -18111,14 +18114,16 @@ vec4 finishCar(int m,vec3 n,vec3 ray,vec3 shade,float direct){
         float wear=texture(noiseTex,sheet*vec2(.64,3.8)).r-.5;
         float grainScale=1.-smoothstep(.00091,.00315,length(fwidth(sheet)));
         bool plated=m==182,fin=m==184,gasket=m==181,wire=m==183;
+        bool radiator=uv.x==-129.||uv.x==-142.;
         float metal=plated?.76:fin?.36:m==178||m==187?.51:m==179?.268:wire?.157:gasket?.029:.063;
         float band=1.-smoothstep(.013,.231,abs(r.y-.163));
         float facet=1.-smoothstep(.023,.149,abs(dot(r,vec3(-.36,.59,.72))-.53));
         float sheen=(.076+.224*band+.312*facet)*(.761+.239*grainScale);
         vec3 base=c;
         if(fin){
-           float line=sheet.y*552.;
-           float roll=cos(sheet.x*1168.+1.98*sin(line));
+           vec2 finPos=radiator?trimRest.xy:sheet;
+           float line=finPos.y*552.;
+           float roll=cos(finPos.x*1168.+1.98*sin(line));
            float slot=smoothstep(.18,.96,abs(roll));
            base*=mix(.62,(.31+.596*slot)*(.85+.15*cos(line)),grainScale);
            sheen*=mix(.608,.45+.371*slot,grainScale);
@@ -18127,9 +18132,12 @@ vec4 finishCar(int m,vec3 n,vec3 ray,vec3 shade,float direct){
         base*=1.+wear*(gasket?.192:wire?.166:.32);
         vec3 coat=gleam*(.278+.49*metal)+sky*sheen+.074*spec;
         c=base*shade*(1.-.274*metal)+coat*metal+gleam*f*(gasket?.048:.152);
-        if(uv.x==-129.&&uv.y>.02){
+        if(radiator&&uv.y>.004){
            float scruff=smoothstep(.13,.75,uv.y+.246*wear);
-           c=mix(c,c*vec3(.58,.726,.652)+.088*sky*max(0.,wear),scruff);
+           float score=smoothstep(.28,.78,wear+.55*fract((trimRest.y+.23*trimRest.x)*65.));
+           float bare=(fin||m==178||plated)?mix(.16,score,grainScale):0.;
+           vec3 wetCore=c*vec3(.49,.68,.612)+.076*sky*max(0.,wear);
+           c=mix(c,mix(wetCore,c*1.17+.23*gleam+.093*sky,bare),scruff);
         }
     }else if(m==10){
         vec4 t;
@@ -19334,7 +19342,7 @@ uniform mat3 unsprung;
 uniform vec3 wingPose;
 uniform vec4 powertrain,supercharger,accessories;
 uniform float driveSoft;
-uniform vec4 coreDent;
+uniform vec4 coreDent,coreFold;
 uniform mat3x4 pipeSeat;
 uniform float pipePhase;
 uniform mat3x4 cellSeat;
@@ -20120,21 +20128,28 @@ uniform vec2 rackSeats;
 // and kink inside the elliptical contact patch. The end tanks and their
 // locating feet still use only the rigid cooler-seat transform.
 vec3 buckleCore(vec3 v,bool normalOnly){
- if(coreDent.z<=.0||mat.z<.5)return v;
+ if(mat.z<.5||max(coreDent.z,coreFold.z)<=0.)return v;
  float f=coreDent.z,tilt=coreDent.w;
  vec2 p=pos.xy-coreDent.xy;
  float halfWidth=.176+.222*f,halfHeight=.087+.112*f;
  vec2 q=vec2(p.x+tilt*p.y,p.y-.165*tilt*p.x)/vec2(halfWidth,halfHeight);
  float spot=max(0.,1.-dot(q,q));
  float depth=f*(.048+.015*f)*spot*spot;
- vec2 gradient=4.*f*(.048+.015*f)*spot*q/vec2(halfWidth,halfHeight);
- gradient=vec2(gradient.x-.165*tilt*gradient.y,gradient.y+tilt*gradient.x);
+ float rib=sin(pos.x*126.+p.y*56.)*.47+sin(pos.x*48.-p.y*83.)*.53;
+ float dent=depth*(.92+.12*rib);
+ // Contact with a trunk leaves a valley across the cooling rows.
+ // Its slope turns both the face normal and the specular highlight.
+ float width=max(.001,coreFold.w);
+ float x=clamp((pos.x-coreFold.x-pos.y*coreFold.y)/width,-1.,1.);
+ float load=coreFold.z*(1.-x*x*(3.-2.*abs(x)));
  if(normalOnly){
+    vec2 gradient=4.*f*(.048+.015*f)*spot*q/vec2(halfWidth,halfHeight);
+    gradient=vec2(gradient.x-.165*tilt*gradient.y,gradient.y+tilt*gradient.x);
+    if(load>dent)gradient=6.*coreFold.z*x*(1.-abs(x))/width*vec2(1.,-coreFold.y);
     v.xy-=v.z*gradient;
     return v*inversesqrt(max(dot(v,v),.000001));
  }
- float rib=sin(pos.x*126.+p.y*56.)*.47+sin(pos.x*48.-p.y*83.)*.53;
- v.z-=depth*(.92+.12*rib);
+ v.z-=max(dent,load);
  v.y+=depth*(.082*rib-.26*q.y);
  return v;
 }
@@ -21385,13 +21400,15 @@ ${compactGraphics?'vec3 col=meshTint();':''}
  }
  if(mat.y==-112.&&body>.5)uv.y=bayPhase.x>1.5?0.:driveSoft;
  if(mat.y==-135.&&pipePhase>1.5)uv.x=-136.;
- if(mat.y==-129.&&coreDent.z>.0){
+ if(mat.y==-129.&&max(coreDent.z,coreFold.z)>.0){
     // Crush discolours and scuffs individual fin rows. Keep the
     // contact in rest space as the cooling pack tips back on its feet.
     vec2 s=pos.xy-coreDent.xy;
     s.x+=s.y*coreDent.w;
     s/=vec2(.176+.222*coreDent.z,.087+.112*coreDent.z);
-    uv.y=mat.z*coreDent.z*max(0.,1.-dot(s,s));
+    float dx=clamp(abs(pos.x-coreFold.x-pos.y*coreFold.y)/max(.001,coreFold.w),0.,1.);
+    float polish=min(1.,5.4*coreFold.z)*(1.-dx*dx*(3.-2.*dx));
+    uv.y=mat.z*max(polish,coreDent.z*max(0.,1.-dot(s,s)));
  }else if(mat.y==-129.)uv.y=0.;
  if(code>=177&&code<=189){
     if(mat.y==-129.&&bayPhase.y>1.5)uv.x=-142.;
@@ -41368,10 +41385,13 @@ function bindCradle(program,type){
 }
 const pipeTransform=new Float32Array(12);
 function bindBay(p,pose,parts){
- const pipe=parts?.pipe,dent=parts?.hardware?.[1]?.coreAtRelease||parts?.coreDent;
- if(!pipe&&!dent&&!p.bayActive)return;
- p.bayActive=!!(pipe||dent);
+ const pipe=parts?.pipe,unit=parts?.hardware?.[1];
+ const dent=unit?.coreAtRelease||parts?.coreDent;
+ const fold=unit?.coreAtRelease?unit.foldAtRelease:parts?.coreFold;
+ if(!pipe&&!dent&&!fold&&!p.bayActive)return;
+ p.bayActive=!!(pipe||dent||fold);
  gl.uniform4fv(p.coreDent,dent||intactParts);
+ gl.uniform4fv(p.coreFold,fold||intactParts);
  const phase=pipe?.gone?3:pipe?.free?2:pipe?.angle>0?1:0;
  gl.uniform1f(p.pipePhase,phase);
  if(phase===1||phase===2){
@@ -46003,7 +46023,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:162,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:163,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -90568,6 +90588,12 @@ const studio=(()=>{
 function jointView(p,a){
  if(!a||a.gone)return null;
  if(a.free)return a.free;
+ if(a.hardware&&a.k<2&&p.body){
+    const b=p.body,seat=baySeat(p,a),axes=[b.r,b.u,b.f];
+    const center=worldAt(b,...atSeat(seat,a.shape.center));
+    const frame=[0,1,2].map(i=>bodyAxis(axes,[seat[i],seat[i+4],seat[i+8]]));
+    return {center,frame,shape:a.shape,v:worldVelocity(b,sub(center,b.c))}
+ }
  if(!a.frame||!(a.joint&&a.active||a.arch||a.pivots||a.stays))return null;
  const center=add(a.p,bodyAxis(a.frame,a.shape.center));
  const q=a.bend?p.parts.hardware?.[0]?.free:a.riding&&p.parts.shell?.nodes[7+a.corner]?.free;
@@ -92097,6 +92123,7 @@ const crashLab=(()=>{
  // the mounts let go. The sparse collision hull samples mostly edges.
  // Match buckleCore at y=cy, stopping at the edge of the flat cap.
  function releaseCoreMM(dent){
+    if(focus?.foldAtRelease)return Math.round(1000*Math.max(focus.foldAtRelease[2],foldedTube(dent[0],dent[1],dent,focus.foldAtRelease)[1]));
     const f=dent[2];
     if(!(f>0))return 0;
     const edge=shutLines[car.type][11]*1.0055-.01;
@@ -92234,7 +92261,39 @@ const crashLab=(()=>{
     fx.restore()
  }
  const cueFrames=new WeakMap();
+ // Rebuild the selection by its hardware slot after every rewind.
+ // The values are *additional* motion from direct post contact.
+ function bayReading(a){
+    if(!a?.hardware||a.k>1||!car?.testPost||car.testPillar||car.testRear)return 0;
+    return a.k?(a.foldAtRelease||car.parts?.coreFold)?.[2]||0:a.inset||0
+ }
+ function pressTime(a){
+    const id='bay'+a.k,first=releaseStep.get(id),peak=releaseStep.get(id+'max');
+    const off=releaseStep.get(id+'out');
+    if(first==null)return;
+    if(index<first)return first;
+    if(index<peak)return peak;
+    if(off!=null&&index<off)return off;
+    return first
+ }
+ function visitBay(k){
+    const step=releaseStep.get('bay'+k+'max');
+    if(step==null)return;
+    if(exhibit)inspectPiece();
+    seek(step);
+    const a=car.parts?.hardware?.[k];
+    if(a&&!a.gone&&bayReading(a))followPiece(a,true)
+ }
  function stampPart(a){
+    const load=bayReading(a);
+    if(load>0){
+       const name='bay'+a.k;
+       if(!releaseStep.has(name))releaseStep.set(name,index);
+       if(load>(releaseStep.get(name+'load')||0)){
+          releaseStep.set(name+'max',index);releaseStep.set(name+'load',load)
+       }
+       if(a.free&&!releaseStep.has(name+'out'))releaseStep.set(name+'out',index)
+    }
     if(a?.free?.flight&&!car.testHit)return;
     if(a&&!a.gone&&(a.free||a.joint&&a.active||a.arch||a.pivots||a.stays)){
        let mark=cueFrames.get(a);
@@ -92607,6 +92666,7 @@ const crashLab=(()=>{
     return mark?.free??mark?.start
  }
  function cueTime(a){
+    if(bayReading(a)>0)return pressTime(a);
     if(a?.stays||a?.arch||a?.pivots||a?.rotor||a?.bend)return panelCue(a);
     const row=cueFrames.get(a);
     return row?.free??row?.start
@@ -92914,7 +92974,7 @@ const crashLab=(()=>{
  }
  function inspectPiece(){
     beforeBend=0;
-    if(!focus||focus.beam)return;
+    if(!focus||focus.beam||focus.hardware&&!focus.free)return;
     if(exhibit){
        [garageAngle,tilt,zoom,solo]=exhibit;exhibit=null;
        partStand.dispose()
@@ -93257,7 +93317,7 @@ const crashLab=(()=>{
  // Keep the list in first-observed order as parts swing, shear and settle.
  const movingItems=new Map();
  function hanging(a){
-    return !!a&&(a.joint&&a.active||a.arch||a.pivots||a.stays)&&!a.free&&!a.gone
+    return !!a&&(a.joint&&a.active||a.arch||a.pivots||a.stays||bayReading(a)>0)&&!a.free&&!a.gone
  }
  function subjectPart(a){
     return jointView(car,a)
@@ -93441,7 +93501,18 @@ const crashLab=(()=>{
           const el=document.createElement('span'),title=document.createElement('b'),text=document.createElement('em');
           title.textContent=a.legend;
           el.append(title,text,document.createElement('i'));
-          box.appendChild(el);row={el,text};indicators.set(k,row)
+          const view=document.createElement('button');
+          view.type='button';view.dataset.bay=k;view.hidden=true;
+          view.onclick=()=>visitBay(k);el.append(view);
+          box.appendChild(el);row={el,text,view};indicators.set(k,row)
+       }
+       const amountMM=Math.round(1000*bayReading(a));
+       row.view.hidden=!amountMM;
+       if(amountMM&&row.mm!==amountMM){
+          row.mm=amountMM;
+          row.view.textContent=(k?'Fold ':'Setback ')+amountMM+' mm ›';
+          row.view.title='Isolate '+a.legend.toLowerCase()+' at peak '+(k?'tube fold':'cradle setback')+' from direct pole contact';
+          row.view.setAttribute('aria-label',a.legend+' · '+row.view.textContent.slice(0,-2)+' · Rewind to peak')
        }
        const detached=!!a.free,failed=a.failed!=null,torn=Math.max(a.left,a.right)>.815;
        const contained=detached&&restingInBay(car,a);
@@ -93678,9 +93749,13 @@ const crashLab=(()=>{
              report=focus.legend+'  ·  '+(left?left+' of '+total+' mounts holding':'Last mount giving way')
           }
        }
+       if(bayReading(focus)>0){
+          const mm=Math.round(1000*bayReading(focus));
+          report=focus.legend+'  ·  '+mm+' mm '+(focus.k?'fold':'setback')+'  ·  '+(focus.free?'Free':focus.failed!=null?'Trapped':'Mounted')
+       }
        if(focus.joint&&!focus.free)report=focus.legend+(focus.riding?'  ·  On wheel':focus.bend?focus.wait!=null?'  ·  Trapped':'  ·  One mount':'  ·  Hanging');
        if(focus.rotor&&focus.free?.throat)report+='  ·  Inside rim';
-       if(focus.hardware||focus.joint&&focus.free)report+='  ·  '+focus.failure+' at '+focus.released.toFixed(2)+' s'
+       if((focus.hardware||focus.joint)&&focus.free&&Number.isFinite(focus.released)&&!bayReading(focus))report+='  ·  '+focus.failure+' at '+focus.released.toFixed(2)+' s'
        if(exhibit)report='Stand  ·  '+partStand.label(focus)+'  ·  '+report
     }
     if(tracking&&!focus&&!stand)report=tracking.name+'  ·  '+turnState(tracking,index);
@@ -93746,6 +93821,11 @@ const crashLab=(()=>{
        cue.title=door.key?'Review the catch, the hinge release if it comes later, and the next 125 milliseconds (J)':
           'Switch between the first door strike and 125 milliseconds later (J)'
     }
+    if(bayReading(focus)>0){
+       const key='bay'+focus.k,next=pressTime(focus);
+       $('benchCue').textContent=next===releaseStep.get(key)?'First load':next===releaseStep.get(key+'max')?'Peak':'To break';
+       $('benchCue').title='Jump between first load, peak compression and release when present (J)'
+    }
     const sign=markerCue();
     if(sign){
        const cue=$('benchCue');cue.hidden=false;cue.textContent=sign.key;
@@ -93781,7 +93861,7 @@ const crashLab=(()=>{
     $('benchDelta').title=contactStep<0?'Since launch':car.testAero==='Clean'?'From coast mark':car.testAero?'From release':car.testLeak?'From puncture':car.testWheel?'From wheel release':'From first contact';
     slider.setAttribute('aria-valuetext',dtMs+' milliseconds '+$('benchDelta').title.toLowerCase());
     $('benchJump').textContent=car.testFlight?.arrow?'To sign':car.testFlight?'To strike':car.testAero==='Clean'?'To 0.20 s':car.testLeak?'To puncture':car.testWheel||car.testAero?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
-    liftPart.hidden=!focus||!!focus.beam;
+    liftPart.hidden=!focus||!!focus.beam||!!focus.hardware&&!focus.free;
     $('benchTurnbar').hidden=!focus||!exhibit;
     $('benchSlice').hidden=!focus?.rotor||focus.exposed||!solo||!!exhibit;
     if(exhibit&&focus){
@@ -93931,7 +94011,7 @@ const crashLab=(()=>{
           if(entry>=0){
              $('benchFocus').value=String(entry+1);focus=[...items.keys()][entry];solo=soloBefore;readings()
           }else{
-             const a=[...(car.parts?.joints||[]),...(car.parts?.shell?.nodes||[])].find(a=>hanging(a)&&a.legend===name);
+             const a=[...(car.parts?.joints||[]),...(car.parts?.shell?.nodes||[]),...(car.parts?.hardware||[])].find(a=>hanging(a)&&a.legend===name);
              if(a){focus=a;solo=soloBefore;readings()}else resetLook()
           }
        }
@@ -94308,6 +94388,9 @@ const crashLab=(()=>{
        garageAngle=(j%2?-1:1)*(j>2?1.123:2.019);tilt=.157;zoom=1.163;
        return
     }
+    if(bayReading(focus)>0){
+       garageAngle=focus.k?2.09:2.515;tilt=focus.k?.675:.381;zoom=focus.k?1.12:1.15;return
+    }
     if(focus?.joint&&focus.slot<40&&focus.swing&&!focus.free){
        // Follow the outboard face as the shell yaws past the lens.
        garageAngle=focus.side*(focus.corner<2?1.024:2.116);tilt=.128;zoom=1.16;
@@ -94496,9 +94579,14 @@ const crashLab=(()=>{
     }
     const brakeLens=watchingBrake&&(!clean||car.testCorner);
     const armLens=piece&&focus.joint&&focus.slot<40&&focus.swing;
-    const distance=armLens?(isTruck(car.type)?2.64:2.17):pane?(pane.leaf?4.17:pane.j===3?3.41:2.79):brakeLens?mix(6.8,car.testCorner?2.48:mix(isTruck(car.type)?2.97:2.55,1.69,panelRamp(.19,.31,age)),panelRamp(.34,.82,zoom)):tyreView?mix(6.8,isTruck(subject.type)?3.45:2.91,panelRamp(.422,.927,zoom)):duoRange?duoRange*focal:spread?9.67+spread*Math.max(1.36,H/W*1.26):mounted?7.35:piece?clamp(len(piece.shape.size)*(focus.rotor?6.35:5.52),focus.rotor?1.56:1.27,7.59):car.testCart?mix(11.32,8.26,car.testHit?panelRamp(0,.612,age-car.testHit.time):0):car.testRoll?10.28:8.67;
+    const packLens=piece&&bayReading(focus)>0;
+    const distance=packLens?(focus.k?2.39:2.53):armLens?(isTruck(car.type)?2.64:2.17):pane?(pane.leaf?4.17:pane.j===3?3.41:2.79):brakeLens?mix(6.8,car.testCorner?2.48:mix(isTruck(car.type)?2.97:2.55,1.69,panelRamp(.19,.31,age)),panelRamp(.34,.82,zoom)):tyreView?mix(6.8,isTruck(subject.type)?3.45:2.91,panelRamp(.422,.927,zoom)):duoRange?duoRange*focal:spread?9.67+spread*Math.max(1.36,H/W*1.26):mounted?7.35:piece?clamp(len(piece.shape.size)*(focus.rotor?6.35:5.52),focus.rotor?1.56:1.27,7.59):car.testCart?mix(11.32,8.26,car.testHit?panelRamp(0,.612,age-car.testHit.time):0):car.testRoll?10.28:8.67;
     const reach=distance*cos(tilt);
     let arm=mad(mad(mul(lane.r,reach*sin(a)),up,distance*sin(tilt)),lane.f,-reach*cos(a));
+    if(packLens){
+       const nose=norm([subject.f[0],0,subject.f[2]]);
+       arm=bodyAxis([cross(up,nose),up,nose],[reach*sin(a),distance*sin(tilt),-reach*cos(a)])
+    }
     if(armLens){
        aim=mad(aim,up,.065);
        const nose=norm([subject.f[0],0,subject.f[2]]);
@@ -94621,7 +94709,7 @@ const crashLab=(()=>{
           arm=mul(arm,ratio);framing*=ratio
        }
     }
-    if(armLens||car.testPillar){
+    if(packLens||armLens||car.testPillar){
        const pos=add(aim,arm);
        const floor=roadProbe(station+footDot(arm,lane.f),pos[0],pos[2],{},true);
        arm[1]+=Math.max(0,floor.y+.117-pos[1])
@@ -94640,7 +94728,7 @@ const crashLab=(()=>{
     pairListener={aim,r};
     const postView=car.testPost&&!car.testPillar&&!mounted&&!piece;
     const depth=duoRange?scale*focal*(1-inset)*Math.min(1,.95+.23*(W/H-1.48)):postView?scale*(1-.22*inset):scale;
-    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?car.testFlight.arrow?car.testFlight.s:rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,pane?.leaf?(W>H?.257:.135):pane?(W>H?.175:.119):brakeLens||armLens?(W>H?.183:.133):followTyre?(W>H?.157:.105):tyreView?(W>H?.143:.1):postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
+    return {p:eye,f,r,u,m:basis(r,u,f),lens:[2*depth/W,2*depth/H],time:age,flightStation:rigWheel?car.testFlight.arrow?car.testFlight.s:rigWheel.s:piece&&car.testFlight?focus.s:null,shift:[-inset,pane?.leaf?(W>H?.257:.135):pane?(W>H?.175:.119):packLens&&focus.k?(W>H?.229:.133):brakeLens||armLens||packLens?(W>H?.183:.133):followTyre?(W>H?.157:.105):tyreView?(W>H?.143:.1):postView?(W>H?.187:.119):rigWheel?(W>H?.246:.205):focus?.beam?(W>H?.226:.14):tracking&&car.testRoll&&!piece&&W>H?.131:.055],
        sight:!mounted&&(peer||rails&&car.retired?.off||car.testRoll)?
           [...sub(aim,eye),piece?Math.max(.297,len(piece.shape.size)*1.53):duoRange?Math.max(3.84,duoRange*.628):2.34+spread*.275,len(arm)]:null,
        loose:piece?(focus.free?focus:{free:piece}):null}
@@ -94661,7 +94749,7 @@ const crashLab=(()=>{
     else if(movingEye){gazeAt(0);readings()}
     else if(padOrbit)padHome()
     else resetLook()
- },get microphone(){return soundTarget()},looked(){if(movingEye)seatReadings()},get driving(){return !!movingEye},get playback(){return car&&running?shutter():0},get seeking(){return seeking},get active(){return !!car},get apron(){return car?.testPillar&&!exhibit?apron:null},get target(){return car&&!exhibit&&(padOrbit||!hidden&&!clean)&&(!stand||focus)?mesh:null},get subject(){return car}}
+ },get microphone(){return soundTarget()},looked(){if(movingEye)seatReadings()},get driving(){return !!movingEye},get playback(){return car&&running?shutter():0},get seeking(){return seeking},get active(){return !!car},get apron(){return car?.testPillar&&!exhibit?apron:null},get target(){return car&&!exhibit&&(padOrbit||!hidden&&!clean)&&(!stand||focus)&&!(solo&&bayReading(focus)>0)?mesh:null},get subject(){return car}}
 })();
 // Measure the same points the folded rail and the carrier actually use.
 // The labels stay on a fixed station while scrubbing through first contact.
@@ -98084,29 +98172,51 @@ function freeImpact(q,r,n,speed,impulse,rest,kind){
 // Supports generated by coolerSupports130.cjs. Bit i marks a sample
 // on the crimped core (mat.z=1), as distinct from a tank, foot or clip.
 const coolerFlexMask=[701861,1226149,1488301,1488301,7170925,1226149,1488301,701861,1488301,1226149,744149,701869,1488301,1488301,1488301,1488301];
+// The line of contact across the tubes and the smaller local impact
+// share one rest frame. Match buckleCore for collision and inspection.
+function foldedTube(x,y,dent,fold){
+ const [cx,cy,f,lean]=dent;
+ const u=x-cx,v=y-cy;
+ const dx=(u+lean*v)/(.176+.222*f),dy=(v-.165*lean*u)/(.087+.112*f);
+ const spot=Math.max(0,1-dx*dx-dy*dy);
+ const depth=f*(.048+.015*f)*spot*spot;
+ const rib=.47*sin(x*126+v*56)+.53*sin(x*48-v*83);
+ let press=0;
+ if(fold?.[2]){
+    const a=clamp(abs(x-fold[0]-y*fold[1])/fold[3]);
+    press=fold[2]*(1-a*a*(3-2*a))
+ }
+ return [depth*(.082*rib-.26*dy),Math.max(depth*(.92+.12*rib),press)]
+}
 function freezeCooler(p,a){
- // A nose strike can still be progressing when the core slides out.
- // Save the completed part of that stroke for this car's hardware.
+ // Freeze the stroke at separation. A later impulse acts on the loose
+ // housing and must not continue bending the fins in the moving car.
  if(a.coreAtRelease)return;
  const dent=a.coreAtRelease=p.parts.coreDent?.slice()||new Float32Array(4);
- const [cx,cy,f,tilt]=dent;
- if(!(f>0))return;
+ const fold=a.foldAtRelease=p.parts.coreFold?.slice()||null;
+ if(!(dent[2]>0||fold?.[2]))return;
  const q=a.free,shape=q.shape,pts=shape.points,c=shape.center;
  const flags=coolerFlexMask[p.type];
- // Match buckleCore in the vertex shader. Preserve the centre used
- // for the release velocity and inertia, including the heavier tanks.
  let points;
  for(let i=0;i<pts.length;i+=3){
     if(!(flags&(1<<(i/3))))continue;
-    const x=pts[i]+c[0],u=x-cx,v=pts[i+1]+c[1]-cy;
-    const dx=(u+tilt*v)/(.176+.222*f),dy=(v-.165*tilt*u)/(.087+.112*f);
-    const spot=1-dx*dx-dy*dy;
-    if(spot<=0)continue;
-    const depth=f*(.048+.015*f)*spot*spot;
-    const rib=.47*sin(x*126+v*56)+.53*sin(x*48-v*83);
+    const [dy,back]=foldedTube(pts[i]+c[0],pts[i+1]+c[1],dent,fold);
+    if(!dy&&!back)continue;
+    points??=pts.slice();points[i+1]+=dy;points[i+2]-=back
+ }
+ if(fold){
+    // The original support set samples the tanks well. Include the
+    // curved sheet between them once it becomes a loose body.
+    const line=shutLines[p.type],low=line[13]+.008,h=line[10]-.009-low;
     points??=pts.slice();
-    points[i+2]-=depth*(.92+.12*rib);
-    points[i+1]+=depth*(.082*rib-.26*dy)
+    for(const t of [.056,.496,.936]){
+       const y=low+h*t;
+       for(let i=-6;i<=7;i++){
+          const w=.885*line[11],x=i===7?clamp(fold[0]+y*fold[1],-w,w):w*i/6;
+          const [dy,back]=foldedTube(x,y,dent,fold);
+          points.push(x-c[0],y+dy-c[1],line[12]-.014-back-c[2])
+       }
+    }
  }
  if(points){
     const size=shape.size.slice();
@@ -103507,6 +103617,26 @@ const jointCloudTable=[
  {"0":[-823,38,1376,-828,38,1395,-823,38,1414,-826,78,1375,-831,78,1395,-811,78,1430,-823,83,1377,-804,115,1395,-809,83,1427,-198,-26,1119,-198,-26,1671,-216,9,1109,-221,6,1681,-198,60,1119,-791,115,1395,-198,60,1671,-176,-15,1119,-176,-15,1671,-163,5,1119,-163,5,1671,-176,49,1119,-176,49,1671],"1":[-813,248,1363,-808,216,1395,-827,248,1413,-815,253,1360,-835,253,1395,-830,253,1415,-827,293,1376,-832,293,1395,-827,293,1414,-246,283,1134,-795,216,1395,-246,283,1656,-260,311,1125,-264,308,1666,-246,351,1134,-246,351,1656,-229,291,1134,-229,291,1656,-221,308,1131,-218,307,1134,-221,308,1659,-229,343,1134,-229,343,1656],"2":[-807,99,1341,-804,79,1360,-815,99,1371,-817,101,1348,-820,101,1360,-817,101,1372,-816,126,1349,-819,126,1360,-807,126,1380,-315,107,1199,-796,79,1360,-796,79,1368,-319,125,1189,-796,101,1384,-316,143,1199,-313,146,1210,-796,126,1383,-309,107,1219,-307,114,1227,-310,125,1197,-304,125,1218,-306,125,1229,-310,143,1220,-307,135,1227],"4":[-460,55,1434,-463,46,1459,-460,49,1473,-472,118,1407,-497,118,1450,-481,118,1496,-443,800,1434,-446,809,1459,-443,806,1473,-416,55,1434,-416,43,1460,-416,49,1473,-423,717,1396,-437,123,1516,-399,800,1434,-399,812,1460,-399,806,1473,-413,46,1459,-378,722,1416,-363,722,1462,-387,722,1505,-396,809,1459],"7":[-453,55,1310,-456,46,1335,-453,49,1349,-473,589,1279,-494,423,1324,-470,364,1390,-431,800,1310,-434,809,1335,-431,806,1349,-409,55,1310,-409,43,1336,-409,49,1349,-405,715,1268,-387,800,1310,-387,812,1336,-387,806,1349,-406,46,1335,-398,726,1268,-362,739,1337,-382,739,1371,-384,809,1335],"10":[168,-6,1119,168,-6,1671,161,17,1119,161,17,1671,168,40,1119,168,40,1671,210,-26,1119,210,-26,1671,192,9,1109,187,6,1681,210,60,1119,791,115,1395,210,60,1671,823,38,1376,828,38,1395,823,38,1414,811,78,1360,831,78,1395,826,78,1415,809,83,1363,804,115,1395,823,83,1413],"11":[222,299,1134,222,299,1656,217,317,1134,217,317,1656,222,335,1134,222,335,1656,256,283,1134,795,216,1395,256,283,1656,242,311,1125,238,308,1666,256,351,1134,256,351,1656,827,248,1377,808,216,1395,813,248,1427,830,253,1375,835,253,1395,815,253,1430,827,293,1376,832,293,1395,827,293,1414],"12":[315,107,1199,309,107,1219,307,114,1227,310,125,1197,304,125,1218,306,125,1229,316,143,1199,310,143,1220,307,135,1227,796,79,1360,796,79,1368,319,125,1189,796,101,1384,313,146,1210,796,126,1383,815,99,1349,804,79,1360,807,99,1379,817,101,1348,820,101,1360,808,101,1381,816,126,1349,819,126,1360,807,126,1380],"14":[416,49,1439,413,46,1453,416,55,1478,378,722,1416,363,722,1462,387,722,1505,399,806,1439,396,809,1453,399,800,1478,416,43,1452,423,717,1396,437,123,1516,399,812,1452,460,49,1439,463,46,1453,460,55,1478,472,118,1407,497,118,1450,481,118,1496,443,806,1439,446,809,1453,443,800,1478],"17":[409,49,1315,406,46,1329,409,55,1354,398,726,1268,362,739,1337,382,739,1371,387,806,1315,384,809,1329,387,800,1354,409,43,1328,417,715,1268,470,364,1390,387,812,1328,453,49,1315,456,46,1329,453,55,1354,473,589,1279,494,423,1340,431,806,1315,434,809,1329,431,800,1354],"20":[-625,41,-1433,-623,2,-1151,-536,40,-409,-633,49,-1432,-643,35,-1366,-536,76,-409,-625,101,-1432,-631,126,-1323,-565,41,-1438,-482,-1,-735,-529,33,-410,-557,49,-1439,-565,101,-1437,-536,132,-1178,-529,83,-409,-479,33,-415,-466,29,-489,-472,76,-415,-557,93,-1438,-481,107,-509,-479,83,-414],"21":[-247,225,-1440,-473,226,-391,-250,239,-1441,-485,248,-394,-246,253,-1441,-473,270,-391,-222,210,-1435,-461,223,-388,-437,248,-382,-222,268,-1435,-461,273,-388,-208,214,-1432,-440,236,-383,-194,239,-1429,-208,264,-1432,-440,260,-383],"24":[-588,103,-1215,-591,94,-1190,-588,97,-1176,-599,779,-1254,-625,166,-1201,-610,167,-1154,-575,856,-1238,-578,865,-1213,-575,862,-1199,-544,103,-1215,-544,91,-1189,-544,97,-1176,-554,777,-1274,-565,167,-1135,-531,856,-1238,-531,868,-1212,-531,862,-1199,-541,94,-1190,-510,777,-1254,-494,778,-1208,-521,165,-1154,-528,865,-1213],"27":[-604,101,-1351,-607,92,-1326,-604,95,-1312,-619,716,-1413,-643,480,-1356,-615,555,-1294,-579,856,-1389,-582,865,-1364,-579,862,-1350,-560,101,-1351,-560,89,-1325,-560,95,-1312,-609,708,-1418,-535,856,-1389,-535,868,-1363,-535,862,-1350,-557,92,-1326,-523,793,-1397,-510,795,-1359,-547,782,-1300,-532,865,-1364],"30":[557,49,-1439,482,-1,-735,479,33,-415,466,29,-489,472,76,-415,557,93,-1438,481,107,-509,479,83,-414,565,41,-1438,582,-1,-726,529,33,-410,536,76,-409,565,101,-1437,536,132,-1208,529,83,-409,625,41,-1433,623,2,-1151,536,40,-409,633,49,-1432,643,35,-1366,625,101,-1432,631,126,-1335],"31":[208,214,-1432,440,236,-383,194,239,-1429,437,248,-382,208,264,-1432,440,260,-383,222,210,-1435,461,223,-388,250,239,-1441,222,268,-1435,461,273,-388,247,225,-1440,473,226,-391,485,248,-394,246,253,-1441,473,270,-391],"34":[544,97,-1210,541,94,-1196,544,103,-1171,510,777,-1254,494,778,-1208,521,165,-1154,531,862,-1233,528,865,-1219,531,856,-1194,544,91,-1197,554,777,-1274,565,167,-1135,531,868,-1220,588,97,-1210,591,94,-1196,588,103,-1171,599,779,-1254,625,166,-1201,610,167,-1154,575,862,-1233,578,865,-1219,575,856,-1194],"37":[560,95,-1346,557,92,-1332,560,101,-1307,523,793,-1397,510,795,-1359,547,782,-1300,535,862,-1384,532,865,-1370,535,856,-1345,560,89,-1333,609,708,-1418,615,555,-1294,535,868,-1371,604,95,-1346,607,92,-1332,604,101,-1307,619,716,-1413,643,480,-1341,579,862,-1384,582,865,-1370,579,856,-1345],"43":[-926,116,1333,-926,80,1395,-906,64,1549,-926,152,1323,-906,82,1559,-926,214,1359,-926,224,1395,-906,240,1549,-796,74,1342,-879,61,1538,-879,64,1549,-885,152,1317,-879,82,1559,-885,202,1335,-811,259,1428,-879,240,1549,-785,74,1345,-779,74,1354,-860,74,1543,-780,152,1333,-754,158,1426,-860,82,1547,-760,248,1394,-762,253,1396,-860,230,1543],"44":[785,74,1345,779,74,1366,860,74,1543,780,152,1333,754,158,1364,860,82,1547,760,248,1394,762,253,1396,860,230,1543,796,74,1342,879,61,1538,879,64,1549,885,152,1317,879,82,1559,885,202,1335,811,259,1428,879,240,1549,926,116,1333,926,80,1395,906,64,1549,926,152,1323,926,116,1457,906,82,1559,926,188,1333,926,224,1395,906,240,1549],"45":[-897,74,-1591,-897,64,-1573,-876,102,-1375,-897,85,-1594,-883,152,-1364,-897,230,-1591,-897,240,-1573,-876,202,-1375,-870,74,-1591,-870,64,-1573,-870,85,-1594,-876,152,-1357,-870,230,-1591,-803,260,-1464,-785,234,-1404,-851,77,-1577,-824,89,-1446,-841,103,-1376,-851,85,-1582,-777,232,-1412,-778,237,-1410,-851,227,-1577,-783,249,-1436],"46":[851,77,-1577,824,89,-1424,841,103,-1376,851,85,-1582,777,232,-1412,778,237,-1410,851,227,-1577,783,249,-1436,870,74,-1591,870,64,-1573,876,102,-1375,870,85,-1594,876,152,-1357,870,230,-1591,803,260,-1464,785,234,-1404,897,74,-1591,897,64,-1573,897,85,-1594,897,74,-1554,883,152,-1364,897,230,-1591,897,240,-1573,876,202,-1375],"47":[-524,613,1641,-528,613,1815,-524,613,1824,-521,772,1624,-539,743,1667,-530,794,1831,-521,794,1624,-539,789,1667,-521,803,1834,-497,613,1626,-347,600,1815,-365,600,1826,-509,772,1621,-430,708,1858,-509,794,1621,-510,813,1659,-510,813,1833,-350,613,1630,-227,641,1776,-215,654,1785,-341,772,1624,-210,674,1791,-341,794,1624,-221,716,1788,-341,803,1834],"48":[157,654,1753,170,632,1810,157,654,1827,148,730,1746,141,730,1821,148,730,1833,158,765,1754,203,820,1783,158,765,1825,196,632,1754,287,632,1810,262,632,1825,176,730,1737,282,730,1842,238,820,1761,218,831,1803,235,824,1818,301,654,1753,301,654,1827,310,730,1746,317,730,1821,310,730,1833,266,820,1767,279,820,1797,266,824,1808],"49":[163,493,1660,189,533,1785,168,566,1641,160,502,1660,178,566,1785,163,639,1660,189,599,1785,221,503,1641,171,487,1660,236,512,1785,238,587,1624,228,559,1811,243,629,1641,181,645,1660,235,621,1787,281,525,1641,284,522,1693,269,526,1785,296,566,1641,300,563,1705,286,557,1785,281,607,1641,284,610,1693,269,606,1785],"50":[-267,667,-1886,-428,733,-1687,-377,865,-1286,-315,920,-1928,-460,850,-1547,-337,880,-1238,-385,947,-1847,-442,1062,-1498,-292,1135,-1277,1,640,-1967,-31,630,-1912,27,886,-1135,-15,881,-2046,-1,927,-1097,-2,922,-2010,-1,1178,-1231,15,1168,-1177,304,677,-1857,443,747,-1644,376,865,-1285,336,927,-1907,460,846,-1560,348,877,-1250,401,955,-1822,433,1071,-1471,268,1140,-1259,455,767,-1584,456,1037,-1573,455,801,-1479,447,815,-1436,385,1102,-1376,428,835,-1377,409,848,-1337,349,1117,-1330,315,1128,-1296,303,891,-1206,267,900,-1179,212,910,-1147,226,1149,-1233,172,1157,-1208,158,876,-1164,109,923,-1110,124,1099,-1169,65,1166,-1181,-3,1057,-1137,-166,875,-1168,-155,918,-1123,-110,923,-1110,-97,1101,-1163,-95,1165,-1186,-304,891,-1207,-254,903,-1170,-199,1153,-1220,-402,852,-1323,-252,1144,-1248,-455,801,-1481,-429,834,-1379,-368,1110,-1353,-336,1122,-1316,-455,766,-1586,-443,820,-1421,-423,1080,-1444,-401,1094,-1401,-453,1046,-1545,-409,719,-1728,-447,993,-1706,-456,1012,-1650,-458,1028,-1602,-348,690,-1815,-376,702,-1780,-410,961,-1805,-303,676,-1859,-349,932,-1893,-170,651,-1936,-212,657,-1918,-226,900,-1990,-268,908,-1964,-109,644,-1955,-114,708,-1977,-124,887,-2030,-135,929,-1988,-4,704,-1991,110,645,-1955,106,708,-1979,153,889,-2022,159,932,-1979,155,649,-1942,214,657,-1917,252,905,-1975,254,664,-1895,368,939,-1870,337,687,-1827,377,702,-1779,423,969,-1779,453,1003,-1678,402,715,-1741,429,733,-1686,442,987,-1725],"51":[-595,200,-2138,-595,200,-2046,-343,431,-1085,-620,240,-2138,-620,240,-2046,-348,449,-1082,-595,304,-2138,-487,461,-1824,-330,480,-1077,-550,187,-2138,-550,187,-2046,-312,413,-1088,-525,234,-2138,-312,485,-1076,-550,317,-2138,-322,594,-1463,-508,208,-2138,-281,431,-1085,-491,252,-2138,-274,510,-1418,-276,449,-1082,-508,296,-2138,-303,594,-1455,-294,480,-1077],"52":[517,200,-2138,281,431,-1085,492,240,-2138,276,499,-1418,276,449,-1082,517,304,-2138,303,594,-1455,294,480,-1077,562,187,-2138,562,187,-2046,312,413,-1088,587,234,-2138,312,485,-1076,562,317,-2138,307,594,-1463,604,208,-2138,604,208,-2046,343,431,-1085,621,252,-2138,621,252,-2046,348,449,-1082,604,296,-2138,487,461,-1824,330,480,-1077],"55":[-957,49,1532,-964,41,1568,-964,42,1570,-970,101,1512,-979,211,1545,-964,152,1602,-957,255,1532,-964,263,1568,-964,262,1570,-934,55,1524,-941,34,1552,-814,254,1427,-963,152,1602,-818,269,1431,-941,270,1552,-899,37,1548,-899,34,1552,-877,76,1575,-806,259,1432,-805,254,1435,-874,150,1588,-811,269,1436,-811,269,1444,-877,228,1575],"56":[899,37,1548,899,34,1552,877,76,1575,806,259,1432,805,254,1435,874,150,1588,811,269,1436,877,228,1575,934,55,1524,941,34,1552,962,42,1570,814,254,1427,963,152,1602,818,269,1431,941,270,1552,962,262,1570,957,49,1532,965,42,1568,965,42,1570,970,101,1512,979,211,1545,964,152,1602,957,255,1532,965,262,1569,965,261,1570],"57":[-956,59,-1611,-956,59,-1610,-954,76,-1568,-955,152,-1635,-970,103,-1581,-961,109,-1549,-956,244,-1611,-956,245,-1610,-954,228,-1568,-953,59,-1612,-932,50,-1595,-925,69,-1566,-954,152,-1635,-806,255,-1463,-953,245,-1612,-816,269,-1484,-809,269,-1471,-868,78,-1609,-890,50,-1595,-799,250,-1468,-865,150,-1621,-796,255,-1469,-798,260,-1466,-868,226,-1609,-802,269,-1476],"58":[868,78,-1609,890,50,-1595,799,250,-1468,865,150,-1621,796,255,-1469,798,260,-1466,868,226,-1609,802,269,-1484,955,59,-1612,932,50,-1595,925,69,-1566,954,152,-1635,806,255,-1463,955,245,-1612,809,269,-1471,955,58,-1610,954,76,-1568,955,152,-1635,970,103,-1581,961,109,-1549,955,246,-1610,954,228,-1568],"59":[-924,16,1268,-924,-34,1395,-924,16,1522,-927,138,1213,-1002,148,1389,-927,166,1577,-924,288,1268,-924,338,1395,-924,288,1522,-900,16,1268,-900,-34,1395,-900,16,1522,-900,138,1210,-900,166,1580,-900,288,1268,-900,338,1395,-900,288,1522,-884,152,1395,-927,327,1449,-924,330,1450,-900,330,1450,-927,317,1474,-924,306,1500,-900,306,1500,-927,286,1519,-924,245,1556,-900,245,1556,-927,193,1573,-924,193,1576,-900,193,1576,-924,166,1580,-927,111,1573,-924,111,1576,-900,111,1576,-924,59,1556,-900,59,1556,-927,18,1519,-927,-13,1474,-924,-16,1476,-900,-16,1476,-927,-23,1449,-924,-26,1450,-900,-26,1450,-927,-23,1341,-924,-26,1340,-900,-26,1340,-927,1,1292,-924,-16,1314,-900,-16,1314,-927,18,1271,-924,59,1234,-900,59,1234,-927,111,1217,-924,111,1214,-900,111,1214,-924,138,1210,-927,193,1217,-924,193,1214,-900,193,1214,-924,245,1234,-900,245,1234,-927,286,1271,-927,303,1292,-924,306,1290,-900,306,1290,-927,327,1341,-924,330,1340,-900,330,1340],"60":[900,16,1268,900,-34,1395,900,16,1522,900,138,1210,884,152,1395,900,166,1580,900,288,1268,900,338,1395,900,288,1522,924,16,1268,924,-34,1395,924,16,1522,927,138,1213,1002,148,1401,927,166,1577,924,288,1268,924,338,1395,924,288,1522,900,330,1450,924,330,1450,927,327,1449,900,306,1500,924,306,1500,927,317,1474,927,286,1519,900,245,1556,924,245,1556,900,193,1576,924,193,1576,927,193,1573,924,166,1580,900,111,1576,924,111,1576,927,111,1573,900,59,1556,924,59,1556,927,18,1519,900,-16,1476,924,-16,1476,927,-13,1474,900,-26,1450,924,-26,1450,927,-23,1449,900,-26,1340,924,-26,1340,927,-23,1341,900,-16,1314,924,-16,1314,927,1,1292,927,18,1271,900,59,1234,924,59,1234,900,111,1214,924,111,1214,927,111,1217,924,138,1210,900,193,1214,924,193,1214,927,193,1217,900,245,1234,924,245,1234,927,286,1271,900,306,1290,924,306,1290,927,303,1292,900,330,1340,924,330,1340,927,327,1341],"61":[-915,21,-1557,-915,-27,-1435,-915,21,-1313,-918,139,-1611,-993,148,-1441,-918,165,-1259,-915,283,-1557,-915,331,-1435,-915,283,-1313,-891,21,-1557,-891,-27,-1435,-891,21,-1313,-891,139,-1613,-891,165,-1257,-891,283,-1557,-891,331,-1435,-891,283,-1313,-875,152,-1435,-918,320,-1383,-915,323,-1382,-891,323,-1382,-918,297,-1336,-915,300,-1334,-891,300,-1334,-918,281,-1315,-915,242,-1280,-891,242,-1280,-918,191,-1263,-915,192,-1260,-891,192,-1260,-915,165,-1257,-918,113,-1263,-915,112,-1260,-891,112,-1260,-915,63,-1280,-891,63,-1280,-918,23,-1315,-918,-7,-1359,-915,4,-1334,-891,4,-1334,-918,-16,-1383,-915,-19,-1382,-891,-19,-1382,-918,-16,-1487,-915,-19,-1488,-891,-19,-1488,-918,-7,-1511,-915,4,-1536,-891,4,-1536,-918,23,-1555,-915,63,-1590,-891,63,-1590,-918,113,-1607,-915,112,-1610,-891,112,-1610,-915,139,-1613,-918,191,-1607,-915,192,-1610,-891,192,-1610,-915,242,-1590,-891,242,-1590,-918,281,-1555,-918,297,-1534,-915,300,-1536,-891,300,-1536,-918,320,-1487,-915,323,-1488,-891,323,-1488],"62":[891,21,-1557,891,-27,-1435,891,21,-1313,891,139,-1613,875,152,-1435,891,165,-1257,891,283,-1557,891,331,-1435,891,283,-1313,915,21,-1557,915,-27,-1435,915,21,-1313,918,139,-1611,993,148,-1429,918,165,-1259,915,283,-1557,915,331,-1435,915,283,-1313,891,323,-1382,915,323,-1382,918,320,-1383,891,300,-1334,915,300,-1334,918,297,-1336,918,281,-1315,891,242,-1280,915,242,-1280,891,192,-1260,915,192,-1260,918,191,-1263,915,165,-1257,891,112,-1260,915,112,-1260,918,113,-1263,891,63,-1280,915,63,-1280,918,23,-1315,891,4,-1334,915,4,-1334,918,-7,-1359,891,-19,-1382,915,-19,-1382,918,-16,-1383,891,-19,-1488,915,-19,-1488,918,-16,-1487,891,4,-1536,915,4,-1536,918,-7,-1511,918,23,-1555,891,63,-1590,915,63,-1590,891,112,-1610,915,112,-1610,918,113,-1607,915,139,-1613,891,192,-1610,915,192,-1610,918,191,-1607,891,242,-1590,915,242,-1590,918,281,-1555,891,300,-1536,915,300,-1536,918,297,-1534,891,323,-1488,915,323,-1488,918,320,-1487],"63":[-275,522,1654,-279,520,1667,-242,521,1785,-279,565,1653,-280,525,1660,-239,547,1798,-279,571,1655,-279,575,1661,-242,573,1785,-155,488,1626,-206,505,1785,-205,541,1620,-213,540,1811,-155,606,1626,-206,590,1787,-147,491,1626,-180,516,1785,-142,499,1626,-179,545,1798,-147,603,1626,-180,578,1785]},
  {"0":[-823,38,1376,-828,38,1395,-823,38,1414,-826,78,1375,-831,78,1395,-811,78,1430,-823,83,1377,-804,115,1395,-809,83,1427,-198,-26,1119,-198,-26,1671,-216,9,1109,-221,6,1681,-198,60,1119,-791,115,1395,-198,60,1671,-176,-15,1119,-176,-15,1671,-163,5,1119,-163,5,1671,-176,49,1119,-176,49,1671],"1":[-813,248,1363,-808,216,1395,-827,248,1413,-815,253,1360,-835,253,1395,-830,253,1415,-827,293,1376,-832,293,1395,-827,293,1414,-246,283,1134,-795,216,1395,-246,283,1656,-260,311,1125,-264,308,1666,-246,351,1134,-246,351,1656,-229,291,1134,-229,291,1656,-221,308,1131,-218,307,1134,-221,308,1659,-229,343,1134,-229,343,1656],"2":[-807,99,1341,-804,79,1360,-815,99,1371,-817,101,1348,-820,101,1360,-817,101,1372,-816,126,1349,-819,126,1360,-807,126,1380,-315,107,1199,-796,79,1360,-796,79,1368,-319,125,1189,-796,101,1384,-316,143,1199,-313,146,1210,-796,126,1383,-309,107,1219,-307,114,1227,-310,125,1197,-304,125,1218,-306,125,1229,-310,143,1220,-307,135,1227],"4":[-460,55,1434,-463,46,1459,-460,49,1473,-472,118,1407,-497,118,1450,-481,118,1496,-443,800,1434,-446,809,1459,-443,806,1473,-416,55,1434,-416,43,1460,-416,49,1473,-423,717,1396,-437,123,1516,-399,800,1434,-399,812,1460,-399,806,1473,-413,46,1459,-378,722,1416,-363,722,1462,-387,722,1505,-396,809,1459],"7":[-453,55,1310,-456,46,1335,-453,49,1349,-473,589,1279,-494,423,1324,-470,364,1390,-431,800,1310,-434,809,1335,-431,806,1349,-409,55,1310,-409,43,1336,-409,49,1349,-405,715,1268,-387,800,1310,-387,812,1336,-387,806,1349,-406,46,1335,-398,726,1268,-362,739,1337,-382,739,1371,-384,809,1335],"10":[168,-6,1119,168,-6,1671,161,17,1119,161,17,1671,168,40,1119,168,40,1671,210,-26,1119,210,-26,1671,192,9,1109,187,6,1681,210,60,1119,791,115,1395,210,60,1671,823,38,1376,828,38,1395,823,38,1414,811,78,1360,831,78,1395,826,78,1415,809,83,1363,804,115,1395,823,83,1413],"11":[222,299,1134,222,299,1656,217,317,1134,217,317,1656,222,335,1134,222,335,1656,256,283,1134,795,216,1395,256,283,1656,242,311,1125,238,308,1666,256,351,1134,256,351,1656,827,248,1377,808,216,1395,813,248,1427,830,253,1375,835,253,1395,815,253,1430,827,293,1376,832,293,1395,827,293,1414],"12":[315,107,1199,309,107,1219,307,114,1227,310,125,1197,304,125,1218,306,125,1229,316,143,1199,310,143,1220,307,135,1227,796,79,1360,796,79,1368,319,125,1189,796,101,1384,313,146,1210,796,126,1383,815,99,1349,804,79,1360,807,99,1379,817,101,1348,820,101,1360,808,101,1381,816,126,1349,819,126,1360,807,126,1380],"14":[416,49,1439,413,46,1453,416,55,1478,378,722,1416,363,722,1462,387,722,1505,399,806,1439,396,809,1453,399,800,1478,416,43,1452,423,717,1396,437,123,1516,399,812,1452,460,49,1439,463,46,1453,460,55,1478,472,118,1407,497,118,1450,481,118,1496,443,806,1439,446,809,1453,443,800,1478],"17":[409,49,1315,406,46,1329,409,55,1354,398,726,1268,362,739,1337,382,739,1371,387,806,1315,384,809,1329,387,800,1354,409,43,1328,417,715,1268,470,364,1390,387,812,1328,453,49,1315,456,46,1329,453,55,1354,473,589,1279,494,423,1340,431,806,1315,434,809,1329,431,800,1354],"20":[-625,41,-1433,-623,2,-1151,-536,40,-409,-633,49,-1432,-643,35,-1366,-536,76,-409,-625,101,-1432,-631,126,-1323,-565,41,-1438,-482,-1,-735,-529,33,-410,-557,49,-1439,-565,101,-1437,-536,132,-1178,-529,83,-409,-479,33,-415,-466,29,-489,-472,76,-415,-557,93,-1438,-481,107,-509,-479,83,-414],"21":[-247,225,-1440,-473,226,-391,-250,239,-1441,-485,248,-394,-246,253,-1441,-473,270,-391,-222,210,-1435,-461,223,-388,-437,248,-382,-222,268,-1435,-461,273,-388,-208,214,-1432,-440,236,-383,-194,239,-1429,-208,264,-1432,-440,260,-383],"24":[-588,103,-1215,-591,94,-1190,-588,97,-1176,-599,779,-1254,-625,166,-1201,-610,167,-1154,-575,856,-1238,-578,865,-1213,-575,862,-1199,-544,103,-1215,-544,91,-1189,-544,97,-1176,-554,777,-1274,-565,167,-1135,-531,856,-1238,-531,868,-1212,-531,862,-1199,-541,94,-1190,-510,777,-1254,-494,778,-1208,-521,165,-1154,-528,865,-1213],"27":[-604,101,-1351,-607,92,-1326,-604,95,-1312,-619,716,-1413,-643,480,-1356,-615,555,-1294,-579,856,-1389,-582,865,-1364,-579,862,-1350,-560,101,-1351,-560,89,-1325,-560,95,-1312,-609,708,-1418,-535,856,-1389,-535,868,-1363,-535,862,-1350,-557,92,-1326,-523,793,-1397,-510,795,-1359,-547,782,-1300,-532,865,-1364],"30":[557,49,-1439,482,-1,-735,479,33,-415,466,29,-489,472,76,-415,557,93,-1438,481,107,-509,479,83,-414,565,41,-1438,582,-1,-726,529,33,-410,536,76,-409,565,101,-1437,536,132,-1208,529,83,-409,625,41,-1433,623,2,-1151,536,40,-409,633,49,-1432,643,35,-1366,625,101,-1432,631,126,-1335],"31":[208,214,-1432,440,236,-383,194,239,-1429,437,248,-382,208,264,-1432,440,260,-383,222,210,-1435,461,223,-388,250,239,-1441,222,268,-1435,461,273,-388,247,225,-1440,473,226,-391,485,248,-394,246,253,-1441,473,270,-391],"34":[544,97,-1210,541,94,-1196,544,103,-1171,510,777,-1254,494,778,-1208,521,165,-1154,531,862,-1233,528,865,-1219,531,856,-1194,544,91,-1197,554,777,-1274,565,167,-1135,531,868,-1220,588,97,-1210,591,94,-1196,588,103,-1171,599,779,-1254,625,166,-1201,610,167,-1154,575,862,-1233,578,865,-1219,575,856,-1194],"37":[560,95,-1346,557,92,-1332,560,101,-1307,523,793,-1397,510,795,-1359,547,782,-1300,535,862,-1384,532,865,-1370,535,856,-1345,560,89,-1333,609,708,-1418,615,555,-1294,535,868,-1371,604,95,-1346,607,92,-1332,604,101,-1307,619,716,-1413,643,480,-1341,579,862,-1384,582,865,-1370,579,856,-1345],"43":[-926,116,1333,-926,80,1395,-906,64,1549,-926,152,1323,-906,82,1559,-926,214,1359,-926,224,1395,-906,240,1549,-796,74,1342,-879,61,1538,-879,64,1549,-885,152,1317,-879,82,1559,-885,202,1335,-811,259,1428,-879,240,1549,-785,74,1345,-779,74,1354,-860,74,1543,-780,152,1333,-754,158,1426,-860,82,1547,-760,248,1394,-762,253,1396,-860,230,1543],"44":[785,74,1345,779,74,1366,860,74,1543,780,152,1333,754,158,1364,860,82,1547,760,248,1394,762,253,1396,860,230,1543,796,74,1342,879,61,1538,879,64,1549,885,152,1317,879,82,1559,885,202,1335,811,259,1428,879,240,1549,926,116,1333,926,80,1395,906,64,1549,926,152,1323,926,116,1457,906,82,1559,926,188,1333,926,224,1395,906,240,1549],"45":[-897,74,-1591,-897,64,-1573,-876,102,-1375,-897,85,-1594,-883,152,-1364,-897,230,-1591,-897,240,-1573,-876,202,-1375,-870,74,-1591,-870,64,-1573,-870,85,-1594,-876,152,-1357,-870,230,-1591,-803,260,-1464,-785,234,-1404,-851,77,-1577,-824,89,-1446,-841,103,-1376,-851,85,-1582,-777,232,-1412,-778,237,-1410,-851,227,-1577,-783,249,-1436],"46":[851,77,-1577,824,89,-1424,841,103,-1376,851,85,-1582,777,232,-1412,778,237,-1410,851,227,-1577,783,249,-1436,870,74,-1591,870,64,-1573,876,102,-1375,870,85,-1594,876,152,-1357,870,230,-1591,803,260,-1464,785,234,-1404,897,74,-1591,897,64,-1573,897,85,-1594,897,74,-1554,883,152,-1364,897,230,-1591,897,240,-1573,876,202,-1375],"47":[-524,613,1641,-528,613,1815,-524,613,1824,-521,772,1624,-539,743,1667,-530,794,1831,-521,794,1624,-539,789,1667,-521,803,1834,-497,613,1626,-347,600,1815,-365,600,1826,-509,772,1621,-430,708,1858,-509,794,1621,-510,813,1659,-510,813,1833,-350,613,1630,-227,641,1776,-215,654,1785,-341,772,1624,-210,674,1791,-341,794,1624,-221,716,1788,-341,803,1834],"48":[157,654,1753,170,632,1810,157,654,1827,148,730,1746,141,730,1821,148,730,1833,158,765,1754,203,820,1783,158,765,1825,196,632,1754,287,632,1810,262,632,1825,176,730,1737,282,730,1842,238,820,1761,218,831,1803,235,824,1818,301,654,1753,301,654,1827,310,730,1746,317,730,1821,310,730,1833,266,820,1767,279,820,1797,266,824,1808],"49":[163,493,1660,189,533,1785,168,566,1641,160,502,1660,178,566,1785,163,639,1660,189,599,1785,221,503,1641,171,487,1660,236,512,1785,238,587,1624,228,559,1811,243,629,1641,181,645,1660,235,621,1787,281,525,1641,284,522,1693,269,526,1785,296,566,1641,300,563,1705,286,557,1785,281,607,1641,284,610,1693,269,606,1785],"50":[-267,667,-1886,-428,733,-1687,-377,865,-1286,-315,920,-1928,-460,850,-1547,-337,880,-1238,-385,947,-1847,-442,1062,-1498,-292,1135,-1277,1,640,-1967,-31,630,-1912,27,886,-1135,-15,881,-2046,-1,927,-1097,-2,922,-2010,-1,1178,-1231,15,1168,-1177,304,677,-1857,443,747,-1644,376,865,-1285,336,927,-1907,460,846,-1560,348,877,-1250,401,955,-1822,433,1071,-1471,268,1140,-1259,455,767,-1584,456,1037,-1573,455,801,-1479,447,815,-1436,385,1102,-1376,428,835,-1377,409,848,-1337,349,1117,-1330,315,1128,-1296,303,891,-1206,267,900,-1179,212,910,-1147,226,1149,-1233,172,1157,-1208,158,876,-1164,109,923,-1110,124,1099,-1169,65,1166,-1181,-3,1057,-1137,-166,875,-1168,-155,918,-1123,-110,923,-1110,-97,1101,-1163,-95,1165,-1186,-304,891,-1207,-254,903,-1170,-199,1153,-1220,-402,852,-1323,-252,1144,-1248,-455,801,-1481,-429,834,-1379,-368,1110,-1353,-336,1122,-1316,-455,766,-1586,-443,820,-1421,-423,1080,-1444,-401,1094,-1401,-453,1046,-1545,-409,719,-1728,-447,993,-1706,-456,1012,-1650,-458,1028,-1602,-348,690,-1815,-376,702,-1780,-410,961,-1805,-303,676,-1859,-349,932,-1893,-170,651,-1936,-212,657,-1918,-226,900,-1990,-268,908,-1964,-109,644,-1955,-114,708,-1977,-124,887,-2030,-135,929,-1988,-4,704,-1991,110,645,-1955,106,708,-1979,153,889,-2022,159,932,-1979,155,649,-1942,214,657,-1917,252,905,-1975,254,664,-1895,368,939,-1870,337,687,-1827,377,702,-1779,423,969,-1779,453,1003,-1678,402,715,-1741,429,733,-1686,442,987,-1725],"51":[-595,200,-2138,-595,200,-2046,-343,431,-1085,-620,240,-2138,-620,240,-2046,-348,449,-1082,-595,304,-2138,-487,461,-1824,-330,480,-1077,-550,187,-2138,-550,187,-2046,-312,413,-1088,-525,234,-2138,-312,485,-1076,-550,317,-2138,-322,594,-1463,-508,208,-2138,-281,431,-1085,-491,252,-2138,-274,510,-1418,-276,449,-1082,-508,296,-2138,-303,594,-1455,-294,480,-1077],"52":[517,200,-2138,281,431,-1085,492,240,-2138,276,499,-1418,276,449,-1082,517,304,-2138,303,594,-1455,294,480,-1077,562,187,-2138,562,187,-2046,312,413,-1088,587,234,-2138,312,485,-1076,562,317,-2138,307,594,-1463,604,208,-2138,604,208,-2046,343,431,-1085,621,252,-2138,621,252,-2046,348,449,-1082,604,296,-2138,487,461,-1824,330,480,-1077],"55":[-957,49,1532,-964,41,1568,-964,42,1570,-970,101,1512,-979,211,1545,-964,152,1602,-957,255,1532,-964,263,1568,-964,262,1570,-934,55,1524,-941,34,1552,-814,254,1427,-963,152,1602,-818,269,1431,-941,270,1552,-899,37,1548,-899,34,1552,-877,76,1575,-806,259,1432,-805,254,1435,-874,150,1588,-811,269,1436,-811,269,1444,-877,228,1575],"56":[899,37,1548,899,34,1552,877,76,1575,806,259,1432,805,254,1435,874,150,1588,811,269,1436,877,228,1575,934,55,1524,941,34,1552,962,42,1570,814,254,1427,963,152,1602,818,269,1431,941,270,1552,962,262,1570,957,49,1532,965,42,1568,965,42,1570,970,101,1512,979,211,1545,964,152,1602,957,255,1532,965,262,1569,965,261,1570],"57":[-956,59,-1611,-956,59,-1610,-954,76,-1568,-955,152,-1635,-970,103,-1581,-961,109,-1549,-956,244,-1611,-956,245,-1610,-954,228,-1568,-953,59,-1612,-932,50,-1595,-925,69,-1566,-954,152,-1635,-806,255,-1463,-953,245,-1612,-816,269,-1484,-809,269,-1471,-868,78,-1609,-890,50,-1595,-799,250,-1468,-865,150,-1621,-796,255,-1469,-798,260,-1466,-868,226,-1609,-802,269,-1476],"58":[868,78,-1609,890,50,-1595,799,250,-1468,865,150,-1621,796,255,-1469,798,260,-1466,868,226,-1609,802,269,-1484,955,59,-1612,932,50,-1595,925,69,-1566,954,152,-1635,806,255,-1463,955,245,-1612,809,269,-1471,955,58,-1610,954,76,-1568,955,152,-1635,970,103,-1581,961,109,-1549,955,246,-1610,954,228,-1568],"59":[-924,16,1268,-924,-34,1395,-924,16,1522,-927,138,1213,-1002,148,1389,-927,166,1577,-924,288,1268,-924,338,1395,-924,288,1522,-900,16,1268,-900,-34,1395,-900,16,1522,-900,138,1210,-900,166,1580,-900,288,1268,-900,338,1395,-900,288,1522,-884,152,1395,-927,327,1449,-924,330,1450,-900,330,1450,-927,317,1474,-924,306,1500,-900,306,1500,-927,286,1519,-924,245,1556,-900,245,1556,-927,193,1573,-924,193,1576,-900,193,1576,-924,166,1580,-927,111,1573,-924,111,1576,-900,111,1576,-924,59,1556,-900,59,1556,-927,18,1519,-927,-13,1474,-924,-16,1476,-900,-16,1476,-927,-23,1449,-924,-26,1450,-900,-26,1450,-927,-23,1341,-924,-26,1340,-900,-26,1340,-927,1,1292,-924,-16,1314,-900,-16,1314,-927,18,1271,-924,59,1234,-900,59,1234,-927,111,1217,-924,111,1214,-900,111,1214,-924,138,1210,-927,193,1217,-924,193,1214,-900,193,1214,-924,245,1234,-900,245,1234,-927,286,1271,-927,303,1292,-924,306,1290,-900,306,1290,-927,327,1341,-924,330,1340,-900,330,1340],"60":[900,16,1268,900,-34,1395,900,16,1522,900,138,1210,884,152,1395,900,166,1580,900,288,1268,900,338,1395,900,288,1522,924,16,1268,924,-34,1395,924,16,1522,927,138,1213,1002,148,1401,927,166,1577,924,288,1268,924,338,1395,924,288,1522,900,330,1450,924,330,1450,927,327,1449,900,306,1500,924,306,1500,927,317,1474,927,286,1519,900,245,1556,924,245,1556,900,193,1576,924,193,1576,927,193,1573,924,166,1580,900,111,1576,924,111,1576,927,111,1573,900,59,1556,924,59,1556,927,18,1519,900,-16,1476,924,-16,1476,927,-13,1474,900,-26,1450,924,-26,1450,927,-23,1449,900,-26,1340,924,-26,1340,927,-23,1341,900,-16,1314,924,-16,1314,927,1,1292,927,18,1271,900,59,1234,924,59,1234,900,111,1214,924,111,1214,927,111,1217,924,138,1210,900,193,1214,924,193,1214,927,193,1217,900,245,1234,924,245,1234,927,286,1271,900,306,1290,924,306,1290,927,303,1292,900,330,1340,924,330,1340,927,327,1341],"61":[-915,21,-1557,-915,-27,-1435,-915,21,-1313,-918,139,-1611,-993,148,-1441,-918,165,-1259,-915,283,-1557,-915,331,-1435,-915,283,-1313,-891,21,-1557,-891,-27,-1435,-891,21,-1313,-891,139,-1613,-891,165,-1257,-891,283,-1557,-891,331,-1435,-891,283,-1313,-875,152,-1435,-918,320,-1383,-915,323,-1382,-891,323,-1382,-918,297,-1336,-915,300,-1334,-891,300,-1334,-918,281,-1315,-915,242,-1280,-891,242,-1280,-918,191,-1263,-915,192,-1260,-891,192,-1260,-915,165,-1257,-918,113,-1263,-915,112,-1260,-891,112,-1260,-915,63,-1280,-891,63,-1280,-918,23,-1315,-918,-7,-1359,-915,4,-1334,-891,4,-1334,-918,-16,-1383,-915,-19,-1382,-891,-19,-1382,-918,-16,-1487,-915,-19,-1488,-891,-19,-1488,-918,-7,-1511,-915,4,-1536,-891,4,-1536,-918,23,-1555,-915,63,-1590,-891,63,-1590,-918,113,-1607,-915,112,-1610,-891,112,-1610,-915,139,-1613,-918,191,-1607,-915,192,-1610,-891,192,-1610,-915,242,-1590,-891,242,-1590,-918,281,-1555,-918,297,-1534,-915,300,-1536,-891,300,-1536,-918,320,-1487,-915,323,-1488,-891,323,-1488],"62":[891,21,-1557,891,-27,-1435,891,21,-1313,891,139,-1613,875,152,-1435,891,165,-1257,891,283,-1557,891,331,-1435,891,283,-1313,915,21,-1557,915,-27,-1435,915,21,-1313,918,139,-1611,993,148,-1429,918,165,-1259,915,283,-1557,915,331,-1435,915,283,-1313,891,323,-1382,915,323,-1382,918,320,-1383,891,300,-1334,915,300,-1334,918,297,-1336,918,281,-1315,891,242,-1280,915,242,-1280,891,192,-1260,915,192,-1260,918,191,-1263,915,165,-1257,891,112,-1260,915,112,-1260,918,113,-1263,891,63,-1280,915,63,-1280,918,23,-1315,891,4,-1334,915,4,-1334,918,-7,-1359,891,-19,-1382,915,-19,-1382,918,-16,-1383,891,-19,-1488,915,-19,-1488,918,-16,-1487,891,4,-1536,915,4,-1536,918,-7,-1511,918,23,-1555,891,63,-1590,915,63,-1590,891,112,-1610,915,112,-1610,918,113,-1607,915,139,-1613,891,192,-1610,915,192,-1610,918,191,-1607,891,242,-1590,915,242,-1590,918,281,-1555,891,300,-1536,915,300,-1536,918,297,-1534,891,323,-1488,915,323,-1488,918,320,-1487],"63":[-275,522,1654,-279,520,1667,-242,521,1785,-279,565,1653,-280,525,1660,-239,547,1798,-279,571,1655,-279,575,1661,-242,573,1785,-155,488,1626,-206,505,1785,-205,541,1620,-213,540,1811,-155,606,1626,-206,590,1787,-147,491,1626,-180,516,1785,-142,499,1626,-179,545,1798,-147,603,1626,-180,578,1785]}
 ];
+// Outermost attached casting in each occupied strip, in mm.
+// Rebuild with frontShape163.cjs from the editable project.
+const frontCasting=[
+ null,
+ null,
+ [-525,425,1646,-501,404,1646,-477,456,1646,-448,576,1600,-440,413,1646,-408,607,1600,-396,622,1600,-369,608,1599,-328,558,1634,-301,558,1650,-294,340,1656,-271,340,1661,-241,765,1595,-209,750,1624,-196,750,1620,-162,500,1674,-153,517,1683,-125,558,1645,-85,451,1831,-61,473,1844,-42,466,1844,-17,480,1856,-4,473,1857,17,480,1856,39,459,1844,64,476,1844,89,465,1831,125,558,1645,141,558,1650,160,711,1638,203,610,1854,227,597,1867,234,615,1870,252,610,1867,294,340,1656,301,558,1650,328,558,1634,371,617,1601,394,613,1602,408,607,1600,430,425,1646,454,404,1646,477,456,1646,515,413,1646,532,440,1646],
+ [-601,320,1621,-577,299,1621,-553,351,1621,-523,471,1557,-516,308,1621,-484,502,1557,-468,496,1557,-444,501,1556,-403,453,1570,-377,453,1586,-370,579,1580,-346,645,1563,-313,235,1575,-294,235,1588,-271,235,1592,-243,453,1586,-217,453,1570,-189,595,1555,-162,395,1605,-153,412,1614,-120,419,1564,-85,451,1762,-61,473,1775,-42,466,1775,-17,480,1787,-4,473,1788,17,480,1787,39,459,1775,64,476,1775,89,465,1762,119,638,1560,151,606,1559,161,626,1558,182,614,1556,226,511,1801,230,509,1803,261,501,1799,290,614,1637,305,613,1633,325,613,1610,370,579,1580,377,453,1586,403,453,1570,427,512,1556,446,512,1558,470,508,1559,505,320,1621,529,299,1621,553,351,1621,569,416,1548,590,308,1621],
+ [-595,449,1542,-571,428,1542,-547,480,1542,-539,424,1542,-510,437,1542,-478,631,1531,-465,646,1531,-442,650,1530,-397,582,1585,-372,694,1598,-370,582,1601,-325,364,1583,-313,364,1602,-294,364,1615,-271,364,1619,-243,582,1601,-206,1122,1608,-186,1094,1608,-162,524,1632,-153,541,1641,-121,1207,1608,-85,451,1789,-61,473,1802,-42,466,1802,-17,480,1814,-4,473,1815,17,480,1814,39,459,1802,64,476,1802,89,465,1789,121,1083,1608,154,602,1863,177,631,1877,197,624,1879,214,614,1875,229,637,1869,271,364,1619,294,364,1615,313,364,1602,325,364,1583,370,582,1601,372,694,1598,397,582,1585,440,641,1532,463,637,1532,490,480,1542,499,449,1542,523,428,1542,547,480,1542,584,437,1542,602,464,1542],
+ null,
+ [-353,731,1582,-328,759,1589,-304,716,1596,-300,770,1584,-262,716,1596,-248,716,1593,-209,363,1613,-190,363,1625,-162,523,1643,-153,540,1651,-123,734,1603,-85,451,1800,-61,473,1813,-42,466,1813,-17,480,1825,-4,473,1826,17,480,1825,39,459,1813,64,476,1813,89,465,1800,110,581,1615,134,363,1630,156,363,1625,202,629,1830,216,626,1838,235,620,1841,253,611,1839,276,632,1828,324,436,1582,341,463,1582],
+ null,
+ [-353,701,1554,-329,729,1561,-304,687,1563,-294,725,1556,-262,687,1563,-248,687,1561,-209,333,1576,-190,333,1588,-162,493,1606,-153,510,1615,-123,705,1569,-85,451,1763,-61,473,1776,-42,466,1776,-17,480,1788,-4,473,1789,17,480,1788,39,459,1776,64,476,1776,89,465,1763,110,551,1581,134,333,1593,156,333,1588,199,597,1777,211,595,1786,228,589,1790,260,607,1788,277,614,1774,324,406,1571,341,433,1571],
+ null,
+ [-601,309,1618,-577,288,1618,-553,340,1618,-523,460,1554,-516,297,1618,-484,491,1554,-468,485,1554,-444,490,1553,-403,442,1567,-377,442,1583,-370,568,1577,-346,634,1560,-313,224,1572,-294,224,1585,-271,224,1589,-243,442,1583,-217,442,1567,-189,584,1552,-162,384,1602,-153,401,1611,-120,408,1561,-85,451,1759,-61,473,1772,-42,466,1772,-17,480,1784,-4,473,1785,17,480,1784,39,459,1772,64,476,1772,89,465,1759,119,627,1557,151,595,1556,161,615,1555,182,603,1553,226,500,1814,230,498,1816,261,490,1812,290,603,1634,305,602,1630,325,602,1607,370,568,1577,377,442,1583,403,442,1567,427,501,1553,446,501,1555,470,497,1556,505,309,1618,529,288,1618,553,340,1618,569,405,1545,590,297,1618],
+ null,
+ [-352,495,1653,-331,481,1663,-304,481,1672,-299,534,1653,-262,481,1672,-248,481,1670,-209,127,1694,-190,127,1706,-162,287,1723,-153,304,1732,-120,311,1683,-85,451,1880,-61,473,1893,-42,466,1893,-17,480,1906,-4,473,1907,17,480,1906,39,459,1893,64,476,1893,89,465,1880,110,345,1692,134,127,1710,156,127,1706,201,403,1925,222,390,1941,233,388,1943,253,375,1940,278,395,1930,324,200,1629,341,227,1629],
+ [-535,592,896,-496,624,896,-492,616,901,-452,638,912,-442,629,899,-400,396,1189,-389,396,1211,-369,396,1224,-331,455,1571,-322,424,1571,-285,557,1596,-270,557,1600,-230,339,1598,-211,339,1611,-189,339,1615,-162,499,1628,-153,516,1637,-120,523,1587,-85,451,1785,-61,473,1798,-42,466,1798,-17,480,1810,-4,473,1811,17,480,1810,39,459,1798,64,476,1798,89,465,1785,131,557,1569,156,760,1788,180,797,1802,197,783,1805,209,779,1805,229,779,1796,273,820,1631,291,836,1649,310,833,1653,330,832,1648,349,834,1622,389,396,1211,400,396,1189,444,628,904,449,633,911,489,611,900,494,620,900,533,587,895],
+ [-535,592,896,-496,624,896,-492,616,901,-452,638,912,-442,629,899,-400,396,1189,-389,396,1211,-369,396,1224,-331,455,1571,-322,424,1571,-285,557,1596,-270,557,1600,-230,339,1598,-211,339,1611,-189,339,1615,-162,499,1628,-153,516,1637,-120,523,1587,-85,451,1785,-61,473,1798,-42,466,1798,-17,480,1810,-4,473,1811,17,480,1810,39,459,1798,64,476,1798,89,465,1785,131,557,1569,156,760,1788,180,797,1802,197,783,1805,209,779,1805,229,779,1796,273,820,1631,291,836,1649,310,833,1653,330,832,1648,349,834,1622,389,396,1211,400,396,1189,444,628,904,449,633,911,489,611,900,494,620,900,533,587,895],
+ [-535,592,896,-496,624,896,-492,616,901,-452,638,912,-442,629,899,-400,396,1189,-389,396,1211,-369,396,1224,-331,455,1571,-322,424,1571,-285,557,1596,-270,557,1600,-230,339,1598,-211,339,1611,-189,339,1615,-162,499,1628,-153,516,1637,-120,523,1587,-85,451,1785,-61,473,1798,-42,466,1798,-17,480,1810,-4,473,1811,17,480,1810,39,459,1798,64,476,1798,89,465,1785,131,557,1569,156,760,1788,180,797,1802,197,783,1805,209,779,1805,229,779,1796,273,820,1631,291,836,1649,310,833,1653,330,832,1648,349,834,1622,389,396,1211,400,396,1189,444,628,904,449,633,911,489,611,900,494,620,900,533,587,895]
+];
 const baySupports=[
  [[-426,754,-1918,-428,734,-1876,-243,663,-833,-445,901,-2023,-474,845,-1839,-360,805,-830,-445,909,-2018,-384,984,-947,-367,985,-877,-37,732,-2071,-161,582,-1298,161,590,-866,207,780,-2091,192,663,-808,-437,909,-2023,352,999,-917,-361,988,-877,426,745,-1910,427,734,-1888,243,663,-833,445,901,-2023,474,850,-1838,360,805,-830,445,909,-2018,384,985,-929,367,985,-877],[-495,236,1934,-485,254,2101,-494,432,1927,-501,421,2134,-497,421,2145,-495,529,1934,-485,509,2101,-145,236,1927,-480,229,1934,-378,254,2101,491,515,1923,-491,418,2146,29,530,1928,480,535,1934,-378,509,2101,495,236,1934,485,254,2101,501,515,1934,497,421,2145,495,529,1934,485,509,2101],null],
  [[-426,650,-1843,-447,622,-1567,-243,559,-730,-445,797,-1947,-474,741,-1763,-360,728,-727,-445,805,-1942,-384,909,-811,-367,908,-774,274,644,-2023,-161,478,-1195,161,486,-763,266,672,-2029,192,559,-705,-437,805,-1947,352,924,-781,293,652,-2020,447,622,-1567,243,559,-730,445,797,-1947,474,746,-1762,360,728,-727,445,805,-1942,384,909,-793,370,924,-785],[-493,205,1911,-484,223,2079,-499,491,1911,-499,395,2112,-495,395,2123,-493,506,1911,-484,486,2079,-29,204,1906,-478,199,1911,-377,223,2079,489,491,1901,-489,391,2124,-435,512,1911,478,512,1911,-377,486,2079,493,205,1911,484,223,2079,490,243,1902,499,391,2113,495,395,2123,493,506,1911,484,486,2079],null],
@@ -104665,7 +104795,7 @@ function baySeat(p,a){
  const shell=q.frame[1];
  const local=base?atSeat(base,c):add(c,[-.019*shell,-.023*shell,-.062*shell]);
  const slide=motor?clamp((local[1]-a.shape.size[1]-.087)*.85,.012,.16):core?.084:.024;
- const dest=add(local,[-skew*t*(motor?.078:.032),-t*slide+(k===2?.112*a.shift:0),-t*a.end*(motor?.092:core?.055:.038)]);
+ const dest=add(local,[-skew*t*(motor?.078:.032),-t*slide+(k===2?.112*a.shift:0),-t*a.end*(motor?.092:core?.055:.038)-(a.inset||0)]);
  const [x,y,z]=base?axes.map(v=>atSeat(base,v,0)):axes;
  const delta=sub(dest,bodyAxis([x,y,z],c));
  for(let j=0;j<3;j++){
@@ -104794,18 +104924,38 @@ function moveBay(p,all,dt){
  }
 }
 
+// Project the current direction of travel onto the installed core.
+// Seat rows are rigid. Their transpose returns car-space offsets to
+// rest coordinates. A later strike can come from the opposite side.
+function packEntry(p,site){
+ const state=p.parts,a=state.hardware?.[1],spec=shutLines[p.type];
+ const m=a?baySeat(p,a):fitMount(state.frame,p.type,state.structure?.post,state.structure?.rearPost).cooler;
+ const x=site.x-m[3],y=site.y-m[7],z=site.z-m[11],v=site.axis;
+ const w=m[2]*v[0]+m[6]*v[1]+m[10]*v[2];
+ if(w>-.47)return null;
+ const t=(spec[12]-.014-m[2]*x-m[6]*y-m[10]*z)/w;
+ const point=[x+t*v[0],y+t*v[1],z+t*v[2]];
+ const row=j=>point[0]*m[j]+point[1]*m[j+4]+point[2]*m[j+8];
+ const side=row(0),height=row(1),half=spec[11]*.885,low=spec[13]+.008,span=spec[10]-.009-low;
+ const width=clamp((site.width||.3)*.5,.08,.344);
+ if(abs(side)>half+width||height<low-.191||height>low+span+.191)return null;
+ return [clamp(side,-half,half),clamp(height,low+.056*span,low+.936*span),clamp(side/half*.21,-.21,.21)]
+}
 function bayStrike(p,c,drive,cooling){
  const q=p.parts,front=frontMotors[p.type],load=c.endLoad;
  if(!q?.frame)return;
- if(c.isFront&&load>9.1){
+ const site=p.impactSite,pack=q.hardware?.[1];
+ const post=site?.post&&site.axis[2]<-.72;
+ const target=post&&c.isFront&&load>9.1?packEntry(p,site):null;
+ if(c.isFront&&load>9.1&&!pack?.free&&!pack?.gone&&(!post||target)){
     const strain=clamp((load-9.1)/21.6)*(1-.219*c.across);
     const dent=q.coreDent??=new Float32Array(4);
     const previous=dent[2]+(p.pressure?remainingStroke(p,'coreDent',2):0);
     if(strain>previous){
-       const x=q.structure?.post?clamp(q.structure.post[0],-.451,.451):c.sign*(.045+.404*c.across);
+       const x=target?target[0]:c.sign*(.045+.404*c.across);
        const height=shutLines[p.type];
-       const y=mix(height[13],height[10],clamp(.604+.166*c.sign-.217*c.across,.23,.82));
-       dent.set([x,y,p.pressure?dent[2]:strain,c.sign*(.17+.23*c.across)]);
+       const y=target?target[1]:mix(height[13],height[10],clamp(.604+.166*c.sign-.217*c.across,.23,.82));
+       dent.set([x,y,p.pressure?dent[2]:strain,target?target[2]:c.sign*(.17+.23*c.across)]);
        if(p.pressure)addStroke(p,'coreDent',2,strain-previous,.142);
        if(strain>.412&&q.vent==null)q.vent=typeof elapsed==='number'?elapsed:0
     }
@@ -107456,6 +107606,129 @@ function stageShell(p,b){
  }
  return out
 }
+// A vertical post can occupy the space once filled by the bumper.
+// Measure the remaining distance along the vehicle's forward axis.
+// The radial chord retains clearance for a glancing blow just outside
+// the casing. The working frame and seats are the ones used to draw.
+function blockClearance(p,b,obj,a,land=null){
+ const seat=baySeat(p,a),origin=originOf(b);
+ const scale=Math.hypot(b.f[0],b.f[2]),forward=[b.f[0]/scale,0,b.f[2]/scale];
+ const across=cross(up,forward),rel=sub(origin,obj.c),r=obj.size[0];
+ const u=vdot(b.r,across),v=vdot(b.u,across),dx=vdot(rel,across);
+ const l=vdot(b.r,forward),m=vdot(b.u,forward),dz=vdot(rel,forward);
+ let gap=Infinity;
+ const pts=frontCasting[p.type];
+ for(let j=0;j<pts.length;j+=3){
+    const x=pts[j]*.001,y=pts[j+1]*.001,z=pts[j+2]*.001;
+    const X=x*seat[0]+y*seat[1]+z*seat[2]+seat[3],Y=x*seat[4]+y*seat[5]+z*seat[6]+seat[7];
+    const d=dx+u*X+v*Y;
+    if(abs(d)>=r)continue;
+    const Z=x*seat[8]+y*seat[9]+z*seat[10]+seat[11];
+    if(abs(rel[1]+b.r[1]*X+b.u[1]*Y+b.f[1]*Z)>obj.size[1])continue;
+    const distance=-(dz+X*l+Y*m+Z*scale+sqrt(r*r-d*d))/scale;
+    if(distance<gap){gap=distance;if(land){land[0]=X;land[1]=Y;land[2]=Z}}
+ }
+ return gap
+}
+function cradleStroke(type){
+ // Short transverse mounts and the longer longitudinal bearers have
+ // a finite travel before the cradle bears on the floor reinforcement.
+ return isTruck(type)?.145:type===4||type===12?.117:.102
+}
+function engineBound(p,b,obj){
+ const a=p.parts?.hardware?.[0];
+ if(!a||a.end<0||a.free||a.gone||p.parts.engineOut||b.u[1]<.82)return Infinity;
+ return Math.max(0,blockClearance(p,b,obj,a)+cradleStroke(p.type)-(a.inset||0)-.0002)
+}
+function seatAgainstPost(p,b,obj){
+ const set=p.parts,s=set?.structure,gear=set?.hardware;
+ if(!s?.post||!gear||b.u[1]<.82||!obj.post)return;
+ const d=sub(obj.c,originOf(b));
+ const length=d[0]*b.f[0]+d[2]*b.f[2];
+ if(length<1.09||length>2.49+obj.size[0]||abs(d[0]*b.r[0]+d[2]*b.r[2])>obj.size[0]+.811)return;
+ const motor=gear[0],core=gear[1];
+ if(motor&&!motor.free&&!motor.gone&&motor.end>0&&!set.engineOut){
+    const depth=-blockClearance(p,b,obj,motor);
+    if(depth>.00005){
+       const old=motor.inset||0;
+       motor.inset=Math.min(cradleStroke(p.type),old+depth);
+       if(motor.inset>old)motor.bearing=true
+    }
+ }
+ if(core&&!core.free&&!core.gone)pressPack(p,b,obj,core,d)
+}
+// Once the front cradle has used its travel, its forward castings
+// can take over support from a disappearing valance. Submit this
+// point to the same sweep and impulse as the outer sheet, only once.
+function castingTouch(p,b,near,time,first){
+ const a=p.parts.hardware?.[0];
+ if(!a||a.end<0||a.free||a.gone||p.parts.engineOut||b.u[1]<.82)return first;
+ const cap=cradleStroke(p.type)-(a.inset||0),direction=norm([b.f[0],0,b.f[2]]);
+ const speed=vdot(direction,b.v),scale=vdot(direction,b.f);
+ for(const obj of near){
+    if(!obj.post)continue;
+    const d=sub(obj.c,originOf(b)),at=vdot(d,direction);
+    if(at<1.09||at>2.53+obj.size[0]||abs(vdot(d,cross(up,direction)))>obj.size[0]+.818)continue;
+    const nose=[];
+    const hit=-(cap+blockClearance(p,b,obj,a,nose))*scale;
+    if(hit<=.00001)continue;
+    const rewind=speed>.001?Math.min(time,hit/speed):0;
+    const depth=Math.max(0,hit-speed*rewind);
+    if(first&&((first.rewind||0)>rewind||(first.rewind||0)===rewind&&first.depth>=depth))continue;
+    const c=worldAt(b,nose[0],nose[1],nose[2]-cap);
+    first={a:{c,block:true},b:obj,n:mul(direction,-1),depth,rewind}
+ }
+ return first
+}
+// The fins can bow considerably further than the corners of the
+// cooling pack. Test real cooling rows rather than the four feet of
+// its debris hull. Keep the permanent crease through rebound.
+function pressPack(p,b,obj,a,d){
+ const state=p.parts,m=baySeat(p,a),spec=shutLines[p.type];
+ const w=spec[11]*.885,low=spec[13]+.008,H=spec[10]-.009-low;
+ const width=obj.size[0],z=spec[12]-.014;
+ const forward=norm([b.f[0],0,b.f[2]]),side=cross(up,forward);
+ const scale=vdot(forward,b.f),r=vdot(side,b.r),u=vdot(side,b.u),across=vdot(side,d);
+ const dx=r*m[0]+u*m[4],dy=r*m[1]+u*m[5],base=across-r*(m[2]*z+m[3])-u*(m[6]*z+m[7]);
+ if(dx<.47||abs(base-dy*(low+.5*H))>w*dx+width+.5*abs(dy)*H)return;
+ const right=vdot(forward,b.r),height=vdot(forward,b.u),along=vdot(forward,d);
+ const rate=right*m[2]+height*m[6]+scale*m[10];
+ if(rate<.55)return;
+ let depth=0;
+ for(let j=0;j<5;j++){
+    const y=low+H*(.056+.22*j),x=clamp((base-dy*y)/dx,-w,w);
+    const offset=base-dx*x-dy*y;
+    if(abs(offset)>=width)continue;
+    const X=x*m[0]+y*m[1]+z*m[2]+m[3],Y=x*m[4]+y*m[5]+z*m[6]+m[7];
+    const Z=x*m[8]+y*m[9]+z*m[10]+m[11];
+    if(abs(b.r[1]*X+b.u[1]*Y+b.f[1]*Z-d[1])>obj.size[1])continue;
+    depth=Math.max(depth,(right*X+height*Y+scale*Z-along+sqrt(width*width-offset*offset))/rate)
+ }
+ // The moulded tanks cannot follow the fin crease. A wide trunk
+ // can bear on the rigid corner or an inlet before it hits the rows.
+ const flags=coolerFlexMask[p.type],shape=a.shape,points=shape.points,c=shape.center;
+ let edge=0;
+ for(let i=0;i<points.length;i+=3){
+    if(flags&(1<<(i/3)))continue;
+    const at=atSeat(m,[c[0]+points[i],c[1]+points[i+1],c[2]+points[i+2]]);
+    const x=r*at[0]+u*at[1]-across;
+    if(abs(x)>=width||abs(b.r[1]*at[0]+b.u[1]*at[1]+b.f[1]*at[2]-d[1])>obj.size[1])continue;
+    edge=Math.max(edge,(right*at[0]+height*at[1]+scale*at[2]-along+sqrt(width*width-x*x))/scale)
+ }
+ if(Math.max(depth,edge)<.0001)return;
+ const axis=-dy/dx,x0=clamp(base/dx+axis*(low+H*.5),-w,w)-axis*(low+H*.5);
+ // First take up the lower saddle clearance. After that the bent
+ // tubes wrap the trunk, while the end tanks stay on their brackets.
+ const saddle=Math.min(Math.max(0,.059-(a.inset||0)),Math.max(0,depth-Math.max(.012,state.coreFold?.[2]||0))*.46*rate/scale);
+ const slip=Math.max(saddle,Math.min(edge,.134-(a.inset||0)));
+ if(slip>0){a.inset=(a.inset||0)+slip;depth-=slip*scale/rate}
+ if(depth<.00005)return;
+ const t=state.coreFold??=new Float32Array(4);
+ if(depth>t[2]){
+    t[0]=x0;t[1]=axis;t[2]=Math.min(.246,depth);
+    t[3]=clamp(.037+sqrt(6*width*t[2]),.232,.617)
+ }
+}
 // The pressure pulse already contains the reserved rail and crossmember
 // strokes. Project their combined travel once, without mutating the car.
 function preparePost(p,b,q,target){
@@ -107496,7 +107769,8 @@ function axialSpeed(p,b,q){
  const at=pillarSupport(p,b,h.target,h.axialEnd,b.f);
  // Only limit the allowed closing speed (m/s). The original pressure
  // curve drives the dent. Remaining support (m) spans one world step (s).
- const room=Math.max(0,Math.min((at-h.axialLimit)*h.axialProjection,h.axialTravel*(1-q.phase)));
+ const block=h.axialEnd===1?engineBound(p,b,h.target):Infinity;
+ const room=Math.max(0,Math.min((at-h.axialLimit)*h.axialProjection,h.axialTravel*(1-q.phase),block*h.axialProjection));
  return Math.min(q.velocity*(h.spareStop?1:h.axialTravel/q.stroke),room/h.axialStep)
 }
 // Measure the actual metal still between the cabin and a vertical post.
@@ -107907,13 +108181,17 @@ function stageContact(p,b,g,dt,report){
  let boxes,touch=null;
  if(near?.length){
     boxes=stageShell(p,b);
-    touch=vergeTouch(p,b,boxes,near,report?dt:0)
+    touch=vergeTouch(p,b,boxes,near,report?dt:0);
+    if(p.parts?.structure?.post&&p.parts.hardware)touch=castingTouch(p,b,near,report?dt:0,touch)
  }
  if(signs)for(const m of signs){
     if(m.hit||(m.c[0]-b.c[0])**2+(m.c[2]-b.c[2])**2>16)continue;
     foldStageSign(rack,m,b,boxes??=stageShell(p,b),dt,touch?.rewind||0)
  }
- if(!touch)return false;
+ if(!touch){
+    if(near&&p.parts?.structure?.post)for(const obj of near)if(obj.post)seatAgainstPost(p,b,obj);
+    return false
+ }
  // A glancing strike on a boulder's skirt can leave most of a step
  // to run. Sweep the remaining path against the crown as well. The
  // larger impulse owns damage and sound so one stone gets one cue.
@@ -107921,7 +108199,7 @@ function stageContact(p,b,g,dt,report){
  for(let pass=0;pass<2;pass++){
     const back=touch.rewind||0;
     if(back){linearAdd(b.c,b.v,-back);linearAdd(touch.a.c,b.v,-back)}
-    const obj=touch.b,point=overlapPoint(touch),q=sub(point,b.c),wall=obj.type==='wall';
+    const obj=touch.b,block=touch.a.block,point=block?touch.a.c:overlapPoint(touch),q=sub(point,b.c),wall=obj.type==='wall';
     let normal=touch.n;
     if(wall){
        const [r,u,f]=obj.axes;
@@ -107931,7 +108209,7 @@ function stageContact(p,b,g,dt,report){
     }
     // The strips sample one concave face. During collapse, an inner
     // strip edge isn't a second obstacle that can launch the car sideways.
-    const formingHere=obj.post&&!touch.a.roundFace&&b.crushing?.find(h=>h.post?.target===obj||h.pillar===obj);
+    const formingHere=!block&&obj.post&&!touch.a.roundFace&&b.crushing?.find(h=>h.post?.target===obj||h.pillar===obj);
     const shaft=formingHere&&sub(obj.c,b.c);
     const lateral=formingHere?.pillar&&b.u[1]>.779&&touch.a.tire==null&&
        abs(vdot(shaft,b.f)+b.spec.dz-formingHere.site.z)<obj.size[0]+.215&&
@@ -107946,13 +108224,13 @@ function stageContact(p,b,g,dt,report){
     }
     // A tree's lower trunk is continuous and nearly vertical. Contact on
     // the door extends towards the centre of mass. Rocks may lift a tyre.
-    if(!touch.a.roundFace&&(obj.post||wall)&&abs(normal[1])<.32){
+    if(!block&&!touch.a.roundFace&&(obj.post||wall)&&abs(normal[1])<.32){
        const y=obj.c[1]-b.c[1];
        q[1]=mix(q[1],clamp(0,y-obj.size[1]+.066,y+obj.size[1]-.066),.57)
     }
     // A trunk loads the low crossmember before the hood. Retain the
     // resulting pitch moment in the rigid-body impulse.
-    if(obj.post&&!touch.a.roundFace&&vdot(normal,b.f)<-.78&&vdot(q,b.f)>1.4)
+    if(!block&&obj.post&&!touch.a.roundFace&&vdot(normal,b.f)<-.78&&vdot(q,b.f)>1.4)
        q[1]-=.136*panelRamp(9,24,-vdot(b.v,normal));
     const bearing=obj.post&&touch.a.roundFace?wheelPatch(p,b,touch.a,point,normal):null;
     const v=bearing?bearingVelocity(b,q,bearing):worldVelocity(b,q);
@@ -107966,7 +108244,7 @@ function stageContact(p,b,g,dt,report){
     const sidePost=obj.post&&touch.a.tire==null&&b.u[1]>.82&&abs(normal[1])<.22&&
        abs(vdot(q,b.f)+b.spec.dz)<1.282&&abs(vdot(normal,b.r))>.756&&
        vdot(q,b.r)*vdot(normal,b.r)<-.41&&closing>.434*abs(shear);
-    const start=(axial&&closing>7||sidePost&&closing>2.21)&&report&&!formingHere;
+    const start=!block&&(axial&&closing>7||sidePost&&closing>2.21)&&report&&!formingHere;
     if(start){
        railFeedback(p,b,dt,g,q,normal,obj.side,shear,closing,closing/impactMass(b,q,normal),null,obj,back);
        forming=b.crushing?.find(h=>h.post?.target===obj||h.pillar===obj)
@@ -108023,7 +108301,7 @@ function stageContact(p,b,g,dt,report){
        const push=obj.post&&abs(normal[1])<.32?norm([normal[0],0,normal[2]]):normal;
        linearAdd(b.c,push,Math.min(.379,touch.depth+.00026))
     }
-    if(report&&!engaged&&!fixed?.repeat&&impulse>0&&(!strike||impulse>strike.impulse))
+    if(report&&!engaged&&!block&&!fixed?.repeat&&impulse>0&&(!strike||impulse>strike.impulse))
        strike={q,normal,obj,shear,closing,impulse,bearing,fed:start||!!fixed};
     if(pass||!back||obj.type!=='rock'||magSq(b.v)*back*back<.000001)break;
     const other=near.find(m=>m!==obj&&m.prop===obj.prop);
@@ -108052,6 +108330,7 @@ function stageContact(p,b,g,dt,report){
           eventTip(obj.type==='tree'?'TREE STRIKE':obj.type==='rock'?'ROCK STRIKE':obj.type==='gate'?'FINISH POST':'PARAPET',1.1)
     }
  }
+ if(p.parts?.structure?.post)for(const obj of near)if(obj.post)seatAgainstPost(p,b,obj);
  return true
 }
 
@@ -116997,7 +117276,7 @@ function recordStroke(p){
  const parts=p.parts||{},shape=parts.structure,dents=p.dents||p.wear;
  const h=typeof bodyWear==='undefined'?null:bodyWear.get(dents);
  return {dents:dents?.slice(),spot:h?.spot.slice(),frame:parts.frame?.slice(),
-    folds:parts.folds?.slice(),coreDent:parts.coreDent?.slice(),fracture:parts.fracture?.slice(),
+    folds:parts.folds?.slice(),coreDent:parts.coreDent?.slice(),coreFold:parts.coreFold?.slice(),fracture:parts.fracture?.slice(),
     field:shape?.field.slice(),skin:shape?.skin?.slice(),bands:shape?.bands.slice(),post:shape?.post?.slice(),
     rearPost:shape?.rearPost?.slice(),revision:shape?.revision||0}
 }
@@ -117020,7 +117299,7 @@ function sampleStroke(p,frame,parts){
     return a
  }
  const out={...parts,frame:draw(prev.frame,parts.frame),folds:draw(prev.folds,parts.folds,2,4),
-    coreDent:draw(prev.coreDent,parts.coreDent,2,4),fracture:draw(prev.fracture,parts.fracture)};
+    coreDent:draw(prev.coreDent,parts.coreDent,2,4),coreFold:draw(prev.coreFold,parts.coreFold,2,4),fracture:draw(prev.fracture,parts.fracture)};
  const s=parts.structure;
  if(s&&s.revision!==prev.revision){
     out.structure={...s,field:draw(prev.field,s.field),skin:draw(prev.skin,s.skin),bands:draw(prev.bands,s.bands,3,4),
@@ -117135,7 +117414,7 @@ function storeParts(parts){
     }else if(piece.joint){
        q.center=add(piece.p,bodyAxis(piece.frame,piece.shape.center));q.r=piece.frame[0].slice();q.f=piece.frame[2].slice()
     }else if(piece.hardware){
-       q.travel=piece.travel;q.shift=piece.shift;q.bank=piece.bank
+       q.travel=piece.travel;q.shift=piece.shift;q.bank=piece.bank;q.inset=piece.inset||0
     }else if(piece.link){
        q.local=piece.link.local.slice();q.turn=piece.turn
     }else{
@@ -117195,7 +117474,7 @@ function displayParts(parts,chassis,r,u,f,frame,owner){
        return out
     }
     if(a.hardware&&q?.travel!=null)return {...a,seat:new Float32Array(12),
-       travel:mix(q.travel,a.travel,t),shift:mix(q.shift,a.shift,t),bank:mix(q.bank,a.bank,t)};
+       travel:mix(q.travel,a.travel,t),shift:mix(q.shift,a.shift,t),bank:mix(q.bank,a.bank,t),inset:mix(q.inset||0,a.inset||0,t)};
     if(a.pipe)return q?.angle!=null?{...a,angle:mix(q.angle,a.angle,t),twist:mix(q.twist,a.twist,t)}:a;
     if(!a.id)return a;
     const out={...a,m,angle:q?.angle!=null?mix(q.angle,a.angle,t):a.angle};
