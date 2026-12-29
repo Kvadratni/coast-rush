@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 177</title>
+<title>Coast Rush · 178</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -1815,6 +1815,12 @@ body.seated #pitStatus{font-size:clamp(9px,1.38vmin,20px)}
 #damageSheet h3{margin:.83em 0 .39em;font-size:.83em;color:var(--yellow);letter-spacing:.138em;text-transform:uppercase;border-top:1px solid #c4deff35;padding-top:.78em}
 #damageSheet div span{color:#dbe6f6;font-weight:600}
 #damageSheet div b{margin-left:auto;min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}
+#damageSheet .serviceNote{font-weight:600;line-height:1.38;letter-spacing:.003em;font-size:.925em;margin:.53em 0 .13em;padding:.46em .59em;border-left:.19em solid #80d7dc;background:#81dcff0d;color:#dcf1f6}
+#damageSheet .serviceNote.urgent{color:#ffe4d0;border-color:#ff885c;background:#ff865211}
+#damageSheet .brakeSet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.31em;margin:.57em 0 .41em}
+#damageSheet .brakeSet article{display:grid;justify-items:center;gap:.34em;padding:.38em .34em .41em;background:#abc9fb12;border-radius:.29em;font-size:.94em;font-variant-numeric:tabular-nums}
+#damageSheet .brakeSet span{font-weight:800;font-size:.88em;color:#c8e0f0;letter-spacing:.08em}
+#damageSheet .brakeSet i{width:100%;height:.4em}
 #damageSheet div.posts{margin-top:.48em;gap:.32em}
 #photoPage #damageSheet .posts button{display:flex;flex:1;min-width:0;height:3.42em;width:auto;flex-direction:column;justify-content:center;align-items:center;gap:.4em;background:#92b0ce12;border:1px solid #9cb4d337;border-radius:.29em;font-size:1em;padding:.1em;letter-spacing:.013em;text-transform:none;font-style:normal}
 #photoPage #damageSheet .posts button b{margin:0;text-align:center;font-size:.741em;text-transform:uppercase;letter-spacing:.017em}
@@ -47001,7 +47007,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:177,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:178,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -56692,14 +56698,13 @@ function tyreMould(pixels){
  const ink=g.getImageData(0,0,256,256).data;
  for(let i=0;i<ink.length;i+=4)pixels.data[i+2]=ink[i+3]
 }
-// Brake work scales with angular speed and braking force. Front bias,
-// lateral load and cooling produce four independent thermal histories.
-function updateBrakeHeat(p,h,j,dt,accel){
- const v=abs(h.rpm[j])*.376;
- const pressure=p.braking?clamp(-accel*.86):0;
- const work=pressure*(j<2?1:.53)*(1+.14*(h.load[j]-1));
- const cooling=.036+.00086*v+.071*wetness();
- h.heat[j]=clamp(h.heat[j]+dt*(.00705*work*v-cooling*h.heat[j]),0,1.18)
+// Each call receives this hub's surviving service torque per unit
+// vehicle mass, referred to its nominal tread. The solver has already
+// included load transfer, corner pressure, water and ABS release.
+function updateBrakeHeat(p,h,j,dt,service){
+ const speed=abs(h.rpm[j])*p.body.spec.radius;
+ const cooling=.031+.00079*abs(p.v)+.071*wetness();
+ h.heat[j]=clamp(h.heat[j]+dt*(.001617*service*speed-cooling*h.heat[j]),0,1.18)
 }
 const rimTints=[0xc8cacf,0x999da7,0xd2d5db,0xf5b245,0x929599,0x747b84,0xd2aa63,0xf1f3f1,0xb28858,0x65676e,0xd7d4c9,0x676c73,0xccc6b4,0x7e8b8f,0x6d787d,0xc7bc9d];
 const noHeat=new Float32Array(4);
@@ -87918,11 +87923,23 @@ function addNightLocals(){
     })
  }
 }
+// A damaged car plans on less stopping force. Limit the look-ahead
+// calculation even if all four service brakes have been torn away.
+// This lower bound never adds brake force to the actual car.
+function stopMargin(a){
+ return Math.max(.09,1-brakeLoss(a))
+}
+function steeringMargin(m){
+ return 1-.19*(m?.rackWear||0)-(m?.assistLost?.084:0)
+}
+function protectDrive(m,loss){
+ return loss>.2||!!m&&(m.limp||m.temp>.475||m.leak&&m.temp>.31||m.rackWear>.35)
+}
 function nightLane(a){
  const water=wetness(),v=a.v,lane=a.lane,side=Math.sign(lane);
  const fault=a.parts?.mechanical,air=a.body?.airLoss;
- const grip=a.grip*(1-.237*water)*(fault?.grip??1)*(air?.balance??1);
- const brake=Math.max(.65,a.stop*(1-.21*water)*(1-(fault?.brake||0))*(air?.braking??1));
+ const grip=a.grip*(1-.237*water)*(fault?.grip??1)*(air?.balance??1)*steeringMargin(fault);
+ const brake=Math.max(.65,a.stop*(1-.21*water)*stopMargin(a)*(air?.braking??1));
  let target=Math.min(a.cruise*(1-.09*water),cornerPlan(a,grip,brake,0,lane));
  let lead=null,yieldRoom=false,outside=false;
  for(let i=-1;i<rivals.length;i++){
@@ -88441,9 +88458,9 @@ function readRoadLine(a,ideal,water,corner){
 function planLine(a){
  const v=a.v,section=mod(a.s,trackLen),tunnel=settings.track===0&&section>1930&&section<2090;
  const m=a.parts?.mechanical;
- const water=tunnel?0:wetness(),grip=a.grip*(1-.237*water)*(m?.grip??1)*(a.body?.airLoss?.balance??1)*(isTruck(a.type)?.679-.067*water:1);
- const brake=a.stop*(a.body?.airLoss?.braking??1)*(1-.21*water)*(1-(m?.brake||0))*(isTruck(a.type)?.775:1);
- const cruise=a.cruise*(1-.046*water)*(.67+.33*(m?.power??1));
+ const water=tunnel?0:wetness(),grip=a.grip*(1-.237*water)*(m?.grip??1)*steeringMargin(m)*(a.body?.airLoss?.balance??1)*(isTruck(a.type)?.679-.067*water:1);
+ const brake=a.stop*(a.body?.airLoss?.braking??1)*(1-.21*water)*stopMargin(a)*(isTruck(a.type)?.775:1);
+ const cruise=a.cruise*(1-.046*water)*(.67+.33*(m?.power??1))*(1-.14*(m?.rackWear||0));
  if(breakawayEvent()&&planQuay(a,grip,brake,cruise,water))return;
  const nose=clamp(v*(.556+.094*a.nerve-(a.exit?.068:0)),10,48);
  const near=(bend(a.s+nose-12)+2*bend(a.s+nose)+bend(a.s+nose+12))*.25;
@@ -88621,7 +88638,7 @@ function planLine(a){
  if(drafting)spend=slingshot||cut||finish-a.s<185||chase&&towTarget.d>24&&towTarget.closing<2.4&&a.fuel>.65||
     !towTarget&&(duel||freeRun&&a.level>0);
  if(apex&&exitZone>.41&&a.fuel>.43)spend=true;
- const able=!hazard&&!a.flight&&!a.rotation&&!a.retired&&a.delay<=0&&a.fuel>0&&
+ const able=!hazard&&!protectDrive(m,brakeLoss(a))&&!a.flight&&!a.rotation&&!a.retired&&a.delay<=0&&a.fuel>0&&
    v>21&&v<81&&safe>v+2.2&&abs(near)*v*v<.77*grip&&abs(a.vx)<5.2;
  if(able&&elapsed>=a.chargeAt&&safe>v+(passing?4.2:6.2)&&spend){
     const burst=(slingshot?1.14:passing?.73:lineUp?.43:.26)+.46*a.aggression+.11*a.level;
@@ -88728,6 +88745,8 @@ function launchAim(a,target,wish){
 
 function raceDriver(a,dt){
  const b=bodyOf(a),wet=roadWet(a);
+ const fault=a.parts?.mechanical,loss=brakeLoss(a),care=protectDrive(fault,loss);
+ if(care){a.nitro=false;a.boostEnd=0}
  // Estimate slip and yaw through the driver’s reaction time. A driver
  // busy rotating the car has less time to anticipate a snap of oversteer.
  const bold=a.wild&&a.dive>elapsed&&!a.avoid&&!a.reversing&&!a.rotation&&!a.contact&&!a.flight?clamp(a.brave)*a.wild:0;
@@ -88914,7 +88933,7 @@ function raceDriver(a,dt){
     const drag=roadLoad+engineBrake(a.type,selected,v);
     const peak=wheelPull(a.type,selected,v,a.nitro)*power-roadLoad;
     const ceiling=Math.max(0,peak)*clamp((a.thrust??13)/(14.05*rated.power));
-    const brakeForce=brakeCapacity(a.type,v,wet)*(1-(damage?.brake||0))*(airLoad?.braking??1);
+    const brakeForce=brakeCapacity(a.type,v,wet)*(1-loss)*(airLoad?.braking??1);
     let force=Math.min(error*4.1,(a.nitro?peak:ceiling)*reserve);
     if(road){
        // Read the growth of the slip as well as its magnitude. Feed
@@ -88929,7 +88948,7 @@ function raceDriver(a,dt){
     brake=clamp((-force-drag)/Math.max(1,brakeForce-drag));
     // At walking pace overrun fades. Hold the car on the brake
     // while the queue ahead clears or a reverse manoeuvre becomes safe.
-    if(a.outbrake>elapsed&&a.v>27&&a.dive>elapsed&&!a.avoid&&!a.contact&&!a.rotation&&!a.flight&&
+    if(!care&&a.outbrake>elapsed&&a.v>27&&a.dive>elapsed&&!a.avoid&&!a.contact&&!a.rotation&&!a.flight&&
        abs(x)<5.79&&abs(a.gripSlip)<.113&&targetSpeed>22){
        // Carry speed into the narrowing gap, then squeeze the brakes.
        brake*=clamp(1.-(a.outbrake-elapsed)*5.66);
@@ -88965,12 +88984,18 @@ function raceDriver(a,dt){
     if(throttle<.005)throttle=0
  }
 
+ // Avoid a long loaded pull with a cracked core. Keep the throttle
+ // available to climb out of a ditch and to restart from rest.
+ if(care&&!a.reversing&&v>6&&fault?.temp>.395){
+    const relief=tyreRamp((v-6)/18)*tyreRamp((fault.temp-.395)/.341);
+    throttle=Math.min(throttle,1-relief*(fault.leak?.615:.486))
+ }
  if(a.nitro){throttle=1;brake=0}
  // An aggressive driver who is running out of road on turn-in
  // may try to rotate the tail with a tap at the rear. A lift and
  // countersteer still have to catch it through the tyre forces.
  let flick=false;
- if((a.dive>elapsed&&a.brave>0.07||a.aggression>.61&&a.level>0&&
+ if(!care&&(a.dive>elapsed&&a.brave>0.07||a.aggression>.61&&a.level>0&&
      (a.intent==='attack'||a.intent==='switchback'||a.intent==='defend'))&&v>=21&&v<48+6.8*bold&&!a.tandem&&!a.avoid&&!a.reversing&&
      !a.flight&&!a.rotation&&!a.contact&&!a.turnOut&&!flip&&!a.nitro&&
      abs(a.gripSlip||0)<.062&&elapsed>=(a.attempt||0)){
@@ -88993,7 +89018,7 @@ function raceDriver(a,dt){
  }
  if(a.trimUntil>elapsed){
     // Release for an obstacle, a contact, a successful turn or excessive yaw.
-    if(a.avoid||a.flight||a.reversing||a.contact||a.rotation||a.turnOut||flip||v<14||
+    if(care||a.avoid||a.flight||a.reversing||a.contact||a.rotation||a.turnOut||flip||v<14||
        abs(a.felt)>.684||a.intended*(target-x-.09*a.vx)<-1.68){
        a.trimUntil=elapsed;a.catchUntil=elapsed+.36
     }else{
@@ -89113,9 +89138,9 @@ function stepTandem(a,other,dt){
        if(!a.avoid)a.avoid=abs(other.x)>2?-Math.sign(other.x):Math.sign(a.x-other.x)||1;
        lane=clamp(other.x+3.51*a.avoid,-5.32,5.32)
     }else a.avoid=0;
-    const brake=(tail?13.92:12.83)*(1-.18*rain)*(1-(a.parts?.mechanical?.brake||0));
+    const brake=(tail?13.92:12.83)*(1-.18*rain)*stopMargin(a);
     const push=tail?clamp((sep-11)/12):close;
-    const curve=cornerPlan(a,grip*(12.74+(tail?2.45:1.28)*push),brake,0,lane);
+    const curve=cornerPlan(a,grip*steeringMargin(a.parts?.mechanical)*(12.74+(tail?2.45:1.28)*push),brake,0,lane);
     const top=(55.4+5.4*push)*(1-.073*rain);
     const open=Math.min(curve,top);
     if(tail){
@@ -90029,7 +90054,17 @@ function lowTyreMask(p){
 function tyreReading(t){
  return Math.round(100*(1-(t.flat||0)))+'%'
 }
-function faultMessage(p,air=lowTyreMask(p)){
+// Keep temperature fade distinct from hoses, missing hardware and
+// chassis losses. The percentage is a straight-line brake estimate.
+function cornerBrake(p,j){
+ if(p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank)return 0;
+ return hubLoss(p.ride,p.parts?.mechanical,j)
+}
+function conditionWarning(p){
+ const m=p.parts?.mechanical;
+ return m?.limp||m?.scorch>.01||m?.thermal||m?.leak||m?.rackWear>.08||brakeLoss(p)>.035||brakeFade(p)>.012
+}
+function faultMessage(p,air=lowTyreMask(p),loss=brakeLoss(p),fade=brakeFade(p)){
  const m=p.parts?.mechanical,sh=p.parts?.shell;
  if(p.retired)return p.retired.derby||p.retired.engine?p.retired.reason:p.retired.off?'Off course':partShort[7+p.retired.wheel]+' lost';
  const b=p.body;
@@ -90040,9 +90075,10 @@ function faultMessage(p,air=lowTyreMask(p)){
  }
  if(p.bout?.hung>.32)return 'Try reverse';
  const set=p.parts?.structure;
- if(!air&&!m&&!sh?.open&&!(set?.depth>.14))return '';
- if(m?.thermal===2&&elapsed%4.25<2.52)return 'Overheating';
- if(m?.thermal&&m.trend<-.009&&elapsed%3.8<1.97)return 'Cooling down';
+ if(!air&&!m&&!sh?.open&&!(set?.depth>.14)&&fade<=.012)return '';
+ if(m?.thermal===2&&elapsed%5.6<2.32)return m.trend<-.009?'Cooling down':'Heat · Lift off';
+ if(m?.limp&&elapsed%5.6<3.87)return 'Limp · '+Math.round(100*m.power)+'%';
+ if(m?.thermal===1&&m.trend<-.009&&elapsed%3.8<1.64)return 'Cooling down';
  let rows=[];
  if(air){
     // During blowdown, identify the first affected corner promptly.
@@ -90054,6 +90090,17 @@ function faultMessage(p,air=lowTyreMask(p)){
        rows.push(label)
     }
  }
+ if(fade>.012){
+    if(elapsed%4.44<2.1)return 'Brake early';
+    rows.push('Hot brakes')
+ }
+ if(loss>.07)rows.push('Brakes '+Math.round(100*(1-loss))+'%');
+ if(m?.line&&!(p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank)){
+    let j=0;
+    for(let i=1;i<4;i++)if(m.line[i]>m.line[j])j=i;
+    if(m.line[j]>.075)rows.push(['LF','RF','LR','RR'][j]+(m.line[j]>.98?' brake out':' brake line'))
+ }
+ if(m?.rackWear>.08)rows.push(m.rackWear>.41?'Steer early':'Steering wear');
  if(set?.depth>.14){
     const zone=set.worst<4?set.worst>>1:set.worst<8?2:3;
     rows.push(['Front rails','Rear rails','Side frame','Roof posts'][zone]+(set.depth>.613?' crushed':set.depth>.278?' buckled':' bent'))
@@ -90063,10 +90110,10 @@ function faultMessage(p,air=lowTyreMask(p)){
     if(abs(m.pull)>.0014)rows.push(m.pull>0?'Pulls right':'Pulls left');
     if(m.front>.13||m.rear>.13)rows.push('Suspension');
     if(m.thermal===1)rows.push('Running hot');
-    else if(m.leak>0&&m.thermal!==2)rows.push('Coolant leak');
+    if(m.leak>0)rows.push(m.coolant<.9?'Coolant '+Math.ceil(100*m.coolant)+'%':'Coolant leak');
     else if(m.cooling>.135&&!m.thermal)rows.push('Cooling loss');
     if(m.gear>.18)rows.push('Gearbox');
-    if(m.brake>.07)rows.push('Brakes  '+Math.round((1-m.brake)*100)+'%')
+    if(m.scorch>.038)rows.push('Engine wear')
  }
  if(sh?.last){
    // Cycle between the last loss, a loose door/lid and anything
@@ -90099,7 +90146,9 @@ function markSystems(p,labels,low=lowTyreMask(p)){
     const value=m?.spring[j]||0;
     const abrasion=p.body?.wheels[j].rimWear||0;
     const air=low&(1<<j),t=p.body?.wheels[j];
-    flag('tyre'+j,Math.max(value,abrasion>.051?abrasion:0,air?.1+.9*(t.flat||0):0));
+    const circuit=cornerBrake(p,j);
+    if(circuit>.034)labels.push(axleNames[j]+' brake '+Math.round(100*(1-circuit))+'%');
+    flag('tyre'+j,Math.max(value,circuit>.034?circuit:0,abrasion>.051?abrasion:0,air?.1+.9*(t.flat||0):0));
     if(air)labels.push(axleNames[j]+' tyre pressure '+tyreReading(t));
     if(abrasion>.051&&!(mask&(1<<(j+7))))labels.push(axleNames[j]+' wheel wear '+Math.round(100*abrasion)+'%');
     if(value>.025&&!(mask&(1<<(j+7))))labels.push(axleNames[j]+' suspension '+Math.round(value*100)+'% damaged')
@@ -90116,8 +90165,13 @@ function markSystems(p,labels,low=lowTyreMask(p)){
     }
     if(on)labels.push(panelLabel(p.type,id)+' '+fittingStatus(sh,id).toLowerCase())
  }
+ const stopping=brakeLoss(p);
+ if(stopping>.01)labels.push('Braking '+Math.round((1-stopping)*100)+'%');
+ if(brakeFade(p)>.012)labels.push('Hot brakes, brake early');
  if(m){
-    for(const [key,text] of [['motor','Engine'],['cooling','Cooling'],['gear','Transmission'],['brake','Braking']]){
+    if(m.rackWear>.08)labels.push('Steering wear '+Math.round(100*m.rackWear)+'%');
+    if(m.limp)labels.push('Limp mode');
+    for(const [key,text] of [['motor','Engine'],['cooling','Cooling'],['gear','Transmission']]){
        if(m[key]>.01)labels.push(text+' '+Math.round(100*(1-m[key]))+'%')
     }
     if(abs(m.pull)>.0014)labels.push(m.pull>0?'Pulls right':'Pulls left');
@@ -90151,19 +90205,25 @@ function updateFailures(p){
  if(sh?.open)for(let i=1;i<=shellCount;i++)if(looseBody(sh,i))loose|=1<<i;
  const worn=p.body?.dragHeat>.051*bearingLimit;
  const air=lowTyreMask(p);
- const active=code||worn||air||p.parts?.structure?.depth>.048||sh?.open||m&&(m.motor||m.cooling||m.gear||m.front||m.rear);
+ const loss=brakeLoss(p),fade=brakeFade(p);
+ const active=code||worn||air||fade>.012||loss>.035||p.parts?.structure?.depth>.048||sh?.open||
+    m&&(m.leak||m.motor||m.cooling||m.gear||m.front||m.rear||m.rackWear>.08);
  if(!active&&lastFailures===0)return;
- const warning=faultMessage(p,air),pit=$('pitStatus');
+ const warning=faultMessage(p,air,loss,fade),pit=$('pitStatus');
  if(warning!==pit.textContent){
     pit.textContent=warning;pit.hidden=!warning
  }
- pit.classList.toggle('critical',!!p.retired||p.body?.dragHeat>.71*bearingLimit||!!m&&(m.thermal===2||m.power<.699||m.front>.73));
+ pit.classList.toggle('critical',!!p.retired||loss>.29||fade>.13||p.body?.dragHeat>.71*bearingLimit||!!m&&(m.thermal===2||m.power<.699||m.front>.73));
  if(air){
     code+='/air'+air;
     for(let j=0;j<4;j++)if(air&(1<<j))code+='/'+tyreReading(p.body.wheels[j])
  }
  if(worn)code+='/'+p.body.wheels.map(t=>Math.round((t.rimWear||0)*100)).join('.');
- if(active&&m)code+='/'+[m.motor,m.cooling,m.gear,m.brake,m.power,m.temp,m.coolant??1,m.thermal||0,+(m.trend<-.009),...m.spring].map(n=>Math.round(n*100)).join('.');
+ if(active&&(loss||fade)){
+    code+='/b'+Math.round(100*loss)+'.'+Math.round(100*fade);
+    for(let j=0;j<4;j++)code+='.'+Math.round(100*cornerBrake(p,j))
+ }
+ if(active&&m)code+='/'+[m.motor,m.cooling,m.gear,m.brake,m.power,m.temp,m.coolant??1,m.thermal||0,+(m.trend<-.009),m.rackWear||0,+!!m.limp,...m.spring].map(n=>Math.round(n*100)).join('.');
  if(active)code+='/'+p.type+'/'+(sh?.open||0)+'/'+loose+'/'+(p.parts?.structure?.revision||0);
  if(loose)for(let i of [1,2,3,5,6,11,12,13,14,15,16,17,18,19])if(loose&(1<<i)){
     code+='/'+fittingStatus(sh,i)+(doorPart(i)?doorStep(sh,i):'')
@@ -105929,7 +105989,7 @@ function chassisLoad(p,c,impact){
  const m=brokenParts(p).mechanical??={
     spring:new Float32Array(4),toe:new Float32Array(4),
     motor:0,cooling:0,gear:0,temp:0,soak:0,coolant:1,leak:0,cut:0,thermal:0,aero:0,brake:0,drag:0,pull:0,power:1,grip:1,
-    front:0,rear:0,impact:0
+    front:0,rear:0,impact:0,line:new Float32Array(4),rackWear:0,scorch:0,limp:false
  };
  const front=frontMotors[p.type],share=axleShare[p.type];
  const stress=(load,threshold,span)=>clamp((load-threshold)/span)**1.42;
@@ -106034,8 +106094,19 @@ function updateChassis(p,dt){
  // A damaged arena car still needs torque to back out of a pile and
  // make another run. Keep the heat cut, charge loss and broken hubs.
  const arena=p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank;
+ // Continuing a hard pull with a dry, overheating head costs lasting
+ // compression. Lift to stop that wear immediately. Heat stored in the
+ // block and the extra protective cut both need time to come back down.
+ // The arena has a separate bearing and seizure model in derbyFault.
+ const critical=arena||q.engineOut?0:clamp((m.temp-.525)/.35)*clamp((.71-(m.coolant??1))/.52);
+ if(critical>0&&dt>0&&!p.retired&&p.gas>.17&&!p.shift?.neutral){
+    const load=clamp((p.gas-.17)/.83)*clamp(abs(p.body?.drive??v)/3.4)*clamp(abs(p.body?.shaft??v)/7);
+    const wear=Math.min(1-m.motor,dt*critical*load*(p.nitro?.029:.022));
+    m.motor+=wear;m.scorch=(m.scorch||0)+wear
+ }
  const output=(1-(arena?.155:.46)*m.motor)*(1-(arena?.125:.31)*m.gear)*(m.boostLeak?.88:1);
- m.power=clamp(output*(1-(m.cut||0)),.283,1);
+ m.power=clamp(output*(1-(m.cut||0))*(1-.32*critical),.283,1);
+ m.limp=!arena&&!p.retired&&!q.engineOut&&(m.power<(m.limp?.60:.54)||critical>(m.limp?.085:.28));
  m.cut=1-m.power/output;
  if(p.retired?.derby||q.engineOut)m.power=0;
  // Only the damaged running gear rolls against the road. Pressure on
@@ -106427,6 +106498,8 @@ function jointEffects(p,a){
     m.leak=Math.max(.74,m.leak);m.cooling=Math.max(.47,m.cooling);
     q.hoseLeak={start:elapsed,side:1,size:.74}
  }
+ // A cast-off caliper or rotor takes out its own service brake.
+ if(k>=55&&k<=62)(m.line??=new Float32Array(4))[(k-55)&3]=1;
  if(k===47)m.motor=Math.max(.18,m.motor);
  if(k===67&&!a.fromCleaner)m.motor=Math.max(.035,m.motor);
  if(k===49){m.cooling=Math.max(.65,m.cooling);m.motor=Math.max(.22,m.motor)}
@@ -109310,7 +109383,10 @@ function steeringRequest(p,dt){
  steeringPair(value,h.steer,p.type);
  h.steer[2]=h.steer[3]=0;
  if(m)for(let j=0;j<4;j++){
-    h.steer[j]=h.steer[j]*(1-.112*m.spring[j])+m.toe[j]
+    // A strained front link takes up more travel under lock. Leave the
+    // existing bent-hub toe in place even when the rack is centred.
+    const flex=.112+(j<2?.16*(m.rackWear||0):0);
+    h.steer[j]=h.steer[j]*(1-flex*m.spring[j])+m.toe[j]
  }
  if(p.body?.flank)for(const t of p.body.wheels){
     const scar=t.rimWear||0;
@@ -109355,7 +109431,8 @@ function rackStep(p,target,dt){
  const rack=p.rack||0,x=clamp(abs(rack)/lock);
  // Less steering assistance costs the most time at walking speed.
  // Preserve both stops, the steering ratio and the fast rack response.
- const effort=p.parts?.mechanical?.assistLost?.58+.42*tyreRamp(abs(p.v||0)/16):1;
+ const fault=p.parts?.mechanical;
+ const effort=(fault?.assistLost?.58+.42*tyreRamp(abs(p.v||0)/16):1)*(1-.36*(fault?.rackWear||0));
  const ratio=mix(centre,end,x*x*(3-2*x));
  if(p.direct){
     const step=clamp((p.directRack-rack)*ratio,-26*dt*effort,26*dt*effort);
@@ -112505,6 +112582,47 @@ const drivetrain=[
  engine.drag=(terminal-rollingLoss)/(speed*speed);
  return engine
 });
+// The service pedal still pays the shared axle loss in engineForce.
+// Each rotor then loses only its own line pressure and hot-pad bite.
+// Use a stable 65:35 braking split for the driver's gauge and the bots.
+// The actual tyre solver below uses the instantaneous corner loads.
+function padFade(heat){
+ return heat>.746?.39*tyreRamp((heat-.746)/.434):0
+}
+function hubLoss(h,m,j,heatOnly=false){
+ const leak=m?.line?.[j]||0;
+ return (heatOnly?0:leak)+(1-leak)*padFade(h?.heat?.[j])
+}
+function circuitLoss(p,heatOnly){
+ if(p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank)return 0;
+ const m=p.parts?.mechanical;
+ let loss=0;
+ for(let i=0;i<4;i++)loss+=(i<2?.325:.175)*hubLoss(p.ride,m,i,heatOnly);
+ return clamp(loss)
+}
+function brakeLoss(p){
+ const base=p.parts?.mechanical?.brake||0;
+ return base+(1-base)*circuitLoss(p,false)
+}
+function brakeFade(p){
+ return (1-(p.parts?.mechanical?.brake||0))*circuitLoss(p,true)
+}
+// Only a displaced upright strains its flex hose and steering joint.
+// Accumulate irreversible wear under load, in the same fixed steps as
+// the tyres. Parking, flying or resetting a car cannot grind a link.
+function cornerWear(m,t,j,dt,speed,pressure,heat){
+ const strain=clamp((m.spring[j]-.18)/.82);
+ const travel=dt*strain*clamp(speed/12)*clamp(t.load/(gravity*t.share));
+ if(!travel)return;
+ if(pressure>.035){
+    const line=m.line??=new Float32Array(4);
+    if(line[j]<.8)line[j]=Math.min(.8,line[j]+travel*pressure*(.062+.044*strain+.103*clamp(heat)))
+ }
+ if(j<2){
+    const load=clamp(.24*abs(t.sideForce)+.082*abs(t.longForce));
+    m.rackWear=clamp((m.rackWear||0)+travel*(.004+.028*load))
+ }
+}
 function brakeCapacity(id,v,wet){
  return (drivetrain[id].brake+downforce(id)*clamp(v*v/231,0,18))*(1-.229*wet)
 }
@@ -113089,6 +113207,7 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
  const rearFlex=(tyre?mix(.038,mix(.044,tyre.flex,pace),moving):.038)/spec.bite;
  const frontFlex=mix(.056,dirtTyres?.068:.066,moving)/vehicle.steer;
  const service=mix(.92,.73,moving);
+ const arena=p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank;
  const throttle=b.drive+(p.dragRun?.impulse||0);
  const axleDemand=share?mix(share,frontSum/Math.max(.001,total),.48):0;
  
@@ -113152,7 +113271,8 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
     const pressureScale=rollingBed?
        1-(trophyRound()||copperPit()?(dirtTyres?.144:.134):(dirtTyres?.204:.185))*rollingBed*tyreRamp(((b.pedal||0)-.42)/.58):1;
     const brakeScale=purge?1-purge*mix(front?frontFilm:rearFilm,t.waterLift,0.16):1;
-    const serviceBrake=b.brakes*mix(t.share,bias,service)*pressureScale*brakeScale;
+    const retained=arena?1:1-hubLoss(h,damage,j);
+    const serviceBrake=b.brakes*mix(t.share,bias,service)*pressureScale*brakeScale*retained;
     // A folded arch resists either sense of rotation. The brake
     // solve can hold it still. The drag cannot spin it backwards and
     // is independent of the hydraulic release on this corner.
@@ -113428,7 +113548,11 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
     h.rpm[j]=free/b.spec.radius;
     h.spin[j]=mod(h.spin[j]+h.rpm[j]*dt,TAU);
     h.load[j]=clamp(normal,0,2.5);h.skid[j]=t.skid;
-    if(typeof updateBrakeHeat==='function')updateBrakeHeat(p,h,j,dt,p.longG);
+    if(!arena&&!p.retired&&damage?.spring?.[j]>.18)
+       cornerWear(damage,t,j,dt,abs(bodySpeed),b.pedal,h.heat?.[j]||0);
+    // ABS releases pressure in rolling-radius units. A locked disc
+    // has no rubbing speed, even if the contact patch is still sliding.
+    if(typeof updateBrakeHeat==='function')updateBrakeHeat(p,h,j,dt,Math.max(0,serviceBrake-t.released*ratioR));
     rpmSum+=(solo?torque/.73:torque)*free
  }
  b.shaft=rpmSum;
@@ -115667,7 +115791,8 @@ function exposedBrake(p,b,t,i,dt){
  const rate=t.spin/b.spec.radius,delta=rate-vdot(axis,inverseInertia(b,b.L));
  const response=1/inertia+vdot(axis,inverseInertia(b,axis))/b.mass;
  const brake=all?.[55+i]?.active?0:b.mass*t.share*b.spec.radius*
-    (b.brakes+(i>1?12.5*(p.rearBrake||0):0));
+    (b.brakes*(p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank?1:1-hubLoss(h,p.parts?.mechanical,i))+
+       (i>1?12.5*(p.rearBrake||0):0));
  const demand=dt*(Math.max(0,brake)+abs(delta)*inertia*.091);
  const torque=Math.sign(delta)*Math.min(abs(delta)/response,demand);
  linearAdd(b.L,axis,torque/b.mass);
@@ -117839,7 +117964,7 @@ function stepChassis(p,vehicle,wet,nitro,dt){
  // where the driver left it, even after a spin or a reverse manoeuvre.
  const stationary=!p.gas||p.dragRun&&!p.dragRun.release;
  if(prior<.17&&b.touch>=3&&stationary&&magSq(b.v)<.0064&&abs(b.w[1])<.087){
-    const hold=b.brakes+b.coast+9*p.rearBrake;
+    const hold=b.brakes*(1-circuitLoss(p,false))+b.coast+9*p.rearBrake;
     const slope=sqrt(b.road.nx*b.road.nx+b.road.nz*b.road.nz);
     if(hold+.19>gravity*slope){
        b.c[0]-=b.v[0]*dt;b.c[2]-=b.v[2]*dt;
@@ -119361,7 +119486,9 @@ function installPhoto(){
    openPhoto();
    const sh=player.parts?.shell;
    const door=[5,6].find(i=>looseBody(sh,i));
-   if(door)pressFrame(door);else inspectFault()
+   if(door)pressFrame(door);
+   else if(!player.retired&&conditionWarning(player))conditionSheet(true);
+   else inspectFault()
  };
  $('exitPhoto').onclick=()=>closePhoto(false);
  $('savePhoto').onclick=savePhoto;
@@ -119384,9 +119511,12 @@ function installPhoto(){
 function conditionSheet(open){
  if(open)incidentView.pause();
  const sheet=$('damageSheet'),button=$('shotCondition');
+ const fresh=sheet.hidden||sheet.dataset.subject!==String(still.which);
  sheet.hidden=!open;button.setAttribute('aria-expanded',String(open));
  if(!open)return;
  const p=photoSubject(),m=p.parts?.mechanical,sh=p.parts?.shell;
+ sheet.dataset.subject=String(still.which);
+ if(fresh)sheet.scrollTop=0;
  sheet.replaceChildren();
  const addRow=(parent,tag,text)=>{
     const el=document.createElement(tag);
@@ -119412,11 +119542,51 @@ function conditionSheet(open){
  const hide=addRow(row,'button','×');hide.title='Close (I)';hide.ariaLabel='Close condition panel';hide.onclick=()=>conditionSheet(false);
  addRow(sheet,'small',motorLayout(p.type));
  if(p.retired)label('Retired',p.retired.derby||p.retired.engine?p.retired.reason:p.retired.off?'Off course':axleNames[p.retired.wheel]+' lost',1);
- addRow(sheet,'h3','Performance');
- scale('Power',m?.power);scale('Braking',1-(m?.brake||0));scale('Grip at speed',m?.grip);
+ const loss=brakeLoss(p),fade=brakeFade(p),rack=m?.rackWear||0;
+ const arena=p.bout&&derbyEvent()&&!p.testTarget&&!p.testBank;
+ const note=(text,bad=false)=>{
+    const s=addRow(sheet,'p',text);
+    s.className='serviceNote'+(bad?' urgent':'')
+ };
+ if(!p.retired&&!arena){
+    if(m?.limp||m?.thermal===2){
+       note(m.trend<-.009?'Cooling down. Keep the throttle light.':
+          m.temp>.415?'Lift off and let the engine cool. Hard acceleration can cause lasting damage.':
+          'Power limited. Leave room to accelerate.',true)
+    }else if(m?.leak)note('Coolant is leaking. Use short bursts of throttle and coast before turns.');
+    else if(fade>.012)note('Brake earlier. Coast between stops to let the discs cool.',fade>.13);
+    else if(loss>.07)note('Brakes damaged. Leave more room to stop.',loss>.29);
+    else if(rack>.08)note('Steer earlier and allow for slower changes of direction.')
+ }
+ addRow(sheet,'h3',m?.limp?'Limp mode':'Performance');
+ scale('Power',m?.power);scale('Braking',1-loss);scale('Grip at speed',m?.grip);
  const air=lowTyreMask(p);
  if(air)label('Tracking','Tyre drag',.45);
  else label('Tracking',abs(m?.pull||0)>.0014?(m.pull>0?'Pulls right':'Pulls left'):'Straight',abs(m?.pull||0)>.0014?.45:0);
+ if(rack>.005)label('Steering wear',Math.round(100*rack)+'%',rack);
+ if(!arena){
+    addRow(sheet,'h3','Disc heat  /  Brake response');
+    const set=addRow(sheet,'section','');
+    set.className='brakeSet';
+    for(let i=0;i<4;i++){
+       const t=clamp((p.ride?.heat?.[i]||0)/1.18),drop=cornerBrake(p,i);
+       const cell=addRow(set,'article','');
+       const pct=Math.round((1-drop)*100)+'%';
+       cell.ariaLabel=axleNames[i]+', disc heat '+Math.round(100*t)+'%, brake response '+pct;
+       addRow(cell,'span',['LF','RF','LR','RR'][i]);
+       const bar=addRow(cell,'i','');
+       bar.style.setProperty('--value',Math.round(100*t)+'%');
+       if(t>.61)bar.style.color=t>.77?'#ff8060':'#ffcd51';
+       const b=addRow(cell,'b',pct);
+       if(drop>.015)b.className=drop>.27?'red':'amber'
+    }
+    if(fade>.005)label('Heat fade','−'+Math.round(100*fade)+'%',fade*4);
+    for(let i=0;i<4;i++){
+       const line=m?.line?.[i]||0;
+       if(line>.005)label(['LF','RF','LR','RR'][i]+' brake',line>.98?'Unit lost':'Line −'+Math.round(100*line)+'%',line)
+    }
+    if(loss>.012)note('Bars show disc heat. Numbers show brake response at each wheel. Suspension damage also affects the total.')
+ }
  addRow(sheet,'h3','Powertrain');
  scale('Engine',1-(m?.motor||0));scale('Cooling',1-(m?.cooling||0));
  scale('Gearbox',1-(m?.gear||0));
@@ -119443,6 +119613,8 @@ function conditionSheet(open){
  if(m?.leak)scale('Coolant left',m.coolant);
  label('Heat',m?.thermal===2?'Overheating':m?.thermal?m.trend<-.009?'Cooling down':'Hot':m?.trend>.014?'Rising':'Normal',m?.thermal?m.temp*1.2:0);
  if(m?.cut>.005)label('Heat penalty','−'+Math.round(m.cut*100)+'% power',m.cut*2.5);
+ if(m?.scorch>.005)label('Heat damage',Math.round(m.scorch*100)+'% wear',m.scorch*3);
+ if(m?.leak&&!arena&&!p.retired)note('Lifting can restore power. Lost coolant and engine wear last until the next start.');
  if(p.parts?.joints?.some(a=>a?.active&&!a.gone)){
     addRow(sheet,'h3','Parts & joints');
     for(const a of p.parts.joints){
