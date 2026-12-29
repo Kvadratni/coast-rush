@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 172</title>
+<title>Coast Rush · 173</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -17366,7 +17366,7 @@ Upholstery readTrim(vec3 p,bool grip,bool suede,bool twill,inout vec3 n){
  if(grip)t=vec2((-80.-uv.x)*2.5*1.047,(uv.y-4.)*.111);
  else if(code==143)t=vec2(p.x,p.z-p.y);
  else if(code==145)t=p.zy;
- else if(code==160)t=p.xz;
+ else if(code==160||(twill&&abs(uv.x+89.)<.1&&abs(uv.y+.375)<.001))t=p.xz;
  else if(code==161)t=p.xy;
  else if(abs(p.x)>.631)t=vec2(p.z,p.y-.73*abs(p.x));
  else t=vec2(p.x+.32*p.z,p.y-p.z);
@@ -18245,11 +18245,12 @@ vec4 finishCar(int m,vec3 n,vec3 ray,vec3 shade,float direct){
     if(m==159)return vec4(gPod(albedo,n,ray),-8.*gl_FragCoord.w);
     if(m>=95&&m<=99)return vec4(instrumentLight(m,albedo,n,ray),-8.*gl_FragCoord.w);
     c=c*mix(shade,sky,.31)*(.94+.155*grain)+.034*gleam*(.19+f);
-    if(passID==0&&abs(uv.x+89.)<.1&&abs(trimRest.x)>.62){
+    bool floorPan=abs(uv.y+.375)<.001;
+    if(passID==0&&abs(uv.x+89.)<.1&&(abs(trimRest.x)>.62||floorPan)){
        if(m==144){
           // Two-over, two-under on the original moulding. Fade the
           // individual bundles before their pitch drops below a pixel.
-          vec2 matPt=trimRest.zy+vec2(.26,-.52)*abs(trimRest.x);
+          vec2 matPt=floorPan?trimRest.xz:trimRest.zy+vec2(.26,-.52)*abs(trimRest.x);
           vec2 warp=mat2(.8271,.5621,-.5621,.8271)*matPt*229.;
           float fall=1.-smoothstep(.34,1.22,length(fwidth(warp)));
           float crossTow=step(2.,mod(floor(warp.x)+floor(warp.y),4.));
@@ -39992,45 +39993,49 @@ function compartment(type,tag,light=false,frame=null){
     const ledge=P(capR,hi-.078,zRear);
     q(P(capR,.269,zRear),P(capR,hi,zRear),P(capR,hi,rear-.043),P(capR,.269,rear-.043),coal,trim);
     q(P(capR,.269,zRear),P(capR,hi,zRear),P(xc-.182,hi-.055,zRear),P(xc-.182,.243,zRear),vinyl,fabric);
-    if(!lm){
-       // Soft trim on the quarter and the end of the seat-belt reel.
-       const high=Math.min(hi-.021,shelfY+.022);
-       const origin=P(xc-.078,high,zRear+.011);
-       bar(mad(origin,up,-.287),origin,.087,.047,vinyl,trim);
-       const bracket=P(xc-.047,sill+.132,zRear+.062);
-       const beltEnd=P(xc-.071,high-.062,zRear+.064);
-       bar(bracket,beltEnd,.041,.005,black,fabric,X);
-       bolt(bracket,orient,.014,zinc);
-       rod(beltEnd,mad(beltEnd,orient,.028),.025,gun,metal,12);
-       bolt(mad(beltEnd,orient,.028),orient,.0116)
-    }
-    // Raised centre, carpet heel pad, integrated seat runners and the
-    // release lever on the forward outer rail. They stay when the door goes.
-    const railX=lm?.285:spacing+.221;
-    const frontZ=station+(lm?.541:.504),backZ=Math.max(doorZ+.027,station-.13);
-    const centerZ=(frontZ+backZ)*.5;
-    rolled(P(railX-.006,.307,centerZ),.063,.06,frontZ-backZ,.019,black,rubber);
-    for(let j of [-1,1])bar(P(railX+.021*j,.338,backZ+.006),P(railX+.021*j,.338,frontZ-.016),.011,.009,gun,metal);
-    for(let z of [backZ+.023,frontZ-.038])bolt(P(railX,.337,z),up,.011,steel);
-    for(let j=0;j<11;j++){
-       const z=backZ+.075+.027*j;
-       box(P(railX+.026,.321,z),.007,.01,.011,smoke,metal)
-    }
-    if(!lm){
-       const shaft=P(railX+.007,.414,station+.058);
-       const pilot=P(railX+.039,.413,station+.058);
-       const bucket=elong(railX+.022,.374,station+.241,.046,.226,.039,6);
-       face(bucket,vinyl,trim);hose(bucket,.006,black,rubber,6,true);
-       rod(shaft,pilot,.049,coal,polymer,16,.046);
-       rod(pilot,mad(pilot,orient,.011),.033,smoke,metal,16,.029);
-       bolt(mad(pilot,orient,.011),orient,.013);
-       if(track){
-          for(let j=0;j<4;j++)bolt(P(railX+.029,.373,station+.156+.077*j),orient,.007)
-       }else{
-          for(let i=0;i<2;i++){
-             const z=station+.266+.099*i;
-             rod(P(railX+.024,.379,z),P(railX+.036,.379,z),.028,black,rubber,12);
-             bar(P(railX+.04,.375,z-.027),P(railX+.04,.393,z+.024),.019,.013,steel,metal,orient)
+    const frontZ=station+(lm?.541:.504);
+    // The single-seat Strada R keeps its footwell and sill on both
+    // sides. Only the driver's side carries a belt and seat fittings.
+    if(type!==9||id!==6){
+       if(!lm){
+          // Soft trim on the quarter and the end of the seat-belt reel.
+          const high=Math.min(hi-.021,shelfY+.022);
+          const origin=P(xc-.078,high,zRear+.011);
+          bar(mad(origin,up,-.287),origin,.087,.047,vinyl,trim);
+          const bracket=P(xc-.047,sill+.132,zRear+.062);
+          const beltEnd=P(xc-.071,high-.062,zRear+.064);
+          bar(bracket,beltEnd,.041,.005,black,fabric,X);
+          bolt(bracket,orient,.014,zinc);
+          rod(beltEnd,mad(beltEnd,orient,.028),.025,gun,metal,12);
+          bolt(mad(beltEnd,orient,.028),orient,.0116)
+       }
+       // Seat runner and release lever on the forward outer rail.
+       const railX=lm?.285:spacing+.221;
+       const backZ=Math.max(doorZ+.027,station-.13);
+       const centerZ=(frontZ+backZ)*.5;
+       rolled(P(railX-.006,.307,centerZ),.063,.06,frontZ-backZ,.019,black,rubber);
+       for(let j of [-1,1])bar(P(railX+.021*j,.338,backZ+.006),P(railX+.021*j,.338,frontZ-.016),.011,.009,gun,metal);
+       for(let z of [backZ+.023,frontZ-.038])bolt(P(railX,.337,z),up,.011,steel);
+       for(let j=0;j<11;j++){
+          const z=backZ+.075+.027*j;
+          box(P(railX+.026,.321,z),.007,.01,.011,smoke,metal)
+       }
+       if(!lm){
+          const shaft=P(railX+.007,.414,station+.058);
+          const pilot=P(railX+.039,.413,station+.058);
+          const bucket=elong(railX+.022,.374,station+.241,.046,.226,.039,6);
+          face(bucket,vinyl,trim);hose(bucket,.006,black,rubber,6,true);
+          rod(shaft,pilot,.049,coal,polymer,16,.046);
+          rod(pilot,mad(pilot,orient,.011),.033,smoke,metal,16,.029);
+          bolt(mad(pilot,orient,.011),orient,.013);
+          if(track){
+             for(let j=0;j<4;j++)bolt(P(railX+.029,.373,station+.156+.077*j),orient,.007)
+          }else{
+             for(let i=0;i<2;i++){
+                const z=station+.266+.099*i;
+                rod(P(railX+.024,.379,z),P(railX+.036,.379,z),.028,black,rubber,12);
+                bar(P(railX+.04,.375,z-.027),P(railX+.04,.393,z+.024),.019,.013,steel,metal,orient)
+             }
           }
        }
     }
@@ -40872,6 +40877,43 @@ function compartment(type,tag,light=false,frame=null){
           for(let s of [-1,1]){
              rolled(add(casting,[s*.252,.063,-.011]),.174,.128,.527,.031,steel,metal,.019,4);
              for(let j=-2;j<=2;j++)bolt(add(casting,[s*.181,-.19,j*.079]),[0,-1,0],.0079)
+          }
+          if(type===9){
+             // The crankcase side plates sit between the sump and the
+             // two banks. Keep the nose clear of the thermal bulkhead.
+             for(const s of [-1,1]){
+                const out=mul(X,s);
+                const point=(z,y,x)=>[s*x,casting[1]-.052+y,cz-.012-s*z];
+                const rim=(x,d)=>loop((z,y)=>point(z,y,x),.164-d,.039-d,.017-d,light?1:2);
+                const seat=rim(.255,0),gasket=rim(.2578,0);
+                const flange=rim(.2578,.003),lip=rim(.262,.003),land=rim(.264,.006);
+                seam(seat,gasket,black,rubber);
+                seam(gasket,flange,coal,rubber);
+                seam(flange,lip,gun,metal);
+                seam(lip,land,zinc,metal);
+                face(land,0x383f48,metal);
+                if(light)continue;
+                // Four diagonal webs meet a raised oil gallery. Each
+                // plated head seats on a washer inside the casting.
+                bar(point(-.132,0,.265),point(.132,0,.265),.009,.005,0x939b9e,metal,out);
+                // Machined boss, fibre washer and a recessed hex plug.
+                const mid=x=>point(0,0,x);
+                rod(mid(.2635),mid(.2663),.0216,steel,metal,16,.019);
+                rod(mid(.2663),mid(.2679),.0163,coal,rubber,15);
+                rod(mid(.2679),mid(.2712),.0147,0xb98a4e,plated,6);
+                rod(mid(.2712),mid(.2716),.006,black,rubber,6);
+                for(const j of [-1,1]){
+                   for(const k of [-1,1]){
+                      const a=point(.089*j,.019*k,.264),d=point(.089*j,.019*k,.265);
+                      rod(a,d,.0108,0x2e3339,metal,10);
+                      rod(d,point(.089*j,.019*k,.266),.0062,0x262e37,metal,10)
+                   }
+                }
+                for(const j of [-1,1])for(const k of [-1,1]){
+                   bar(point(j*.029,0,.265),point(j*.074,k*.026,.265),.0075,.005,0xb6bcbe,metal,out);
+                   bolt(point(j*.14,k*.02,.264),out,.0081)
+                }
+             }
           }
           // Match the removable runners in engineDeck. Leave the port
           // pockets, casting webs and fuel rails on the original heads.
@@ -46650,7 +46692,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:172,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:173,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -53189,6 +53231,37 @@ function cabinDetails({b,variant:key,low,section,mesh,box,q,bar}){
  };
  strips(sideWidth*.97,(shelfY-.21)*.5,.0375,(shelfY+.23)*.5,rear,1);
  strips(sideWidth*.98,.032,.98,.253,0,compactGraphics?5:12);
+ if(key===9){
+    // The passenger bay exposes the seat bridges on the carbon tub.
+    // Blend three raised beads into the floor before each bridge.
+    // Rows run rearward so the top normals point into the cabin.
+    const panStart=b.n;
+    const pan=[[-.199,.284,0],[-.194,.298,0],[-.185,.298,0],[-.179,.290,0]];
+    for(const x of [-.09,0,.09])pan.push([x-.027,.29,0],[x-.016,.29,.011],[x+.016,.29,.011],[x+.027,.29,0]);
+    pan.push([.179,.29,0],[.185,.298,0],[.194,.298,0],[.199,.284,0]);
+    const floor=[[.376,0],[.365,0],[.306,0],[.283,.68],[.253,1],[.126,1],
+       [.002,1],[-.025,.68],[-.044,0],[-.109,0],[-.12,0]];
+    const sheet=floor.map(([dz,lift],i)=>{
+       const end=!i||i===floor.length-1;
+       return pan.map(([x,y,h])=>[spacing+x*(end?.947:1),end?.284:y+h*lift,station+dz])
+    });
+    mesh(sheet,(i,j)=>[j<3||j>15?0x292f38:j%4===1?0x59616b:0x404750,144],
+       [1,2,3,16,17,18],[1,floor.length-2]);
+    for(const z of [station+.326,station-.075]){
+       // Pressed alloy saddle, turned edge, plated blanking plugs.
+       const profile=[[.018,.289],[.014,.292],[.009,.299],[-.009,.299],[-.014,.292],[-.018,.289]];
+       const saddle=profile.map(([dz,y])=>[-.176,-.17,-.092,0,.092,.17,.176].map(x=>
+          [spacing+x,abs(x)>.171?.289:y,z+dz]));
+       mesh(saddle,(i,j)=>[i===2?0x8b9299:0x555c64,47],[1,5],[1,2,3,4]);
+       for(const side of [-1,1]){
+          const x=spacing+side*.149,p=[x,.299,z],seat=[x,.301,z];
+          b.tube(p,seat,.011,.01,0x353941,47,9,true);
+          b.tube(seat,[x,.306,z],.007,.0065,steel,47,6,true)
+       }
+    }
+    // The second trim coordinate marks the fixed horizontal laminate.
+    for(let j=panStart;j<b.n;j+=12)b.data[j+11]=-.375
+ }
  cellTrim(footBegin);
  for(let sign of [-1,1]){
     const card=b.n;
@@ -90462,7 +90535,7 @@ function cycleWing(dt){
 // selection never inherits a broken fitting from this rig.
 const service={
  mode:0,side:-1,amount:1,shell:null,rest:null,view:null,object:null,
- type:-1,parts:null,height:.5,cut:.7,rearHub:false,motorView:false,
+ type:-1,parts:null,height:.5,cut:.7,rearHub:false,motorView:false,panView:false,panSide:-1,panAmount:1,
  names:['','Front','Door','Rear','All','Hubs','Cabin','Engine','Lift'],
  // Primary mechanical or luggage detail at either end.
  front:['Front luggage well','Front luggage well','Turbo V6','Boxer four','Supercharged V8','Cooling assembly','Turbo five','Front luggage well','Turbo straight-six','Front luggage well',"Turbo boxer four","Cooling assembly","Straight six",'Caged competition V8','Caged competition V8','Caged competition V8'],
@@ -90472,7 +90545,8 @@ function closeService(){
  const q=service;if(!q.mode)return;
  if(q.rest)[garageAngle,tilt,zoom]=q.rest;
  q.rest=q.object=q.shell=q.view=q.parts=null;q.mode=0;q.type=-1;
- q.height=.5;q.rearHub=false;
+ if(q.panView)q.side=q.panSide;
+ q.height=.5;q.rearHub=false;q.panView=false;
  updateServiceLabels();dirty=true
 }
 function updateServiceLabels(){
@@ -90490,7 +90564,8 @@ function updateServiceLabels(){
  tabs[6].title=truck?'Remove body panels (7)':'Expose engine (7)';
  const info=['',q.front[n],panelLabel(n,q.side<0?5:6),q.rear[n],truck?'Hood, panels and tailgate':'Hood, doors and rear lid',
     side+(q.rearHub?' rear hub':' front hub'),'Seat height',truck?(q.motorView?'Engine bay':'Cage and bays'):frontMotors[n]?q.front[n]:q.rear[n],truck?'Skid plates':'Underbody'];
- $('sectionTitle').textContent=info[t];
+ const pan=t===2&&n===9;
+ $('sectionTitle').textContent=pan&&q.panView?'Seat mounts':info[t];
  for(let [i,b] of [...tabs].entries())b.setAttribute('aria-pressed',String(i+1===t));
  const slider=$('swingLimit'),value=seat?q.height:lift||ramp?q.cut:q.amount;
  slider.value=Math.round(value*100);
@@ -90501,9 +90576,13 @@ function updateServiceLabels(){
  flip.title=title;flip.setAttribute('aria-label',title);
  const axle=$('changeAxle');
  const bay=truck&&lift;
- axle.hidden=t!==5&&!bay;
+ axle.hidden=t!==5&&!bay&&!pan;
  axle.textContent=bay?(q.motorView?'Cage':'Engine'):q.rearHub?'Front':'Rear';
  axle.title=bay?(q.motorView?'Show cage and bays':'Inspect the truck engine'):q.rearHub?'Inspect front hub':'Inspect rear hub';
+ if(pan){
+    axle.textContent=q.panView?'Door':'Floor';
+    axle.title=q.panView?'Return to the door':'Look down at the empty seat mounts';
+ }
  $('cabinGuide').hidden=!seat
 }
 function serviceRig(){
@@ -90614,7 +90693,8 @@ function selectService(n,instant=false){
  if(!q.mode)q.rest=[garageAngle,tilt,zoom];
  closeRack();hands.clear();drag=null;
  const prev=q.mode;
- q.mode=n;q.amount=1;q.motorView=false;
+ if(q.panView)q.side=q.panSide;
+ q.mode=n;q.amount=1;q.motorView=false;q.panView=false;
  if(n>=6||prev>=7)instant=true;
  if(!q.object||q.type!==player.type)serviceRig();
  aimService();serviceMove(instant);updateServiceLabels()
@@ -90633,6 +90713,7 @@ function aimService(){
  const view=[
    null,
    [0,(h[4]+h[5])*.5+.108,mix(start,end,.534),n===4?3.12:n===1||n===5||n===9?2.47:2.806,3.68,s*2.726,.768],
+   q.panView?[.374,.311,-.156,.919,.662,1.381,1.179]:
    [s*(n===5?.684:.884),.788,(h[6]+h[7])*.5,2.97,3.611,s*1.028,.231],
    [0,n===3?1.143:n===8?1.116:b[7]+.102,rearZ,n===3?2.929:n===5?2.261:n===2||n===4||n===6||n===7?2.639:2.941,3.615,s*.457,n===3?.448:n===2||n===4||n===6?.834:.687],
    [0,.95,0,6.993,7.61,s*2.184,.33],
@@ -90695,6 +90776,13 @@ function installService(){
        service.motorView=!service.motorView;
        aimService();dirty=true;updateServiceLabels();sound.cue('click');return
     }
+    if(service.mode===2&&player.type===9){
+       const q=service;
+       if(!q.panView){q.panSide=q.side;q.panAmount=q.amount;q.side=1;q.amount=1}
+       else{q.side=q.panSide;q.amount=q.panAmount}
+       q.panView=!q.panView;
+       aimService();serviceMove(true);updateServiceLabels();dirty=true;sound.cue('click');return
+    }
     if(service.mode!==5)return;
     service.rearHub=!service.rearHub;
     aimService();serviceMove(true);updateServiceLabels();sound.cue('click')
@@ -90706,7 +90794,7 @@ function installService(){
     const q=service;
     if(q.mode===6)lookAtDash();
     else{
-       q.side=-q.side;
+       q.panView=false;q.side=-q.side;
        if(q.mode===7||q.mode===8){garageAngle=-garageAngle;dirty=true}
        else{aimService();serviceMove(false)}
     }
