@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 176</title>
+<title>Coast Rush · 177</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -18130,6 +18130,159 @@ function filmBasin(s,x,length=trackLen){
  const pooled=.61*chan+.39*band;
  return clamp(.376+.72*pooled+.238*shoulder)
 }
+// Wheel contact is sampled in course space. Each 1 m row contains 64 bytes
+// of water cleared followed by 64 bytes of loose stone on the asphalt.
+// Sample at texel centres and wrap only along the course, including lap zero.
+const liveSurface=(()=>{
+ let field=null,slots=null,active=false,epoch=0,dt=0,rain=0,count=0,clock=0,phase=0;
+ // At most ten vehicles, four contact patches, four neighbours per patch.
+ // Integer doses give all cars the same old grip regardless of solve order.
+ const cells=new Uint32Array(160),sweep=new Uint32Array(160),
+       spread=new Uint32Array(160),scrub=new Uint32Array(160);
+ const bands=Array.from({length:30},()=>new Set());
+ function reset(){
+    field=slots=null;active=false;epoch++;count=clock=phase=0;
+    for(const band of bands)band.clear()
+ }
+ function allocate(){
+    const height=510*Math.ceil(trackLen/510);
+    field={height,scale:height/trackLen,track:settings.track,length:trackLen,
+       data:new Uint8Array(height*128),dirty:new Set()};
+    slots=new Uint8Array(height*64)
+ }
+ function begin(step){
+    if(field&&(field.track!==settings.track||field.length!==trackLen))reset();
+    active=!derbyEvent()&&!duelEvent()&&!driftEvent()&&!trophyRound();
+    if(active){dt=step;rain=wetness()}
+ }
+ function sample(s,x,channel){
+    if(!field||abs(x)>8||field.track!==settings.track||field.length!==trackLen)return 0;
+    const u=clamp((x+8)*4-.5,0,63),i=u|0,ii=i<63?i+1:i;
+    const v=mod(s,trackLen)*field.scale-.5,row=Math.floor(v),k=row<0?field.height-1:row;
+    const a=k*128+channel,b=k===field.height-1?channel:a+128,d=field.data;
+    return mix(mix(d[a+i],d[a+ii],u-i),mix(d[b+i],d[b+ii],u-i),v-row)/255
+ }
+ const clearance=(s,x)=>sample(s,x,0),grit=(s,x)=>sample(s,x,64);
+ const pond=(s,x)=>filmBasin(s,x)*(1-.72*clearance(s,x));
+ function addDose(cell,w,water,drop,brush){
+    if(w<=0)return;
+    let i=slots[cell]-1;
+    if(i<0){
+       if(count>=cells.length)return;
+       i=count++;slots[cell]=i+1;cells[i]=cell;
+       sweep[i]=spread[i]=scrub[i]=0
+    }
+    w*=4096;
+    sweep[i]+=Math.round(w*water);
+    spread[i]+=Math.round(w*drop);
+    scrub[i]+=Math.round(w*brush)
+ }
+ function stamp(s,x,water,drop,brush){
+    if(!field)allocate();
+    const u=clamp((x+8)*4-.5,0,63),i=u|0,f=u-i;
+    const v=mod(s,trackLen)*field.scale-.5,row=Math.floor(v),k=row<0?field.height-1:row,g=v-row;
+    const a=k*64+i,b=k===field.height-1?i:a+64;
+    addDose(a,(1-f)*(1-g),water,drop,brush);
+    addDose(b,(1-f)*g,water,drop,brush);
+    if(f){
+       addDose(a+1,f*(1-g),water,drop,brush);
+       addDose(b+1,f*g,water,drop,brush)
+    }
+ }
+ // Collect stone on the actual loose bed, even beyond the texture on
+ // the quay bypass. Only carried material can leave a new trail. A car
+ // following that trail sweeps it away without creating another source.
+ function contact(t,forward,across,load,bed,wet){
+    const s=t.road.s,x=t.road.x,u=abs(x);
+    let carry=t.gritEpoch===epoch?t.gritCarry:0;
+    let source=bed;
+    if(!source&&u>6.98){
+       const cover=typeof baseLooseCover==='function'?baseLooseCover(s,x):looseCover(s,x);
+       source=Math.max(0,cover)
+    }
+    if(!wet&&!source&&!carry&&!field)return 0;
+    const pavement=u<7.25?1-source:0;
+    const tracked=pavement&&field?grit(s,x)*pavement:0;
+    if(!source&&!carry&&!tracked&&!(wet&&pavement))return 0;
+    const speed=sqrt(forward*forward+across*across);
+    const distance=Math.min(.95,speed*dt)*clamp(load,0,1.12);
+    if(distance<.001)return tracked;
+    const rainHere=wet&&!(settings.track===0&&coastTunnel(mod(s,trackLen)))?wet:0;
+    let drop=0;
+    if(source||carry){
+       carry+=(1-carry)*(1-Math.exp(-.245*distance*source));
+       const shed=carry*(1-Math.exp(-distance*pavement*(.065+.05*rainHere)));
+       carry-=shed;
+       t.gritEpoch=epoch;t.gritCarry=carry<.003?0:carry;
+       drop=shed*9.8*(1-.60*rainHere)
+    }
+    const water=rainHere?distance*pavement*(.24+.39*clamp(speed/38)):0;
+    const brush=tracked?distance*(.14+.08*rainHere):0;
+    if(water||drop||brush)stamp(s,x,water,drop,brush);
+    return tracked
+ }
+ // Visit one band of occupied rows per 120 Hz step. Each row receives
+ // 250 ms of rainfall per visit, even after the last car has passed.
+ function age(rows){
+    const d=field.data;
+    for(const row of rows){
+       const wet=rain&&!(settings.track===0&&coastTunnel((row+.5)/field.scale))?rain:0;
+       const refill=wet===1?.936:wet?.970:0,wash=wet===1?.961:wet?.980:1;
+       let changed=false,alive=false;
+       for(let i=row*128,end=i+64;i<end;i++){
+          const w=d[i],g=d[i+64];
+          if(!w&&!g)continue;
+          const a=Math.floor(w*refill),b=Math.floor(g*wash);
+          if(a!==w||b!==g){d[i]=a;d[i+64]=b;changed=true}
+          if(a||b)alive=true
+       }
+       if(changed)field.dirty.add(row);
+       if(!alive)rows.delete(row)
+    }
+ }
+ function commit(){
+    if(!active)return;
+    active=false;
+    if(!field)return;
+    // A dry trail changes only when a loaded tyre crosses it.
+    if(rain)clock+=dt*120;
+    while(clock>=1){
+       age(bands[phase]);phase=(phase+1)%bands.length;clock--
+    }
+    const d=field.data;
+    for(let i=0;i<count;i++){
+       const cell=cells[i],row=cell>>6,a=cell+row*64,b=a+64;
+       slots[cell]=0;
+       const w=d[a],g=d[b];
+       // Remove a fraction of what remains, then add fresh grains.
+       const next=sweep[i]?255-Math.round((255-w)*Math.exp(-sweep[i]/4096)):w;
+       const left=scrub[i]?g*Math.exp(-scrub[i]/4096):g;
+       const dust=spread[i]?255-Math.round((255-left)*Math.exp(-spread[i]/4096)):Math.floor(left);
+       if(next===w&&dust===g)continue;
+       d[a]=next;d[b]=dust;
+       field.dirty.add(row);
+       bands[row%bands.length].add(row)
+    }
+    count=0
+ }
+ return {get field(){return field},get active(){return active},reset,begin,commit,
+    clearance,grit,pond,contact}
+})();
+// Paved tracks reuse the tyre print sampler. The two fields occupy
+// adjacent bands of 64 texels in each row. The row wraps at the timing line.
+const weatherLineGLSL=`
+uniform highp vec4 roadFilm;
+vec2 trackWear(vec2 line){
+   if(roadFilm.y<.5||abs(line.x)>=8.)return vec2(0.);
+   float v=mod(line.y*roadFilm.x,roadFilm.y);
+   float tile=floor(v/510.);
+   float x=clamp(line.x*4.+32.,.5,63.5);
+   vec2 p=vec2((v+1.-tile*510.)/512.,tile+roadFilm.z);
+   vec2 trace=vec2(textureLod(pressedSoil,vec3(x*roadFilm.w,p),0.).r,
+        textureLod(pressedSoil,vec3((64.+x)*roadFilm.w,p),0.).r);
+   return trace;
+}
+`;
 const filmBasinGLSL=`
 float filmBasin(vec2 path){
    float travel=path.y*routeSpan.y*6.283185307;
@@ -18146,7 +18299,8 @@ float filmBasin(vec2 path){
 // locked tyre still pushes a sheet outwards. A spinning tread lifts a
 // curtain from the rear contact, even at the same ground speed.
 function sprayState(s,x,wet,roll,load,speed,front,waterLift=0){
- const pond=filmBasin(s,x),film=wet*(.64+.67*pond);
+ const clear=liveSurface.clearance(s,x);
+ const pond=filmBasin(s,x)*(1-.72*clear),film=wet*(.64+.67*pond)*(1-.44*clear);
  const rim=clamp(roll,0,1.42);
  const cross=clamp(.57+.43*load,.44,1.32);
  // The bow wave grows outward as the tyre rides up on water.
@@ -18619,6 +18773,8 @@ ${pinnae}
 uniform highp sampler2DArray pavement,groundAlbedo,pressedSoil;
 uniform sampler2D mirrorMap;
 uniform vec2 printGrid,routeSpan,lens,offset;
+${weatherLineGLSL}
+${filmBasinGLSL}
 uniform vec3 mirrorEye;
 uniform mat3 mirrorView;
 uniform int cutoutPass;
@@ -18726,6 +18882,14 @@ vec4 finishLand(int m,vec3 n,vec3 ray,vec3 shade,float direct,float dist){
         float grain=grit.g-.34;
         float wet=water*(1.-tunnel)*(.92+.28*tar);
         if(m==1){
+           vec2 footprint=fwidth(p);
+           vec2 wheelTrace=trackWear(p)*(1.-smoothstep(.14,.79,footprint.x+.061*footprint.y));
+           wet*=1.-.44*wheelTrace.x;
+           // Broad hollows use the same positions as the four contact patches.
+           if(wet>.012){
+              float depth=filmBasin(p)*(1.-.72*wheelTrace.x);
+              wet*=.838+.349*depth;
+           }
            float tracks=1.-smoothstep(.182,.748,abs(mod(abs(p.x),3.45)-1.737));
            float loose=truckCourse>.5?1.:0.;
            if(region==7.&&stripOrigin< -1000.){
@@ -18741,6 +18905,11 @@ vec4 finishLand(int m,vec3 n,vec3 ray,vec3 shade,float direct,float dist){
            if(region==8.)gravel=vec3(.515,.362,.222);
            c=mix(asphalt,gravel,loose);
            c*=max(.37,.968+.54*tar+.86*grain+.196*(works.g-.53));
+           float fleck=smoothstep(.23,.48,fines.r+.36*grain+.09*tar);
+           float spill=wheelTrace.y*(.64+.74*fleck)*(1.-loose);
+           vec3 ochre=region==1.?vec3(.659,.372,.192):vec3(.608,.483,.349);
+           c=mix(c,ochre*(.64+.76*fleck),min(.92,spill));
+           wet*=1.-.39*spill;
            c*=1.-wet*.318;
            if(loose>.015&&abs(p.x)<7.91&&printGrid.x>0.){
               float row=mod(p.y*printGrid.x,max(printGrid.y,1.));
@@ -22242,6 +22411,7 @@ vec4 grassSample(vec2 t){return texture(groundAlbedo,vec3(t,2.));}
 #ifndef CAR
 uniform highp sampler2DArray pavement;
 uniform highp sampler2DArray pressedSoil;
+${weatherLineGLSL}
 uniform vec2 printGrid;
 ${!vehicle&&!leaves&&!layer&&parapetInkEnabled?'#define PARAPET_INK\nuniform highp vec4 wallInk[8];':''}
 uniform vec3 bankWindow;
@@ -26318,6 +26488,8 @@ ${rallyFloor&&layer!=='road'?`
    bool bowl=truckCourse<-.5,quarry=truckCourse< -1.5;
    float x=bowl?length(p)-35.5:abs(p.x);
    vec2 footprint=fwidth(p);
+   vec2 wheelTrace=trackWear(p)*(1.-smoothstep(.14,.79,footprint.x+.061*footprint.y));
+   wet*=1.-.44*wheelTrace.x;
    // A coarse field from the paving pass, a second in the binder and
    // two differently oriented grades of crushed stone. The smaller
    // aggregate disappears naturally into its mip levels at road speed.
@@ -26546,6 +26718,16 @@ ${rallyFloor&&layer!=='road'?`
       float band=abs(abs(p.x-1.83*sin(p.y*.006+1.1))-.87)-.198;
       c*=1.-.274*(1.-smoothstep(.046,1.54,band))*(1.-smoothstep(32.,182.,corner))*(.75+.49*grit);
    }
+   if(wheelTrace.y>.001){
+      // Fine flecks break up the tread-width deposit. Keep the colour
+      // band on the asphalt even when individual stones are subpixel.
+      float fleck=smoothstep(.23,.48,fines.r+.36*grit+.09*tar);
+      float spill=wheelTrace.y*(.64+.74*fleck)*(1.-looseRoad);
+      vec3 ochre=region==1.?vec3(.659,.372,.192):vec3(.608,.483,.349);
+      c=mix(c,ochre*(.64+.76*fleck),min(.92,spill));
+      wet*=1.-.39*spill;
+      sealSlope+=spill*.096*(fines.gb-.5);
+   }
    if(!bowl)shoulderFilm(p,looseRoad,mix(path,tracking,looseRoad),0.,c,sealSlope,wet);
    // Darken the outside of the loose bed toward the guardrail shoe.
    c*=1.-looseRoad*.243*smoothstep(7.24,8.496,x+.382*cracks+.187*grit);
@@ -26711,8 +26893,8 @@ ${rallyFloor&&layer!=='road'?`
          +.052*shoulder-.168*pressure-.049*path-.036*coat+.217*(wet-.953)+drain;
      // A moving tire scoops out of these same broad hollows. Keep
      // textured dry islands visible through the water between drains.
-     float hollow=filmBasin(p);
-     fill+=.341*(hollow-.501);
+     float hollow=filmBasin(p)*(1.-.72*wheelTrace.x);
+     fill+=.341*(hollow-.501)-.107*wheelTrace.x-.08*wheelTrace.y;
      float sheet=smoothstep(-.266-.168*travel,.156+.199*travel,fill);
      float puddle=smoothstep(.037-.169*travel,.147+.16*travel,fill-.113*(chips.r-.275)*fine);
      float glaze=mix(.29*sheet+.71*puddle,.264+.417*hollow,.25*travel);
@@ -46819,7 +47001,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:176,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:177,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -88212,6 +88394,50 @@ function planQuay(a,grip,brake,cruise,water){
  return true
 }
 
+// Look at both tyres, not a dot on the centreline. Do this at the
+// driver's normal planning cadence. Ignore tiny changes at low speed.
+function surfaceCost(a,x,water){
+ const wheel=(abs(axleX[0])+abs(axleX[2]))*.5;
+ const flow=water*water*clamp((a.v-14)/31);
+ let risk=0;
+ for(const d of [12,24,38]){
+    const s=a.s+d,w=d<17?.41:d<32?.36:.23;
+    const here=flow&&!(settings.track===0&&coastTunnel(mod(s,trackLen)));
+    const gross=here?flow*(1-cedarMix(s)):0;
+    let left=0,right=0;
+    for(const side of [-1,1]){
+       const at=x+wheel*side;
+       const pond=gross?tyreRamp((liveSurface.pond(s,at)-.421)/.567):0;
+       const load=liveSurface.grit(s,at)*(isTruck(a.type)?.11:.16)+.115*pond*gross;
+       if(side<0)left=load;else right=load
+    }
+    risk+=w*(.5*(left+right)+.16*abs(left-right))
+ }
+ return clamp(risk,0,.186)
+}
+function readRoadLine(a,ideal,water,corner){
+ if(typeof liveSurface==='undefined'||!liveSurface.field||a.v<14||a.rotation||a.reversing||
+    a.rejoinUntil>elapsed||a.quayLine||abs(ideal)>5.85){
+    a.surfaceBias=a.surfaceCost=0;
+    return ideal
+ }
+ const base=surfaceCost(a,ideal,water);
+ let best=base,side=0;
+ const prior=a.surfaceBias||0;
+ if(base>.007){
+    for(const delta of [-1.03,-.55,.55,1.03]){
+       const at=ideal+delta;
+       if(abs(at)>5.66)continue;
+       const cost=surfaceCost(a,at,water)+.004*abs(delta)+(delta*prior<-.14?.006:0);
+       if(cost<best-.003){side=delta;best=cost}
+    }
+ }
+ const room=1-.56*clamp((abs(corner)-.003)*105);
+ const change=clamp(side*room-prior,-.214,.214);
+ a.surfaceBias=prior+change;
+ a.surfaceCost=base;
+ return ideal+a.surfaceBias
+}
 function planLine(a){
  const v=a.v,section=mod(a.s,trackLen),tunnel=settings.track===0&&section>1930&&section<2090;
  const m=a.parts?.mechanical;
@@ -88226,7 +88452,7 @@ function planLine(a){
  if(a.craft)a.tactic=readContest(a,near,later,water);
  const apex=a.tactic==='apex',drafting=a.tactic==='drafter',rookie=a.tactic==='rookie';
  const line=clamp(apex?near*154-later*109:near*175-later*(a.exit?87:72),-1,1)*a.apex+a.bias;
- const zone=clamp((a.s-15)/70),ideal=mix(a.x,line,zone);
+ const zone=clamp((a.s-15)/70),ideal=mix(a.x,readRoadLine(a,line,water,corner),zone);
  const field=[];
  let hazard=null,hazardCost=Infinity;
  let left=-6.17,right=6.17,leader=null,dist=Infinity,follow=Infinity,tail=null;
@@ -88376,8 +88602,9 @@ function planLine(a){
  const edge=clamp((outside-2.83)*.34)*clamp((abs(near)*v*v/grip-.55)*2.1);
  const space=clamp((right-left-6.8)*.25);
  const commit=gamble*.981*(1-edge*(.617-.352*(a.wild||0)))*(.725+.275*space);
- const turn=cornerPlan(a,grip*(1-reserve+.049*attack+.664*commit-.077*edge),
-   brake*(1+.51*commit-.068*edge)*stopFactor,attack,a.targetX,.34*commit);
+ const surfaceLoss=a.surfaceCost>0?surfaceCost(a,a.targetX,water):0;
+ const turn=cornerPlan(a,grip*(1-reserve+.049*attack+.664*commit-.077*edge)*(1-.82*surfaceLoss),
+   brake*(1+.51*commit-.068*edge)*stopFactor*(1-.89*surfaceLoss),attack,a.targetX,.34*commit);
  const safe=Math.min(Math.max(12,turn),follow);
  // Keep the momentum earned in the wake as the driver pulls out to pass.
  if(a.draft>.39)a.towUntil=elapsed+.92;
@@ -90088,6 +90315,10 @@ function eventHud(){
        tip=(clubRace.off?'REJOIN':'S'+(r.split+1))+'  ·  '+distance+' M';
        tone=clubRace.off?'behind':''
     }
+ }
+ if(p.surfaceCue?.until>elapsed&&!p.retired&&!p.reverse&&r.flash<=0&&
+    (!tip||/^BEST |^PB   /.test(tip))){
+    tip=p.surfaceCue.word;tone='traffic'
  }
  if(label.dataset.tone!==tone)label.dataset.tone=tone;
  if(clubRace&&ev===3){
@@ -108231,20 +108462,58 @@ const dirtPrints=(()=>{
     init();stamp=when;pass(player,when);
     for(const car of rivals)pass(car,when)
  }
+ // Reuse unit 12 and append shallow, one-metre print layers after
+ // any existing rut maps. Only the nonempty spans go across the bus.
+ let surface=null,extent=0,firsts=null,lasts=null;
+ function uploadField(target,f,fresh){
+    if(!f||!fresh&&!f.dirty.size)return;
+    const d=f.data;
+    firsts.fill(STRIP);lasts.fill(-1);
+    if(fresh){
+       firsts.fill(0);lasts.fill(STRIP-1)
+    }else for(const y of f.dirty){
+       const tile=Math.floor(y/STRIP),row=y-STRIP*tile;
+       firsts[tile]=Math.min(firsts[tile],row);
+       lasts[tile]=Math.max(lasts[tile],row)
+    }
+    for(let tile=0;tile<extent;tile++){
+       const lo=firsts[tile],hi=lasts[tile];
+       if(hi<lo)continue;
+       const off=tile*STRIP+lo;
+       gl.texSubImage3D(target,0,0,lo+1,n+tile,128,hi+1-lo,1,gl.RED,gl.UNSIGNED_BYTE,d,off*128);
+       if(!lo)gl.texSubImage3D(target,0,0,ROWS-1,n+(tile+extent-1)%extent,128,1,1,gl.RED,gl.UNSIGNED_BYTE,d,off*128);
+       if(hi===STRIP-1)gl.texSubImage3D(target,0,0,0,n+(tile+1)%extent,128,1,1,gl.RED,gl.UNSIGNED_BYTE,d,((tile+1)*STRIP-1)*128)
+    }
+    f.dirty.clear()
+ }
  function bind(p,eye){
-    if(!p.pressedSoil||bankPrints.bind(p,eye,unit))return false;
+    if(bankPrints.bind(p,eye,unit)){
+       if(p.roadFilm)gl.uniform4f(p.roadFilm,0,0,0,0);
+       return false
+    }
+    const f=typeof liveSurface==='undefined'?null:liveSurface.field;
+    if(!p.pressedSoil&&!f&&!n)return false;
     const target=gl.TEXTURE_2D_ARRAY;
     gl.activeTexture(gl.TEXTURE0+unit);
+    if(f!==surface){
+       surface=f;extent=f?f.height/STRIP:0;
+       firsts=new Int32Array(extent);lasts=new Int32Array(extent);
+       refresh=true
+    }
+    const fresh=refresh;
     if(refresh){
+       // The first lap may already have left grooves on the approach.
+       for(const pg of pages)if(pg){pg.a=0;pg.b=ROWS-1;dirty.add(pg)}
        if(image)gl.deleteTexture(image);
        image=gl.createTexture();gl.bindTexture(target,image);
-       gl.texStorage3D(target,1,gl.R8,cols,n?ROWS:1,Math.max(1,n));
+       gl.texStorage3D(target,1,gl.R8,Math.max(cols,extent?128:1),n||extent?ROWS:1,Math.max(1,n+extent));
        gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
        gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
        gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
        gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
        refresh=false
     }else gl.bindTexture(target,image);
+    uploadField(target,f,fresh);
     share(p,true);
     for(const pg of dirty){
        if(pit){
@@ -108269,7 +108538,9 @@ const dirtPrints=(()=>{
  // loose road surface. Never read bank marks as ruts on a truck course.
  function share(p,grid){
     gl.uniform1i(p.pressedSoil,unit);
-    gl.uniform2f(p.printGrid,grid?scale:0,grid?height:0)
+    gl.uniform2f(p.printGrid,grid?scale:0,grid?height:0);
+    const f=grid&&surface;
+    if(p.roadFilm)gl.uniform4f(p.roadFilm,f?f.scale:0,f?f.height:0,n,1/Math.max(cols,128))
  }
  return {reset,leave,bind,share}
 })();
@@ -108921,6 +109192,14 @@ function quayGravel(s,x){
  return x>=-quayWidth(mod(s,trackLen))-.17?clamp((-x-7.15)/.47):0
 }
 function looseCover(s,x){
+ const base=baseLooseCover(s,x);
+ if(base<0||abs(x)>=7.25||typeof liveSurface==='undefined'||!liveSurface.field)return base;
+ // Loose material carried onto the asphalt scatters under a following
+ // tyre. It cannot feed the pickup calculation that created the mark.
+ const grit=liveSurface.grit(s,x);
+ return grit>.028?Math.max(base,grit*.91):base
+}
+function baseLooseCover(s,x){
  if(settings.track===3)return quayGravel(s,x);
  if(copperPit())return .81-.22*pitPacking(s,x);
  const u=abs(x);
@@ -112748,7 +113027,8 @@ function displacedFilm(t,forward,across,load,water,ground,truck,dt){
  const sheltered=settings.track===0&&coastTunnel(mod(k,trackLen));
  if(sheltered){t.waterLift=0;return 0}
  const speed=sqrt(v2);
- const pond=filmBasin(k,t.road.x);
+ const pond=typeof liveSurface!=='undefined'&&liveSurface.active?
+    liveSurface.pond(k,t.road.x):filmBasin(k,t.road.x);
  const depth=tyreRamp((pond-.421)/.567)*water*water;
  // A heavier loaded patch squeezes through the film. A tall open tread
  // can discharge more water. Build and drain over distance under load.
@@ -112863,8 +113143,14 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
     // The truck's pressure regulator on loose ground limits the
     // last part of the pressure rise before the ABS starts to cycle.
     const looseBed=aggregate||shoulder|| (compound&&gravel<1?clamp(trophyRound()||copperPit()?1:cedarMix(t.road.s)):0);
-    const pressureScale=looseBed?
-       1-(trophyRound()||copperPit()?(dirtTyres?.144:.134):(dirtTyres?.204:.185))*looseBed*tyreRamp(((b.pedal||0)-.42)/.58):1;
+    // The service regulator can only respond after the preceding
+    // contact. A tyre which left the road cannot keep asking for a
+    // release. The known loose bed and a spill share one pressure cap.
+    const debris=weight>.00001&&!t.missing?(t.roadDust||0):0;
+    const rollingBed=clamp(looseBed+.87*debris);
+    t.roadDust=0;
+    const pressureScale=rollingBed?
+       1-(trophyRound()||copperPit()?(dirtTyres?.144:.134):(dirtTyres?.204:.185))*rollingBed*tyreRamp(((b.pedal||0)-.42)/.58):1;
     const brakeScale=purge?1-purge*mix(front?frontFilm:rearFilm,t.waterLift,0.16):1;
     const serviceBrake=b.brakes*mix(t.share,bias,service)*pressureScale*brakeScale;
     // A folded arch resists either sense of rotation. The brake
@@ -112928,7 +113214,14 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
        const excess=Math.max(0,normal-2.32);
        const shear=excess>0?(2.32+excess/(1+.49*excess))/normal:1;
        const lift=pavedRain?displacedFilm(t,uf,us,load,pavedRain,1-looseBed,dirtTyres,dt):(t.waterLift=0);
-       const feel=(1-lift)*shear*gravel*(1-.41*scar*scar)*(1-.37*flat)*(grass?.416-.109*wet:1-.146*patch-.08*wet*patch)*(1-.158*clamp(load-1,-.71,2.36));
+       const grains=typeof liveSurface!=='undefined'&&liveSurface.active?
+          liveSurface.contact(t,uf,us,load,looseBed,pavedRain):0;
+       if(grains>.005)t.roadDust=grains;
+       if(p===player&&p.v>12&&!p.flight&&load>.2&&elapsed>(p.surfaceCue?.until||0)+2){
+          const word=grains>.15?'LOOSE GRAVEL':lift>.066?'STANDING WATER':'';
+          if(word)p.surfaceCue={word,until:elapsed+1.28}
+       }
+       const feel=(1-lift)*(1-grains*(dirtTyres?.11:.16))*shear*gravel*(1-.41*scar*scar)*(1-.37*flat)*(grass?.416-.109*wet:1-.146*patch-.08*wet*patch)*(1-.158*clamp(load-1,-.71,2.36));
        const lean=abs(vdot(n,b.r));
        // Side lugs dig into the loose layer. The solid live axle
        // preserves the rear footprint as the cab leans over it.
@@ -120211,6 +120504,7 @@ function reset(){
  impactHistory.reset();
  if(typeof discardSkins==='function')discardSkins();
  afterfire=-5;tyreWake.reset();resetBreakaways();
+ if(typeof liveSurface!=='undefined')liveSurface.reset();
  if(typeof controls!=='undefined')controls.reset();
  for(const name in eyes)eyes[name]=0;
  if(typeof resetRubber==="function")resetRubber();
@@ -121030,12 +121324,14 @@ function raceStep(dt){
  if(p.parts||field.some(ai=>ai.parts))settleWreckage(dt);
  frameSlice?.mark(1);
  elapsed+=dt;p.cooldown-=dt;shake*=Math.exp(-dt*7.5);
+ if(typeof liveSurface!=='undefined')liveSurface.begin(dt);
  if(rallyRoad?.signs?.landing?.size)landStageSigns(rallyRoad.signs,elapsed);
  if(noticeTime>0&&(noticeTime-=dt)<=0)setMessage('','',false,0);
  if(trialRails?.scraps.length)looseSteel(dt);
  if(siteTimber?.loose.length)looseSteel(dt,siteTimber.loose);
  if(p.retired){
     p.draft=0;idleWreck(p,dt);frameSlice?.mark(2);driveBots(dt,true);frameSlice?.mark(1);
+    if(typeof liveSurface!=='undefined')liveSurface.commit();
     if((trialRails||rallyRoad)&&typeof course!=='undefined'&&course?.grove)canopyWorld.sweep(course.grove,trialRails||rallyRoad,p,rivals,elapsed);
     boostFx=ease(boostFx,0,8,dt);
     finishBottleField(p,field,dt);
@@ -121077,6 +121373,7 @@ function raceStep(dt){
  steerCar(p,vehicle,wet,nitro,dt);
  if(rallyRoad)surveyRun(p,dt);
  frameSlice?.mark(2);driveBots(dt,true);frameSlice?.mark(1);
+ if(typeof liveSurface!=='undefined')liveSurface.commit();
  if((trialRails||rallyRoad)&&typeof course!=='undefined'&&course?.grove)canopyWorld.sweep(course.grove,trialRails||rallyRoad,p,rivals,elapsed);
  finishBottleField(p,field,dt);
  updateGearbox(p,dt);
