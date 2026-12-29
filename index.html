@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 175</title>
+<title>Coast Rush · 176</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -18174,6 +18174,35 @@ function writeStopLamps(car,mount,axis,i){
  axis[i+3]=.5*(bulbs[bulbs.length-1]+bulbs[0])
 }
 
+// Metre UVs move with the board or log. Texture samples use the same
+// offline noise maps as the hillside, in both shading paths.
+const cedarGrainGLSL=`
+    if(woodTag==246){
+       vec2 cut=uv;
+       vec4 mark=texture(terrain,cut*vec2(4.31,3.77));
+       float rad=length(cut-vec2(.025,-.017))+.017*(mark.a-.49);
+       float growth=rad*23.5+mark.r*.21+.23*sin(33.*cut.x+7.*cut.y);
+       float lines=cos(6.283*growth)*(.5+.5*cos(growth*2.68));
+       float edge=smoothstep(.236,.337,rad);
+       float split=(1.-smoothstep(.001,.008+fwidth(cut.x),abs(cut.x+.17*cut.y+.018*(mark.g-.5))))*smoothstep(.048,.18,cut.y);
+       c*=vec3(1.,.98,.93)*(.976+.22*(mark.a-.45)+.147*lines*(1.-smoothstep(.15,.7,fwidth(growth)))+.177*edge-.45*split);
+    }else{
+       bool metal=woodTag==248,bark=woodTag==247;
+       vec4 streak=texture(terrain,uv*(metal?vec2(.29,1.23):vec2(.43,3.71)));
+       vec4 fleck=texture(terrain,uv*vec2(1.93,8.24));
+       float line=uv.y*(bark?8.28:18.7)+(.91*streak.r+.48*streak.a+.43*fleck.a);
+       float dark=1.-smoothstep(.036,.271,abs(fract(line)-.5));
+       float aa=1.-smoothstep(.14,.67,fwidth(line));
+       if(metal){
+          float fold=smoothstep(.652,.798,streak.a+.12*fleck.r);
+          c=mix(c*(.91+streak.a*.23+.133*(fleck.r-.5)),vec3(.37,.19,.097),fold*.45);
+       }else{
+          c*=.916+(bark?.76:.58)*(streak.a-.47)+.22*(fleck.r-.52)+
+             (bark?.401:.244)*(.22-dark)*aa;
+          c*=mix(vec3(.854,.921,.855),vec3(1.237,1.131,1.073),smoothstep(.21,.81,streak.b));
+       }
+    }`;
+
 // Each surface pass used to submit the combined GLSL for hills, foliage,
 // paint, lamps and the cockpit, including the disabled branches. Select
 // the same compile-time switches before asking the driver to translate.
@@ -18663,7 +18692,14 @@ vec4 finishLand(int m,vec3 n,vec3 ray,vec3 shade,float direct,float dist){
         float clear=1.-smoothstep(.4,.45,max(f.x,f.y));
         c*=.62+.22*hash+.18*(1.-clear);
         emit=vec3(.911,.713,.48)*clear*lamps*smoothstep(.655,.783,hash);
-    }else if((m>=20&&m<=22)||m==118||m==108){
+    }else if(m>=245&&m<=248){
+        int woodTag=m;
+        ${cedarGrainGLSL}
+    }else if(region==7.&&(m==205||m==206)){
+        vec2 plank=m==205?world.xz+world.y*vec2(.23,.286):vec2(world.x*.48+world.z*.61,world.y);
+        vec4 pin=texture(terrain,plank*vec2(.175,1.36));
+        c*=.894+.547*(pin.a-.47)+.163*(pin.g-.49);
+    }else if((m>=20&&m<=22)||m==118||m==108||(region==7.&&m==2)){
         vec3 w=pow(abs(n),vec3(3.));
         w/=max(dot(w,vec3(1.)),.001);
         vec3 st=world*.047;
@@ -24938,6 +24974,10 @@ void main(){
     c=foam*(1.01-.087*edge+.074*(droplets.a-.5));
     emission+=skyFill*vec3(.372,.382,.388)*white*(1.02+.53*foot);
     n=normalize(n+vec3(.387*(streams.g-.5),.353*(strands.b-.5),.493*(droplets.g-.5)));
+ }
+ if(code>=245&&code<=248){
+    int woodTag=code;
+    ${cedarGrainGLSL}
  }
  if(code==205||code==206||code==207||code==208){
     vec2 plank=vec2(.319*world.x-.81*world.z,world.y);
@@ -46779,7 +46819,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:175,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:176,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -51101,6 +51141,24 @@ function bankModels(register){
        }
     }
  },3);
+ // Sword ferns keep the same rosette as detail increases. The outer
+ // shoots use the cutout and vein material shared by the conifers.
+ register('cedarFern',112,1.27,(B,lod,v)=>{
+    const f=rng(28793+v*709),base=[0,-.051,0];
+    const count=[5,7,9,11][lod];
+    for(let j=0;j<count;j++){
+       const a=j*2.399+v*1.211+.178*f(),tip=axis(a);
+       const spread=(.36+.34*f())*(j<7?1:.491);
+       const high=(j<7?.346:.649)+.207*f();
+       const tone=shine([0x618448,0x70894a,0x4d7844][v],.78+.26*f());
+       const foot=mad(base,tip,.059*f());
+       spray(B,foot,a,spread,high,.101+.043*f(),tone,true,2);
+       if(lod>=2){
+          const p=mad(mad(foot,tip,.49*spread),up,high*.49+.044);
+          twigTube(B,foot,p,.011,.006,0x727a33,0,3)
+       }
+    }
+ },3);
 }
 
 // Local X and Z of each plate, followed by width, depth and height.
@@ -51419,6 +51477,7 @@ const tracksideParts=(()=>{
     else part.fixedNature=true
  }
  parts.fans.wind=parts.vine.wind=true;
+ parts.cedarFern.wind=true;
  parts.tuft.wind=parts.dock.wind=true;
  return parts
 })();
@@ -52219,7 +52278,7 @@ const canopyWorld=(()=>{
     column:[.39,.722],pear:[1.29,.697],grama:[1.259,.939],chips:[1.24,.747],shale:[1.7,1.513],ledge:[1.18,1.31],barrel:[.58,.791],ocotillo:[.74,.706]
  })[name]);
  const flex=fixtureNames.map(name=>({brush:1,spear:.78,mesquite:.669,juniper:.814,grama:1.14,
-        pear:.82,ocotillo:.962,barrel:.729,column:.54,dock:1.03,tuft:1.12})[name]||0);
+        pear:.82,ocotillo:.962,barrel:.729,column:.54,dock:1.03,tuft:1.12,cedarFern:1.134})[name]||0);
  function pressure(box,x,y,z,height,r){
     const dx=x-box.c[0],dy=y-box.c[1],dz=z-box.c[2];
     let lo=.0,hi=height;
@@ -79820,9 +79879,17 @@ function venueBank(n,ds,level,woods){
           }
           return {p,x:d,n:up,c:shine(woods?0x87936a:0xdec395,.947+.164*noise+.13*t)}
        });
-       if(rallyRoad&&woods){
-          const inner=stageEdge(s,J,side);
-          for(let j=0;j<inner.length;j++){row[j].p=inner[j];row[j].x=vergeWidths[j]}
+       if(woods&&settings.track===7){
+          const inner=stageEdge(s,J,side),bed=cedarBench(s,side);
+          // On closed courses keep the foot of the metal barrier.
+          // On the open stage all six points touch the driving surface.
+          for(let j=rallyRoad?0:1;j<inner.length;j++){
+             row[j].p=inner[j];row[j].x=vergeWidths[j];
+             if(j===2||j===3)row[j].c=shine(bed.water>.21?0x454c42:0x75705d,.914+.087*bed.grain);
+             if(j===4||j===5)row[j].c=shine(bed.cut>.36?0x74726a:0x66794a,.978+.172*bed.grain)
+          }
+          row[2].cedar=bed;
+          row[6].p[1]=mix(row[6].p[1],row[5].p[1],.443)
        }
        rows[+(side>0)].push(row)
     }
@@ -79834,11 +79901,47 @@ function venueBank(n,ds,level,woods){
        }
     }
  }
+ // Clip the braided channel against each of the original two triangles.
+ // At a change of grade, the diagonal must still meet the actual tyre
+ // surface. No third plane, raised skirt or horizontal water quad.
+ function rill(B,a,b,side){
+    const p=a[2].p,q=a[3].p,r=b[2].p,s=b[3].p;
+    const end=sub(s,p),across=sub(q,p),along=sub(r,p);
+    const near=mul(norm(cross(end,across)),side),far=mul(norm(cross(along,end)),side);
+    const ends=({water,grain})=>{
+       const x=.54+.117*grain,w=.374*water*(.84-.121*grain);
+       return [0,x-w,x+w,1]
+    };
+    const A=ends(a[2].cedar),D=ends(b[2].cedar);
+    const vertex=(u,t)=>{
+       const v=blend(p,s,Math.min(u,t));
+       return [u,t,t>u?mad(v,along,t-u):mad(v,across,u-t)]
+    };
+    for(let j=0;j<3;j++){
+       const water=j===1,stone=0x5e5d50;
+       const emit=([u,t,pt],n)=>B.pt(pt,n,water?[.206,.396,.428]:stone,water?204:2,
+          water?u*1.69:.92*u+10.72,water?171-pt[1]:pt[2]);
+       const face=(a,b,c,n)=>{
+          if(abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))<1e-8)return;
+          emit(a,n);emit(b,n);emit(c,n)
+       };
+       const l=A[j],h=A[j+1],v=D[j],w=D[j+1];
+       const t=l/(1+l-v),u=h/(1+h-w),lo=vertex(t,t),hi=vertex(u,u);
+       const x=vertex(l,0),y=vertex(w,1);
+       face(x,vertex(h,0),hi,near);face(x,hi,lo,near);
+       face(lo,hi,y,far);face(lo,y,vertex(v,1),far)
+    }
+ }
  function draw(B,i,side){
-    const a=pick(i,side),d=pick(i+1,side);
-    const vertex=v=>B.pt(v.p,v.n,v.c,108,v.x,0);
+    const a=pick(i,side),d=pick(i+1,side),data=a[2].cedar;
+    const vertex=(v,m)=>B.pt(v.p,v.n,v.c,m,v.x,0);
     for(let j=1;j<a.length;j++){
-       vertex(a[j-1]);vertex(a[j]);vertex(d[j]);vertex(d[j]);vertex(d[j-1]);vertex(a[j-1])
+       if(j===3&&data&&(data.water>0||d[2].cedar.water>0)){
+          rill(B,a,d,side);
+          continue
+       }
+       const m=data&&((j===2||j===3)&&data.clear<.72||j===5&&data.cut>.355)?2:108;
+       vertex(a[j-1],m);vertex(a[j],m);vertex(d[j],m);vertex(d[j],m);vertex(d[j-1],m);vertex(a[j-1],m)
     }
  }
  function root(i,side,row,f=.5,u=.35){
@@ -79958,9 +80061,7 @@ function cedarMill(B,p,yaw,w,d,h,variant=0){
        box(x,y*.5+.2,z-.062,span*.763,y-.206,.221,j%2?0x515857:0x283638,206);
        box(x,y+.16,z-.38,span+.151,.23,1.56,0x344240,207);
        box(x,y+.045,z-.737,1.37,.14,.386,0xffdd9d,14);
-       if(!compactGraphics)for(let k of [-1,1]){
-          rod([x+.397*span*k,.14,z-.834],[x+.397*span*k,1.279,z-.834],.099,0xef9220,0,7,.099,true)
-       }
+       // The yellow sleeves belong to the timber mounting posts.
     }
  }
  const x=variant===1?edge*.842:Math.min(9,edge*.718),y=h+.064;
@@ -80082,12 +80183,153 @@ function cedarCascade(B,J,level){
     B.tri(at(0,-3.442,-16),edge(a),edge(c),0x558d89,2,up)
  }
 }
+// Sketch the physical structures once per course. A shed gets its actual
+// two closed boxes, not a plane across the yard. Individual posts, braces
+// and stacked logs keep gaps. Each frame is rendered in its own road chunk.
+function cedarWorks(n,ds,stage=null){
+ const frames=new Map(),slots=[],crags=new Map();
+ const reserve=(s,side,pad)=>slots.push([mod(s,trackLen),side,pad]);
+ const busy=(s,side)=>slots.some(([p,k,r])=>k===side&&Math.min(abs(s-p),trackLen-abs(s-p))<r);
+ const align=s=>mod(Math.round(s/ds),n);
+ const fixed=(i,side,type,p,yaw)=>{
+    const R=[cos(yaw),0,-sin(yaw)],F=cross(R,up),axes=[R,up,F];
+    const at=([x,y,z])=>mad(mad(mad(p,R,x),up,y),F,z);
+    const list=frames.get(i)||[];frames.set(i,list);
+    const box=(x,y,z,w,h,d,c,m=0,collide=true)=>{
+       const center=at([x,y,z]);
+       if(stage&&collide)stageMember(stage,center,axes,[w*.5,h*.5,d*.5],type,{i,side});
+       if(c!=null)list.push({center,w,h,d,c,m,yaw})
+    };
+    const rod=(a,b,r,c,m=205,t=r,cap=false,collide=true)=>{
+       a=at(a);b=at(b);
+       list.push({a,b,r,t,c,m,cap});
+       if(!stage||!collide)return;
+       const u=norm(sub(b,a)),v=norm(cross(u,abs(u[1])>.91?F:up));
+       // Inset the corners of the box into the actual circular timber.
+       const k=Math.min(r,t)*.703;
+       // The survey hashes the first and last extents on the ground.
+       // Keep the full timber span in the first axis, including each end.
+       const mid=blend(a,b,.5),size=[len(sub(b,a))*.5,k,k],w=cross(v,u);
+       stageMember(stage,mid,[u,w,v],size,type,{i,side});
+       // A second inscribed section keeps a rolling tyre from sinking
+       // into the side of a broad log. Leave air between stacked ends.
+       if(k>.221){
+          const x=norm(add(v,w));
+          stageMember(stage,mid,[u,cross(x,u),x],size,type,{i,side})
+       }
+    };
+    return {box,rod}
+ };
+ reserve(281*ds,-1,11.5);reserve(1724*ds,1,11.5);
+ for(const [s,side,w,d,h,k] of cedarWorkshops){
+    const i=align(s),J=road(ds*i);
+    reserve(i*ds,side,w*.5+5);
+    const {box,rod}=fixed(i,side,'mill',J.at((16.74+d*.5)*side,-.43),J.yaw+side*1.570796);
+    // These two meshes are already in cedarMill. Avoid drawing them twice.
+    box(0,-1.8,0,w+.61,4.91,d+.91,null);
+    box(0,h*.5-.21,0,w,h,d,null);
+    if(k===1)continue;
+    const bays=Math.max(3,Math.round(w/6.6)),span=w/bays;
+    const z=-.5*d-1.246,h1=h*.526+.061;
+    for(let j=0;j<bays-1;j++)for(const side of [-1,1]){
+       const x=-w*.5+(j+.5+.396*side)*span;
+       box(x,(h1-2.4)*.5,z,.22,h1+2.4,.211,0x80553a,206);
+       box(x,-1.048,z,.487,2.774,.461,0x817e71,110);
+       box(x,.668,z,.232,.517,.226,0xef9220,0,false);
+       box(x,h1-.119,z,.318,.229,.303,0x4c5556,0,false);
+       rod([x,h1-.814,z],[x-.831*side,h1,z],.108,0x795339)
+    }
+ }
+ for(const [s,long] of [[938,false],[4099,true]]){
+    const i=align(s),J=road(ds*i),h=long?13.3:10.45;
+    for(const side of [-1,1]){
+       reserve(i*ds,side,10.7);
+       const {box,rod}=fixed(i,side,'trestle',J.o,J.yaw+(long?.112:-.204));
+       const x=side*12.7,floor=-5.76,top=h-.85;
+       // The two nearest bents are stepped into concrete, with the
+       // cap, splayed uprights and both cross braces sharing their pins.
+       const pos=(t,z)=>[x+side*.041*(h-floor)*(1-t),mix(floor,top,t),z*mix(1.496,1,t)];
+       box(x,h-1.069,0,1.132,.716,7.84,0x75503b,205);
+       for(const z of [-2.72,-.82,.82,2.72]){
+          const foot=pos(0,z);
+          rod(foot,pos(1,z),.479,0x75503b,205,.332);
+          box(foot[0],floor+1.32,foot[2],1.35,2.53,1.28,0x666560,110)
+       }
+       const levels=Math.ceil((top-floor)/5.7);
+       for(let k=0;k<levels;k++){
+          const a=k/levels,b=(k+1)/levels;
+          for(const d of [-2.72,2.72])rod(pos(a,d),pos(b,-d),.187,0x84604b);
+          rod(pos(a,-2.72),pos(a,2.72),.157,0x75503b);
+          const p=pos(a,0);
+          box(p[0],p[1],0,1.083,.332,.849,0x404548,0,false)
+       }
+       rod([side*12.703,h-6.7,2.61],[side*7.82,h-.66,2.61],.32,0x75503b);
+       rod([side*12.703,h-6.7,-2.61],[side*7.82,h-.66,-2.61],.32,0x75503b)
+    }
+ }
+ for(const i of [4,52,84,1668,1700,1732,1764]){
+    const side=i<110?1:-1,J=road(i*ds),r=rng(i*25173);
+    reserve(i*ds,side,11);
+    const {box,rod}=fixed(i,side,'stockpile',J.at(13.65*side,.367),J.yaw);
+    for(const z of [-4.61,4.61]){
+       for(const x of [-1.341,1.341])box(x,-1.171,z,.356,2.31,.419,0x6e4b36,206);
+       box(0,.033,z,3.94,.387,.429,0x754f39,205);
+       for(const x of [-1.71,1.71])box(x,.682,z,.199,1.327,.222,0x624a3d,206)
+    }
+    for(let layer=0;layer<4;layer++)for(let j=layer;j<4;j++){
+       const x=(j-(layer+3)*.5)*.78,y=layer*.672+.607,z=5.892+r()*.841;
+       rod([x,y,-z],[x,y,z],.39,j%2?0x65442c:0x745234,247,.386,true);
+       for(const d of [-1,1])rod([x,y,d*z],[x,y,d*(z+.026)],.334,r()>.5?0xcf9361:0xe0ac77,246,.331,true,false)
+    }
+ }
+ // Interlocking fans of fallen basalt, with a clean setback at both
+ // rail terminals. Even the smallest projecting block gets a hull.
+ for(const [s,side] of [[799,1],[1119,-1],[1302,-1],[1511,-1],[1653,-1],[2009,1],
+    [2277,-1],[2425,-1],[2792,1],[2964,1],[3261,-1],[3455,-1],[3544,-1]]){
+    const j0=align(s),r=rng(j0*1919);
+    reserve(s,side,8.6);
+    for(let k=-2;k<=2;k++){
+       const i=j0+k,a=stageEdge(i*ds,road(i*ds),side),b=stageEdge((i+1)*ds,road((i+1)*ds),side);
+       const outer=k%2===0,height=(outer?1.94:1.13)+r()*.942;
+       const radius=height*.51+.348;
+       const foot=stageRoot(a,b,outer?4:3,outer?.09+.212*r():.48+.34*r(),.37+.219*r());
+       const prop={i,foot,side,height,radius,tree:false,basalt:true,seed:(i+21)*1957};
+       if(stage){
+          const items=stage.props.get(i)||[];
+          items.push(prop);stage.props.set(i,items);
+          stageMember(stage,mad(foot,up,.174*height),[X,up,Z],
+             [radius*1.06,height*.976,radius*.91],'rock',{i,side,prop,stone:true})
+       }else crags.set(i,prop)
+    }
+ }
+ return {frames,busy,crags}
+}
+function drawCedarFrame(B,works,i){
+ const list=works.frames.get(i);
+ if(!list)return;
+ for(const q of list){
+    if(q.center)B.box(q.center,q.w,q.h,q.d,q.c,q.m,q.yaw);
+    else if(q.m===246||q.m===247){
+       // Bark follows the axis of the log. A crosscut gets a separate
+       // two-dimensional UV map in the plane of its sawn face.
+       const start=B.n,dir=norm(sub(q.b,q.a)),r=norm(cross(dir,up)),u=cross(dir,r);
+       B.tube(q.a,q.b,q.r,q.t,q.c,q.m,compactGraphics?10:14,q.cap);
+       for(let k=start;k<B.n;k+=12){
+          const local=sub(B.data.subarray(k,k+3),q.a),v=vdot(local,u),w=vdot(local,r);
+          B.data[k+10]=q.m===246?w:vdot(local,dir)+q.a[1]*.857;
+          B.data[k+11]=q.m===246?v:v+.721*w+q.a[0]*.21
+       }
+    }else B.tube(q.a,q.b,q.r,q.t,q.c,q.m,compactGraphics?6:q.cap?10:8,q.cap)
+ }
+}
+
 function cedarTrestle(B,J,level,long=false){
  const {at,rod,box,panel}=venueSite(B,J.o,J.yaw+(long?.112:-.204));
  const beam=0x75503b,brace=0x84604b,rail=0x5a534e;
  const h=long?13.3:10.45,width=long?77:47;
  for(const side of [-1,1]){
-    for(let i=0;i<(long?6:4);i++){
+    // The first bent on each side is the live survey frame.
+    for(let i=1;i<(long?6:4);i++){
        const x=side*(i*10.8+12.7),p=at(x,0,0),floor=Math.min(-.914,level(p[0],p[2])-J.o[1]-1.73);
        const n=Math.ceil((h-floor)/5.9);
        box(x,h-1.069,0,1.132,.716,7.84,beam,205);
@@ -80109,7 +80351,7 @@ function cedarTrestle(B,J,level,long=false){
           }
        }
     }
-    for(const z of [-2.61,2.61])rod([side*12.703,h-6.7,z],[side*7.82,h-.66,z],.32,beam,205,7)
+
  }
  for(const z of [-2.48,-.82,.82,2.48])box(0,h-.399,z,width*2,.863,.468,rail,205);
  box(0,h-.077,0,width*2,.33,6.842,0x312e2a,205);
@@ -80144,13 +80386,15 @@ function cedarTrestle(B,J,level,long=false){
 function cedarWall(s){return mod(s,trackLen)<326||mod(s,trackLen)>trackLen-134}
 function cedarCircuit(far,n,ds,relief){
  const level=venueTerrain(relief,true),bank=venueBank(n,ds,level,true),events=venueEvents(n,ds),rand=rng(78625);
+ const works=rallyRoad?.cedar||cedarWorks(n,ds);
  const reserve=[];
  for(let [s,side,w,d,h,k] of cedarWorkshops){
     events.at(s,(B,J)=>{
        const x=(16.74+d*.5)*side;
        cedarMill(far,J.at(x,-.43),J.yaw+side*1.570796,w,d,h,k);
        const {box,panel,at}=venueSite(B,J.at(11.69*side,0),J.yaw);
-       box(6.71*side,-.91,0,16.1,1.657,w+10,0x6c6962,110);
+       // The open stage drains under the supported loading bays.
+       if(!rallyRoad)box(6.71*side,-.91,0,16.1,1.657,w+10,0x6c6962,110);
        if(k===0){
           // Glazed sawtooth monitor roof on the drying shed.
           for(let j=0;j<4;j++){
@@ -80229,6 +80473,21 @@ function cedarCircuit(far,n,ds,relief){
        leafyTree(B,mad(p,up,-.243),3.8+5.2*random(),'fir')
     }
  }
+ function ferns(i,J,side,s){
+    const data=bank.pick(i,side)[2].cedar;
+    if(!data||data.clear>.05||i%3===0)return;
+    const r=rng((i+1723)*24691+2381*side);
+    const moisture=.12+.231*data.water+.129*data.cut+.163*data.grain;
+    if(r()>moisture*(compactGraphics?.61:1))return;
+    const shelf=r()<.58?1:3,reach=r()<.45?1:2;
+    for(let j=0;j<reach;j++){
+       const f=clamp(.18+.39*r()+j*.34,.1,.89);
+       const p=bank.root(i,side,shelf,f,.14+.53*r());
+       const h=(.366+.508*r())*(shelf===1?.847:1);
+       const d=.487+.438*r(),axis=norm(mad(mul(J.r,-side),J.f,.766*(r()-.5)));
+       canopyWorld.fixture('cedarFern',p,axis,d,h,d*.92,shine(0xedf6cc,.849+.242*r()))
+    }
+ }
  const concrete=cedarWall;
  function edge(B,i,J,K,side,strip){
     const s=i*ds,t=concrete(s),grit=cedarGravel(s);
@@ -80243,6 +80502,10 @@ function cedarCircuit(far,n,ds,relief){
     trackEdge(B,J,K,side,i,t,false,!t?0:!concrete(s-ds)?1:!concrete(s+ds)?-1:0);
     }
     bank.draw(B,i,side);
+    const crag=works.crags.get(i);
+    if(crag?.side===side)stageStone(B,crag,rng(crag.seed^0x21d562));
+    if(works.busy(s,side))return;
+    ferns(i,J,side,s);
     const open=clear(s,side),terrace=s>2048&&s<2530&&side>0||s>2878&&s<3117&&side<0;
     if(!rallyRoad&&!t&&(open||side>0&&s>1371&&s<=1586))undergrowth(B,i,s,J,side,terrace);
     if(!open)return;
@@ -80299,18 +80562,7 @@ function cedarCircuit(far,n,ds,relief){
           }
        }
     }
-    if(i%16===4&&(s<301||s>4040&&s<4401)){
-       const side=s<256?1:-1,center=J.at(14.27*side,-.33);
-       const {rod,box}=venueSite(B,center,J.yaw);
-       box(0,-1,0,6.52,2.13,17,0x674d37,205);
-       const m=compactGraphics?3:5;
-       for(let k=0;k<m;k++)for(let j=k;j<m;j++){
-          const x=(j-(k+m-1)*.5)*.822,y=k*.718+.46;
-          const z=5.54+rand()*2.31;
-          rod([x,y,-z],[x,y,z],.416,0x604631,206,8,.423,true);
-          rod([x,y,-z-.032],[x,y,-z],.352,rand()>.4?0xbf8959:0xc59f76,205,8,.355,true)
-       }
-    }
+    drawCedarFrame(B,works,i)
  }
  return {edge,build,bridge:()=>false}
 }
@@ -83737,20 +83989,41 @@ function drawTimber(B,p){
  const start=B.n,a=p.size[2],b=p.size[1],d=p.size[0];
  const at=(x,y,z)=>mad(mad(mad(p.c,p.f,x),p.u,y),p.r,z);
  const post=p.kind==='post',stripe=p.kind==='stripe';
- const wood=post?0x805532:stripe?0xca803b:0xb2753a;
+ const shore=p.kind==='verge'||p.kind==='cedar'||p.kind==='desk';
+ const cap=p.kind==='roof';
+ const wood=cap?0x256672:p.kind==='desk'?0x895631:shore?0x9b6238:post?0x805532:stripe?0xca803b:0xb2753a;
  const face=(z,x0,y0,x1,y1,c,mat=0,lean=0)=>{
     const v=[at(x0,y0,z),at(x0+lean,y1,z),at(x1+lean,y1,z),at(x1,y0,z)];
     if(z<0)v.reverse();
     B.quad(...v,c,mat)
  };
- face(d,-a,-b,a,b,wood);
- face(-d,-a,-b,a,b,shine(wood,.89));
- const edge=(h,k,c)=>B.quad(at(h,-b,k),at(h,b,k),at(h,b,-k),at(h,-b,-k),c);
- edge(a,d,0xce995f);edge(-a,-d,0xd1a268);
- const rim=(h,k,c)=>B.quad(at(-a,h,k),at(-a,h,-k),at(a,h,-k),at(a,h,k),c);
- rim(b,d,0xdba971);rim(-b,-d,0x664028);
+ // Project the local timber axes once. After fracture moveTimber
+ // changes positions and normals only. Grain and paint stay registered.
+ const rod=cap?248:245;
+ const tint=(h,k,c)=>B.quad(at(h,-b,k),at(h,b,k),at(h,b,-k),at(h,-b,-k),c,rod);
+ face(d,-a,-b,a,b,wood,rod);
+ face(-d,-a,-b,a,b,shine(wood,.89),rod);
+ tint(a,d,cap?0x497c80:0xce995f);tint(-a,-d,cap?0x254857:0xd1a268);
+ const rim=(h,k,c)=>B.quad(at(-a,h,k),at(-a,h,-k),at(a,h,-k),at(a,h,k),c,rod);
+ rim(b,d,cap?0x397b7e:0xdba971);rim(-b,-d,cap?0x28373a:0x664028);
+ for(let i=start;i<B.n;i+=12){
+    const delta=sub(B.data.subarray(i,i+3),p.c);
+    const along=vdot(delta,p.f),rise=vdot(delta,p.u),inset=vdot(delta,p.r);
+    B.data[i+10]=(post?rise:along)+p.slot*.893;
+    B.data[i+11]=post?along+inset:rise+inset
+ }
  const tone=rng(7421+p.slot*317);
- for(const side of [-1,1]){
+ if(cap){
+    // Folded seams, a narrow drip edge and two lines of fasteners.
+    // Each section stays together when it comes loose.
+    for(let l=0;l<6;l++){
+       const z=-d+.012+l*(2*d-.024)/5;
+       B.quad(at(-a,b,z-.009),at(-a,b+.029,z),at(a,b+.029,z),at(a,b,z-.009),0x23525c);
+       B.quad(at(-a,b+.029,z),at(-a,b,z+.009),at(a,b,z+.009),at(a,b+.029,z),0x72b1aa);
+       for(const h of [-1,1])B.tube(at((a-.18)*h,b+.024,z),at((a-.18)*h,b+.036,z),.014,.013,0xb1ad97,0,4,true)
+    }
+    for(const dir of [-1,1])face(dir*(d+.003),-a,-b,a,-b+.032,0xe6e5c4)
+ }else for(const side of [-1,1]){
     if(!post){
        // Dark longitudinal streaks lie below chipped reflective paint.
        for(let i=0;i<12;i++){
@@ -83758,7 +84031,16 @@ function drawTimber(B,p){
           face(side*(d+.001),x,y,end,y+.004+tone()*.006,i%3?0x88512c:0xd29b56,0,.013)
        }
        const m=d+.003;
-       if(stripe){
+       if(shore){
+          if(p.kind==='verge'){
+             face(side*m,-a+.09,-.024,a-.09,.024,0xd6b378);
+             for(const end of [-1,1]){
+                const x=(a-.219)*end;
+                face(side*(m+.003),x-.097,-.069,x+.087,.069,0xd94c1c);
+                face(side*(m+.005),x-.029,-.04,x+.021,.04,0xffda79,7)
+             }
+          }
+       }else if(stripe){
           face(side*m,-a+.044,-b+.016,a-.044,b-.016,0x231e1b);
           const count=Math.max(1,Math.round(a*2/.52)),step=(2*a-.15)/count;
           for(let i=0;i<count;i++){
@@ -85665,6 +85947,33 @@ function stageStone(B,prop,r){
 }
 function stageStoneSurface(prop,r,emit){
  const {foot,height:h,radius:w}=prop;
+ if(prop.basalt){
+    // A broken column has a jointed skirt and a sloping fracture face.
+    // The stage's stone support planes are sampled from this generator.
+    const n=6+Math.floor(3*r()),phase=r()*TAU;
+    const dirs=Array.from({length:n},(_,j)=>{
+       const a=phase+TAU*(j+.253*(r()-.5))/n;
+       const scale=.86+.13*r();
+       return [cos(a)*scale,sin(a)*scale*.82,.779+.247*r()]
+    });
+    const cap=.76+.082*r(),stone=[0x746960,0x656359,0x545958][prop.seed%3];
+    const tilt=.26*(r()-.5);
+    const top=mad(foot,up,h*cap),root=mad(foot,up,-.77*h);
+    let lower=null;
+    for(const [y,radius,gain] of [[-.64,.746,.481],[-.176,1,.632],[.362,.889,.859],[.395,.843,.61],[.628,.816,.914],[cap,.61,1.152]]){
+       const row=dirs.map(([x,z])=>[foot[0]+w*(radius*x+.05*y),foot[1]+h*(y+tilt*x+.04*z),foot[2]+w*(z*radius-.049*y)]);
+       for(let j=0;j<n;j++){
+          const next=(j+1)%n,color=shine(stone,gain*dirs[j][2]);
+          if(lower){
+             emit(lower[j],row[j],lower[next],color,2);
+             emit(row[j],row[next],lower[next],shine(color,.983),2)
+          }else emit(root,row[j],row[next],color,2);
+          if(y===cap)emit(top,row[next],row[j],shine(stone,1.193+.109*r()),2)
+       }
+       lower=row
+    }
+    return
+ }
  const tone=settings.track===2?0x968a7e:settings.track===6?0x817a72:0x777569;
  const n=13,phase=TAU*r();
  const dirs=Array.from({length:n},(_,j)=>{
@@ -85736,6 +86045,8 @@ function stagePostTree(B,prop,r){
 }
 function stageVerge(B,i,J,K,side,strip,ds){
  const s=i*ds;
+ const rack=rallyRoad.yard?.rows.get(i);
+ if(rack)for(const g of rack)if(g.side===side)for(const p of g.boards)drawTimber(B,p);
  const guard=stageGuard(s,side);
  if(guard){
     if(settings.track===2)strip(7.5*side,0,8.78*side,-.014,0x978c80,2);
@@ -85747,6 +86058,7 @@ function stageVerge(B,i,J,K,side,strip,ds){
     if(prop.tree)stagePostTree(B,prop,r);
     else stageStone(B,prop,r)
  }
+ if(rallyRoad.cedar?.busy(s,side))return;
  const seed=Math.imul(i+5917,762497) ^ Math.imul(side,123449) ^ settings.track;
  const r=rng(seed),a=stageEdge(s,J,side),b=stageEdge(mod(s+ds,trackLen),K,side);
  const density=.52+.345*cos(s*.102+side*.78)+.23*sin(s*.056);
@@ -90564,7 +90876,7 @@ const classSeries=[
   rounds:[
    {id:'pass',name:'High pass',note:'Watch for rocks at the edge of the road. Only the viaduct has rails.',track:2,time:0,weather:0,event:2,meters:2270,marks:[79,62,52]},
    {id:'ridge',name:'Ridge run',note:'Read the tree line through the fog. Brake before blind turns and avoid the drainage ditches.',track:6,time:3,weather:2,event:2,meters:3260,marks:[118,96,81]},
-   {id:'mill',name:'Logging road',note:'Orange means gravel. Brake early on wet ground. The open shoulder runs into the woods.',track:7,time:0,weather:3,event:2,meters:4550,marks:[190,148,127]}
+   {id:'mill',name:'Logging road',note:'Orange means gravel. The fence and shelter can break apart. Give the log stacks room.',track:7,time:0,weather:3,event:2,meters:4550,marks:[190,148,127]}
   ]},
  {id:'race',name:'Circuit',title:'Circuit cup',group:'GT and prototypes',cars:[0,2,9,1,5,11],hint:'Six to ten cars · One class',
   rule:'Race other GTs and prototypes. Earn a podium for silver or take the win for gold. The last round runs three laps under the lights.',
@@ -101775,7 +102087,7 @@ function steelDebris(pile,dt,pieces=trialRails.scraps){
     for(const a of pile){
        const q=a.free;
        if(piece.still&&q.settled)continue;
-       if(magSq(sub(q.center,piece.c))>(.5*piece.length+.39+(q.radius??=len(q.shape.size)))**2)continue;
+       if(magSq(sub(q.center,piece.c))>((piece.bound??(.5*piece.length+.39))+(q.radius??=len(q.shape.size)))**2)continue;
        spans??=steelSpans(piece);
        for(const span of spans)if(hitLength(piece,span,a,dt)){spans=null;break}
     }
@@ -109111,7 +109423,43 @@ function coastCliff(J,t){
 // on either side are shared by the rendered strip, tyre and hull contact,
 // and the foot of each tree and stone. Distances are in metres.
 const vergeWidths=[7.5,8.89,10.72,11.64,14.62,20.9];
+// Cedar has a graded shoulder, a collector below the tyre line, and a
+// rock face that changes side on the way up the mountain. The cascade
+// has an open bank, with the steep side facing it across the road.
+function cedarBench(s,side){
+ const k=mod(s,trackLen);
+ const window=(a,b,w)=>{
+    const t=clamp(Math.min(k-a,b-k)/w);
+    return t*t*(3-2*t)
+ };
+ const q=side>0?0:2.93;
+ const notch=side>0?window(1232,1612,79):0;
+ const water=side>0?Math.max(window(1318,1584,31),window(3274,3428,26)):
+    Math.max(window(879,1017,28),window(2577,2709,22));
+ const deck=side>0?Math.max(window(591,1120,61),window(1939,2122,34),window(2698,3068,49)):
+    Math.max(window(1050,1780,93),window(2180,2516,55),window(3150,3632,46));
+ const grain=.49*sin(k*.063+q)+.31*cos(k*.139-q)+.20*sin(.342*k+q);
+ const strength=deck*clamp(.74+.243*cos(.0241*k+q)+.116*grain);
+ const mill=1-window(353,trackLen-226,134);
+ // Leave the breakable timber on two short, firm shoulders.
+ const pullout=side<0?window(677,724,13):window(4275,4323,13);
+ return {notch,water,grain,cut:strength*(1-notch),clear:Math.max(pullout,mill)}
+}
+function cedarStageRow(s,J,side){
+ const {notch,water,grain,cut,clear}=cedarBench(s,side);
+ const shape=1-clear;
+ const shoulder=-.052+shape*(.031*grain-.031*water);
+ const trough=-.068-shape*(.19+.217*cut+.081*grain+.366*water+.081*notch);
+ const bench=-.096+shape*(.109+cut*(1.49+.207*grain)+.138*grain-.137*water-1.055*notch);
+ const crown=-.142+shape*(.32+cut*(4.37+.55*grain)+.362*grain-2.87*notch);
+ const heights=[0,shoulder,trough,trough+shape*(1-water)*(.078+.056*grain),bench,crown];
+ return vergeWidths.map((x,j)=>{
+    const p=J.at(x*side,0);
+    p[1]+=heights[j];return p
+ })
+}
 function stageEdge(s,J,side){
+ if(settings.track===7)return cedarStageRow(s,J,side);
  const phase=side>0?.62:3.851;
  const q=TAU*mod(s,trackLen)/trackLen;
  const bank=sin(q*17+phase)+.41*cos(q*43-phase)+.291*sin(q*97+phase);
@@ -109231,9 +109579,81 @@ function stonePair(a,b,axis,range){
  }
  return [.5*(lo+hi),boxRadius(a,axis)+.5*(hi-lo)]
 }
+// Untreated rails at the logging turn and a small shelter for the
+// timber yard. The stage and renderer use these same finite members.
+// No prop goes across the public lane, or through an existing rail.
+function cedarRoadside(stage){
+ const {ds}=stage,groups=[],parts=[],rows=new Map();
+ function start(i,side,hold,reach,message){
+    const group={i,s:i*ds,side,hold,reach,message,boards:[]};
+    groups.push(group);
+    const row=rows.get(i)||[];row.push(group);rows.set(i,row);
+    return group
+ }
+ function root(s,x){
+    const i=Math.floor(s/ds),a=i*ds,side=Math.sign(x);
+    const lo=stageEdge(a,road(a),side),hi=stageEdge(a+ds,road(a+ds),side);
+    const l=abs(x),j=l<vergeWidths[1]?0:l<vergeWidths[2]?1:2;
+    return stageRoot(lo,hi,j,(l-vergeWidths[j])/(vergeWidths[j+1]-vergeWidths[j]),s/ds-i)
+ }
+ function beam(g,a,b,width,height,kind,mass,across=null){
+    const delta=sub(b,a),f=norm(delta);
+    const r=across?norm(mad(across,f,-vdot(across,f))):norm(cross(up,f)),u=cross(f,r);
+    const size=[width/2,height/2,len(delta)/2],c=blend(a,b,.5);
+    const board={c,r,u,f,size,axes:[r,u,f],length:2*size[2],height,width,kind,slot:parts.length,
+       s:g.s,bound:len(size),mass,side:g.side};
+    parts.push(board);g.boards.push(board)
+ }
+ // Take the post base from the exact collision face, then turn its
+ // wide side towards the road. Each short bay breaks independently.
+ function post(g,p,H,w){
+    const c=mad(p,up,H*.5-.045),f=road(g.s).f;
+    const axis=norm([f[0],0,f[2]]);
+    beam(g,mad(c,axis,-w*.5),mad(c,axis,w*.5),w,H+.09,'post',w*w*H*.54)
+ }
+ for(let j=-1;j<=1;j++){
+    const k=281+j,group=start(k,-1,4.9,5.7,'FENCE DOWN');
+    const l=k*ds-.449*ds,h=k*ds+.449*ds;
+    const a=root(l,-9.61),b=root(h,-9.61);
+    post(group,a,1.16,.128);post(group,b,1.16,.128);
+    for(let n=0;n<2;n++){
+       const u=.429+n*.463;
+       const p=mad(mad(a,road(l).r,.098),up,u),q=mad(mad(b,road(h).r,.098),up,u);
+       beam(group,p,q,.067,.184,n?'verge':'cedar',.015)
+    }
+ }
+ // A covered tally station with an open front, four separate uprights,
+ // a counter, timber ties and three roof panels pitched towards the back.
+ const hut=start(1724,1,10.7,6.1,'SHELTER DOWN');
+ const leg=(x,z)=>root(hut.s+z,x);
+ const toe=(x,z,y)=>mad(leg(x,z),up,y);
+ const level=x=>2.28-.166*(x-9.52);
+ for(const x of [9.52,10.99]){
+    for(const z of [-1.27,1.27])post(hut,leg(x,z),level(x),.147);
+    beam(hut,toe(x,-1.41,level(x)-.088),toe(x,1.41,level(x)-.088),.163,.183,'cedar',.032)
+ }
+ for(const z of [-1.27,1.27]){
+    beam(hut,toe(9.31,z,level(9.31)),toe(11.21,z,level(11.21)),.137,.132,'cedar',.019);
+    beam(hut,toe(9.6,z,.71),toe(10.91,z,.71),.074,.156,'cedar',.009)
+ }
+ beam(hut,toe(9.53,-1.26,.86),toe(9.53,1.26,.86),.362,.096,'desk',.031);
+ for(let j=0;j<3;j++){
+    const x=9.602+j*.642;
+    const slope=sub(toe(x+.32,0,level(x+.32)),toe(x-.32,0,level(x-.32)));
+    beam(hut,toe(x,-1.53,level(x)+.119),toe(x,1.53,level(x)+.119),len(slope)*1.008,.102,'roof',.026,slope);
+ }
+ for(const h of [.44,.68,.92,1.16])beam(hut,toe(11.05,-1.35,h),toe(11.05,1.35,h),.066,.228,'cedar',.018);
+ return {groups,parts,rows}
+}
+function cedarTimber(stage){
+ const {groups,parts}=stage.yard;
+ return {boards:parts,cells:stage.cells,loose:[],ds:stage.ds,groups:groups.map(g=>({...g,open:false}))}
+}
+
 function rallySurvey(){
  const ds=line/25,n=Math.round(trackLen/ds);
  const stage={ds,n,cells:new Map(),objects:[],props:new Map(),brush:null};
+ if(settings.track===7)stage.cedar=cedarWorks(n,ds,stage);
  const axes=[[1,0,0],up,[0,0,1]];
  for(const side of [-1,1]){
     let space=0;
@@ -109251,9 +109671,10 @@ function rallySurvey(){
              {i,side,previous:stageGuard(s-ds,side),next:stageGuard(s+ds,side)});
           space=3;continue
        }
-       if(--space>0||i>=20&&i<=30||stageGuard(s+2*ds,side))continue;
+       if(--space>0||i>=20&&i<=30||stageGuard(s+2*ds,side)||stage.cedar?.busy(s,side))continue;
        const seed=(Math.imul(i+1,2180179)^Math.imul(side,71993)^settings.track*9619)>>>0,r=rng(seed);
-       const tree=r()<(settings.track===7?.72:settings.track===2?.35:.6);
+       const tree=r()<(settings.track===7?.72:settings.track===2?.35:.6)&&
+          !(stage.cedar&&side>0&&s>1356&&s<1600);
        const J=road(s),K=road(s+ds),a=stageEdge(s,J,side),b=stageEdge(mod(s+ds,trackLen),K,side);
        const near=r()<.23;
        const j=near?1:r()<.51?3:4;
@@ -109273,6 +109694,7 @@ function rallySurvey(){
        space=3+Math.floor(r()**1.41*(settings.track===2?13:10))
     }
  }
+ if(stage.cedar)stage.yard=cedarRoadside(stage);
  return stage
 }
 // Sweep the same sprung chassis members used in car-to-car impacts.
@@ -110914,7 +111336,8 @@ function stageContact(p,b,g,dt,report,localWalls=null){
        b.vergeHit={kind:obj.type,side:obj.side,time:b.clock,speed:closing};
 
        if(p===player&&rallyRound()&&!p.retired&&typeof eventTip==='function'&&closing>6)
-          eventTip(obj.type==='tree'?'TREE STRIKE':obj.type==='rock'?'ROCK STRIKE':obj.type==='gate'?'FINISH POST':'PARAPET',1.1)
+          eventTip(obj.type==='tree'?'TREE STRIKE':obj.type==='rock'?'ROCK STRIKE':obj.type==='gate'?'FINISH POST':
+             obj.type==='mill'?'MILL WALL':obj.type==='trestle'?'TRESTLE SUPPORT':obj.type==='stockpile'?'TIMBER STACK':'PARAPET',1.1)
     }
  }
  if(p.parts?.structure?.post||p.parts?.structure?.rearPost)for(const obj of near)if(obj.post)seatAgainstPost(p,b,obj);
@@ -110972,7 +111395,7 @@ function freedBoard(a){
  const {c,r,u,f,length,height,width,size,slot,mass,s}=a;
  const inertia=[(height**2+length**2)/12,(width**2+length**2)/12,(width**2+height**2)/12];
  const board={c:c.slice(),v:[0,0,0],r:r.slice(),u:u.slice(),f:f.slice(),length,height,width,size,slot,mass,s,
-    spec:{inertia,inv:inertia.map(x=>1/x)},detach:elapsed,t:0,sleep:0,frame:0,timber:true};
+    spec:{inertia,inv:inertia.map(x=>1/x)},detach:elapsed,t:0,sleep:0,frame:0,timber:true,bound:a.bound||len(size)};
  angularSet(board,[0,0,0]);
  return board
 }
@@ -110983,7 +111406,7 @@ function freedBoard(a){
 function strikeTimber(p,b,g,dt){
  const site=siteTimber;
  for(const group of site.groups){
-    if(group.open||abs(g.s-group.s)>(group.reach||4.4))continue;
+    if(group.open||group.side&&group.side*g.x<6.14||abs(g.s-group.s)>(group.reach||4.4))continue;
     const shell=stageShell(p,b);
     const h=vergeTouch(p,b,shell,group.boards,dt);
     if(!h)continue;
@@ -111043,7 +111466,7 @@ function timberWalls(piece,g){
  const span=steelSpans(piece)[0];
  let h=null;
  for(const obj of near){
-    if(magSq(sub(obj.c,piece.c))>(obj.bound+piece.length*.5+.4)**2)continue;
+    if(magSq(sub(obj.c,piece.c))>(obj.bound+piece.bound+.14)**2)continue;
     h=overlapBoxes(span,obj,h)
  }
  if(!h)return;
@@ -111057,7 +111480,7 @@ function timberWalls(piece,g){
 let trialRails=null;
 function resetBreakaways(){
  trialRails=null;timberTake=null;
- siteTimber=breakawayEvent()?quaySurvey():null;
+ siteTimber=breakawayEvent()?quaySurvey():rallyRoad?.yard?cedarTimber(rallyRoad):null;
  if(rallyRoad){
     const rack=rallyRoad.signs;
     if(rack){
@@ -111435,6 +111858,46 @@ function strikeLooseSteel(p,b,pieces=trialRails.scraps){
     driveStrike(p,b,arm,normal,crush,sqrt(Math.max(0,magSq(v)-speed*speed)),null,true,null,.36,false)
  }
 }
+// A fence rail can catch a neighbour and a falling roof can land on
+// the counter. Do one ordered pass once per fixed step. A stack of
+// sleeping members costs no contact tests. Tiny resting contacts do
+// not pull the whole pile back into motion.
+function timberPairs(pieces){
+ for(let i=0;i<pieces.length;i++){
+    let a=pieces[i];
+    if(a.still||a.t<.017)continue;
+    for(let j=0;j<pieces.length;j++){
+       const b=pieces[j];
+       if(i===j||j<i&&!b.still||b.t<.017)continue;
+       const reach=a.bound+b.bound;
+       if(abs(a.s-b.s)>reach+2||magSq(sub(a.c,b.c))>reach*reach)continue;
+       const h=overlapBoxes(steelSpans(a)[0],steelSpans(b)[0],null);
+       if(!h||h.depth<.0008)continue;
+       const at=overlapPoint(h),n=h.n,u=sub(at,a.c),v=sub(at,b.c);
+       const speed=-vdot(contactVelocity(a,u,b,v),n);
+       const wake=b.still&&speed>1.14;
+       const fixed=b.still&&!wake;
+       if(wake){b.still=false;b.sleep=0;b.frame++}
+       const share=fixed?0:a.mass/(a.mass+b.mass);
+       const shift=Math.min(.044,(h.depth-.0006)*.54);
+       linearAdd(a.c,n,shift*(1-share));
+       if(!fixed)linearAdd(b.c,n,-shift*share);
+       if(speed<=0)continue;
+       const jolt=solveImpact(a,u,fixed?null:b,fixed?null:v,n,.112,.54);
+       steelSpin(a);
+       if(!fixed)steelSpin(b);
+       if(speed>2.67&&jolt>.011&&!(elapsed-a.tap<.22||elapsed-b.tap<.22)){
+          a.tap=b.tap=elapsed;timberSound(at,speed,'knock')
+       }
+       // Permit sleep on a stable overlap above road level as well
+       // as on the terrain. A later strike can still wake the wood.
+       if(fixed&&n[1]>.52&&magSq(a.v)<.22&&magSq(a.w)<1.9){
+          a.rest=(a.rest||0)+1;
+          if(a.rest>36){a.still=true;break}
+       }else if(speed>.89)a.rest=0
+    }
+ }
+}
 function looseSteel(dt,pieces=trialRails?.scraps){
  if(!pieces)return;
  for(const b of pieces){
@@ -111490,6 +111953,7 @@ function looseSteel(dt,pieces=trialRails?.scraps){
     if(!b.timber&&b.c[1]< -4&&!contacts&&settings.track!==1){b.c[1]=-10;b.still=true}
     if(b.sleep>.224||b.t>5&&contacts&&buried<.137&&magSq(b.v)<.16&&magSq(b.w)<1.3)b.still=true
  }
+ if(pieces.length>1&&pieces[0].timber)timberPairs(pieces)
 }
 
 // Free rigid chassis. Only the entry pose uses a road-aligned frame.
@@ -114678,7 +115142,10 @@ function railContact(p,b,dt,report=true){
  if(p.testTarget&&!p.testCart&&!p.testRoll)return stageContact(p,b,b.road,dt,report);
  if(derbyEvent())return bowlContact(p,b,dt,report);
  const g=roadProbe(b.road.s,b.c[0],b.c[2],b.surface);
- if(rallyRoad)return stageContact(p,b,g,dt,report);
+ if(rallyRoad){
+    const hit=report&&siteTimber&&abs(g.x)>6.14&&strikeTimber(p,b,g,dt);
+    return stageContact(p,b,g,dt,report)||!!hit
+ }
  if(siteTimber&&breakawayEvent()&&g.x< -4.4){
     const step=mod(g.s,trackLen)/siteTimber.ds;
     if(step>1629&&step<1711){
