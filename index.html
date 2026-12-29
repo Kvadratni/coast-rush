@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 174</title>
+<title>Coast Rush · 175</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -2755,7 +2755,7 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
  #dialog #secondary:has(#standings:not([hidden])){gap:.4em}
  #dialog #secondary:has(#standings:not([hidden])) .textbtn{padding:.81em .76em}
 }
-@media (max-height:559px) and (min-aspect-ratio:6/5){
+@media (max-height:628px) and (min-aspect-ratio:6/5){
  #orderPage{max-height:98vh;width:min(97vw,162vh);font-size:clamp(11px,3.02vh,14px);--g:.87em}
  #orderPage header{padding:.62em var(--g)}
  #orderPage h2{font-size:1.62em}
@@ -6814,11 +6814,18 @@ const formats=[
     get help(){return settings.role?'Set the pace. Drift ahead and earn a bonus when your partner matches.':'Drift 5–25 m behind. Match their slide for a sync bonus. Lift to bank.'}},
  {name:'Drag Duel',laps:1,summary:'¼ mile',help:'Hold the brake and match the launch RPM. Release on green. Shift manually.'},
  {name:'Demolition Derby',laps:Infinity,summary:'Last car running',help:'Hit rivals and keep moving. The last drivable car wins.'},
- {name:'Night Shift',laps:1,summary:'Harbor  ·  1 lap',help:'Chase five rivals through four slower cars. Amber diamonds are local traffic. Pass when the lane clears.'}
+ {name:'Night Shift',laps:1,summary:'Harbor  ·  1 lap',help:'Chase five rivals through four slower cars. Amber diamonds are local traffic. Pass when the lane clears.'},
+ {name:'Breakaway',laps:1,summary:'Harbor  ·  1 lap',help:'Take the left gravel cut by breaking the timber gate. Rivals can follow. Stay on blue for the paved route.'}
 ];
 let lastCircuit=0,roadTime=1;
 function nightShift(){return settings.event===8}
-function harborEvent(ev=settings.event){return ev===8}
+function breakawayEvent(){return settings.event===9}
+function harborEvent(ev=settings.event){return ev===8||ev===9}
+// The angled quay parapet and shortcut share the bridge survey.
+function quayWidth(s){
+ const t=(s*1920/trackLen-1632)/76;
+ return t>0&&t<1?8.286+14*sin(PI*t)**2:8.286
+}
 function sprintEvent(ev=settings.event){return ev===1||harborEvent(ev)}
 function venueHeld(ev=settings.event){return ev===7||harborEvent(ev)}
 function venueFor(ev){
@@ -6829,7 +6836,7 @@ function venueFor(ev){
 function venueChange(ev){
  // A Night Shift start on the Harbor course just changes the light
  // and grid. Switching courses still goes through the normal loader.
- return ev===7||derbyEvent()||ev===6||duelEvent()||venueFor(ev)!==settings.track
+ return ev===9||breakawayEvent()||ev===7||derbyEvent()||ev===6||duelEvent()||venueFor(ev)!==settings.track
 }
 const settings={arena:0,role:0,skill:1,mayhem:0,event:0,blur:1,track:0,car:0,time:1,weather:0,paint:0,finish:0,view:0};
 const opts={arena:arenas,role:['Chase','Lead'],skill:['Club','Sport','Pro'],mayhem:['Off','On'],event:formats,blur:['Off','Light','Strong'],track:TRACKS,car:GARAGE,time:TIMES,weather:WEATHER,paint:PAINTS,finish:['Metallic','Satin','Pearl','Chrome','Prism'],view:['Chase','Close','Wide','Cockpit']};
@@ -6957,7 +6964,7 @@ const basinKnots=[
 const trophyRound=()=>clubRace?.series.id==='trophy'?clubRace.round:null;
 const jumpCourse=()=>trophyRound()?.id==='basin';
 const rallyRound=()=>clubRace?.series.id==='rally'?clubRace.round:null;
-const requestedEdition=()=>derbyEvent()?derbySite().edition:rallyRound()?'open-'+rallyRound().id:trophyRound()?.id||'';
+const requestedEdition=()=>breakawayEvent()?'quay-breakaway':derbyEvent()?derbySite().edition:rallyRound()?'open-'+rallyRound().id:trophyRound()?.id||'';
 let courseEdition='',rallyRoad=null;
 // Dimensions in metres. Each row gives the lip station, height,
 // takeoff length, flat crown, landing ramp and approach speed in m/s.
@@ -11697,6 +11704,46 @@ class RaceAudio {
        for(let i=v.length-1;i>=lag;i--)v[i]+=.106*v[i-lag];
        bank['marker'+part]=finish(b,.177)
     }
+    // Bake after the other surfaces to preserve their random sequence.
+    // Wood has a short, hollow attack. The fibres let go in clusters
+    // after the first bend. A loose leaf slaps down on its two edges.
+    for(const key of ['woodSplit','woodKnock','woodLand']){
+       const split=key==='woodSplit',land=key==='woodLand';
+       for(let pick=0;pick<3;pick++){
+          const b=make(split?.236:land?.178:.118),a=b.getChannelData(0);
+          const scale=[1,.91,1.087][pick],root=(land?181:split?131:203)*scale;
+          const thud=(t,f,p)=>{
+             crack(b,t,.0037,2.11*f,.238);
+             crack(b,t+.0006,.0018,(land?.56:.83)*f,.737);
+             mode(b,t,root*p,.024,.81*f);
+             mode(b,t+.0009,root*2.32*p,.016,-.54*f);
+             mode(b,t+.0003,root*4.83*p,.011,.33*f);
+             mode(b,t+.0014,root*8.72*p,.006,-.176*f)
+          };
+          thud(0,1,1);
+          if(split){
+             const snap=.009+.012*rnd();
+             thud(snap,-.921,1.217);
+             // Stagger the initial tear and the smaller splinters.
+             for(let i=0;i<29;i++){
+                const cluster=i<12?0:i<22?1:2;
+                const t=snap+cluster*(.022+.01*rnd())+rnd()*rnd()*(.014+.021*cluster);
+                const f=(.47+rnd())*Math.exp(-16*(t-snap));
+                crack(b,t,.00074+.0023*rnd(),1.76*f,.86);
+                mode(b,t,scale*(716+1437*rnd()),.0039,.35*f)
+             }
+             thud(snap+.065+.019*rnd(),.306,1.72)
+          }else if(land){
+             thud(.016+.024*rnd(),-.646,.842);
+             thud(.054+.032*rnd(),.259,1.18);
+             crack(b,.023,.013,.489,.51)
+          }else thud(.008+.004*rnd(),-.277,1.078);
+          // Remove the rumble below the board's lowest resonance.
+          let dc=0;
+          for(let i=0;i<a.length;i++){dc+=.014*(a[i]-dc);a[i]-=dc}
+          bank[key+pick]=finish(b,.312)
+       }
+    }
     return bank
   }
   // The Garage isolates its test subject only while stepping physics.
@@ -12805,6 +12852,21 @@ class RaceAudio {
       side=-(w[0]*path.r[0]+w[2]*path.r[2])*open||0
     }
     return {left,right,head,side,rush:this.unit(Math.hypot(head,side)/14)}
+  }
+  // One call per fresh impact. Use the same listener, occlusion,
+  // voice budget and pause / mute handling as the car's broken parts.
+  timberHit(point,speed,kind){
+    const split=kind==='split',land=kind==='land';
+    if(!point||!(speed>(split?.25:land?1.1:.79))||!Number.isFinite(speed))return;
+    const m=this.fractureMix();if(!m?.ear.body?.c||m.mic)return;
+    const ray=this.freeRay(m.ear,point,point);if(!ray)return;
+    const {dist,pan}=ray,key=split?'woodSplit':land?'woodLand':'woodKnock';
+    const load=Math.sqrt(this.unit(speed/(land?9:split?33:20)));
+    const level=(split?.247+.57*load:land?.293*load:.412*load)/(1+.011*dist*dist);
+    if(!(level>.027))return;
+    const pitch=(land?.905:split?.914:.948)+.139*load;
+    this.queueBreak(m,point,key,pan,dist,level,level*(split?1.87:land?.84:1.13),
+       pitch,10,split?'release':'strike',undefined,0,'timber')
   }
   // The thin chevron rings once where its breakaway socket lets go.
   signStrike(sign,speed,source=null,face=false,landed=false){
@@ -46717,7 +46779,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:174,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:175,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -81849,8 +81911,18 @@ function newCircuit(id,far,n,ds,relief){
  if(id===6)return sakuraCircuit(far,n,ds,relief);
  if(id===5)return downsCircuit(far,n,ds,relief);
  const city=id===3,r=rng(4431+id),pick=v=>v[Math.floor(r()*v.length)];
+ // The service slab rises above the western quay. Keep the buildings,
+ // park trees and furniture clear of its outside wall and piers.
+ const quayKeep=city&&typeof breakawayEvent==='function'&&breakawayEvent()?
+    Array.from({length:39},(_,k)=>{
+       const s=(1632+2*k)*ds;
+       return road(s).at(-quayWidth(s),0)
+    }):null;
  // Keep footprints clear of the whole loop, including neighbouring turns.
  function clear(x,z,radius){
+    if(quayKeep&&radius<40)for(const p of quayKeep){
+       if((p[0]-x)**2+(p[2]-z)**2<(radius+14)**2)return false
+    }
     for(let i=0;i<countT;i+=8){
        let p=lut[i];if((p[0]-x)**2+(p[2]-z)**2<(radius+14)**2)return false
     }
@@ -82499,8 +82571,10 @@ function newCircuit(id,far,n,ds,relief){
     const at=J.at,s=i*ds;
     harborStreet(B,i,J);
     for(let side of [-1,1]){
-       let x=8.3*side;
-       B.quad(at(x,1.16),at(x,1.24),K.at(x,1.24),K.at(x,1.16),s<2110?0x50ddff:0xff5c6a,7);
+       const service=quayKeep&&side<0&&i>=1632&&i<1708;
+       const x=service?-quayWidth(s)-.014:8.3*side;
+       const end=service?-quayWidth((i+1)*ds)-.014:x;
+       B.quad(at(x,1.16),at(x,1.24),K.at(end,1.24),K.at(end,1.16),service?0xffb135:s<2110?0x50ddff:0xff5c6a,7);
        // Reinforced lamp sockets pass through the outer face of the deck.
        if(side>0&&i%16===8){
           B.quad(at(8.71,-1,-.39),at(9.38,-.19,-.39),at(9.38,-.19,.39),at(8.71,-1,.39),0x88959b);
@@ -83655,6 +83729,86 @@ function drawStageSigns(rack,time){
 // The static mesh owns a strip even after the last post tears.
 // Extend only its chunk and the index runs containing it. Restore
 // the original boxes before a seek so distant steel cannot linger.
+// Static vertex strips in the road batch get an individual body transform
+// only after the bolt line gives way. The collision half-extents also
+// define the six rendered faces. The small paint, grain and studs stay
+// attached to that piece, including in the ordinary incident viewer.
+function drawTimber(B,p){
+ const start=B.n,a=p.size[2],b=p.size[1],d=p.size[0];
+ const at=(x,y,z)=>mad(mad(mad(p.c,p.f,x),p.u,y),p.r,z);
+ const post=p.kind==='post',stripe=p.kind==='stripe';
+ const wood=post?0x805532:stripe?0xca803b:0xb2753a;
+ const face=(z,x0,y0,x1,y1,c,mat=0,lean=0)=>{
+    const v=[at(x0,y0,z),at(x0+lean,y1,z),at(x1+lean,y1,z),at(x1,y0,z)];
+    if(z<0)v.reverse();
+    B.quad(...v,c,mat)
+ };
+ face(d,-a,-b,a,b,wood);
+ face(-d,-a,-b,a,b,shine(wood,.89));
+ const edge=(h,k,c)=>B.quad(at(h,-b,k),at(h,b,k),at(h,b,-k),at(h,-b,-k),c);
+ edge(a,d,0xce995f);edge(-a,-d,0xd1a268);
+ const rim=(h,k,c)=>B.quad(at(-a,h,k),at(-a,h,-k),at(a,h,-k),at(a,h,k),c);
+ rim(b,d,0xdba971);rim(-b,-d,0x664028);
+ const tone=rng(7421+p.slot*317);
+ for(const side of [-1,1]){
+    if(!post){
+       // Dark longitudinal streaks lie below chipped reflective paint.
+       for(let i=0;i<12;i++){
+          const x=(tone()*1.7-.97)*a,y=b*(tone()*1.84-.94),end=Math.min(x+.05+tone()*.75,a-.01);
+          face(side*(d+.001),x,y,end,y+.004+tone()*.006,i%3?0x88512c:0xd29b56,0,.013)
+       }
+       const m=d+.003;
+       if(stripe){
+          face(side*m,-a+.044,-b+.016,a-.044,b-.016,0x231e1b);
+          const count=Math.max(1,Math.round(a*2/.52)),step=(2*a-.15)/count;
+          for(let i=0;i<count;i++){
+             const x=-a+.075+step*i;
+             face(side*(m+.001),x,-b+.02,x+step*.53,b-.02,0xffac22,7,step*.426)
+          }
+       }else{
+          face(side*m,-a+.065,-.042,a-.065,.042,0xfad582,7);
+          for(const x of [-a*.82,0,a*.82])face(side*(m+.001),x-.056,-.044,x+.056,.044,0xbe4420)
+       }
+       for(const x of [-a+.105,a-.105]){
+          B.tube(at(x,.003,side*(d+.004)),at(x,.003,side*(d+.018)),.029,.026,0x484548,0,6,true);
+          B.tube(at(x,.003,side*(d+.018)),at(x,.003,side*(d+.031)),.016,.013,0xd8d6c4,0,6,true)
+       }
+    }else{
+       face(side*(d+.002),-a+.008,-b+.033,a-.008,-b+.142,0x343746);
+       face(side*(d+.001),-.024,-b+.24,-.014,b-.023,0x61412c);
+       face(side*(d+.003),-a,b-.091,a,b-.016,0xf3832e,7)
+    }
+ }
+ const raw=B.data.slice(start,B.n);
+ (B.beams??=[]).push({type:'timber',start,raw,slot:p.slot,home:p})
+}
+function moveTimber(strip){
+ const pieces=timberTake||siteTimber?.loose;
+ const e=pieces?.find(b=>b.slot===strip.slot);
+ if(strip.scrap===e&&strip.rev===e?.frame)return false;
+ strip.scrap=e;strip.rev=e?.frame;
+ const src=strip.raw,home=strip.home;
+ let dst=src;
+ if(e){
+    dst=strip.changed??=src.slice();
+    for(let i=0;i<src.length;i+=12){
+       for(let j=0;j<=3;j+=3){
+          const k=i+j;
+          const dx=src[k]-(j?0:home.c[0]),dy=src[k+1]-(j?0:home.c[1]),dz=src[k+2]-(j?0:home.c[2]);
+          const r=dx*home.r[0]+dy*home.r[1]+dz*home.r[2];
+          const u=dx*home.u[0]+dy*home.u[1]+dz*home.u[2];
+          const f=dx*home.f[0]+dy*home.f[1]+dz*home.f[2];
+          for(let l=0;l<3;l++)dst[k+l]=(j?0:e.c[l])+r*e.r[l]+u*e.u[l]+f*e.f[l]
+       }
+    }
+ }
+ gl.bindBuffer(gl.ARRAY_BUFFER,strip.mesh.buf);
+ if(strip.mesh.packed){
+    const bits=strip.packed??=new Float32Array(src.length/12*8);
+    gl.bufferSubData(gl.ARRAY_BUFFER,strip.vertex*32,packLand(dst,dst.length,bits))
+ }else gl.bufferSubData(gl.ARRAY_BUFFER,strip.vertex*48,dst);
+ return true
+}
 function steelBounds(built){
  const live=built.travelBoxes??=new Set();
  for(const box of live){
@@ -83663,7 +83817,7 @@ function steelBounds(built){
     }
  }
  live.clear();
- if(!trialRails)return;
+ if(!trialRails&&!siteTimber)return;
  const include=(box,b)=>{
     if(!box.home)box.home={min:box.min.slice(),max:box.max.slice()};
     live.add(box);
@@ -83685,9 +83839,10 @@ function steelBounds(built){
  }
 }
 function drawBreakaways(built){
- if(!built.beams?.length||!trialRails&&!built.wasStruck)return;
+ if(!built.beams?.length||!trialRails&&!siteTimber&&!built.wasStruck)return;
  let dirty=false;
  for(const strip of built.beams){
+    if(strip.type==='timber'){if(moveTimber(strip))dirty=true;continue}
     const row=trialRails?.bays.get(strip.i);
     const active=row&&(row.bend||row.open);
     const mark=!!row&&strip.off<strip.raw.length;
@@ -83761,9 +83916,9 @@ function drawBreakaways(built){
  }
  if(dirty){
     gl.bindBuffer(gl.ARRAY_BUFFER,null);
-    if(trialRails||built.travelBoxes?.size)steelBounds(built)
+    if(trialRails||siteTimber||built.travelBoxes?.size)steelBounds(built)
  }
- built.wasStruck=!!trialRails
+ built.wasStruck=!!(trialRails||siteTimber)
 }
 
 // Cubic B-spline routes keep the climbing hairpins and crests smooth.
@@ -85624,7 +85779,176 @@ function stageVerge(B,i,J,K,side,strip,ds){
  }
 }
 
+// Harbor's construction diversion uses the same static scenery batches as
+// the main bridge. The sign face is cut from bars, without a new atlas.
+function quayGuide(B,J){
+ const at=J.at,ink=0x122436,steel=0x80929d,amber=0xffba35,aqua=0x78e4ff;
+ const box=(x,y,z,w,h,d,c,m=0)=>B.box(at(x,y,z),w,h,d,c,m,J.yaw);
+ for(const side of [-1,1]){
+    const x=side*8.79;
+    box(x,3.97,.06,.33,8.46,.46,steel);
+    box(x,1.05,.06,.62,2.19,.77,0x485666);
+    B.tube(at(x,5.41,.06),at(x*.812,7.29,.06),.105,.105,steel,0,6);
+    box(x,7.86,.06,.411,.182,.56,0xc4cbd1)
+ }
+ box(0,7.11,.078,17.7,.49,.48,0x495666);
+ box(0,7.25,-.274,15.63,2.12,.31,ink);
+ const face=(x,y)=>at(x,7.25+y,-.487);
+ const line=(x,y,u,v,w,c)=>{
+    const f=w*.5/Math.hypot(u-x,v-y),dx=(v-y)*f,dy=(x-u)*f;
+    B.quad(face(x+dx,y+dy),face(x-dx,y-dy),face(u-dx,v-dy),face(u+dx,v+dy),c,7)
+ };
+ const glyph={
+    B:['0060','0008','0858','5867','6765','6554','0454','5463','6361','6150'],
+    Y:['0834','6834','3430'],P:['0008','0858','5867','6765','6554','5404'],
+    A:['0038','3860','1353'],S:['6818','1807','0705','0514','1454','5463','6361','6150','5000'],
+    M:['0008','0834','3468','6860'],I:['0868','3830','0060'],N:['0008','0860','6068']
+ };
+ const label=(name,x0,c)=>{
+    for(let i=0;i<name.length;i++)for(const s of glyph[name[i]]){
+       const x=x0+(i-.5*(name.length-1))*.882;
+       line(x+(s[0]-3)*.094,(s[1]-4)*.121,x+(s[2]-3)*.094,(s[3]-4)*.121,.125,c)
+    }
+ };
+ label('BYPASS',-3.27,amber);label('MAIN',4.49,aqua);
+ // Stencilled anchor on the shared post.
+ const mark=0xadc1cd;
+ line(0,.39,0,-.542,.102,mark);
+ line(-.281,.194,.281,.194,.107,mark);
+ for(const sign of [-1,1]){
+    line(0,-.499,.374*sign,-.318,.101,mark);
+    line(.349*sign,-.347,.438*sign,-.093,.101,mark);
+    line(0,.647,.153*sign,.489,.086,mark);
+    line(.153*sign,.489,0,.335,.086,mark)
+ }
+ for(const [x,c]of [[-3.91,amber],[3.91,aqua]]){
+    line(x-3.73,-.891,x+3.73,-.891,.072,c);
+    line(x-3.73,.891,x+3.73,.891,.072,c)
+ }
+ line(-6.16,-.497,-7.15,.492,.236,amber);
+ line(-7.15,-.241,-7.15,.528,.206,amber);
+ line(-7.241,.468,-6.39,.468,.206,amber);
+ line(1.618,-.582,1.618,.513,.23,aqua);
+ for(const d of [-1,1])line(1.618,.501,1.618+.548*d,-.047,.211,aqua)
+}
+
+function quayArrows(B,J,K,i){
+ // Double approach cues lead off the main road. Between the two noses
+ // follow a shallow chord, not the tighter curvature of the outer wall.
+ const lane=j=>j<1632?3.53:3+13*sin(PI*(j-1632)/76);
+ const mark=(l,r,width,colour)=>{
+    const at=(t,x)=>{
+       const h=mix(l,r,t)-x>7.15?.0048:.014;
+       return blend(J.at(x-l,h),K.at(x-r,h),t)
+    };
+    for(const side of [-1,1]){
+       const x=side*width,a=at(.933,0),b=at(.419,x),c=at(.093,x),d=at(.56,0);
+       B.quad(a,side>0?b:d,c,side>0?d:b,colour,7)
+    }
+ };
+ if((i<1655||i>=1684)?i%4===1:i%8===1)mark(lane(i),lane(i+1),.927,0xffb82f);
+ if(i%8===3&&(i<1656||i>=1684))mark(-.93,-.93,.732,0x73d3ed)
+}
+
+// The island is one continuous, capped casting, aligned to the collider.
+// The amber side faces the bypass, the blue face follows the paved route.
+function quayIsland(B,J,K,i){
+ const pale=0xb7b5a8,black=0x1d2a39,amber=0xffbd36;
+ const edge=[[8.23,-.022],[8.23,.875],[8.265,.91],[8.575,.91],[8.61,.875],[8.61,-.022]];
+ const rim=T=>edge.map(([x,h])=>T.at(-x,h));
+ const a=rim(J),b=rim(K);
+ for(let j=1;j<a.length;j++){
+    const y=edge[j-1][1],h=edge[j][1];
+    B.quad(a[j-1],a[j],b[j],b[j-1],j===3?(i%2?black:amber):pale,j===1||j===5?94:0,y,i,h,i+1)
+ }
+ for(const side of [-1,1]){
+    const x=-8.42+side*.193;
+    const c=side<0?amber:0x64dbff;
+    const p=(t,y)=>blend(J.at(x,y),K.at(x,y),t);
+    const band=(start,end,lo,hi,skew,color,mat)=>{
+       const u=side<0?end:start,v=side<0?start:end;
+       B.quad(p(u,lo),p(u+skew,hi),p(v+skew,hi),p(v,lo),color,mat)
+    };
+    band(.012,.988,.297,.87,0,black,0);
+    for(let h=0;h<2;h++){
+       const l=h*.475+.066;
+       const notch=(t,y)=>blend(J.at(x+side*.004,y),K.at(x+side*.004,y),t);
+       const u=side<0?l+.218:l,v=side<0?l:l+.218;
+       B.quad(notch(u,.32),notch(u+.166,.848),notch(v+.166,.848),notch(v,.32),c,i%3===0?7:0)
+    }
+ }
+ if(i===1656||i===1683){
+    const front=i===1656,T=front?J:K,pts=front?a:b;
+    const n=mul(T.f,front?-1:1);
+    for(let j=2;j<pts.length;j++)B.tri(pts[0],pts[front?j:j-1],pts[front?j-1:j],black,0,n);
+    const pt=(x,h)=>T.at(-8.42+(front?x:-x),h,front?-.004:.004);
+    for(const h of [.048,.317,.586])B.quad(pt(-.178,h),pt(-.178,h+.136),pt(.178,h+.258),pt(.178,h+.122),amber,7)
+ }
+}
+
+// At each sample the shoulder changes width, never height. Damp gravel
+// in the wheel paths darkens the aggregate. The rolled edges of the
+// ruts are colour changes in the same surface, not extra collision lips.
+function quayDeck(B,J,K,i,ds){
+ const w=quayWidth(i*ds),v=quayWidth((i+1)*ds);
+ const edge=(T,r)=>({...T,at:(x,y,z=0)=>T.at(x+8.286-r,y,z)});
+ trackEdge(B,edge(J,w),edge(K,v),-1,i,true,false);
+ const row=(T,r,j)=>{
+    const path=3+13*sin(PI*(j-1632)/76);
+    const bed=[[7.15,0,0x4d4841],[7.46,.001,0x775d44],[7.78,.001,0x9e774f]];
+    for(let k=0;k<=14;k++){
+       const x=mix(8,r+.16,k/14);
+       const tyre=abs(abs(x-path)-.766);
+       const track=clamp(1-tyre/.791);
+       const tone=1+.033*sin(2.93*x+j*1.48)+.047*sin(x*.64+j*.33)-.251*track-.17*clamp(x-r+1.19);
+       bed.push([x,.001,shine(0xc09667,tone)])
+    }
+    return bed.map(([x,y,c])=>[T.at(-x,y),T.u,c,2,-x,j*ds])
+ };
+ const a=row(J,w,i),b=row(K,v,i+1);
+ // Close both exposed ends of the existing kerb against the flush lane.
+ if(i===1632||i===1707){
+    const T=i===1632?J:K,normal=mul(T.f,i===1632?1:-1);
+    const end=[[7.02,.014],[7.56,.046],[7.56,.03935],[8.316,-.00979]];
+    for(const j of [0,2]){
+       const [l,y]=end[j],[r,h]=end[j+1];
+       B.quad(T.at(-l,y),T.at(-r,h),T.at(-r,-.014),T.at(-l,-.014),0x877c72,0,0,0,1,1,normal)
+    }
+ }
+ for(let j=1;j<a.length;j++){
+    B.pt(...a[j-1]);B.pt(...a[j]);B.pt(...b[j]);B.pt(...b[j]);B.pt(...b[j-1]);B.pt(...a[j-1])
+ }
+ const spot=(x,h,t)=>blend(J.at(x,h),K.at(x,h),t);
+ const rand=rng(914739+i*53);
+ // Fragments of crushed rock lie flush with the bed. Even the light
+ // facets stay under the 5 mm surface budget.
+ if(!compactGraphics)for(let k=0;k<Math.min(16,Math.ceil(w-6));k++){
+    const t=.08+rand()*.84,x=-mix(7.68,mix(w,v,t)-.35,rand()),r=.029+.043*rand();
+    B.tri(spot(x-r,.002,t),spot(x+.6*r,.004,t+r*.26),spot(x+r,.002,t-r*.39),k%3?0x85674a:0xdcb782,2,J.u)
+ }
+ // Dashed edge paint at both tapers and a solid edge beside the island.
+ const main=i>=1656&&i<1684;
+ if(main||!(i%3))B.quad(J.at(-6.83,.016),J.at(-6.99,.016),K.at(-6.99,.016),K.at(-6.83,.016),0xfffbea,29,-6.83,i*ds,-6.99,(i+1)*ds);
+ if(main)quayIsland(B,J,K,i);
+ // Splice a second deck slab under the new surface. The concrete is
+ // carried by a line of matching outriggers and flared bridge piers.
+ B.quad(J.at(-8.78,-1.14),K.at(-8.78,-1.14),K.at(-v-.514,-1.14),J.at(-w-.514,-1.14),0x606774);
+ if(i%9===0&&w>12){
+    const x=-w+1.81,cap=J.at(x,-1.81);
+    B.box([cap[0],cap[1]*.5,cap[2]],1.84,cap[1],2.29,0x767e88,0,J.yaw);
+    B.box(cap,4.18,1.41,3.4,0x9ca3a2,0,J.yaw);
+    B.box(J.at((x-6)*.5,-1.64),-x-5.81,1.08,1.454,0x425567,0,J.yaw);
+    B.tube(J.at(x,-5.28),J.at(x+3.28,-1.85),.396,.389,0x536478,0,5)
+ }
+ // Signal orange service ducts clip to the seaward face of the slab.
+ const pipe=(T,r)=>T.at(-r-.639,-.544);
+ B.tube(pipe(J,w),pipe(K,v),.112,.112,0xe46e37,0,5);
+ if(i%4===0)B.box(pipe(J,w),.381,.392,.131,0x5a6572,0,J.yaw);
+ if(i===1707)B.box(pipe(K,v),.381,.392,.131,0x5a6572,0,K.yaw)
+}
+
 function* buildCourseSteps(){
+ const quayMode=settings.track===3&&typeof breakawayEvent==='function'&&breakawayEvent();
  canopyWorld.begin();
  const raceMesh=settings.track===5||settings.track===8;
  if(typeof downsAtlas==='function'&&!raceMesh)downsAtlas(false);
@@ -85780,7 +86104,13 @@ function* buildCourseSteps(){
     B.pt(a,old.u,open,m,x,s);B.pt(b,old.u,open,m,x2,s);B.pt(d,cur.u,close,m,x2,s1);
     B.pt(d,cur.u,close,m,x2,s1);B.pt(e,cur.u,close,m,x,s1);B.pt(a,old.u,open,m,x,s)
   };
-  strip(-7.5,0,7.5,0,0x414250,1);
+  const dockCut=quayMode&&i>=1632&&i<1708;
+  strip(dockCut?-7.15:-7.5,0,7.5,0,0x414250,1);
+  if(quayMode){
+     if(i===1602)quayGuide(B,old);
+     if(i===1656)for(const board of quayBoards())drawTimber(B,board);
+     if(i>=1605&&i<1708)quayArrows(B,old,cur,i)
+  }
   if(rallyRoad)stageMarks(B,old,cur,s,ds);
   else edgeChips(old,cur,i,s,ds,trophy,tunnel||bridge);
   if(duelEvent())stripRoad(B,s,ds,strip);
@@ -85817,6 +86147,7 @@ function* buildCourseSteps(){
      else if(i%5<2)strip(-.087,.015,.087,.015,0xe4e5e5,29)
   }else if(!duelEvent()&&settings.track!==5&&settings.track!==8&&i%4<2)for(let x of [-2.31,2.31])strip(x-.068,.014,x+.068,.014,0xf7f3e3,29);
   for(let sign of [-1,1]){
+    if(dockCut&&sign===-1){quayDeck(B,old,cur,i,ds);continue}
     if(!trophy&&(duelEvent()||settings.track!==7||!cedarGravel(s)))strip(sign*6.83,.016,sign*6.99,.016,0xfffbea,29);
     if(rallyRoad){
        stageVerge(B,i,old,cur,sign,strip,ds);
@@ -87260,7 +87591,7 @@ function cornerPlan(a,grip,brake,attack,goal,late=0){
     // Early-outs must include the minimum possible trail brake factor.
     const lower=braking*(mixed?.43:lateBrake?.68:1);
     if(lower>=limit)break;
-    const curve=bend(a.s+d),k=abs(curve);
+    const curve=a.quayLine?quayCurve(a.s+d):bend(a.s+d),k=abs(curve);
     if(k<.00045||grip*.84*friction>(limit-lower)*k)continue;
     const estimate=Math.min(speed+12,sqrt(grip*friction/k));
     // A short-radius turn consumes most of the available side force
@@ -87271,7 +87602,7 @@ function cornerPlan(a,grip,brake,attack,goal,late=0){
     const trail=bendLoad?bendLoad*(.158+.106*wetness()+.106*(1-friction)+.162*drop*(.79+.27*wetness())):0;
     const g=gripLimit(estimate,grip,a.type)*.964*friction*(1-trail*.197);
     const offset=mix(a.x,goal,clamp(d/Math.max(10,speed*.94)));
-    const radius=(1-clamp(curve*offset,-.088,.113))/k;
+    const radius=a.quayLine?1/k:(1-clamp(curve*offset,-.088,.113))/k;
     const crest=roadArc(a.s+d);
     const load=crest<-.001?clamp(1.154+.052*crest*estimate*estimate,.747,1):1;
     limit=Math.min(limit,g*radius*load+braking*(1-trail))
@@ -87453,12 +87784,129 @@ function judgeEntry(a,duel,near,later,grip,hazard){
 }
 // Reassess on a human reaction interval. Distance is measured on the
 // wrapped track. A lapped car can contest a lane just like a race leader.
+// Breakaway. Distances use the ordinary race station. The service lane
+// curves off the left edge, so the speed across that edge is intentional.
+// Ease into the chord on the approach and straighten only after the merge.
+function quayAim(s,slope=false){
+ const ds=trackLen/1920,u=s-1632*ds,l=76*ds,w=PI/l;
+ if(u<0||u>l){
+    const d=Math.min(30,u<0?-u:u-l);
+    return slope?(u<0?-1:1)*12.8*w*(1-d/30):-2.16+12.8*w*d*(1-d/60)
+ }
+ return slope?-12.8*w*cos(w*u):-2.16-12.8*sin(w*u)
+}
+// Derivative of the heading along the displaced line, not the centre
+// spline. A metre of station can be less than a metre inside the bend.
+function quayCurve(s){
+ const k=bend(s),x=quayAim(s),dx=quayAim(s,true);
+ const change=(quayAim(s+5,true)-quayAim(s-5,true))*.1;
+ const h=1-k*x,square=h*h+dx*dx;
+ return (k*(h*h+2*dx*dx)+h*change+dx*x*(bend(s+5)-bend(s-5))*.1)/
+    Math.max(.26,square*sqrt(square))
+}
+function planQuay(a,grip,brake,cruise,water){
+ const ds=trackLen/1920,s=a.s,x=a.x,v=a.v,enter=1632*ds,leave=1708*ds;
+ const gate=1656*ds,tail=1684*ds;
+ if(s<enter-84||s>leave+30){
+    if(a.quayLine){a.quayMerged=!!a.quayGate&&x> -6.8;a.quayLine=false}
+    return false
+ }
+ if(!a.quayLine){
+    // Cars displaced behind the island still have to find their way out.
+    // Otherwise choose once, only with a usable opening and enough run-up.
+    const inside=x< -9&&s>gate+2&&s<=leave-9;
+    if(!inside){
+       if(a.quayGate||s>enter+23||!quayOpen()||a.rotation||a.rejoinUntil>elapsed||
+          abs(a.angle)>.32||a.contact||v<6||a.reversing||a.turnOut)return false;
+       // A more cautious driver already on the outside can keep the asphalt.
+       if(a.index&&a.aggression<.38+.16*water&&x>-.8)return false;
+       const reach=gate-s,late=clamp(a.vx,-3,3)*.31;
+       if(11.65+x+late>reach*.211||v*v>27*27+Math.max(2,brake)*1.46*(reach-8))return false;
+       for(let i=-1;i<rivals.length;i++){
+          const q=i<0?player:rivals[i];
+          if(q===a||q.done)continue;
+          const d=q.s-s;
+          if(d< -16||d>38)continue;
+          if(q.quayLine&&d<22||q.x< -8&&d>0&&d<28||
+             abs(d)<7.2&&q.x<x+1.98&&q.x>Math.min(-5,x-3.1)||
+             d>0&&q.x< -1.5&&(q.retired||q.rotation||q.v<6))return false
+       }
+    }
+    a.quayLine=true;a.quayNudge=0;
+    a.trimUntil=a.catchUntil=a.outbrake=a.dive=a.boostEnd=0;
+    a.pass=a.commit=a.avoid=0;a.threat=a.mark=a.cover=null
+ }
+ // An impact before the island can leave a car on the wrong approach.
+ // Follow the side actually reached instead of steering through the nose.
+ if(s>gate-9&&s<=tail+3&&x> -8.28){
+    a.quayLine=false;return false
+ }
+ if(s>=gate&&s<=tail&&x< -9.61)a.quayGate=true;
+ if(s>leave&&x> -5.9&&abs(a.vx)<2.8){
+    a.quayMerged=!!a.quayGate;a.quayLine=false;return false
+ }
+ const near=quayAim(s);
+ const look=s+Math.min(18,Math.max(4,v*.48));
+ const loose=clamp((s-enter+20)/53)*clamp((leave+20-s)/53);
+ const factor=1-loose*(.15+.082*water);
+ // Read the actual offset curve ahead. Brake on approach and leave a
+ // reserve on wet gravel. These requests never add a force to the car.
+ let speed=Math.min(cruise,cornerPlan(a,grip*factor,brake*factor,0,near));
+ let lateral=0,obstacle=null;
+ const merge=s>tail-46;
+ for(let i=-1;i<rivals.length;i++){
+    const q=i<0?player:rivals[i];
+    if(q===a||q.done)continue;
+    const d=q.s-s;
+    if(d< -28||d>104)continue;
+    const other=Math.max(0,q.along??q.v);
+    const lane=q.x+clamp(q.vx||0,-5,5)*.43;
+    const cross=merge&&lane> -8.4&&lane<1.9&&!q.quayLine;
+    // Check the time when the returning branch first meets the main
+    // track. If a faster car is drawing alongside, slot in behind it.
+    if(cross&&other>5){
+       const t=clamp((leave-18-s)/Math.max(v,7),.24,2.2);
+       const meet=d+t*(other-v);
+       if(meet> -6&&meet<8.6&&d> -4.6-Math.max(0,other-v)*t){
+          speed=Math.min(speed,Math.max(4,other+(d-9)/Math.max(.75,t)));
+          obstacle=q
+       }
+    }
+    if(d<=0||d>Math.max(18,v*2.35))continue;
+    if(s>=gate-3&&s<=tail-6&&q.s<tail&&q.x> -8.28)continue;
+    const ahead=quayAim(q.s);
+    if(abs(q.x-ahead)>3.1&&abs(q.x-x)>2.7)continue;
+    // Steer around a stopped car only if the open side can hold a
+    // complete vehicle. Otherwise queue behind it with braking room.
+    if(other<5&&d<41){
+       const left=1.62-quayWidth(q.s),right=q.s>gate-9&&q.s<tail+7?-10.1:5.96;
+       const dir=q.x+3.16<=right?1:q.x-3.16>=left?-1:0;
+       if(dir){
+          lateral=clamp(q.x+dir*3.16-ahead,-4,4);
+          speed=Math.min(speed,Math.max(9,Math.min(21,.61*d)));
+          continue
+       }
+    }
+    const room=Math.max(0,d-7.6-v*.18);
+    speed=Math.min(speed,Math.sqrt(other*other+room*1.45*brake*factor),Math.max(0,other+.84*(d-6.8)));
+    obstacle=q
+ }
+ const left=1.72-quayWidth(look);
+ const right=look>gate-11&&s<tail+6?-10.2:5.9;
+ a.quayNudge=mix(a.quayNudge||0,lateral,lateral?.41:.27);
+ a.targetX=clamp(quayAim(look)+a.quayNudge,left,right);
+ a.threat=obstacle;a.intent=obstacle?'yield':merge?'merge':'shortcut';
+ a.nitro=false;a.targetV=Math.max(0,speed);a.plan=Math.min(.071,a.response);
+ return true
+}
+
 function planLine(a){
  const v=a.v,section=mod(a.s,trackLen),tunnel=settings.track===0&&section>1930&&section<2090;
  const m=a.parts?.mechanical;
  const water=tunnel?0:wetness(),grip=a.grip*(1-.237*water)*(m?.grip??1)*(a.body?.airLoss?.balance??1)*(isTruck(a.type)?.679-.067*water:1);
  const brake=a.stop*(a.body?.airLoss?.braking??1)*(1-.21*water)*(1-(m?.brake||0))*(isTruck(a.type)?.775:1);
  const cruise=a.cruise*(1-.046*water)*(.67+.33*(m?.power??1));
+ if(breakawayEvent()&&planQuay(a,grip,brake,cruise,water))return;
  const nose=clamp(v*(.556+.094*a.nerve-(a.exit?.068:0)),10,48);
  const near=(bend(a.s+nose-12)+2*bend(a.s+nose)+bend(a.s+nose+12))*.25;
  const later=(bend(a.s+nose+38)+bend(a.s+nose+64))*.5;
@@ -87475,6 +87923,8 @@ function planLine(a){
  for(let i=-1;i<rivals.length;i++){
     const b=i<0?player:rivals[i];
     if(b===a||b.done)continue;
+    // Cars behind the divider cannot obstruct the paved lane.
+    if(b.x< -9&&breakawayEvent()&&b.s>1656*trackLen/1920&&b.s<1684*trackLen/1920)continue;
     const d=gap(b.s,a.s),closing=v-(b.along??b.v),x=a.x-b.x;
     const committed=b===a.threat&&a.avoid;
     const horizon=Math.max(48,closing*3.52+18,b.braking?88:0,committed?56:0);
@@ -87755,9 +88205,11 @@ function raceDriver(a,dt){
  const offCourse=abs(a.angle)>1.16;
  // A tandem driver who deliberately waits for a partner to launch
  // has not stalled. Do not start a reverse turn on the next gas input.
- const waiting=(a.tandem||a.localTraffic)&&!a.reversing&&!offCourse&&a.targetV<.8;
+ const quay=!!a.quayLine;
+ const laneX=quay?x-quayAim(a.s):x;
+ const waiting=(a.tandem||a.localTraffic||quay)&&!a.reversing&&!offCourse&&a.targetV<.8;
  a.wait=!waiting&&v<.83&&elapsed-a.launch>1.43?(a.wait||0)+dt:0;
- const merging=a.rejoinUntil>elapsed&&!a.avoid&&!a.reversing&&!a.turnOut;
+ const merging=!quay&&a.rejoinUntil>elapsed&&!a.avoid&&!a.reversing&&!a.turnOut;
  const target=merging?mergeRoom(a,a.targetX??x):a.targetX??x;
  const cruise=a.targetV??0;
  const flip=mayRight(a);
@@ -87774,20 +88226,20 @@ function raceDriver(a,dt){
        if(d>0&&d<front&&lateral<2.49&&(q.v<1.16||q.reversing)){front=d;obstacle=q}
     }
  }
- const blocked=offCourse||abs(x)>5.8&&a.angle*x>.53||
+ const blocked=offCourse||abs(laneX)>5.8&&a.angle*laneX>.53||
     a.wait>.67&&elapsed>a.launch+1&&(obstacle?back>6.13:cruise>.8);
  if(!a.reversing&&!a.turnOut&&v<2.15&&blocked&&!flip){
     // If the rear is pinned there is only space for a forward turn.
     // Choose the longer way round if either lock would work.
     const heading=Math.sign(a.angle)||Math.sign(x)||1;
-    a.backLock=abs(a.angle)>2.91&&abs(x)>1.68?Math.sign(x):heading;
+    a.backLock=abs(a.angle)>2.91&&abs(laneX)>1.68?Math.sign(laneX):heading;
     a.backTime=0;a.restarts=(a.restarts||0)+1;
     a.yielding=null;
     if(obstacle){
        const side=a.threat===obstacle&&a.avoid?a.avoid:Math.sign(x-obstacle.x)||a.preferred||a.avoid||1;
-       a.yielding={obstacle,dir:abs(obstacle.x+side*3.21)>6.51?-side:side}
+       a.yielding={obstacle,dir:abs(obstacle.x-(quay?quayAim(a.s):0)+side*3.21)>6.51?-side:side}
     }
-    if(x*a.backLock< -2.16&&offCourse)a.turnOut=a.backLock;
+    if(laneX*a.backLock< -2.16&&offCourse)a.turnOut=a.backLock;
     else a.reversing=true
  }
  if(a.turnOut||a.reversing&&!a.yielding)a.rejoinUntil=elapsed+7.64;
@@ -87806,7 +88258,7 @@ function raceDriver(a,dt){
     a.nitro=false;a.backTime+=dt;
     rack=-a.turnOut*rackFor(a.type).lock;
     throttle=clamp((6.72-v)*.45);
-    if(abs(a.angle)<.54||a.backTime>2.47||x*a.turnOut>4.41){
+    if(abs(a.angle)<.54||a.backTime>2.47||laneX*a.turnOut>4.41){
        a.turnOut=0;a.wait=0;a.plan=0
     }
  }else if(a.reversing){
@@ -87814,7 +88266,7 @@ function raceDriver(a,dt){
     a.backTime+=dt;
     const turn=a.backLock;
     const angle=abs(a.angle);
-    let out=angle<.332&&a.backTime>.97||x*turn< -4.71||a.backTime>2.68||a.wait>1.74;
+    let out=angle<.332&&a.backTime>.97||laneX*turn< -4.71||a.backTime>2.68||a.wait>1.74;
     const q=a.yielding;
     let speed=5.71;
     if(q){
@@ -87842,7 +88294,7 @@ function raceDriver(a,dt){
        throttle=clamp((speed-v)*.63);
        if(q?.convoy)brake=clamp((v-speed)*.39)
     }
-    const aim=q?q.dir*.121*clamp((6.27-abs(x))*.8):0;
+    const aim=q?q.dir*.121*clamp((6.27-abs(laneX))*.8):0;
     rack=q?clamp((a.angle-aim)*1.86,-.441,.441):a.backLock*rackFor(a.type).lock;
     if(a.backTime<.425){throttle=0;brake=1}
  }else{
@@ -87855,11 +88307,18 @@ function raceDriver(a,dt){
     const k=bend(a.s+v*response);
     const current=bend(a.s);
     const near=Math.max(0,v+clamp(a.ax||0,-18,14)*response);
-    const lateral=near*near*k/clamp(1-k*x,.78,1.22);
+    const lateral=quay?near*near*quayCurve(a.s+v*response):near*near*k/clamp(1-k*x,.78,1.22);
     const reach=!evade&&v>20&&a.wild&&abs(x)<5.81?Math.max(bold,a.pass?.64*a.wild:0):0;
     const maxSide=Math.min(v*.227,(evade?6.18:attack?5.05:3.64)+1.11*reach);
     const desire=clamp((target-x)*(evade?2.48:1.82+.56*reach),-maxSide,maxSide);
-    const wish=trophyRound()?launchAim(a,target,desire):desire;
+    // Follow the gravel chord at its own lateral speed. A target
+    // clamped to the asphalt would turn straight into the divider.
+    let wish=trophyRound()?launchAim(a,target,desire):desire;
+    if(quay){
+       const offset=quayAim(a.s)+(a.quayNudge||0),slope=quayAim(a.s,true);
+       const drift=slope*v/Math.hypot(1-current*offset,slope);
+       wish=clamp(drift+(offset-x)*1.77,-.333*v,.333*v)
+    }
     // Project lateral motion from the change in travel direction.
     // A turning chassis can swing more quickly than its contact
     // patches change direction during oversteer.
@@ -87894,7 +88353,14 @@ function raceDriver(a,dt){
     const room=7.13-abs(x);
     // Leave room for a driver pointing back into the road to pull
     // away. Only moving towards the guard calls for emergency braking.
-    const risk=clamp((Math.sign(x)*a.vx*.68-room+1.47)*.54)*clamp((abs(x)-3.03)*.51)*clamp((v-3)/6);
+    let risk=clamp((Math.sign(x)*a.vx*.68-room+1.47)*.54)*clamp((abs(x)-3.03)*.51)*clamp((v-3)/6);
+    if(quay&&x<0){
+       const look=a.s+.44*Math.max(0,a.along??v)/Math.max(.62,1-current*x);
+       const next=x+.44*a.vx,ds=trackLen/1920;
+       const inner=look>1656*ds-2&&look<1684*ds+2?-8.62-next:99;
+       const gap=Math.min(quayWidth(look)+next,inner);
+       risk=clamp((2.04-gap)*.81)*clamp((v-3)/6)
+    }
     let targetSpeed=Math.min(cruise,(damage?.power??1)*24+53);
     targetSpeed=Math.min(targetSpeed,v-risk*5.5+Math.max(0,1-risk*(3.3-.887*bold))*88);
     if(pressure)targetSpeed=Math.min(targetSpeed,offCourse?0:7.65);
@@ -88913,6 +89379,11 @@ function scoreDrift(p,r,dt){
 function progressEvent(dt){
  if(player.dragRun)return stripProgress(dt);
  const p=player,r=eventState,event=settings.event;
+ if(r.practice){
+    r.flash=Math.max(0,r.flash-dt);
+    if(p.s>=r.practice.end)results();
+    return
+ }
  // During a mixed session use the quickest surface actually driven.
  // Cycling conditions while paused cannot earn an easier wet medal.
  if(event<=2||harborEvent(event)){
@@ -89231,8 +89702,8 @@ function eventHud(){
     return
  }
  const p=player,r=eventState,ev=settings.event;
- const start=clubRace?.origin||0;
- const percent=Math.floor(100*clamp(((p.retired?.station??p.s)-start)/(finish-start)));
+ const start=r.practice?.from||clubRace?.origin||0;
+ const percent=Math.floor(100*clamp(((p.retired?.station??p.s)-start)/((r.practice?.end??finish)-start)));
  // Show the running total. Only banked points can change the record.
  if(ev===3||ev===5)raceLabel($('rankLabel'),r.pending?'Live pts':'Banked');
  const pair=ev===5?chaseState(p):null;
@@ -89282,6 +89753,18 @@ function eventHud(){
     tip='PB   '+(d<0?'−':'+')+abs(d).toFixed(2)+' s';
     tone=d<=0?'ahead':'behind'
  }else if(!tip&&ev===2&&r.pb)tip='BEST   '+fmt(r.pb);
+ if(breakawayEvent()&&!tip&&!p.reverse&&!p.retired){
+    const ds=trackLen/1920,cut=ds*1656-p.s;
+    if(cut>=0&&cut<240){
+       if(cut>70||p.x< -5.8){
+          tip=(quayOpen()?'◆ LEFT OPEN':'◆ LEFT GATE')+'  ·  '+(5*Math.round(cut/5))+' M';
+          tone=quayOpen()?'ahead':'traffic'
+       }else{tip='MAIN ROUTE  ·  KEEP RIGHT';tone='ahead'}
+    }else if(cut<0&&cut> -ds*55&&p.x< -8.18){
+       tip=cut< -ds*23?'MERGE RIGHT':'GRAVEL  ·  BYPASS';
+       tone='traffic'
+    }
+ }
  if(nightShift()&&!tip){
     const local=nightTrafficHint(p);
     if(local){tip=local.text;tone=local.urgent?'behind':'traffic'}
@@ -89346,6 +89829,18 @@ function finishEvent(){
     $('headline').textContent='RETIRED';
     const labels=q.off?['DROP','AT EXIT','RUN TIME']:['FAILURE','AT IMPACT','RUN TIME'];
     const values=[q.off?(q.metres||0).toFixed(1)+' m':(q.side<0?'LEFT ':'RIGHT ')+(front?'FRONT':'REAR'),Math.round(q.speed*3.6)+' km/h',fmt(player.retiredAt??Math.max(0,elapsed-q.age))];
+    for(let i=0;i<3;i++){
+       const stat=$(['total','bestlap','record'][i]);
+       stat.textContent=values[i];stat.previousElementSibling.textContent=labels[i]
+    }
+    return
+ }
+ if(eventState.practice){
+    const group=siteTimber.groups[0];
+    $('eyebrow').textContent='BREAKAWAY  /  PRACTICE';
+    $('headline').textContent='RUN COMPLETE';
+    const labels=['TIME','GATE','DAMAGE'];
+    const values=[fmt(elapsed),group.open?'OPEN':'INTACT',Math.round(100*clamp(player.damage||0))+'%'];
     for(let i=0;i<3;i++){
        const stat=$(['total','bestlap','record'][i]);
        stat.textContent=values[i];stat.previousElementSibling.textContent=labels[i]
@@ -91195,7 +91690,8 @@ const studio=(()=>{
    '<path d="M5 40c0-9 11-11 11-19S6 14 6 7m8 33c0-9 10-11 10-19S15 14 15 7m9 33c0-9 10-11 10-19S24 14 24 7m9 33c0-9 10-11 10-19S33 14 33 7"/>',
    '<path d="M8 41 15 7M40 41 33 7M24 40V30m0-8v-6m0-7V7M6 40h36M10 32h5m18 0h5M13 15h4m14 0h4"/>',
    '<path d="M6 40h8l2-4h16l2 4h8l-3-15-6-7H15l-6 7-3 15ZM9 26h30m-26 5h4m14 0h4M18 12l-4-5m10 4V3m6 9 5-6"/>',
-   '<path d="m7 41 7-24h20l7 24M23 36l.4-5m.3-5 .2-4M15 14a10 10 0 0 1 8-10 9 9 0 0 0 9 10M9 30l-5-6 5-6 5 6zM36 5v7m-3-3.5h6"/>'
+   '<path d="m7 41 7-24h20l7 24M23 36l.4-5m.3-5 .2-4M15 14a10 10 0 0 1 8-10 9 9 0 0 0 9 10M9 30l-5-6 5-6 5 6zM36 5v7m-3-3.5h6"/>',
+   '<path d="M33 5v38M12 43v-6c0-8 11-8 11-16V5m-6 7 6-7 6 7m-20 3 5 5-6 2 5 6M3 11v20m18-8 4 1m5-8 4 1M40 9v29"/>'
  ];
  function populate(kind,rows){
     const root=$(kind+'Rail');
@@ -91224,7 +91720,7 @@ const studio=(()=>{
        for(const b of el.children)b.onclick=()=>changeChoice(k,b===el.firstElementChild?-1:1)
     }
     for(const [i,b] of [...$('setupSteps').children].entries())b.onclick=()=>go(i);
-    $('stageNext').onclick=()=>go(step+1);
+    $('stageNext').onclick=()=>step===2&&breakawayEvent()&&!setupFromPause?start('quay'):go(step+1);
     $('chooseNext').onclick=()=>cycle(1);$('choosePrev').onclick=()=>cycle(-1);
     $('tourMotion').onclick=()=>{paused=!paused;labelTour();sound.cue('click')};
     $('tourNext').onclick=()=>{advance();sound.cue('click')};
@@ -91300,12 +91796,15 @@ const studio=(()=>{
     const site=settings.track+'-'+duelEvent()+'-'+(derbyEvent()?derbySite().edition:'');
     if(site!==lastSite){lastSite=site;passed=0;shot=0;labelTour()}
     $('setupPage').dataset.step=current||'conditions';
-    $('stageNext').hidden=step>=2;
+    const practice=step===2&&breakawayEvent()&&!setupFromPause;
+    $('stageNext').hidden=step>=2&&!practice;
+    if(practice)$('stageNext').title='Unscored practice from the approach to the merge';
+    else $('stageNext').removeAttribute('title');
     const tab=$('value-track').parentElement;
     $('enterRace').querySelector('span').textContent=setupFromPause?'RESUME':derbyEvent()?'START ROUND':'START RACE';
     tab.querySelector('strong').textContent=derbyEvent()?'Arena':'Venue';
     tab.title=(derbyEvent()?'Arena':'Venue')+' (3)';
-    $('stageNext').firstElementChild.textContent=harborEvent()&&step===1?'View Harbor':derbyEvent()&&step===1?'Choose arena':(careerMode?'View ':'Choose ')+(pages[step+1]||'event');
+    $('stageNext').firstElementChild.textContent=practice?'Gate practice':harborEvent()&&step===1?'View Harbor':derbyEvent()&&step===1?'Choose arena':(careerMode?'View ':'Choose ')+(pages[step+1]||'event');
     $('setupSteps').hidden=setupFromPause;
     $('chooser').hidden=setupFromPause;
     $('setupKicker').textContent=setupFromPause?'Race paused':step===0?(careerMode?career.series[round.series]+'    /    '+career.cars().length+' of '+GARAGE.length+' cars':'Car   '+plain(settings.car)+'   /   '+GARAGE.length):
@@ -97696,6 +98195,12 @@ const paddock=(()=>{
     $('dialog').toggleAttribute('data-series',active>=0);
     $('conditions').hidden=false;$('conditions').textContent=active>=0?'Events':'Race setup';
     const result=$('careerResult');
+    if(eventState.practice){
+       outcome=null;result.hidden=false;
+       result.textContent='Gate practice  ·  No times or medals saved';
+       $('continue').firstElementChild.textContent='TRY AGAIN';
+       return
+    }
     if(derbyEvent()){
        outcome=null;result.hidden=false;derbyResultDetails(result);
        $('conditions').textContent='Derby setup';
@@ -98739,6 +99244,7 @@ function trimRailFace(station,side,p=null){
     const i=mod(Math.floor(station/rallyRoad.ds),rallyRoad.n);
     return stageGuard(i*rallyRoad.ds,side)?8.56-.24:Infinity
  }
+ if(settings.track===3&&side<0&&breakawayEvent())return quayWidth(mod(station,trackLen));
  const edge=settings.track===3?8.286:8.349;
  const row=typeof trialRails!=='undefined'&&trialRails&&railBay(station);
  if(!row||row.side!==side)return edge;
@@ -101257,13 +101763,14 @@ function hitLength(piece,span,a,dt){
        if(listening){
           crashLab.noteContact(q,speed,'rail');
           sound.pieceStrike?.(a,500*kick*speed,'rail')
-       }else sound.railBlow?.(piece,point,speed,kick,'debris')
+       }else if(piece.timber)timberSound(point,speed,'knock');
+       else sound.railBlow?.(piece,point,speed,kick,'debris')
     }
  }
  return true
 }
-function steelDebris(pile,dt){
- for(const piece of trialRails.scraps){
+function steelDebris(pile,dt,pieces=trialRails.scraps){
+ for(const piece of pieces){
     let spans;
     for(const a of pile){
        const q=a.free;
@@ -101297,6 +101804,7 @@ function settleWreckage(dt){
  for(const o of field)gather(o.parts);
  if(!pile)return;
  if(typeof trialRails!=='undefined'&&trialRails?.scraps?.length)steelDebris(pile,dt);
+ if(typeof siteTimber!=='undefined'&&siteTimber?.loose.length)steelDebris(pile,dt,siteTimber.loose);
  if(pile.length===1){
     const q=pile[0].free;
     if(q.restCheck)q.restCheck--;
@@ -108091,7 +108599,17 @@ function tireContacts(p,b=p.body,h=p.ride){
 // Signed loose cover under the tread. Light aggregate is positive,
 // soil and turf are negative. Keep painted kerbs and paved sections
 // free of dust. The lateral transition is one tread width.
+function inQuay(s){
+ if(settings.track!==3||!breakawayEvent())return false;
+ const i=mod(s,trackLen)*1920/trackLen;
+ return i>=1632&&i<1708
+}
+function quayGravel(s,x){
+ if(x>= -7.15||!inQuay(s))return 0;
+ return x>=-quayWidth(mod(s,trackLen))-.17?clamp((-x-7.15)/.47):0
+}
 function looseCover(s,x){
+ if(settings.track===3)return quayGravel(s,x);
  if(copperPit())return .81-.22*pitPacking(s,x);
  const u=abs(x);
  if(rallyRoad&&u>7.5)return -clamp((u-7.5)/.218);
@@ -110237,11 +110755,11 @@ function vergeTouch(p,b,boxes,near,step){
  const first=(a.rewind||0)-(q.rewind||0);
  return first?first>0?a:q:a.depth>=q.depth?a:q
 }
-function stageContact(p,b,g,dt,report){
+function stageContact(p,b,g,dt,report,localWalls=null){
  if(!p.testTarget&&abs(g.x)<4.42)return false;
  const key=p.testTarget?0:stageKey(b.c[0],b.c[2]);
- const near=p.testTarget||rallyRoad.cells.get(key);
- const rack=!p.testTarget&&report&&rallyRoad.signs;
+ const near=p.testTarget||(localWalls||rallyRoad).cells.get(key);
+ const rack=!localWalls&&!p.testTarget&&report&&rallyRoad.signs;
  const signs=rack&&rack.cells.get(key);
  let boxes,touch=null;
  if(near?.length){
@@ -110403,9 +110921,143 @@ function stageContact(p,b,g,dt,report){
  return true
 }
 
+// The viaduct and its course mesh use the same survey. The outside
+// face follows the widening deck. Both ends of the island are solid.
+let siteTimber=null,timberTake=null;
+function quayOpen(){return !!siteTimber?.groups[0]?.open}
+function quayBoards(){
+ const s=1656*trackLen/1920,J=road(s),far=quayWidth(s)-.157,near=8.766;
+ const span=(far-near)/3,boards=[];
+ // Piece axes follow the plank length. Their basis remains right-handed
+ // when they leave the bridge and rotate independently.
+ const add=(x,y,z,l,h,w,kind,index)=>{
+    const c=J.at(x,y,z),r=mul(J.f,-1),u=J.u,f=J.r;
+    const size=[w*.5,h*.5,l*.5];
+    boards.push({c,r,u,f,size,axes:[r,u,f],length:l,height:h,width:w,kind,index,
+        slot:boards.length,s,x,y,z,bound:len(size),mass:kind==='post'?.012:.023})
+ };
+ for(let i=0;i<3;i++){
+    const x=-far+span*(i+.5);
+    add(x,.435,0,span-.009,.296,.104,'wood',i);
+    add(x,.991,0,span-.009,.303,.104,'stripe',i)
+ }
+ for(let i=0;i<4;i++)add(-far+span*i,.63,.132,.148,1.26,.157,'post',i);
+ return boards
+}
+function quaySurvey(){
+ const ds=trackLen/1920,boards=quayBoards();
+ const site={cells:new Map(),objects:[],boards,groups:[{s:ds*1656,boards,open:false}],loose:[],ds};
+ function span(i,start,end,x0,x1,h,width){
+    const p=road(i*ds).at(x0,h*.5-.04),q=road((i+1)*ds).at(x1,h*.5-.04);
+    const f=norm(sub(q,p)),r=norm(cross(up,f));
+    stageMember(site,blend(p,q,.5),[r,cross(f,r),f],[width*.5,h*.5+.04,len(sub(q,p))*.5+.01],
+       'wall',{i,side:-1,previous:i>start,next:i+1<end})
+ }
+ // Overlap the ordinary left parapet by several sections. Keep only
+ // the local wall test here, so the painted opening has no plane in it.
+ for(let i=1625;i<1715;i++){
+    span(i,1625,1715,-quayWidth(i*ds)-.231,-quayWidth((i+1)*ds)-.231,1.154,.462);
+    if(i>=1656&&i<1684)span(i,1656,1684,-8.42,-8.42,.91,.38)
+ }
+ return site
+}
+function timberSnapshot(){
+ if(!siteTimber?.loose.length)return null;
+ return siteTimber.loose.map(({slot,c,r,u,f,length})=>({slot,c,r,u,f,length}))
+}
+function timberSound(point,speed,kind){
+ if(typeof sound!=='undefined')sound.timberHit?.(point,speed,kind)
+}
+function freedBoard(a){
+ const {c,r,u,f,length,height,width,size,slot,mass,s}=a;
+ const inertia=[(height**2+length**2)/12,(width**2+length**2)/12,(width**2+height**2)/12];
+ const board={c:c.slice(),v:[0,0,0],r:r.slice(),u:u.slice(),f:f.slice(),length,height,width,size,slot,mass,s,
+    spec:{inertia,inv:inertia.map(x=>1/x)},detach:elapsed,t:0,sleep:0,frame:0,timber:true};
+ angularSet(board,[0,0,0]);
+ return board
+}
+// The bolt line has a finite breaking work. A parking-speed nudge
+// stays against the boards. At speed the impulse spends only the work
+// needed to break the fixings. The released boards take their remaining
+// momentum from the moving body at the individual points of contact.
+function strikeTimber(p,b,g,dt){
+ const site=siteTimber;
+ for(const group of site.groups){
+    if(group.open||abs(g.s-group.s)>(group.reach||4.4))continue;
+    const shell=stageShell(p,b);
+    const h=vergeTouch(p,b,shell,group.boards,dt);
+    if(!h)continue;
+    const board=h.b,back=h.rewind||0;
+    if(back){linearAdd(b.c,b.v,-back);linearAdd(h.a.c,b.v,-back)}
+    const at=overlapPoint(h),arm=sub(at,b.c),n=h.n;
+    const v=worldVelocity(b,arm),closing=-vdot(v,n);
+    const inv=impactMass(b,arm,n);
+    const energy=.5*closing*closing/inv;
+    const hold=group.hold??18;
+    if(closing>0&&energy>hold){
+       const cost=Math.min(.94*energy,hold+.29*closing);
+       const j=(closing-sqrt(Math.max(0,closing*closing-2*cost*inv)))/inv;
+       impulseAt(b,arm,n,j);
+       group.open=true;group.at=elapsed;group.driver=p===player?-1:p.index;
+       group.impact={speed:closing,energy,cost,impulse:j,slot:board.slot};
+       // A little of the bolt energy tears the linked boards apart.
+       // Bound the kick by the work paid by the striking car. The
+       // finite solver below supplies the actual hit and any spin.
+       const scatter=Math.min(1.95,sqrt(cost*.008/group.boards.reduce((a,q)=>a+q.mass,0)));
+       for(const a of group.boards){
+          const piece=freedBoard(a),offset=sub(piece.c,at);
+          const shear=vdot(offset,a.f),flip=a.slot%2?1:-1;
+          piece.group=site.groups.indexOf(group);
+          const near=1-clamp(len(offset)/5);
+          linearAdd(piece.v,n,-scatter*(.41+.52*near));
+          linearAdd(piece.v,a.f,scatter*.48*clamp(shear,-1,1));
+          linearAdd(piece.v,a.u,scatter*(.22+.27*near));
+          angularSet(piece,add(mul(a.f,flip*(1.7+near)),mul(a.r,-flip*.53)));
+          site.loose.push(piece)
+       }
+       // The fast car is still here at fracture. Resolve the first
+       // board immediately, with equal and opposite impulses.
+       const active=site.loose.find(b=>b.slot===board.slot);
+       const q=sub(at,active.c);
+       const hit=solveImpact(b,arm,active,q,n,.052,.34);
+       steelSpin(active);
+       const wear=Math.min(closing*.68,sqrt(2*cost*inv)*.81+Math.min(2.2,hit*.86));
+       if(wear>2.1)driveStrike(p,b,arm,n,wear,sqrt(Math.max(0,magSq(v)-closing*closing)),null,true,null,.42,false);
+       timberSound(at,closing,'split');
+       if(p===player&&typeof eventTip==='function')eventTip(group.message||'GATE DOWN  ·  GRAVEL',1.28)
+    }else{
+       if(closing>0)solveImpact(b,arm,null,null,n,.047,.43);
+       linearAdd(b.c,n,Math.min(.29,(h.depth||0)+.001));
+       if(closing>.8&&!(elapsed-group.knock<.19)){
+          group.knock=elapsed;timberSound(at,closing,'knock')
+       }
+    }
+    if(back)linearAdd(b.c,b.v,back);
+    return true
+ }
+ return false
+}
+function timberWalls(piece,g){
+ const near=siteTimber.cells.get(stageKey(piece.c[0],piece.c[2]));
+ if(!near)return;
+ const span=steelSpans(piece)[0];
+ let h=null;
+ for(const obj of near){
+    if(magSq(sub(obj.c,piece.c))>(obj.bound+piece.length*.5+.4)**2)continue;
+    h=overlapBoxes(span,obj,h)
+ }
+ if(!h)return;
+ const at=overlapPoint(h),q=sub(at,piece.c),n=h.n;
+ const collision=-vdot(worldVelocity(piece,q),n);
+ const j=solveImpact(piece,q,null,null,n,.174,.5);
+ linearAdd(piece.c,n,Math.min(.165,h.depth+.0002));
+ if(j>.012&&collision>1.3)timberSound(at,collision,'land')
+}
+
 let trialRails=null;
 function resetBreakaways(){
- trialRails=null;
+ trialRails=null;timberTake=null;
+ siteTimber=breakawayEvent()?quaySurvey():null;
  if(rallyRoad){
     const rack=rallyRoad.signs;
     if(rack){
@@ -110710,6 +111362,7 @@ function steelBow(b,z){
  return 1/3-x*x
 }
 function steelSet(b,arm,n,speed,impulse){
+ if(b.timber)return;
  const work=.5*speed*impulse;
  if(!(work>.39))return;
  const z=clamp(vdot(arm,b.f),-b.length*.5,b.length*.5);
@@ -110724,6 +111377,7 @@ function steelOffset(b,z){
 // Approximate the curved beam with three finite boxes. The normals
 // turn with the length instead of leaving an invisible straight span.
 function steelSpans(b){
+ if(b.timber)return [{c:b.c,axes:[b.r,b.u,b.f],size:b.size}];
  if(abs(b.bowR)+abs(b.bowU)<.016)
     return [{c:b.c,size:[.148,.34,b.length*.5+.065],axes:[b.r,b.u,b.f]}];
  const list=[];
@@ -110736,9 +111390,9 @@ function steelSpans(b){
  }
  return list
 }
-function strikeLooseSteel(p,b){
+function strikeLooseSteel(p,b,pieces=trialRails.scraps){
  let boxes;
- for(const piece of trialRails.scraps){
+ for(const piece of pieces){
     if(magSq(sub(piece.c,b.c))>36)continue;
     boxes??=boxesOf(p,b);
     const spans=steelSpans(piece);
@@ -110765,7 +111419,11 @@ function strikeLooseSteel(p,b){
     }
     if(!best||best.work<.21||elapsed-piece.detach<.038)continue;
     const {site,n,speed,j,v}=best;
-    sound.railBlow?.(piece,site,speed,j,'car');
+    if(piece.timber){
+       if(speed>1.2&&!(elapsed-piece.tap<.12)){
+          piece.tap=elapsed;timberSound(site,speed,'knock')
+       }
+    }else sound.railBlow?.(piece,site,speed,j,'car');
     // Recontact loads the struck panel once. Use only a share of the
     // local work. Neither a resting beam nor the unbolting step counts
     // as another strike against a fixed wall.
@@ -110777,28 +111435,31 @@ function strikeLooseSteel(p,b){
     driveStrike(p,b,arm,normal,crush,sqrt(Math.max(0,magSq(v)-speed*speed)),null,true,null,.36,false)
  }
 }
-function looseSteel(dt){
- if(!trialRails)return;
- for(const b of trialRails.scraps){
+function looseSteel(dt,pieces=trialRails?.scraps){
+ if(!pieces)return;
+ for(const b of pieces){
     if(b.still)continue;
     b.t+=dt;b.frame++;
     b.v[1]-=gravity*dt;
     linearAdd(b.v,b.v,-.134*dt);linearAdd(b.L,b.L,-.379*dt);
     integrateBody(b,dt);
-    const rise=1-Math.exp(-dt*38);
-    b.bowR+=rise*(b.wantR-b.bowR);b.bowU+=rise*(b.wantU-b.bowU);
+    if(!b.timber){
+       const rise=1-Math.exp(-dt*38);
+       b.bowR+=rise*(b.wantR-b.bowR);b.bowU+=rise*(b.wantU-b.bowU)
+    }
     const road=roadProbe(b.s,b.c[0],b.c[2],{});
     b.s=road.s;
+    if(b.timber)timberWalls(b,road);
     let contacts=0,buried=0,best=null;
     for(let j of [-.482,.482,0]){
        // Probe the low flange in the local ground frame. Moving down
        // a bank, the low edge need not be below the centre in world Y.
-       const ax=steelOffset(b,j*b.length);
+       const ax=b.timber?mul(b.f,j*b.length):steelOffset(b,j*b.length);
        const d=roadProbe(b.s,b.c[0]+ax[0],b.c[2]+ax[2],{},true);
-       if(d.y<b.c[1]+ax[1]-.64&&d.ny>.62)continue;
+       if(d.y<b.c[1]+ax[1]-(b.timber?b.height+.21:.64)&&d.ny>.62)continue;
        let n=[d.nx,d.ny,d.nz];
-       linearAdd(ax,b.u,-.323*Math.sign(vdot(b.u,n)));
-       linearAdd(ax,b.r,-.111*Math.sign(vdot(b.r,n)));
+       linearAdd(ax,b.u,-(b.timber?b.size[1]:.323)*Math.sign(vdot(b.u,n)));
+       linearAdd(ax,b.r,-(b.timber?b.size[0]:.111)*Math.sign(vdot(b.r,n)));
        roadProbe(b.s,b.c[0]+ax[0],b.c[2]+ax[2],d,true);
        const depth=(d.y-b.c[1]-ax[1])*d.ny;
        if(depth<=0)continue;
@@ -110815,14 +111476,18 @@ function looseSteel(dt){
              best={site:add(b.c,ax),speed:approach,kick,work,surface:bank?'slope':'ground'}
        }
     }
-    if(best&&best.work>.048)sound.railBlow?.(b,best.site,best.speed,best.kick,best.surface);
+    if(best&&best.work>(b.timber?.024:.048)){
+       if(b.timber){
+          if(!(elapsed-b.land<.16)){b.land=elapsed;timberSound(best.site,best.speed,'land')}
+       }else sound.railBlow?.(b,best.site,best.speed,best.kick,best.surface)
+    }
     if(contacts){
        linearAdd(b.L,b.L,-dt*5.31);
        if(buried<.206&&magSq(b.v)<.18&&magSq(b.w)<1.83)b.sleep+=dt;
        else b.sleep=0
     }else b.sleep=0;
     steelSpin(b);
-    if(b.c[1]< -4&&!contacts&&settings.track!==1){b.c[1]=-10;b.still=true}
+    if(!b.timber&&b.c[1]< -4&&!contacts&&settings.track!==1){b.c[1]=-10;b.still=true}
     if(b.sleep>.224||b.t>5&&contacts&&buried<.137&&magSq(b.v)<.16&&magSq(b.w)<1.3)b.still=true
  }
 }
@@ -110916,6 +111581,10 @@ function roadProbe(s,x,z,d,edges=false,patch=0){
  const n=(dx*tile.diag[0]+dz*tile.diag[2])*tile.sign>0?tile.right:tile.left;
  const height=tile.p[1]-(dx*n[0]+dz*n[2])/n[1];
  let h=0,sideSlope=0;
+ if(edges&&across< -6.5&&settings.track===3&&breakawayEvent()){
+    const station=mod(d.s,trackLen)*1920/trackLen;
+    if(station>=1632&&station<1708)edges=false
+ }
  if(edges&&patch&&abs(across)>7.02-patch&&abs(across)<=8.55){
     // Integrate the two strips emitted by the course builder over a
     // parabolic footprint. The antiderivative of t²(3-2t) gives the
@@ -111721,13 +112390,15 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
     const drive=(throttle*torque-locking*Math.tanh(delta*.29))/ratioR;
     const scar=clamp(((t.rimWear||0)-.079)*1.086);
     const shoulder=rallyRoad?clamp((abs(t.road.x)-7.47)/.81):0;
+    const quayBed=settings.track===3&&t.road.x< -6.9&&inQuay(t.road.s);
+    const aggregate=quayBed?quayGravel(t.road.s,t.road.x):0;
     const gravel=shoulder?mix(settings.track===7?gravelFriction(t.road.s,t.road.x,wet):1,.676-.114*wet,shoulder):copperPit()?pitGrip(t.road.s,t.road.x,wet,t.road.packed):settings.track===7||trophyRound()?gravelFriction(t.road.s,t.road.x,wet):1;
-    const rolling=clamp(v*.77)*(rollingLoss+(shoulder?2.64:1.34)*(1-gravel)+(damage?.drag||0)+(1.63+6.37*clamp(v/28))*scar*scar+flat*(.47+1.66*flat));
+    const rolling=clamp(v*.77)*(rollingLoss+.218*aggregate+(shoulder?2.64:1.34)*(1-gravel)+(damage?.drag||0)+(1.63+6.37*clamp(v/28))*scar*scar+flat*(.47+1.66*flat));
     // Most service brake force follows the load at each corner.
     // A fixed share keeps an unloaded rear axle working on entry.
     // The truck's pressure regulator on loose ground limits the
     // last part of the pressure rise before the ABS starts to cycle.
-    const looseBed=shoulder|| (compound&&gravel<1?clamp(trophyRound()||copperPit()?1:cedarMix(t.road.s)):0);
+    const looseBed=aggregate||shoulder|| (compound&&gravel<1?clamp(trophyRound()||copperPit()?1:cedarMix(t.road.s)):0);
     const pressureScale=looseBed?
        1-(trophyRound()||copperPit()?(dirtTyres?.144:.134):(dirtTyres?.204:.185))*looseBed*tyreRamp(((b.pedal||0)-.42)/.58):1;
     const brakeScale=purge?1-purge*mix(front?frontFilm:rearFilm,t.waterLift,0.16):1;
@@ -111783,7 +112454,9 @@ function tireLoads(p,b,vehicle,wet,nitro,dt){
           strain=clamp(strain,-limit,limit)
        }
        const slipAngle=t.shearAngle=mix(incoming,strain,hold);
-       const patch=derbyEvent()||rallyRoad?0:clamp((abs(t.road.x)-7.062)*1.95);
+       // The bypass replaces the existing shoulder. Apply its dry or wet
+       // edge loss once and let the new bed determine water displacement.
+       const patch=derbyEvent()||rallyRoad?0:quayBed?aggregate:clamp((abs(t.road.x)-7.062)*1.95);
        const grass=trialRails&&abs(t.road.x)>8.55;
        // Vertical impact loads can briefly exceed ten times the static
        // load. Extra pressure then adds little usable contact area.
@@ -112545,13 +113218,13 @@ const impactHistory=(()=>{
     const plants=cells?.map(cell=>Array.from(brush.get(cell)));
     const bays=rail?Array.from(rail.bays.values()):null;
     const barriers=rail&&{bays,ds:rail.ds,n:rail.n,wave:rail.wave,breaches:rail.breaches,strikes:rail.strikes};
-    const state=recordScene({cars:repack(field),barriers,plants,wallInk:rallyRoad?.wallInk},previous?.state);
+    const state=recordScene({cars:repack(field),barriers,plants,boards:timberSnapshot(),wallInk:rallyRoad?.wallInk},previous?.state);
     return {state,cells,tracks:rail?.traces?.slice(),elapsed,sceneClock}
  }
  function recall(frame){
     // Rendering can rebuild a matrix as well as a mesh. None of those
     // writes may change an archived instant or one of its neighbours.
-    const {cars,barriers,plants,wallInk}=structuredClone(frame.state);
+    const {cars,barriers,plants,wallInk,boards}=structuredClone(frame.state);
     const field=cars.map(({record,film,paint})=>{
        // The deduplicated archive stores typed views as independent
        // values. Recreate the subarray relationships used for drawing,
@@ -112573,7 +113246,7 @@ const impactHistory=(()=>{
        barriers.scraps=[];
        barriers.brush=brush
     }
-    return {field,barriers,brush,wallInk,elapsed:frame.elapsed,clock:frame.sceneClock}
+    return {field,barriers,brush,wallInk,boards,elapsed:frame.elapsed,clock:frame.sceneClock}
  }
  // Reserve one current and one previous player incident. A nearby
  // rival has a separate slot, so a pile-up cannot evict a tree strike.
@@ -114006,6 +114679,13 @@ function railContact(p,b,dt,report=true){
  if(derbyEvent())return bowlContact(p,b,dt,report);
  const g=roadProbe(b.road.s,b.c[0],b.c[2],b.surface);
  if(rallyRoad)return stageContact(p,b,g,dt,report);
+ if(siteTimber&&breakawayEvent()&&g.x< -4.4){
+    const step=mod(g.s,trackLen)/siteTimber.ds;
+    if(step>1629&&step<1711){
+       const hit=report&&strikeTimber(p,b,g,dt);
+       return stageContact(p,b,g,dt,report,siteTimber)||hit
+    }
+ }
  if(trialRails){
     const s=mod(g.s,trackLen);
     // Retain finite contact while the body is airborne over the end of
@@ -115022,6 +115702,7 @@ function impactLand(p,b,field,dt,from){
 function staticContacts(p,b,dt,from){
  railContact(p,b,dt);
  if(trialRails?.scraps.length)strikeLooseSteel(p,b);
+ if(siteTimber?.loose.length)strikeLooseSteel(p,b,siteTimber.loose);
  if(settings.track===0&&b.c[1]-b.road.y>2.2)soffitContact(p,b);
  if(p.retired?.off&&typeof bankPrints!=='undefined')bankPrints.tyres(p,b);
  floorContact(p,b,dt);
@@ -117370,7 +118051,7 @@ const incidentView=(()=>{
     const watching=still.loose?isolateCode(photoSubject(),still.loose.held||still.loose):0;
     const view=impactHistory.recall(k<0?clip.initial:clip.frames[k]);
     player=view.field[0];rivals=view.field.slice(1);
-    elapsed=view.elapsed;sceneClock=view.clock;trialRails=view.barriers;
+    elapsed=view.elapsed;sceneClock=view.clock;trialRails=view.barriers;timberTake=view.boards||[];
     if(rallyRoad){rallyRoad.brush=view.brush;rallyRoad.wallInk=view.wallInk}
     still.field=view.field;
     if(fresh){still.which=clip.focus;reference()}
@@ -117455,7 +118136,7 @@ const incidentView=(()=>{
     pause();conditionSheet(false);pauseStand();
     const a=returnTo;
     player=a.player;rivals=a.rivals;elapsed=a.elapsed;sceneClock=a.sceneClock;
-    trialRails=a.trialRails;effects=a.effects;tyreWake.recall(a.fx);
+    trialRails=a.trialRails;timberTake=null;effects=a.effects;tyreWake.recall(a.fx);
     if(rallyRoad){rallyRoad.brush=a.brush;rallyRoad.wallInk=a.wallInk}
     clip=returnTo=quiet=null;releases=[];events=[];angles=[];current=-1;
     // Discard fields created only for this clip, including the cursor
@@ -119079,13 +119760,27 @@ function reset(){
  // Local traffic uses the normal physical field without grid slots.
  if(nightShift())addNightLocals()
 }
-function start(){
+// A standing start on the approach uses exactly the race surface,
+// impact solver and AI field. Repeating a practice run never saves a PB.
+function stageQuayPractice(){
+ const ds=trackLen/1920,from=1582*ds;
+ eventState.practice={from,end:1721*ds};
+ eventState.goal=null;eventState.pb=0;
+ rank=1;
+ player.s=from;player.x=-1.9;
+ for(const a of rivals)a.s+=from-85;
+ $('position').textContent='1';
+ $('clockLabel').textContent='Practice'
+}
+function start(choice){
+ const warm=breakawayEvent()&&(choice==='quay'||mode!=='setup'&&mode!=='menu'&&eventState?.practice);
  sound.refreshEngines?.(settings.car,settings.event===2);
  paddock.rememberStart();sound.start();radio.start();setupFromPause=false;gridSeed=crypto.getRandomValues(new Uint32Array(1))[0];reset();show('count');sound.ignite(settings.car);
+ if(warm)stageQuayPractice();
  if(duelEvent())stageStrip();
  if(compactGraphics&&models?.traffic)stageTraffic(rivals);
  if(duelEvent())return
- setMessage('3',nightShift()?'AMBER DIAMONDS  ·  LOCAL TRAFFIC':derbyEvent()?'LAST CAR RUNNING WINS':settings.event===5?(settings.role?'LEAD  ·  SET THE PACE':'CHASE  ·  STAY 5–25 M BACK'):controls.ready?'PRESS THE THROTTLE':touchUI.matches?'HOLD GAS':'HOLD '+raceKeys.hint('ArrowUp').toUpperCase()+' TO ACCELERATE');sound.cue('count')
+ setMessage('3',warm?'PRACTICE  ·  NO RECORDS':breakawayEvent()?'AMBER CUT  ·  BLUE MAIN ROUTE':nightShift()?'AMBER DIAMONDS  ·  LOCAL TRAFFIC':derbyEvent()?'LAST CAR RUNNING WINS':settings.event===5?(settings.role?'LEAD  ·  SET THE PACE':'CHASE  ·  STAY 5–25 M BACK'):controls.ready?'PRESS THE THROTTLE':touchUI.matches?'HOLD GAS':'HOLD '+raceKeys.hint('ArrowUp').toUpperCase()+' TO ACCELERATE');sound.cue('count')
 }
 function menu(){paddock.restore();reset();resetDetail();show('menu');if(scale!==1){scale=1;sizeScene()}}
 function clearInput(){
@@ -119871,6 +120566,7 @@ function raceStep(dt){
  if(rallyRoad?.signs?.landing?.size)landStageSigns(rallyRoad.signs,elapsed);
  if(noticeTime>0&&(noticeTime-=dt)<=0)setMessage('','',false,0);
  if(trialRails?.scraps.length)looseSteel(dt);
+ if(siteTimber?.loose.length)looseSteel(dt,siteTimber.loose);
  if(p.retired){
     p.draft=0;idleWreck(p,dt);frameSlice?.mark(2);driveBots(dt,true);frameSlice?.mark(1);
     if((trialRails||rallyRoad)&&typeof course!=='undefined'&&course?.grove)canopyWorld.sweep(course.grove,trialRails||rallyRoad,p,rivals,elapsed);
@@ -120160,7 +120856,9 @@ function camera(subject){
     const drop=open?clamp(Math.max((abs(a.x)-8.8)/10,-b.height*.35)):0;
     const bore=settings.track===0&&station>1907&&station<2116;
     const edge=bore?clamp(Math.min(station-1907,2116-station)/11.4):0;
-    const block=derbyEvent()?0:Math.sign(x)*Math.max(0,abs(x)-8.96+.994*edge)*(1-reach);
+    const quay=breakawayEvent()&&x<0&&station>4000&&station<4300;
+    const clearance=quay?quayWidth(station+dz*a.rx-dx*a.rz)+.43:8.96;
+    const block=derbyEvent()?0:Math.sign(x)*Math.max(0,abs(x)-clearance+.994*edge)*(1-reach);
     let hx=dx-block*a.rx,hz=dz-block*a.rz;
     if(derbyEvent()){
        const t=bowlReach(c,hx,hz);
