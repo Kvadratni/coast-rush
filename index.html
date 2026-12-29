@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 178</title>
+<title>Coast Rush · 179</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -2743,6 +2743,11 @@ body[data-mode=menu] #options .icon:hover,body:is([data-mode=pause],[data-mode=r
 #lensBadge{display:flex;align-items:center;gap:.55em;position:absolute;top:.7em;right:.7em;font-size:max(10px,.72em);padding:.5em .72em;border:1px solid #fff3;border-radius:.3em;background:#040e20bb}
 #orderLens:hover #lensBadge{color:var(--yellow)}
 #orderNotes{padding:1.2em;display:flex;flex-direction:column;gap:.42em}
+#orderStyle b{font-weight:800;color:#86dfdb}
+#orderStyle b[data-trait="aggressive"]{color:#ff9172}
+#orderStyle b[data-trait="defensive"]{color:#91baff}
+#orderStyle b[data-trait="opportunistic"]{color:#ffde78}
+#orderMove{position:absolute;left:.77em;bottom:.73em;border-radius:.2em;background:#081424ed;box-shadow:0 2px 7px #0003;border-left:.27em solid #78e7db;color:#f1faff;font:800 max(10px,.71em)/1.3 var(--studioBold),Arial,sans-serif;letter-spacing:.086em;padding:.42em .62em;text-transform:uppercase;text-align:left;max-width:calc(100% - 1.54em);pointer-events:none}
 #orderStyle{color:#ccdaec;line-height:1.43;font-size:.88em;margin:0;min-height:2.9em;font-weight:550}
 #orderType{line-height:1.26}
 .orderMeters{display:grid;grid-template-columns:24% 43% 33%;margin-top:.55em;padding-top:.92em;border-top:1px solid var(--seam);min-width:0}
@@ -5444,6 +5449,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
       <button type="button" id="orderLens" title="Change camera (Left or Right)" aria-label="Change driver camera">
         <canvas id="orderPicture" role="img"></canvas>
         <span id="orderFallback" hidden></span>
+        <span id="orderMove" hidden></span>
         <span id="lensBadge"><svg width="19" height="14" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M1 4h5l2-3h6l2 3h5v11H1Z"/><circle cx="11" cy="9" r="3.5"/></svg><b id="lensCount"></b></span>
       </button>
       <div id="orderNotes">
@@ -47007,7 +47013,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:178,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:179,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -87979,6 +87985,30 @@ function nightLane(a){
  a.plan=lead?.083:.125
 }
 
+// Personality follows a named driver across cars, skills and grid draws.
+// Tour assigns names after qualifying, so use the final roster entry.
+// Each row gives the four pilots in tourRoster order.
+const driverTraits=['cautious','opportunistic','defensive','aggressive'];
+const tourTraits={
+ rookie:[0,2,1,3],drafter:[1,3,0,2],apex:[1,0,2,3],
+ brake:[3,1,2,0],defender:[2,0,3,1],champion:[3,2,1,0]
+};
+const gridTraits=[0,0,1,2,1,3,3,1,3];
+function assignTrait(a){
+ if(a.localTraffic||a.wild!=null)return;
+ const id=a.driver?tourTraits[a.craft]?.[tourRoster[a.craft].indexOf(a.driver)-1]:gridTraits[a.person];
+ if(driverTraits[id])a.personality=driverTraits[id]
+}
+// Lose confidence immediately. After a scare the driver waits for the
+// road to clear before trying another move. Only the planner reads this.
+function rivalPoise(a,hazard,traffic,water,m){
+ const busy=hazard||a.contact||a.flight||a.rotation||a.turnOut||a.reversing||a.rejoinUntil>elapsed;
+ const fault=Math.max(1.82*brakeLoss(a),1.3*(m?.rackWear||0),1.48*(1-(m?.power??1)));
+ const want=busy||m?.limp?0:clamp(1-fault-.22*water-2.4*(a.surfaceCost||0)-.42*traffic);
+ const prior=a.racePoise??1,dt=Math.max(0,elapsed-(a.poiseAt??elapsed));
+ a.poiseAt=elapsed;
+ return a.racePoise=Math.min(want,prior+dt*.55)
+}
 function raceGrid(seed,field,count=7){
  if(!count)return [];
  if(!Number.isInteger(count)||count<1||count>=maxRaceCars)throw Error('Grid size out of range');
@@ -88071,7 +88101,9 @@ function raceGrid(seed,field,count=7){
     a.bias*=1+.46*risk;
     a.settle=0
  }
- return field?trainGrid(grid,field,seed):grid
+ if(field)trainGrid(grid,field,seed);
+ if(packRace(settings.event)&&!wild)for(const a of grid)assignTrait(a);
+ return grid
 }
 // Measure a braking envelope from what the current car can see. Neither
 // the racing line nor target speeds are indexed by circuit or lap number.
@@ -88175,7 +88207,7 @@ function passHazard(a,obstacle,d,left,right,ideal,brake){
 // Evaluate the actual openings on both sides of the leading car. Project
 // each candidate into the pack, including a third driver arriving from
 // behind. Commit to a viable pass, or cut back if the leader shuts the door.
-function attackingLine(a,leader,field,ideal,left,right,corner,pressure){
+function attackingLine(a,leader,field,ideal,left,right,corner,pressure,poise=0){
  const {b,d,bx}=leader;
  const tight=a.aggression*.75+.093*a.level;
  const space=b.rotation?4.13:3.14-tight+(a.tactic==='rookie'?.34:0)-.148*(a.wild||0);
@@ -88199,6 +88231,13 @@ function attackingLine(a,leader,field,ideal,left,right,corner,pressure){
     if(inside&&a.wild&&abs(corner)>.0017)cost-=2.81*a.wild;
     if(inside&&a.tactic==='brake'&&abs(corner)>.0022)cost-=2.25;
     if(inside&&a.tactic==='apex'&&abs(corner)>.0022)cost+=1.84;
+    // Prefer a legal gap. Commitment and occupied lanes still win.
+    if(a.personality==='aggressive'&&inside&&a.tactic!=='apex'&&abs(corner)>.0019)
+       cost-=1.62*poise;
+    if(a.personality==='opportunistic'&&side*b.vx<-.86)
+       cost-=2.12*poise*clamp(abs(b.vx)*.52);
+    if(a.personality==='cautious')
+       cost+=1.76*poise*clamp(1-(side>0?right-near:near-left)*.5)
     if(locked&&side!==locked)cost+=crossing?1.31:6.8;
     for(const t of field){
        if(t.b===b)continue;
@@ -88222,16 +88261,16 @@ function attackingLine(a,leader,field,ideal,left,right,corner,pressure){
 }
 // One defensive move per challenge. Do not swerve back across a car
 // that gets alongside. The defender must leave an open route around.
-function defendLine(a,tail,ideal,corner){
+function defendLine(a,tail,ideal,corner,guard=0){
  if(a.cover&&(!tail||tail.b!==a.cover)&&elapsed>a.clear)a.cover=null;
  const defend=a.tactic==='defender';
- if(tail&&a.cover!==tail.b&&elapsed>a.clear&&a.aggression>.354&&tail.d< -7.8&&tail.d<tail.closing*(defend?.92:.7)-5){
+ if(tail&&a.cover!==tail.b&&elapsed>a.clear&&a.aggression>.354-.18*guard&&tail.d< -7.8&&tail.d<tail.closing*(defend?.92:.7)-5){
     const inside=abs(corner)>.0019?Math.sign(corner):Math.sign(tail.bx-a.x)||a.preferred;
     const cover=abs(corner)>.0019?inside*(defend?4.13:3.41):tail.bx+inside*(defend?1.48:.94);
     a.cover=tail.b;
     const width=defend?3.23:2.57;
     a.coverX=clamp(cover,a.x-width,a.x+width);
-    a.hold=elapsed+(defend?1.27:.73)+.46*a.aggression;
+    a.hold=elapsed+(defend?1.27:.73)+.46*a.aggression+.48*guard;
     a.clear=elapsed+2.76;
  }
  if(!tail||tail.b!==a.cover||elapsed>=a.hold||tail.d> -6.4)return ideal;
@@ -88473,7 +88512,7 @@ function planLine(a){
  const field=[];
  let hazard=null,hazardCost=Infinity;
  let left=-6.17,right=6.17,leader=null,dist=Infinity,follow=Infinity,tail=null;
- let pressure=0,tow=null,contest=0,towTarget=null;
+ let pressure=0,tow=null,contest=0,towTarget=null,trafficLoad=0;
  a.draft=0;a.intent=v<15?'launch':'race';
  for(let i=-1;i<rivals.length;i++){
     const b=i<0?player:rivals[i];
@@ -88490,6 +88529,8 @@ function planLine(a){
        (v>24&&b.v>24&&abs(closing)<8 ? .125*a.aggression : 0);
     const t={b,d,closing,x,bx,wide:wide-(a.wild&&v>24&&!b.rotation&&!b.retired&&b.v>20?.073*a.wild:0)};
     field.push(t);
+    if(b.localTraffic&&d> -7&&abs(x)<5.6)
+       trafficLoad=Math.max(trafficLoad,clamp((38-d)/23));
     const obstruction=b.retired||b.rotation||b.v<22&&closing>3;
     const stopped=elapsed>1.46&&b.v<1.5&&!b.done;
     const cross=d>0||d> -6.4&&committed&&v>3;
@@ -88507,6 +88548,11 @@ function planLine(a){
     }
  }
  if(!hazard){a.avoid=0;a.threat=null}
+ const underway=clamp((v-12)*.1);
+ const poise=a.personality?underway*rivalPoise(a,hazard,trafficLoad,water,m):0;
+ const rush=a.personality==='aggressive'?poise:0,guard=a.personality==='defensive'?poise:0;
+ const opportunist=a.personality==='opportunistic'&&poise>.53;
+ const extraRoom=a.personality&&!hazard?underway*(.049*(1-a.racePoise)+(a.personality==='cautious'?.056:0)):0;
  for(const t of field){
     if(t===hazard)continue;
     const {b,d,closing,x,bx,wide}=t;
@@ -88528,7 +88574,7 @@ function planLine(a){
        continue
     }
     if(v>16&&d< -6&&d> -34&&abs(x)<5.4&&(!tail||d>tail.d)&&
-       (closing<(a.tactic==='defender'?-.18:-.69)||a.cover===b&&elapsed<a.hold))tail=t;
+       (closing<(a.tactic==='defender'?-.18:-.69+.42*guard)||a.cover===b&&elapsed<a.hold))tail=t;
     if(abs(d)<19&&abs(x)<6.22&&abs(closing)<10){
        const fight=clamp((19-abs(d))/13)*clamp((6.22-abs(x))/2.34);
        contest=Math.max(contest,fight)
@@ -88542,7 +88588,10 @@ function planLine(a){
        if(intensity>a.draft){a.draft=intensity;tow=t}
        // Set up a tow before pulling out. A closing run needs room for
        // the whole lane change, especially heading into a braking zone.
-       const lineUp=drafting&&!b.flight&&!b.reversing&&!b.reverse;
+       // Save the tow for a moving target. A rival pulling off line
+       // gives the waiting driver the signal to take the vacated lane.
+       const lineUp=(drafting||opportunist&&abs(b.vx)<.86&&!a.pass)&&
+          !b.flight&&!b.reversing&&!b.reverse;
        if(lineUp){
           // Gather behind a moving target when both cars have enough
           // road to pull out. Time to contact, not a fixed lane, ends
@@ -88560,12 +88609,13 @@ function planLine(a){
           !b.braking&&abs(bx-ideal)<4&&abs(x)<4.26&&abs(near)<.0036&&
           abs(later)<.0057&&(!towTarget||d<towTarget.d))towTarget=t;
     }
-    const look=Math.max(12+v*(.10+.13*a.aggression+.063*(a.wild||0)),closing*2.31+9.4);
+    const opening=opportunist&&abs(b.vx)>.86&&d>8&&closing>-.4;
+    const look=Math.max(12+v*(.10+.13*a.aggression+.063*(a.wild||0)+.083*rush+(opening?.089:0)),closing*2.31+9.4);
     if(d>=4.44&&d<look&&d<dist&&(abs(bx-a.x)<wide+.58||abs(ideal-bx)<wide&&d<25)){
        dist=d;leader=t;pressure=clamp((look-d)/(.65*look)+.23)
     }
     if(abs(x)<wide-.26){
-       const room=d-5.03-v*(.051-.038*a.aggression)-(rookie?1.37:0)+(a.wild&&b.v>19?.52*a.wild:0);
+       const room=d-5.03-v*(.051-.038*a.aggression+extraRoom)-(rookie?1.37:0)+(a.wild&&b.v>19?.52*a.wild:0);
        const passing=abs(x)>1.15&&x*(a.vx-b.vx)>.14;
        if(!passing||d<8)follow=Math.min(follow,b.v+(room<0?room*1.6:room*(closing>10?.98:.73)))
     }
@@ -88575,7 +88625,9 @@ function planLine(a){
  if(target&&target.d> -6.8&&target.d<Math.max(34,target.closing*2.96+13)){
     leader=target;pressure=Math.max(.97,pressure)
  }else {a.pass=0;a.commit=0}
- const chase=drafting&&towTarget&&(!leader||leader===towTarget||leader.d>towTarget.d+5)&&
+ const pullOut=leader&&!drafting&&leader.closing>-.4&&
+    (rush>.4||opportunist&&abs(leader.b.vx)>.86);
+ const chase=(drafting||opportunist&&!tail&&!a.pass&&!pullOut)&&towTarget&&(!leader||leader===towTarget||leader.d>towTarget.d+5)&&
     (!a.pass||leader===towTarget&&towTarget.d>19+Math.max(0,towTarget.closing))&&
     !field.some(t=>t!==towTarget&&t.d> -4.5&&t.d<towTarget.d&&abs(t.bx-towTarget.bx)<t.wide+.13);
  if(!hazard&&chase){
@@ -88583,13 +88635,13 @@ function planLine(a){
     a.towMark=towTarget.b;
     goal=mix(ideal,towTarget.bx,.96);
     a.intent='draft'
- }else if(!hazard&&!a.pass&&towTarget&&(!leader||leader===towTarget)&&!tail){
+ }else if(!hazard&&!a.pass&&!pullOut&&towTarget&&(!leader||leader===towTarget)&&!tail){
     goal=mix(ideal,towTarget.bx,.82);
     a.intent='draft'
  }else if(!hazard&&leader&&left<right){
-    goal=attackingLine(a,leader,field,ideal,left,right,corner,pressure)
+    goal=attackingLine(a,leader,field,ideal,left,right,corner,pressure,poise)
  }else if(!hazard){
-    goal=defendLine(a,tail,ideal,corner);
+    goal=defendLine(a,tail,ideal,corner,guard);
     if(a.intent==='race'&&tow&&tow.d>14&&tow.closing<5&&abs(near)<.0047&&abs(ideal-tow.bx)<4.5){
        goal=mix(ideal,tow.bx,.74);a.intent='draft'
     }
@@ -88609,7 +88661,9 @@ function planLine(a){
  // A late braker gambles only in a real contest and backs off in rain.
  const entry=clamp((abs(later)-abs(near)) * 216);
  const exitZone=clamp((abs(near)-abs(later)) * 194);
- const stopFactor=apex?1-.067*entry:a.tactic==='brake'?1+.049*contest*(1-.78*water):1;
+ const cushion=a.personality==='cautious'&&!hazard?
+    .082*underway*Math.max(contest,entry,trafficLoad):0;
+ const stopFactor=(apex?1-.067*entry:a.tactic==='brake'?1+.049*contest*(1-.78*water):1)*(1-cushion);
  // A driver in a close fight uses more of their usual safety margin.
  // The same judgement applies to both cars, including a lapped rival.
  const reserve=.021*a.level*(1-contest);
@@ -88634,10 +88688,16 @@ function planLine(a){
  const freeRun=a.fuel>.84&&v>25+24*(1-a.aggression)&&safe>v+11;
  // Club drivers save boost for a clear pass or the line.
  let spend=a.level===0?passing&&a.fuel>.62||cut||finish-a.s<185:duel||lineUp||freeRun;
- const slingshot=drafting&&passing&&elapsed<a.towUntil;
+ const slingshot=(drafting||opportunist)&&passing&&elapsed<a.towUntil;
  if(drafting)spend=slingshot||cut||finish-a.s<185||chase&&towTarget.d>24&&towTarget.closing<2.4&&a.fuel>.65||
     !towTarget&&(duel||freeRun&&a.level>0);
  if(apex&&exitZone>.41&&a.fuel>.43)spend=true;
+ // Hold boost while tucked in. An open flank can start a longer pull,
+ // still subject to the same grip, temperature, fuel and delay limits.
+ if(opportunist&&a.intent==='draft'&&towTarget&&!cut&&finish-a.s>185){
+    spend=false;
+    if(a.boostEnd>elapsed)a.boostEnd=elapsed
+ }else if(opportunist&&slingshot)spend=true;
  const able=!hazard&&!protectDrive(m,brakeLoss(a))&&!a.flight&&!a.rotation&&!a.retired&&a.delay<=0&&a.fuel>0&&
    v>21&&v<81&&safe>v+2.2&&abs(near)*v*v<.77*grip&&abs(a.vx)<5.2;
  if(able&&elapsed>=a.chargeAt&&safe>v+(passing?4.2:6.2)&&spend){
@@ -119834,7 +119894,13 @@ const standingsUI=(()=>{
     const a=q.a;
     const person=a.person??a.style;
     if(a.wild!=null&&challengers[a.style])return [entrants[person][0],...challengers[a.style]];
-    return a.driver?[a.driver,tourRoster[a.craft][0],info[a.craft]]:entrants[person]||['Rival','Driver',GARAGE[a.type].name]
+    const card=a.driver?[a.driver,tourRoster[a.craft][0],info[a.craft]]:entrants[person]||['Rival','Driver',GARAGE[a.type].name];
+    if(!a.personality)return card;
+    const note=a.personality==='aggressive'?'Looks for an early pass on the inside.':
+       a.personality==='cautious'?'Leaves extra room in the pack.':
+       a.personality==='defensive'?'Covers once when a rival closes.':
+       'Follows the tow and takes an opening.';
+    return [card[0],card[1],note]
  }
  const distance=m=>m>=1000?(m*.001).toFixed(2)+' km':m>=100?Math.round(m)+' m':Math.max(0,m).toFixed(1)+' m';
  function record(q,i){
@@ -119847,6 +119913,29 @@ const standingsUI=(()=>{
     if(!i)return settings.event===4&&mode==='results'&&q.me?'Winner':'Leader';
     return '+'+distance(leader.s-q.a.s)
  }
+ // Read the latest driving decision without running the planner while paused.
+ function moveLabel(q){
+    const a=q.a,m=a.parts?.mechanical;
+    if(!a.personality||q.me||q.out||q.cut||q.crossed||mode==='results'||prior==='count')return '';
+    if(a.flight)return 'Airborne';
+    if(a.rotation||a.turnOut||a.reversing||a.rejoinUntil>elapsed)return 'Recovering';
+    if(a.intent==='avoid'||a.intent==='yield')return a.threat?.localTraffic?'Avoiding traffic':'Avoiding contact';
+    if(m?.limp)return 'Limp mode';
+    if(m?.temp>.475)return 'Saving engine';
+    if(brakeFade(a)>.04)return 'Hot brakes';
+    if(brakeLoss(a)>.2)return 'Braking early';
+    if(a.intent==='merge')return 'Merging';
+    if(a.intent==='shortcut')return 'Shortcut';
+    if(a.intent==='queue')return 'Holding back';
+    if(a.intent==='defend')return 'Defending';
+    if(a.intent==='switchback')return 'Switchback';
+    if(a.intent==='attack')return a.pass<0?'Passing left':'Passing right';
+    if(a.intent==='draft')return 'Taking a tow';
+    if(a.racePoise<.45)return 'Leaving room';
+    if(a.nitro)return 'Boosting';
+    if(a.intent==='launch')return 'Launching';
+    return 'Racing line'
+ }
  function select(i,focus=false){
     i=mod(i,rows.length);
     const q=rows[i],a=q.a,button=list.children[i];
@@ -119858,7 +119947,17 @@ const standingsUI=(()=>{
     const [name,style,desc]=label(q);
     $('orderName').textContent=name;
     $('orderType').textContent=style;
-    $('orderStyle').textContent=desc;
+    const trait=a.personality&&!q.me?a.personality:'';
+    const action=moveLabel(q),motion=$('orderMove');
+    motion.textContent=action;motion.hidden=!action;
+    const info=$('orderStyle');
+    info.textContent=desc;
+    if(trait){
+       const marker=document.createElement('b');
+       marker.setAttribute('data-trait',trait);
+       marker.textContent=trait[0].toUpperCase()+trait.slice(1)+' · ';
+       info.prepend(marker)
+    }
     $('orderStart').textContent=derbyEvent()?'Bay '+(1+a.bout.slot):'P'+(q.me?rows.length:rows.length-1-a.index);
     $('orderSpeed').textContent=Math.round(a.v*3.6)+' km/h';
     $('orderDamage').textContent=Math.round(100*clamp(a.damage||0))+'%';
@@ -119866,7 +119965,7 @@ const standingsUI=(()=>{
     $('orderStamp').textContent=at+'  ·  '+fmt(q.cut||derbyEvent()&&q.out?q.leave:elapsed);
     const named=name+' / '+GARAGE[a.type].name;
     picture.setAttribute('aria-label',named);
-    lens.setAttribute('aria-label',named+' · Change camera');
+    lens.setAttribute('aria-label',named+(action?' · '+action:'')+' · Change camera');
     lens.disabled=!!a.retired?.off;
     picture.hidden=lens.disabled;
     $('lensBadge').hidden=lens.disabled;
@@ -119897,6 +119996,7 @@ const standingsUI=(()=>{
           const b=document.createElement('button'),a=r.a;
           b.type='button';b.className='orderRow'+(r.me?' you':'')+(r.out||r.cut?' out':'');
           const [name]=label(r);
+          if(a.personality&&!r.me)b.title=name+' · '+a.personality;
           const swatch=rgb(a.color||0xe6e6e6).map(n=>Math.round(255*clamp(n)));
           b.style.setProperty('--livery','rgb('+swatch.join(',')+')');
           const pos=derbyEvent()?(a.bout.place===1&&!eventState.winner?'=':a.bout.place||'•'):r.out?'–':String(i+1),entry=GARAGE[a.type].name,result=record(r,i);
