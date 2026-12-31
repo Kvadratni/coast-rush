@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 184</title>
+<title>Coast Rush · 185</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -4439,7 +4439,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
     </div>
    </section>
    <section class="railSlots" aria-label="Available sections">
-    <div class="railHeading"><span>Rail</span><span>Side</span><span>Centre</span></div>
+    <div class="railHeading"><span>Rail</span><span>Side</span><span>Launch</span></div>
     <div id="railOptions" role="group" aria-label="Select rail"></div>
    </section>
   </div>
@@ -4684,7 +4684,7 @@ M944 3H976V39H1015V3H1047V103H1015V66H976V103H944Z"/>
  <option value="dropLR">Roof · Rear L</option><option value="dropRR">Roof · Rear R</option>
  <option value="dropL">Edge · Left</option><option value="dropR">Edge · Right</option>
  </optgroup>
- <optgroup id="benchRails" label="Breakaway rail"><option value="bank">Rail drop</option><option value="angle">Angled rail</option><option value="sweep">Rail sweep · 42°</option></optgroup>
+ <optgroup id="benchRails" label="Breakaway rail"><option value="bank">Rail drop</option><option value="angle">Angled rail</option><option value="sweep">Rail sweep · 42°</option><option data-coast value="stackDrop">Split stack</option><option data-coast value="reefDrop">Low reef</option></optgroup>
  </select></label>
  <label>Launch <output id="benchValue" for="benchSpeed"></output><input type="range" min="20" max="200" value="84" step="1" id="benchSpeed"></label>
  <label>Playback<select id="benchRate" title="At 1/64 speed the step buttons move a quarter of a physics step."><option value="auto" selected>Auto slow</option><option value=".015625">1/64 speed</option><option value=".0625">1/16 speed</option><option value=".125">⅛ speed</option><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1">Real time</option></select></label>
@@ -19840,15 +19840,24 @@ void main(){
 }`
 }
 
-function compatibleSky(){return helpers+`
+function compatibleSky(withRocks=true){return helpers+`
 in vec3 waterRay;
 uniform sampler2D waves;
+${withRocks?`uniform sampler2D bankMask;
+uniform vec4 bankFrame,chalkStack,chalkReef;
+uniform vec3 surgeWind;
+uniform float gridCells;`:''}
 uniform vec4 washRing,washDrift;
 uniform float washSize;
 uniform vec2 lens,offset;
 uniform mat3 view;
 out vec4 outc;
 void main(){
+${withRocks?` if(gridCells<0.){
+    vec3 light=vec3(.84,.923,.97)*waterRay.x*(skyFill+.424*beam);
+    outc=vec4(mix(light,horizon,1.-exp(-waterRay.y*(mist+.00000073*waterRay.y))),0.);
+    return;
+ }`:''}
  vec2 tc=waterRay.xy/max(.0001,waterRay.z);
  vec3 dir=normalize(view*vec3((tc-offset)/lens,1.));
  vec3 c;
@@ -19876,6 +19885,28 @@ void main(){
       float lace=smoothstep(.11,.73,flecks.x+.42*flecks.y+.47*(a.y+b.x));
       foam=clamp((1.53*ring+1.34*crown)*lace*push,0.,.91);
    }
+${withRocks?`   if(chalkStack.z>0.&&bankFrame.z>0.&&d<327.){
+      vec2 da=p-chalkStack.xy,db=p-chalkReef.xy;
+      vec4 rock=dot(da,da)<dot(db,db)?chalkStack:chalkReef;
+      vec2 local=p-rock.xy;
+      float radius=length(local);
+      if(radius<rock.z+8.){
+         // Compact shore texels are wider. Reuse the two live swell
+         // samples for broken edges, and blur the crown over a metre.
+         float dist=10.*(1.-textureLod(bankMask,(p-bankFrame.xy)*bankFrame.zw,0.).r);
+         float noiseEdge=.72*b.x+.51*a.y;
+         float age=rock.w-.017*dot(local,vec2(-surgeWind.y,surgeWind.x))+.19*noiseEdge;
+         float run=dist+3.97*min(0.,age)-2.51*max(0.,age)+noiseEdge;
+         float crest=1.-smoothstep(.18,1.32+.31*water,abs(run));
+         float wash=1.-smoothstep(.34,2.49,dist-.78*age+noiseEdge);
+         float pulse=smoothstep(-1.67,-.32,age)*(1.-smoothstep(.25,1.69,age));
+         float lace=smoothstep(-.48,.32,b.y+.57*a.x);
+         float lee=smoothstep(-.45,.68,dot(local,surgeWind.xy)/rock.z);
+         float side=(.78*crest+.67*wash)*pulse*(1.-.44*lee)+.23*lee*wash;
+         float fade=(1.-smoothstep(245.,327.,d))*(1.-smoothstep(rock.z+5.,rock.z+8.,radius));
+         foam=max(foam,fade*min(.95,side*(.41+.62*lace)));
+      }
+   }`:''}
    vec3 n=normalize(vec3(slope.x,1.,slope.y));
    vec3 ray=reflect(dir,n);ray.y=abs(ray.y);
    vec3 deep=vec3(.019,.134,.176)*(skyFill+.42*beam);
@@ -20020,7 +20051,12 @@ function replacement(job,timeout=false){
     crLoad.card('WAIT-'+job.p.$number,'The graphics driver was still compiling after the wait limit.');
     if(job.portable||!job.option)throw Object.assign(Error('Graphics compilation timed out.'),{program:true})
  }else{
-    if(job.portable)unavailable(job);
+    if(job.portable){
+       if(job.option?.fragment!==compatibleSky||job.plainWater)unavailable(job);
+       // One plain sky retry on a hard rejection of the optional surf.
+       // Timeouts and unavailable contexts keep their normal handling.
+       job.plainWater=true
+    }
     programLog(job)
  }
  const {p,option}=job;
@@ -20031,8 +20067,13 @@ function replacement(job,timeout=false){
  if(!p.id){checkDisplay();throw Error('Cannot create the replacement graphics program')}
  job.portable=true;
  if(option)crLoad.fallback(option.name);
- const alt=option?option.fragment():surfaceSource(job.f);
- linkProgram(p,surfaceSource(job.v),alt)
+ const alt=job.plainWater?compatibleSky(false):option?option.fragment():surfaceSource(job.f);
+ let vertex=job.v;
+ if(job.plainWater){
+    const spray=vertex.indexOf('uniform vec4 chalkStack,'),sky=vertex.indexOf('if(gridCells<1.)');
+    if(spray>0&&sky>spray)vertex=vertex.slice(0,spray)+'void main(){\n '+vertex.slice(sky)
+ }
+ linkProgram(p,surfaceSource(vertex),alt)
 }
 function startPrograms(){
  // Keep spray and debris in the asynchronous link batch. Compiling the
@@ -22619,7 +22660,55 @@ uniform vec3 eye;
 uniform vec2 lens,offset;
 uniform vec4 washRing,washDrift;
 uniform float gridCells,washSize;
+uniform vec4 chalkStack,chalkReef,swashA,swashB;
+uniform vec3 surgeWind;
+uniform float clock;
+// A few irregular water clumps lift off the actual intersections. Their
+// tapered axes follow ballistic velocity, independent of camera bearing.
+void crestSpray(){
+ bool smallRock=gridCells< -1.5;
+ vec4 site=smallRock?chalkReef:chalkStack;
+ int i=gl_InstanceID&3;
+ vec2 toe=i==0?swashA.xy:i==1?swashA.zw:i==2?swashB.xy:swashB.zw;
+ float crest=floor((clock-(smallRock?3.12:.85)+2.7)/5.4);
+ vec3 seed=fract((float(gl_InstanceID)+crest*71.3+13.47)*vec3(.1031,.11369,.13787));
+ seed+=dot(seed,seed.yzx+33.33);
+ seed=fract((seed.xxy+seed.yzz)*seed.zyx);
+ vec2 rnd=fract(seed.zx*vec2(11.31,8.81)+seed.yy);
+ vec2 drift=surgeWind.xy,side=vec2(-drift.y,drift.x);
+ float delay=.017*dot(toe-site.xy,side);
+ float age=site.w+.205-.358*seed.x-delay;
+ float force=clamp(.098*surgeWind.z,0.,1.);
+ float up=(3.31+2.54*seed.y+.96*force)*(smallRock?.91:1.);
+ float lift=.066+age*(up-4.905*age);
+ if(age<=.0||lift<.0){
+    waterRay=vec3(0.);
+    gl_Position=vec4(2.,2.,2.,1.);
+    return;
+ }
+ vec2 outDir=normalize(toe-site.xy);
+ vec2 along=vec2(-outDir.y,outDir.x);
+ vec2 toss=outDir*(.88+1.8*rnd.x)+along*(seed.z-.5)*3.4;
+ vec2 gust=drift*surgeWind.z*(.114+.178*rnd.y);
+ vec2 xz=toe+outDir*.27+along*(rnd.y-.5)*1.26+age*(toss+age*gust);
+ vec2 speed=toss+2.*age*gust;
+ vec3 vel=vec3(speed.x,up-9.81*age,speed.y);
+ vec3 spine=normalize(vel+vec3(.0001,0.,0.));
+ vec3 e=normalize(cross(spine,abs(spine.y)<.91?vec3(0.,1.,0.):vec3(0.,0.,1.)));
+ vec3 f=cross(spine,e);
+ const int order[12]=int[12](0,1,2,0,2,3,0,3,1,1,3,2);
+ int k=order[gl_VertexID];
+ float size=(.062+.132*rnd.x)*(1.-.39*seed.y)*(1.-.44*age)*smoothstep(.0,.24,lift);
+ size*=1.-smoothstep(1.47,1.77,site.w);
+ vec3 tip=k==0?spine*(1.57+.31*length(vel)):
+          (k==1?e:k==2?.89*f-.5*e:-.82*f-.5*e)-.71*spine;
+ vec3 point=vec3(xz.x,lift,xz.y)+size*tip;
+ vec3 q=(point-eye)*view;
+ waterRay=vec3(.64+.24*rnd.y+(k==0?.23:.0),length(point-eye),0.);
+ gl_Position=vec4(q.xy*lens+offset*q.z,1.00014*q.z-.24002,q.z);
+}
 void main(){
+ if(gridCells<0.){crestSpray();return;}
  if(gridCells<1.){
     vec2 st=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;
     waterRay=vec3(st,1.);
@@ -22648,6 +22737,9 @@ uniform vec4 washDrift;
 ${skylineVisibility}
 uniform int seaPass;
 uniform sampler2D harbor,waves,bankMask;
+uniform vec4 chalkStack,chalkReef;
+uniform vec3 surgeWind;
+uniform float gridCells;
 uniform vec4 bankFrame;
 uniform vec4 washRing;
 uniform float washSize;
@@ -22655,6 +22747,11 @@ out vec4 outc;
 uniform vec2 lens,offset;
 uniform mat3 view;
 void main(){
+ if(gridCells<0.){
+    vec3 light=vec3(.83,.953,.985)*waterRay.x*(.89*skyFill+beam*(.79-.43*clouds));
+    outc=vec4(mix(light,horizon,1.-exp(-waterRay.y*(mist+.00000073*waterRay.y))),0.);
+    return;
+ }
  vec2 tc=waterRay.xy/max(.0001,waterRay.z);
  vec3 dir=normalize(view*vec3((tc-offset)/lens,1.));
  vec3 c;
@@ -22734,6 +22831,38 @@ void main(){
          float line=1.-smoothstep(.021,.48,abs(swash-.83-.43*water));
          float wave=(lace*(.29+.62*grain)+line*grain*.271)*(.74+.26*riffle);
          spume=max(spume,wave*(region==0.?.861:.327+.29*water));
+         if(chalkStack.z>0.&&d<327.){
+            vec2 a=p-chalkStack.xy,b=p-chalkReef.xy;
+            vec4 site=dot(a,a)<dot(b,b)?chalkStack:chalkReef;
+            vec2 local=p-site.xy;
+            float radius=length(local);
+            if(radius<site.z+8.){
+               // Distance is unsigned. Read the approach direction across
+               // a real edge, so only exposed faces take the full breaker.
+               vec2 drift=surgeWind.xy,side=vec2(-drift.y,drift.x);
+               vec2 stepUV=drift*bankFrame.zw*.92;
+               float front=textureLod(bankMask,chart+stepUV,0.).r-textureLod(bankMask,chart-stepUV,0.).r;
+               float exposed=smoothstep(-.088,.13,front);
+               float across=dot(local,side),down=dot(local,drift);
+               float age=site.w-.017*across+.192*chopAtEdge;
+               float rush=smoothstep(-1.67,-.32,age)*(1.-smoothstep(.25,1.69,age));
+               float run=dist+min(0.,age)*3.97-max(0.,age)*2.51;
+               float broken=run+.73*chopAtEdge+.22*surge+.55*(shoal.g-.4);
+               float lip=1.-smoothstep(.09,.86+.39*water,abs(broken));
+               float boil=(1.-smoothstep(.14,2.04+.94*water,dist-.84*age+.77*chopAtEdge));
+               // Bubbles separate into strands on the two leeward shoulders.
+               // Keep the current moving even as the breaker drains away.
+               vec2 flow=vec2(across*.37,down*.129-t*.163)+.26*chop;
+               vec2 trail=textureLod(waves,flow,clamp(log2(max(1.,d*.012)),0.,2.)).rg;
+               float streak=smoothstep(.57,1.12,trail.x+.51*trail.y+.34*chop.x);
+               float lee=smoothstep(-.35,.41,down/site.z)*(1.-smoothstep(1.1,6.6,dist));
+               float runout=smoothstep(-.44,.77,age)*(1.-smoothstep(1.,2.01,age));
+               float white=rush*(.44+.56*exposed)*(.88*lip+boil*.87)*(.36+.83*grain);
+               white+=lee*(.21+.55*runout)*streak*(.49+.51*grain);
+               float mask=(1.-smoothstep(site.z+5.,site.z+8.,radius))*(1.-smoothstep(245.,327.,d));
+               spume=max(spume,mask*white);
+            }
+         }
       }
    }
    vec3 refl=skyColor(reflected);
@@ -31122,6 +31251,37 @@ function assignSamplers(p){
    gl.uniform1i(p.casterDepth,16);gl.uniform1i(p.shadow,2);gl.uniform1i(p.decals,3);gl.uniform1i(p.terrain,7);gl.uniform1i(p.envMap,4);gl.uniform1i(p.mirrorMap,5);
  }
 }
+function rockInView(cam,rock){
+ const x=rock.center[0]-cam.p[0],z=rock.center[2]-cam.p[2],h=cam.p[1];
+ return x*x+z*z+h*h<352*352&&x*cam.f[0]+z*cam.f[2]-h*cam.f[1]>-rock.radius-10
+}
+function surfPhase(t){
+ return t-5.4*Math.floor((t+2.7)/5.4)
+}
+function setBreakers(p,cam,shore){
+ p.splashGroup=0;
+ const rocks=passID===0&&settings.track===0&&shore&&p.bankMask&&p.chalkStack&&p.swashA&&p.swashB&&p.surgeWind&&cam.p[1]>.05&&course?.ravineInfo?.chalk;
+ if(rocks){
+    const s=rocks.stack,r=rocks.reef,seenS=rockInView(cam,s),seenR=rockInView(cam,r);
+    if(seenS||seenR){
+       const t=cam.time,sa=surfPhase(t-.85),ra=surfPhase(t-3.12);
+       const wind=mode==='photo'||mode==='setup'&&crashLab.active?courseWind(t):airFlow;
+       gl.uniform4f(p.chalkStack,s.center[0],s.center[2],s.radius,sa);
+       gl.uniform4f(p.chalkReef,r.center[0],r.center[2],r.radius,ra);
+       gl.uniform3f(p.surgeWind,wind.dir[0],wind.dir[1],wind.speed);
+       p.chalkOn=true;
+       const g=seenS&&sa>-.485&&sa<1.775?1:seenR&&ra>-.485&&ra<1.775?2:0;
+       const toe=g===1?s.shore:g===2?r.shore:null;
+       if(toe?.length>=4){
+          gl.uniform4f(p.swashA,toe[0][0],toe[0][2],toe[1][0],toe[1][2]);
+          gl.uniform4f(p.swashB,toe[2][0],toe[2][2],toe[3][0],toe[3][2]);
+          p.splashGroup=g
+       }
+       return
+    }
+ }
+ if(p.chalkOn){gl.uniform4f(p.chalkStack,0,0,0,0);p.chalkOn=false}
+}
 function setup(p,cam,anchor){
  gl.useProgram(p.id);
  if(p.samplerProgram!==p.id){assignSamplers(p);p.samplerProgram=p.id}
@@ -31135,8 +31295,9 @@ function setup(p,cam,anchor){
   gl.uniform3fv(p.skyFill,lighting.fill);gl.uniform3fv(p.beam,lighting.direct);gl.uniform3fv(p.horizon,lighting.horizon);
  }
  if(p===background){
-    const shore=course?.shore;
+    const chart=course?.shore,shore=chart?.map&&chart.rect?.[2]>0&&chart.rect[3]>0?chart:null;
     gl.uniform1i(p.bankMask,shore?10:7);
+    setBreakers(p,cam,shore);
     if(shore)gl.uniform4fv(p.bankFrame,shore.rect);else gl.uniform4f(p.bankFrame,0,0,0,0);
     const bodyWave=player?.retired?.wave||trialRails?.wave;
     const wave=bodyWave&&elapsed-bodyWave.time<3?bodyWave:player?.pieceWash;
@@ -44752,6 +44913,12 @@ function render(cam,cars,chunks,distant,models){
    if(repeatFace)probeBasis(background,c);else setup(background,c);
    gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
    gl.depthFunc(gl.LESS);gl.depthMask(true);
+   if(pass===0&&background.splashGroup){
+      gl.uniform1f(background.gridCells,-background.splashGroup);
+      const drops=background.splashGroup===1?72:48;
+      gl.drawArraysInstanced(gl.TRIANGLES,0,12,background.seaPass?drops:drops/2);
+      gl.uniform1f(background.gridCells,0)
+   }
    if(background.contact&&pass===0&&c.p[1]>0){
       const n=gfx.fast?44:gfx.level===3?108:78;
       gl.uniform1f(background.gridCells,n);
@@ -47894,7 +48061,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:184,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:185,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -77641,6 +77808,108 @@ function ledgeSupports(R){
     return false
  }
 }
+// The paired stacks at the outer bend are cut by a channel. Each mass
+// closes under water on its own. Geometry uses metres above mean sea level.
+function rivieraChalk185(R,field){
+ const profile=[
+    [.922,-.366],[.984,.096],[.782,.574],[.369,.952],[.062,.751],
+    [-.267,.933],[-.642,.738],[-.947,.367],[-.901,-.084],[-.97,-.44],
+    [-.514,-.833],[-.167,-.937],[.253,-.901],[.679,-.628]
+ ];
+ const N=profile.length,idx=R.indices;
+ function group(s,x,radius,angle,pieces){
+    const J=road(s),o=J.at(x,0);o[1]=0;
+    const C=cos(angle),S=sin(angle),start=idx.length,vertex=R.n/12;
+    const P=(u,y,v)=>[o[0]-u*C+v*S,y,o[2]+u*S+v*C];
+    const mark={s,x,center:o,radius,shore:[]};
+    let low=0,high=0,best=-1;
+    const from=road(s-39).o;
+    // A common fault travels up through several bands. The softer
+    // beds retreat farther into it, leaving the hard shelves proud.
+    for(const [u,v,w,d,lean,phase,breakers,layers] of pieces){
+       const rings=layers.map(([h,size,dip,cut,shift],k)=>profile.map(([a,b],i)=>{
+          const fold=.49*a-.42*b+.144*sin(i*2.13+phase);
+          const joint=clamp(.51+.39*cos(i*1.71+phase)+.14*sin(i*2.34));
+          const split=clamp(.65*a+.814*b-.416);
+          const r=size*(.975+.034*cos(3.17*i+phase+k*.519)-cut*(.41*joint+.74*split));
+          const y=h+dip*fold;
+          low=Math.min(low,y);high=Math.max(high,y);
+          return P(u+w*(a*r+lean*shift),y,v+d*(b*r+.071*shift))
+       }));
+       for(let k=1;k<rings.length;k++){
+          const A=rings[k-1],B=rings[k];
+          const hue=k===1?0x827e70:k===2?0x928678:k===3?0xb9a37d:k%2?0xceb792:0xbca988;
+          const tone=.94+.051*sin(2.47*k+phase);
+          // Share the diagonal but keep the creases between adjoining
+          // fracture planes. The small relief map is the local rock cut.
+          for(let i=0;i<N;i++){
+             const j=(i+1)%N,a=A[i],b=A[j],c=B[i],e=B[j],t=R.n/12;
+             const n=norm(cross(sub(b,a),sub(c,a))),m=norm(cross(sub(b,c),sub(e,c)));
+             const mid=norm(add(n,m)),base=shine(hue,tone*(.933+.069*cos(i*1.317+phase)));
+             const lichen=clamp(.413+.386*sin(i*1.64+phase)+.146*cos(k*3.2));
+             R.pt(a,n,base,2,-36,lichen*.51);R.pt(b,mid,base,2,-36,lichen*.51);
+             R.pt(c,mid,base,2,-36,lichen);R.pt(e,m,base,2,-36,lichen);
+             idx.push(t,t+1,t+2,t+2,t+1,t+3);
+             if(k===2&&breakers.includes(i)){
+                // Spray anchors on the exposed seaward faces, never in
+                // the open cleft. This edge also feeds the foam chart.
+                const q=blend(a,c,-a[1]/(c[1]-a[1]));q[1]=0;mark.shore.push(q)
+             }
+             if(k===3||k===4){
+                const hit=mul(add(c,add(b,e)),1/3),score=dot(m,norm(sub(from,hit)));
+                if(score>best){best=score;mark.hit=hit;mark.normal=m}
+             }
+          }
+       }
+       for(const top of [false,true]){
+          const ring=rings[top?rings.length-1:0],t=R.n/12;
+          const p=mul(ring.reduce(add),1/N);
+          p[1]+=top?.21:-.24;
+          const color=top?0xd1c19d:0x746a59;
+          const faces=ring.map((q,i)=>mul(cross(sub(q,p),sub(ring[(i+1)%N],p)),top?1:-1));
+          R.pt(p,norm(faces.reduce(add)),color,2,-36,top?.86:0);
+          for(let i=0;i<N;i++){
+             const a=t+1+i,b=t+1+(i+1)%N;
+             const n=norm(add(faces[i],faces[(i+N-1)%N]));
+             R.pt(ring[i],n,shine(color,.936+.068*cos(i+phase)),2,-36,top?.64:0);
+             if(top)idx.push(t,a,b);else idx.push(t,b,a)
+          }
+       }
+    }
+    const y=(high+low)*.5,count=idx.length-start;
+    R.ranges.push({center:[o[0],y,o[2]],radius:Math.hypot(radius,high-y+.32),start,count});
+    mark.vertices=R.n/12-vertex;mark.triangles=count/3;
+    mark.firstFace=field.count;field.add(R,start);
+    mark.faces=field.count-mark.firstFace;
+    return mark
+ }
+ // Each row gives elevation, scale, bedding tilt, weathering and shift.
+ // Distinct joint spacing and a broad broken crown on each side of the cleft.
+ const stack=group(3730,-75,14,.198,[
+    [-6.75,-.36,5.46,7.13,.184,.73,[8,9],[
+       [-4.23,1,.25,.041,0],[-.62,.96,.27,.13,0],[1.14,.774,.48,.29,.05],
+       [2.31,.924,.58,.108,.09],[6.32,.96,.773,.151,.18],[7.04,.836,.79,.28,.22],
+       [10.44,.901,.93,.17,.37],[12.26,.701,1.13,.39,.49],[17.57,.812,1.52,.16,.57],
+       [18.26,.674,1.64,.368,.641],[22.48,.711,2.11,.259,.813],
+       [24.14,.593,2.23,.474,.92],[25.69,.467,2.46,.244,1]
+    ]],
+    [7.29,.83,4.71,5.83,.251,3.92,[0,12],[
+       [-4.12,1,.25,.076,0],[-.64,.953,.26,.08,0],[1.23,.81,.453,.347,.086],
+       [2.59,.93,.67,.183,.13],[5.6,.89,.873,.165,.18],[6.24,.728,.979,.334,.284],
+       [8.85,.773,1.326,.224,.437],[12.31,.718,1.644,.249,.552],
+       [13.94,.619,1.68,.324,.702],[15.47,.524,1.971,.22,.912]
+    ]]
+ ]);
+ const reef=group(3786,-44,7,.121,[
+    [0,0,6.48,3.96,.196,2.63,[0,9,10,12],[
+       [-3.88,1,.28,.04,0],[-.638,.983,.36,.064,0],[.83,.928,.581,.19,.062],
+       [1.62,.831,.86,.131,.191],[2.11,.711,1.139,.312,.338],
+       [3.36,.624,1.584,.22,.623],[4.11,.43,1.627,.186,.927]
+    ]]
+ ]);
+ return {stack,reef,gap:blend(stack.center,reef.center,.5)}
+}
+
 function populateSlopes(R,field,track){
  const red=track===1,alpine=track===2,budget=compactGraphics;
  const info={stones:0,shale:0,scrub:0,tufts:0,trees:0,columns:0,spears:0,pear:0,chips:0,seats:0,spans:[]};
@@ -78085,6 +78354,9 @@ function populateSlopes(R,field,track){
  for(const tile of R.beds){info.seats+=tile.marks.length/5;tile.marks=new Float32Array(tile.marks)}
  if(!red)waterRocks(R,field,track,info);
  field.add(R,start);
+ // Keep ordinary cliff scatter out of the cleft. The shore mask still
+ // takes the exact waterline from both new indexed groups.
+ if(track===0)info.chalk=rivieraChalk185(R,field);
  if(!red)R.shore=shoreChart(field,info);
  return info
 }
@@ -96455,7 +96727,7 @@ const crashLab=(()=>{
  let survey=null;
  function railApproach(){
     const type=$('benchTarget').value;
-    return type==='sweep'?'sweep':type==='angle'
+    return dropSites[type]?type:type==='sweep'?'sweep':type==='angle'
  }
  function sectionKey(){
     return settings.track+'/'+$('benchTarget').value
@@ -96476,6 +96748,9 @@ const crashLab=(()=>{
     if(!rails||!railAvailable())return;
     const list=breakawayRuns[settings.track];
     if(!Number.isInteger(i)||!list[i]||car.testBank.index===i)return;
+    // Moving to any other rail leaves the special launch and restores
+    // the ordinary drop. The normal rail picker and speed remain usable.
+    if(dropSites[$('benchTarget').value])$('benchTarget').value='bank';
     pickedSite.set(sectionKey(),i);
     reset();resetLook()
  }
@@ -96493,7 +96768,7 @@ const crashLab=(()=>{
     }
     plotSite(survey.map,i);
     const value=Math.round(abs(row.angle)*1800/PI)/10;
-    $('railApproach').textContent=(survey.angle==='sweep'?'Rail sweep':survey.angle?'Angled rail':'Rail drop')+'  ·  '+value+'°';
+    $('railApproach').textContent=(dropSites[survey.angle]?(i===dropSites[survey.angle].index?dropSites[survey.angle].name:'Rail drop'):survey.angle==='sweep'?'Rail sweep':survey.angle?'Angled rail':'Rail drop')+'  ·  '+value+'°';
     $('railNumber').textContent='Rail '+(i+1)+'  ·  '+sectionName(row.side);
     $('railDistance').textContent=row.lo+'–'+row.hi+' m  ·  '+(row.hi-row.lo)+' m long';
     $('railUse').textContent=car.testBank.index===i?'Back to test':'Use rail '+(i+1);
@@ -96917,7 +97192,7 @@ const crashLab=(()=>{
     leaveSeat();
     if(exhibit){partStand.dispose();exhibit=null}
     const name=$('benchTarget').value,wall=name.endsWith('wall');
-    const bank=name==='bank'||name==='angle'||name==='sweep';
+    const bank=name==='bank'||name==='angle'||name==='sweep'||!!dropSites[name];
     garageAngle=bank?(car.testBank.side>0?2.66:.489):wall?1.255:2.02;
     tilt=bank?.39:wall?.36:.264;zoom=bank?.83:.95;
     if(car.testPost){garageAngle=(car.testPost.offset<0?-1:1)*(car.testRear?-2.045:2.065);tilt=.421;zoom=1.032}
@@ -96997,7 +97272,7 @@ const crashLab=(()=>{
        if(car.testLoose)apron??=isolate(provingGround);
        if(!seeking){spareLog=emptyLog();currentLog={}}
        if(watch)[car,peer]=[peer,car]
-    }else if(['bank','angle','sweep'].includes(target)&&railAvailable()){
+    }else if((['bank','angle','sweep'].includes(target)||dropSites[target])&&railAvailable()){
        rails=instrumentBank(car,speed,railApproach(),pickedSite.get(sectionKey()))
     }else if(target.startsWith('air')){
        instrumentAero(car,speed,target.slice(3))
@@ -99084,6 +99359,11 @@ const crashLab=(()=>{
     const glass=glassReport();
     const wheelInfo=loose&&!stand&&!visible&&!tracking&&!clean&&!exhibit&&!glass&&(!focus||focus===loose.node);
     looseTelemetry(wheelInfo?loose:null,hit,blow);
+    if(car.testBank?.aim&&!focus&&!stand&&!clean){
+       const landing=car.testBank.stone;
+       if(landing)report=(landing.label==='stack'?'Split stack':'Low reef')+'  ·  '+Math.round(landing.speed*3.6)+' km/h closing';
+       else if(car.retired?.wave)report='Open water  ·  Clear of rock'
+    }
     if(focus?.free?.wheel&&focus.free.bead&&!loose&&!exhibit&&!clean&&report)
        report+='  ·  Rim '+rimReading(focus.free);
     $('benchParts').textContent=glass||report||(hit?'No major parts detached':rails?'Launch across a live breakaway section':'Drag to orbit  ·  Scroll or pinch to zoom');
@@ -99203,7 +99483,9 @@ const crashLab=(()=>{
     $('benchDelta').textContent=(dtMs>0&&contactStep>=0?'+':'')+dtMs+' ms';
     $('benchDelta').title=contactStep<0?'Since launch':car.testAero==='Clean'?'From coast mark':car.testAero?'From release':car.testLeak?'From puncture':car.testWheel?'From wheel release':'From first contact';
     slider.setAttribute('aria-valuetext',dtMs+' milliseconds '+$('benchDelta').title.toLowerCase());
-    $('benchJump').textContent=car.testFlight?.arrow?'To sign':car.testFlight?'To strike':car.testAero==='Clean'?'To 0.20 s':car.testLeak?'To puncture':car.testWheel||car.testAero?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
+    const coast=canFollowDrop();
+    $('benchJump').title=coast?'Follow the drop to first rock contact or the water (I)':'Pause at first contact (I)';
+    $('benchJump').textContent=coast?'To shore':car.testFlight?.arrow?'To sign':car.testFlight?'To strike':car.testAero==='Clean'?'To 0.20 s':car.testLeak?'To puncture':car.testWheel||car.testAero?'To release':car.testRoll?'To trip':'To impact';    const liftPart=$('benchInspect');
     liftPart.hidden=!focus||!!focus.beam||!!focus.hardware&&!focus.free;
     $('benchTurnbar').hidden=!focus||!exhibit;
     $('benchSlice').hidden=!focus?.rotor||focus.exposed||!solo||!!exhibit;
@@ -99330,6 +99612,11 @@ const crashLab=(()=>{
     $('benchFlights').hidden=$('benchFlights').disabled=!available;
     $('benchSigns').hidden=$('benchSigns').disabled=!available;
     if(!available&&flightSites[$('benchTarget').value])$('benchTarget').value='0';
+    const coast=rail&&available&&!!course?.ravineInfo?.chalk;
+    for(const opt of $('benchRails').querySelectorAll('[data-coast]')){
+       opt.hidden=opt.disabled=!coast;
+       if(!coast&&opt.selected)$('benchTarget').value=rail?'bank':'0'
+    }
     $('benchRails').hidden=$('benchRails').disabled=!rail;
     if(rail)$('benchRails').label=railSiteNames[settings.track]+' · Breakaway rail';
     if(!rail&&['bank','angle','sweep'].includes($('benchTarget').value))$('benchTarget').value='0';
@@ -99369,13 +99656,18 @@ const crashLab=(()=>{
  // Re-run the same 120 Hz test to an earlier step. There are no
  // saved models to switch between. Preserve the chosen camera, pause
  // cues and keep the furthest visited tick on the scrubber.
+ function canFollowDrop(){
+    return car.testBank?.aim&&!focus&&!stand&&!clean&&!!car.breaches&&!car.testBank.stone&&!car.retired?.wave&&!done
+ }
  function seek(n,stopAtWheel=false,findPole=false,fraction=null){
     seekSound();
     beforeBend=0;endClip();
     const jump=n==null;
+    const coast=jump&&canFollowDrop();
     const hunt=jump&&car.testFlight;
     const stop=()=>car.testFlight.arrow?car.testFlight.crossed:car.testFlight.first;
-    if(hunt)n=stop()?.step??Math.ceil((car.testFlight.across?10:4.2)/dt);
+    if(coast)n=11/dt;
+    else if(hunt)n=stop()?.step??Math.ceil((car.testFlight.across?10:4.2)/dt);
     else if(jump)n=contactStep>=0?contactStep:car.testLoose?Math.ceil(6/dt)+1:4/dt;
     n=clamp(Math.round(n),0,11/dt+1);
     const find=focus&&locatePart(focus),hide=hidden,soloBefore=solo;
@@ -99387,7 +99679,7 @@ const crashLab=(()=>{
              step(fraction!=null&&index+1===n);
              if(findPole&&car.testPost?.sample)break;
              if(stopAtWheel&&hubBreak()===index)break;
-             if(jump&&(hunt?stop():car.testHit))break
+             if(jump&&(coast?car.testBank.stone||car.retired?.wave:hunt?stop():car.testHit))break
           }
        });
        if(fraction!=null&&priorPose&&index===n)priorPose.fraction=fraction;
@@ -99677,7 +99969,11 @@ const crashLab=(()=>{
     $('testImpact').onclick=open;$('benchBack').onclick=close;
     $('benchSpeed').oninput=()=>{const follow=focus;reset();if(follow)resetLook()};
     installSurvey();
-    $('benchTarget').onchange=()=>{watch=+(['pairRoof','pairDoor'].includes($('benchTarget').value));pairOptions();reset();resetLook()};
+    $('benchTarget').onchange=e=>{
+       const target=$('benchTarget').value,site=dropSites[target];
+       if(e&&site)$('benchSpeed').value=site.speed;
+       watch=+(['pairRoof','pairDoor'].includes(target));pairOptions();reset();resetLook()
+    };
     $('rollLatch').onchange=$('hubValve').onchange=()=>{reset();resetLook()};
     $('benchInspect').onclick=inspectPiece;
     $('benchSolo').onclick=isolatePiece;
@@ -114186,12 +114482,20 @@ function instrumentCar(p,speed,wall,offset,rear=false,diameter=38){
 function defaultRailSection(track,oblique){
  return (oblique?[0,4,6]:[0,2,1])[track]
 }
+// Two optional drop lines on the same physical barrier as Time Trial.
+// The launch starts 2.12 m from the centreline. The car still has to
+// tear the rail, clear the bank and fall far enough to touch stone.
+const dropSites={
+ stackDrop:{name:'Split stack',index:6,s:3724,speed:155},
+ reefDrop:{name:'Low reef',index:6,s:3786,speed:94}
+};
 function railLaunch(track,oblique,requested){
  const list=breakawayRuns[track];
  if(!list?.length)return null;
- const index=Number.isInteger(requested)&&list[requested]?requested:defaultRailSection(track,oblique);
- const [lo,hi,side]=list[index];
- return {index,lo,hi,side,s:(lo+hi)*.5,angle:side*(oblique==='sweep'?42*Math.PI/180:Math.PI*.5+(oblique?-.408:0))}
+ const site=track===0&&dropSites[oblique],tilt=site?false:oblique;
+ const index=Number.isInteger(requested)&&list[requested]?requested:site?site.index:defaultRailSection(track,tilt);
+ const [lo,hi,side]=list[index],chosen=site&&site.index===index;
+ return {index,lo,hi,side,s:chosen?site.s:(lo+hi)*.5,angle:side*(tilt==='sweep'?42*Math.PI/180:Math.PI*.5+(tilt?-.408:0))}
 }
 function instrumentBank(p,speed,oblique=false,requested){
  const {index,s,side,angle}=railLaunch(settings.track,oblique,requested);
@@ -114199,6 +114503,7 @@ function instrumentBank(p,speed,oblique=false,requested){
  p.travel=p.angle=angle;
  p.v=p.ride.lastSpeed=speed/3.6;p.testSpeed=speed;
  p.testBank={side,index,contacts:[],peak:0};
+ if(settings.track===0&&dropSites[oblique]?.index===index)p.testBank.aim=oblique;
  bodyOf(p);
  return testRails()
 }
@@ -120616,7 +120921,7 @@ class FallTerrain {
           const n=[b[h],b[h+1],b[h+2]];
           const h0=(x-xx)*n[0]+(y-yy)*n[1]+(z-zz)*n[2];
           if(abs(h0)>radius)continue;
-          visit([xx,yy,zz],[ax,ay,az],[bx,by,bz],n,h0)
+          visit([xx,yy,zz],[ax,ay,az],[bx,by,bz],n,h0,q)
        }
     }
  }
@@ -120725,6 +121030,21 @@ function landingStrut(p,b,h){
  const peak=Math.min(h.closing*1.31,.52*h.closing+.48*h.jolt/share);
  const load=peak*arm*(lim?.86:1.08);
  if(load<=7.88)return;
+ // Give airborne wheels the same material response as a tyre hit
+ // against a car or a pole. Only the remaining approach after spring
+ // travel can load the rim. Charge half the impulse times the closing
+ // speed at most, less the measurable rebound. Never add a second kick.
+ const left=h.closing-(h.reserve||0);
+ if(left>5.5){
+    const rebound=Math.max(0,vdot(worldVelocity(b,h.arm),h.n));
+    const work=.5*h.jolt*Math.max(0,left-rebound);
+    if(work>.33){
+       const steer=p.ride?.steer?.[index]||0;
+       const r=contactAxle(p,b,index,t.hub||0),f=mad(mul(b.f,cos(steer)),b.r,sin(steer));
+       const m={tire:index,axes:[r,cross(f,r),f]};
+       mountedBead(p,b,m,h.arm,h.n,left,left,work)
+    }
+ }
  const lip=t.footing?.765:1,cut=(lim?20.84:15.38)*lip;
  if(engaged>.67&&h.closing>cut&&h.jolt/share>1.47)
     openCasing(p,index,2.1+4.64*clamp((h.closing-cut)/9.32),t.footing?'Footing':'Landing');
@@ -120753,7 +121073,7 @@ function impactLand(p,b,field,dt,from){
     }
     return out
  }
- field.near(b.c,3.25,(o,a,f,normal,h)=>{
+ field.near(b.c,3.25,(o,a,f,normal,h,face)=>{
     const facing=h-vdot(move,normal)<0?-1:1,plane=h*facing;
     const n=mul(normal,facing),offset=sub(b.c,o);
     const x=vdot(n,b.r),y=vdot(n,b.u),z=vdot(n,b.f),base=plane-y*dy-z*dz;
@@ -120778,7 +121098,7 @@ function impactLand(p,b,field,dt,from){
           if(velocity>=d||tangent(mad(point,swept,-d/velocity),0)>spread*spread)return
        }
        const closing=-vdot(worldVelocity(b,arm),n);
-       arr[slot]={arm,n,depth:-d,closing,tyre:tire,tire:tire?slot:null,reserve:0,jolt:0}
+       arr[slot]={arm,n,depth:-d,closing,tyre:tire,tire:tire?slot:null,reserve:0,jolt:0,face}
     }
     // Avoid transforming the hundreds of samples on the far face.
     for(let j=0;j<shape.length;j++){
@@ -120833,6 +121153,26 @@ function impactLand(p,b,field,dt,from){
     if(!(h.jolt>0))continue;
     if(!worst||h.closing>worst.closing)worst=h;
     if(!h.tyre&&(!contact||h.closing>contact.closing))contact=h
+ }
+ // The launch inspector uses the same triangle and normal impulse
+ // that resolved the collision. A nearby pass or an earlier strike
+ // on the bluff must never count as contact with either island.
+ if(p.testBank?.aim&&!p.testBank.stone&&worst){
+    const pair=course?.ravineInfo?.chalk;
+    let pick;
+    if(pair)for(const impact of hits){
+       if(!(impact.jolt>0&&impact.closing>0)||pick&&pick.speed>=impact.closing)continue;
+       const q=impact.face;
+       const g=q>=pair.reef.firstFace?pair.reef:pair.stack;
+       if(q>=g.firstFace&&q<g.firstFace+g.faces){
+          const buf=field.blocks[q>>12],j=3*(q&4095);
+          const at=i=>{const k=buf.corner[j+i];return [buf[k],buf[k+1],buf[k+2]]};
+          const o=at(0),local=sub(add(b.c,impact.arm),o);
+          const pt=add(o,terrainFoot(local,sub(at(1),o),sub(at(2),o)));
+          pick={label:g===pair.stack?'stack':'reef',speed:impact.closing,p:pt,face:q,impulse:impact.jolt,at:b.clock}
+       }
+    }
+    if(pick)p.testBank.stone=pick
  }
  // Resolve independent faces at the foot of a cliff without paying
  // for the same coplanar penetration once per corner.
