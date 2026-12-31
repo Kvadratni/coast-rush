@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 186</title>
+<title>Coast Rush · 187</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -11370,7 +11370,15 @@ class RaceAudio {
        const shift=[1,.914,1.071][pick];
        // Reserve the bolt snap for separation. One voice includes the
        // local ring and case chatter as well as the initial contact.
-       if(part==='girder'){
+       if(part==='lampCap'){
+          spot('lid',.003,.39,1.21*shift,.006,.026);
+          spot('ring',.012+.004*pick,.78,1.11/shift,.001,.079)
+       }else if(part==='lampPaper'){
+          spot('hollow',0,.92,1.14*shift,.002,.041);
+          spot('soil',.009,.28,1.47/shift,.03,.024);
+          let body=0;
+          for(let i=0;i<v.length;i++)v[i]=body+=.276*(v[i]-body)
+       }else if(part==='girder'){
           // Build the separation at the bolt, a hard edge clatter and
           // a muffled contact on the bank. Each occupies one voice.
           if(pick===0){
@@ -11608,6 +11616,13 @@ class RaceAudio {
           spot('snap',0,.942,(part==='loom'?1.245:.972)*shift);
           spot('lug',.013,.379,1.35,.025,.044)
        }
+    }
+    // Recut existing mono spots. Add the wood response once its takes
+    // are ready. The cap and hanger share one voice with the impact.
+    for(let j=0;j<3;j++)for(const id of ['lampCap','lampPaper']){
+       const b=make(id==='lampCap'?.189:.132);
+       scatter(b.getChannelData(0),id,j);
+       bank[id+j]=finish(b,.104)
     }
     const stock={
       pane:[.876,.011,[335,571,948,1658,2224,3917,5272,7241]],
@@ -12264,7 +12279,14 @@ class RaceAudio {
           const at=Math.round(rate*(k?.118-.009*j:.038+.007*j));
           for(let i=0,n=Math.min(v.length-at,x.length);i<n;i++)v[at+i]+=x[i]*(k?-.286:.441)
        }
-       bank['snowSplit'+j]=finish(b,.103)
+       bank['snowSplit'+j]=finish(b,.103);
+       for(const id of ['lampCap','lampPaper']){
+          const cap=id==='lampCap',take=bank[id+j],out=take.getChannelData(0);
+          const wood=bank[(cap?'woodKnock':'woodSoil')+j].getChannelData(0);
+          if(cap)for(let i=0;i<out.length;i++)out[i]*=.51;
+          for(let i=0,n=Math.min(wood.length,out.length);i<n;i++)out[i]+=wood[i]*(cap?.91:.192);
+          finish(take,.112)
+       }
     }
     return bank
   }
@@ -12929,7 +12951,8 @@ class RaceAudio {
       const hinge=k==='tear'&&(s==='doorRip'||s==='lidRip');
       // Loose wood competes as one family per side in queueBreak.
       // Choose the backing and section only for the winning contact.
-      const board=k==='looseWood'&&(s==='slope'?'woodSoil':
+      const board=k==='looseWood'&&(q.a.ridgeLamp==='shade'?'lampPaper':s==='slope'?'woodSoil':
+        q.a.ridgeLamp==='cap'?'lampCap':
         q.a.snowFence&&q.a.kind!=='post'&&(s==='ground'||s==='timber')?'woodSlat':
         s==='car'&&q.a.kind==='post'?'woodPost':
         s!=='ground'?'woodKnock':q.a.kind!=='post'&&q.mass<=15.5?'woodSlat':'woodLand');
@@ -12997,7 +13020,7 @@ class RaceAudio {
           if(!g)m.gates.set(q.a,g={});
           g[q.action]={at:now,level:q.level,when}
         }
-        if(board==='woodSoil'){
+        if(board==='woodSoil'||board==='lampPaper'&&s==='slope'){
           (m.soilHits??=[])[q.side+1]={at:now,level:q.level}
         }
         if(q.action==='edgeTick'){
@@ -13433,7 +13456,8 @@ class RaceAudio {
     if(!point||!(speed>(split?.25:land?1.1:.79))||!Number.isFinite(speed))return;
     const m=this.fractureMix();if(!m?.ear.body?.c||m.mic)return;
     const ray=this.freeRay(m.ear,point,point);if(!ray)return;
-    if(!split&&piece){
+    const lamp=piece?.ridgeLamp,paper=lamp==='shade',cap=lamp==='cap'||split&&piece?.shedsCap;
+    if(!split&&piece&&(!lamp||kick!=null)){
        // The frame splits once. Subsequent contacts use the applied
        // impulse and the same work estimate in joules as a loose rail.
        const work=500*kick*speed,mass=1000*piece.mass;
@@ -13446,13 +13470,13 @@ class RaceAudio {
           const load=this.unit(Math.log1p(work/(2+.14*mass))/4.55);
           // A post runs along its local up axis. Other boards run
           // along their length. End grain gives a brighter knock.
-          const axis=post?piece.u:piece.f;
+          const axis=post&&piece.ridgeLamp!=='mast'?piece.u:piece.f;
           const end=normal&&axis?this.unit(Math.abs(vdot(axis,normal))):0;
           const gain=soft?.197:car&&post?.506:car?.431:surface==='timber'?.277:.358;
           // Below a solid blow the soft bank absorbs much of the
           // fall. Keep pressure and grain in the loudest landings.
           const contact=soft?this.unit(Math.sqrt(work/97)):1;
-          const level=gain*contact*(.874+.184*scale)*load**.72/(1+.011*dist*dist);
+          const level=gain*contact*(.874+.184*scale)*load**.72*(paper?.58:cap?.84:1)/(1+.011*dist*dist);
           if(soft){
              // A pile can arrive on the bank in rapid succession.
              // Leave a little room between soft landings on one side,
@@ -13483,11 +13507,12 @@ class RaceAudio {
        return this.queueBreak(m,piece,'roofSheet',pan,dist,level,level*(hard?1.29:1.1),
           pitch,mass,'strike',undefined,0,surface)
     }
-    const {dist,pan}=ray,key=split?(piece?.snowFence&&this.contacts.snowSplit0?'snowSplit':'woodSplit'):land?'woodLand':'woodKnock';
+    const {dist,pan}=ray,key=paper?'lampPaper':cap?'lampCap':
+       split?(piece?.snowFence&&this.contacts.snowSplit0?'snowSplit':'woodSplit'):land?'woodLand':'woodKnock';
     const load=Math.sqrt(this.unit(speed/(land?9:split?33:20)));
-    const level=(split?.247+.57*load:land?.293*load:.412*load)/(1+.011*dist*dist);
+    const level=(split?.247+.57*load:land?.293*load:.412*load)*(paper?.47:lamp==='cap'?.74:1)/(1+.011*dist*dist);
     if(!(level>.027))return;
-    const pitch=(land?.905:split?.914:.948)+.139*load;
+    const pitch=(paper?.963:lamp==='cap'?1.112:lamp==='mast'?.793:land?.905:split?.914:.948)+.139*load;
     this.queueBreak(m,point,key,pan,dist,level,level*(split?1.87:land?.84:1.13),
        pitch,10,split?'release':'strike',undefined,0,'timber')
   }
@@ -48083,7 +48108,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:186,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:187,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -81032,6 +81057,9 @@ function templeGrounds(far,n,ds,level,village,layers){
  for(let j=0;j<n;j+=13){
     let s=j*ds;
     for(let side of [-1,1]){
+       // Omit the fixed version only when this exact side and row have
+       // a surveyed breakable lamp, including after the post has fallen.
+       if(rallyRoad?.yard?.rows.get(j)?.some(g=>g.side===side&&g.ridgeLamp))continue;
        if(sakuraWall(s)||j%26===(side===1?0:13))site(s,side*10.827,.04,0,beacon)
     }
  }
@@ -85541,10 +85569,64 @@ function foldRoofMesh(strip,folds){
 // only after the bolt line gives way. The collision half-extents also
 // define the six rendered faces. The small paint, grain and studs stay
 // attached to that piece, including in the ordinary incident viewer.
+// Surveyed versions of Sakura's roadside beacons. All fittings live
+// in their own member's local mesh, including the hanger on the arm.
+function ridgeLampMesh(B,p,at,a,b,d){
+ const ash=0x352c2a,red=0x99402b,bronze=0xa3794a,cedar=0x543021;
+ if(p.ridgeLamp==='mast'){
+    const ring=(lo,hi,r,t,c,m=8)=>B.tube(at(lo,0,0),at(hi,0,0),r,t,c,m,8,true);
+    ring(-a,a,.132,.086,cedar,245);
+    ring(-a+.059,-a+.392,.137,.13,ash);
+    ring(-a+.32,-a+.362,.137,.137,bronze);
+    ring(a-.254,a-.015,.119,.119,red);
+    ring(a-.053,a-.012,.121,.121,bronze);
+    return
+ }
+ if(p.ridgeLamp==='arm'){
+    const yaw=Math.atan2(p.f[0],p.f[2]),x=a-.166;
+    B.box(p.c,d*2,b*2,a*2,red,245,yaw);
+    for(const t of [-a+.048,a-.053])B.box(at(t,0,0),2*d+.009,2*b+.008,.044,ash,8,yaw);
+    B.tube(at(x,-b,0),at(x,-.383,0),.025,.021,ash,8,6,true);
+    B.tube(at(x,-.367,0),at(x,-.383,0),.049,.049,bronze,8,8,true);
+    return
+ }
+ // Matching octagonal rings, capped at the release seam. Local F is
+ // vertical on both the paper shade and its separate lacquered lid.
+ const point=(k,h,r)=>at(h,r*sin(k*PI/4),r*cos(k*PI/4));
+ function band(y,r,h,t,c,m=8){
+    for(let i=0;i<8;i++){
+       const A=point(i,y,r),D=point(i,h,t);
+       if(!r)B.tri(A,point(i+1,h,t),D,c,m);
+       else if(!t)B.tri(A,point(i+1,y,r),D,c,m);
+       else B.quad(A,point(i+1,y,r),point(i+1,h,t),D,c,m)
+    }
+ }
+ if(p.ridgeLamp==='cap'){
+    band(-a,0,-a,d,ash);
+    band(-a,d,-a+.039,d,red);
+    band(-a+.039,d,-a+.055,d,bronze);
+    band(-a+.055,d,a-.027,.154,ash);
+    band(a-.027,.154,a,.091,bronze);
+    band(a,.091,a,0,ash);
+    return
+ }
+ const y=-a+.168;
+ band(-a,0,-a,.233,ash);
+ band(-a,.233,-a+.076,d,ash);
+ band(-a+.076,d,y-.059,d,red);
+ band(y-.059,d,y-.041,d,bronze);
+ band(y-.041,d,y,d,ash);
+ band(y,d,y,.263,ash);
+ band(y,.263,a,.263,0xffce84,14);
+ band(a,.263,a,0,ash);
+ for(let i=0;i<8;i++)
+    B.tube(point(i,y,.263),point(i,a,.263),.011,.011,ash,8,4);
+ for(const h of [y+.056,a-.076])band(h,.266,h+.018,.266,red)
+}
 function drawTimber(B,p){
  const start=B.n,a=p.size[2],b=p.size[1],d=p.size[0];
  const at=(x,y,z)=>mad(mad(mad(p.c,p.f,x),p.u,y),p.r,z);
- const post=p.kind==='post',stripe=p.kind==='stripe';
+ const post=p.kind==='post'&&!p.ridgeLamp,stripe=p.kind==='stripe';
  const shore=p.kind==='verge'||p.kind==='cedar'||p.kind==='desk';
  const cap=p.kind==='roof';
  const wood=p.snowFence?(post?0x74604a:0x967652):
@@ -85556,7 +85638,8 @@ function drawTimber(B,p){
  };
  // Project the local timber axes once. After fracture moveTimber
  // changes positions and normals only. Grain and paint stay registered.
- if(cap)drawRoofSheet(B,p,at,a,b,d);
+ if(p.ridgeLamp)ridgeLampMesh(B,p,at,a,b,d);
+ else if(cap)drawRoofSheet(B,p,at,a,b,d);
  else{
     const tint=(h,k,c)=>B.quad(at(h,-b,k),at(h,b,k),at(h,b,-k),at(h,-b,-k),c,245);
     face(d,-a,-b,a,b,wood,245);
@@ -85572,7 +85655,7 @@ function drawTimber(B,p){
     B.data[i+11]=post?along+inset:rise+inset
  }
  const tone=rng(7421+p.slot*317);
- if(!cap) for(const side of [-1,1]){
+ if(!cap&&!p.ridgeLamp) for(const side of [-1,1]){
     if(!post){
        // Dark longitudinal streaks lie below chipped reflective paint.
        for(let i=0;i<12;i++){
@@ -85655,6 +85738,11 @@ function moveTimber(strip){
        strip.finish=fold
     }
     for(let i=0;i<src.length;i+=12){
+       // The slot is loose at this live or replay instant. Leave the
+       // powered stock mesh untouched for a rewind or a fresh launch.
+       if(home.ridgeLamp==='shade'&&src[i+9]===14){
+          dst[i+6]=.573;dst[i+7]=.461;dst[i+8]=.34;dst[i+9]=8
+       }
        for(let j=0;j<=3;j+=3){
           const k=i+j;
           const dx=src[k]-(j?0:home.c[0]),dy=src[k+1]-(j?0:home.c[1]),dz=src[k+2]-(j?0:home.c[2]);
@@ -94348,7 +94436,7 @@ const classSeries=[
   rule:'Cross every split on the road. Cuts cost at least 2 s. A missed gate or a tow costs 4 s.',
   rounds:[
    {id:'pass',name:'High pass',note:'Keep the striped snow fence on your right at the first left. Watch for rocks and the viaduct.',track:2,time:0,weather:0,event:2,meters:2270,marks:[79,62,52]},
-   {id:'ridge',name:'Ridge run',note:'Read the tree line through the fog. Brake before blind turns and avoid the drainage ditches.',track:6,time:3,weather:2,event:2,meters:3260,marks:[118,96,81]},
+   {id:'ridge',name:'Ridge run',note:'Keep the three amber lanterns on your left. Brake before blind turns and avoid the drainage ditches.',track:6,time:3,weather:2,event:2,meters:3260,marks:[118,96,81]},
    {id:'mill',name:'Logging road',note:'Orange means gravel. The fence and shelter can break apart. Give the log stacks room.',track:7,time:0,weather:3,event:2,meters:4550,marks:[190,148,127]}
   ]},
  {id:'race',name:'Circuit',title:'Circuit cup',group:'GT and prototypes',cars:[0,2,9,1,5,11],hint:'Six to ten cars · One class',
@@ -105768,7 +105856,10 @@ function tumbleHousing(p,a,id,dt){
        if(!stage&&!derbyEvent()&&abs(x)>4.86&&abs(x)<10.5&&floor<2.2&&
           floor+supportToe(q.shape,q.frame,ground).h<.14){
           touch=spanPavement(q,a.s,skin,rest,drag)
-       }else if(floor<1.66&&(abs(x)>5.47||ground[1]<.99999)){
+       }else if((floor<1.66||stage&&abs(x)>5.47)&&(abs(x)>5.47||ground[1]<.99999)){
+          // The rally bank can stand metres above the road plane. A
+          // tread or panel may already touch it while high above the
+          // asphalt. Probe under its support point before correcting.
           const low=q.wheel?treadToe(q,ground):supportToe(q.shape,q.frame,ground);
           const at=add(q.center,low.r);
           const patch=roadProbe(a.s,at[0],at[2],q.patch??={},true);
@@ -114050,7 +114141,7 @@ function cedarRoadside(stage){
     const size=[width/2,height/2,len(delta)/2],c=blend(a,b,.5);
     const board={c,r,u,f,size,axes:[r,u,f],length:2*size[2],height,width,kind,slot:parts.length,
        s:g.s,bound:len(size),mass,side:g.side};
-    parts.push(board);g.boards.push(board)
+    parts.push(board);g.boards.push(board);return board
  }
  // Take the post base from the exact collision face, then turn its
  // wide side towards the road. Each short bay breaks independently.
@@ -114101,6 +114192,28 @@ function cedarRoadside(stage){
              beam(g,add(a,forward),add(b,forward),.074,.163,h>.65?'verge':'cedar',.014)
           }
        }
+    }
+    return {groups,parts,rows}
+ }
+ // Ridge run replaces only the three lamps on the open shoulder.
+ // Their oil-paper shades hang at the elevation of the fixed beacons.
+ // Use the exact ditch triangle for the foot and the long body axis
+ // for the mast so a fallen post can land on either end.
+ if(settings.track===6&&rallyRound()?.id==='ridge'){
+    for(const i of [1209,1222,1235]){
+       const g=start(i,-1,5.9,5.7,'LANTERN DOWN');
+       g.ridgeLamp=true;
+       const J=road(g.s),foot=root(g.s,-10.827),rise=J.o[1]+.04-foot[1];
+       const at=(z,h)=>mad(mad(foot,J.r,z),up,h+rise);
+       const rod=(name,z,y,t,w,kg)=>{
+          const m=beam(g,at(z,y),at(z,t),w,w,name==='mast'?'post':'cedar',kg*.001,J.r);
+          m.ridgeLamp=name
+       };
+       rod('mast',0,-rise-.069,3.99,.238,16*(4.059+rise));
+       const arm=beam(g,at(.119,3.874),at(.744,3.874),.163,.134,'cedar',.008);
+       arm.ridgeLamp='arm';
+       rod('shade',.578,2.413,3.323,.602,4.8);
+       rod('cap',.578,3.323,3.491,.608,3.4)
     }
     return {groups,parts,rows}
  }
@@ -114320,7 +114433,8 @@ function rallySurvey(){
        space=3+Math.floor(r()**1.41*(settings.track===2?13:10))
     }
  }
- if(stage.cedar||settings.track===2&&rallyRound()?.id==='pass')stage.yard=cedarRoadside(stage);
+ if(stage.cedar||settings.track===2&&rallyRound()?.id==='pass'||
+    settings.track===6&&rallyRound()?.id==='ridge')stage.yard=cedarRoadside(stage);
  return stage
 }
 // Sweep the same sprung chassis members used in car-to-car impacts.
@@ -116054,8 +116168,9 @@ function quaySurvey(){
 }
 function timberSnapshot(){
  if(!siteTimber?.loose.length)return null;
- return siteTimber.loose.map(({slot,c,r,u,f,length,kind,v,roofFold})=>{
+ return siteTimber.loose.map(({slot,c,r,u,f,length,kind,v,roofFold,ridgeLamp})=>{
     const board={slot,c,r,u,f,length,kind};
+    if(ridgeLamp)board.ridgeLamp=ridgeLamp;
     if(kind==='roof')board.v=v.slice();
     if(roofFold)board.roofFold=roofFold.slice();
     return board
@@ -116070,6 +116185,7 @@ function freedBoard(a){
  const board={c:c.slice(),v:[0,0,0],r:r.slice(),u:u.slice(),f:f.slice(),length,height,width,size,slot,mass,s,
     spec:{inertia,inv:inertia.map(x=>1/x)},detach:elapsed,t:0,sleep:0,frame:0,timber:true,kind:a.kind,bound:a.bound||len(size)};
  if(a.snowFence)board.snowFence=true;
+ if(a.ridgeLamp)board.ridgeLamp=a.ridgeLamp;
  angularSet(board,[0,0,0]);
  return board
 }
@@ -116082,7 +116198,8 @@ function strikeTimber(p,b,g,dt){
  for(const group of site.groups){
     if(group.open||group.side&&group.side*g.x<6.14||abs(g.s-group.s)>(group.reach||4.4))continue;
     const shell=stageShell(p,b);
-    const h=vergeTouch(p,b,shell,group.boards,dt);
+    const attached=group.lampAttached||group.boards;
+    const h=vergeTouch(p,b,shell,attached,dt);
     if(!h)continue;
     const board=h.b,back=h.rewind||0;
     if(back){linearAdd(b.c,b.v,-back);linearAdd(h.a.c,b.v,-back)}
@@ -116090,24 +116207,36 @@ function strikeTimber(p,b,g,dt){
     const v=worldVelocity(b,arm),closing=-vdot(v,n);
     const inv=impactMass(b,arm,n);
     const energy=.5*closing*closing/inv;
-    const hold=group.hold??18;
+    const lamp=board.ridgeLamp;
+    const hold=lamp==='shade'?.47:lamp==='cap'?.92:lamp==='arm'?1.94:(group.hold??18);
     if(closing>0&&energy>hold){
-       const cost=Math.min(.94*energy,hold+.29*closing);
+       const yieldRate=lamp==='shade'?.035:lamp==='cap'?.066:lamp==='arm'?.119:.29;
+       const cost=Math.min(.94*energy,hold+yieldRate*closing);
        // Open the ordinary impact history before the structure comes
        // apart. A light structure can yield without a deep body dent.
-       const source=group.boards.some(a=>a.kind==='roof')?'shelter':rallyRoad?'fence':'gate';
+       const source=group.ridgeLamp?'lantern':group.boards.some(a=>a.kind==='roof')?'shelter':rallyRoad?'fence':'gate';
        const contact={site:shellPoint(b,arm,n),source,energy:cost,load:closing};
        const record=impactHistory.before(p,null,contact);
        if(record)impactHistory.loaded(record,contact);
        const j=(closing-sqrt(Math.max(0,closing*closing-2*cost*inv)))/inv;
        impulseAt(b,arm,n,j);
-       group.open=true;group.at=elapsed;group.driver=p===player?-1:p.index;
+       // An airborne car can shear off just the paper light. A lost lid
+       // takes the shade with it, and a broken arm drops both. Keep the
+       // immutable survey intact for rendering, rewind and race reset.
+       let falling=attached;
+       if(lamp&&lamp!=='mast'){
+          falling=attached.filter(a=>a.ridgeLamp===lamp||a.ridgeLamp==='shade'||
+             lamp==='arm'&&a.ridgeLamp==='cap');
+       }
+       if(lamp)group.lampAttached=attached.filter(a=>!falling.includes(a));
+       group.open=falling.length===attached.length;
+       group.at=elapsed;group.driver=p===player?-1:p.index;
        group.impact={speed:closing,energy,cost,impulse:j,slot:board.slot};
        // A little of the bolt energy tears the linked boards apart.
        // Bound the kick by the work paid by the striking car. The
        // finite solver below supplies the actual hit and any spin.
-       const scatter=Math.min(1.95,sqrt(cost*.008/group.boards.reduce((a,q)=>a+q.mass,0)));
-       for(const a of group.boards){
+       const scatter=Math.min(1.95,sqrt(cost*.008/falling.reduce((a,q)=>a+q.mass,0)));
+       for(const a of falling){
           const piece=freedBoard(a),offset=sub(piece.c,at);
           const shear=vdot(offset,a.f),flip=a.slot%2?1:-1;
           piece.group=site.groups.indexOf(group);
@@ -116126,13 +116255,14 @@ function strikeTimber(p,b,g,dt){
        steelSpin(active);
        const wear=Math.min(closing*.68,sqrt(2*cost*inv)*.81+Math.min(2.2,hit*.86));
        if(wear>2.1)driveStrike(p,b,arm,n,wear,sqrt(Math.max(0,magSq(v)-closing*closing)),null,true,null,.42,false);
-       timberSound(at,closing,'split',active.snowFence?active:undefined);
+       if(lamp&&(lamp==='mast'||lamp==='arm'))active.shedsCap=falling.some(a=>a.ridgeLamp==='cap');
+       timberSound(at,closing,'split',active.snowFence||active.ridgeLamp?active:undefined);
        if(p===player&&typeof eventTip==='function')eventTip(group.message||'GATE DOWN  ·  GRAVEL',1.28)
     }else{
        if(closing>0)solveImpact(b,arm,null,null,n,.047,.43);
        linearAdd(b.c,n,Math.min(.29,(h.depth||0)+.001));
        if(closing>.8&&!(elapsed-group.knock<.19)){
-          group.knock=elapsed;timberSound(at,closing,'knock')
+          group.knock=elapsed;timberSound(at,closing,'knock',board.ridgeLamp?board:undefined)
        }
     }
     if(back)linearAdd(b.c,b.v,back);
@@ -116582,7 +116712,8 @@ function timberPairs(pieces){
        if(speed>2.67&&jolt>.011&&!(elapsed-a.tap<.22||elapsed-b.tap<.22)){
           // One sound for the pair. Either member can be a folded panel.
           const both=a.kind==='roof'&&b.kind==='roof';
-          const source=b.kind==='roof'&&(!both||b.slot<a.slot)?b:a;
+          const lid=b.ridgeLamp==='cap'||b.ridgeLamp==='shade'&&a.ridgeLamp!=='cap';
+          const source=lid||b.kind==='roof'&&(!both||b.slot<a.slot)?b:a;
           a.tap=b.tap=elapsed;
           timberSound(at,speed,'knock',source,jolt,both?'roof':'timber',source===a?n:mul(n,-1))
        }
@@ -118828,7 +118959,7 @@ const impactHistory=(()=>{
     if(!armed||p.done||p.retired?.submerged)return null;
     // A single player, a single incident and no rival captures in the
     // lighter desktop renderer. No recording of an ordinary collision.
-    if(compactGraphics&&(p!==owner||other||!(q.source==='shelter'||q.source==='fence'||q.source==='gate')))return null;
+    if(compactGraphics&&(p!==owner||other||!(q.source==='shelter'||q.source==='fence'||q.source==='gate'||q.source==='lantern')))return null;
     const home=p===owner||other===owner;
     if(p!==owner&&!rivals.includes(p))return null;
     const slot=home?0:1;
@@ -123589,7 +123720,7 @@ function showFallFrames(){
 const incidentView=(()=>{
  let choices=[],returnTo=null,clip=null,at=-1,playing=false,last=0,lag=0;
  let releases=[],current=-1,events=[],angles=[],quiet=null;
- const name={post:'Pole',tree:'Tree',ground:'Ground',landing:'Landing',car:'Collision',roof:'Roof',wall:'Barrier',shelter:'Shelter',fence:'Fence',gate:'Gate'};
+ const name={post:'Pole',tree:'Tree',ground:'Ground',landing:'Landing',car:'Collision',roof:'Roof',wall:'Barrier',shelter:'Shelter',fence:'Fence',gate:'Gate',lantern:'Lantern'};
  const parts=p=>{
     const out=[],q=p.parts;
     if(!q)return out;
