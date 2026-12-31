@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; object-src 'none';">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Coast Rush · 185</title>
+<title>Coast Rush · 186</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d182a'/%3E%3Cpath fill='white' d='M9 15H31L28 23H17L11 41H25L22 49H1L12 15Z' transform='translate(4 0)'/%3E%3Cpath fill='%23ffdf17' d='M37 15H53Q62 15 59 25L57 31Q56 35 50 36L55 49H45L40 35H39L35 49H26ZM43 22L41 29H49L51 22Z'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#111524">
 <style>
@@ -12254,6 +12254,18 @@ class RaceAudio {
        layer('woodSoil'+j,'soil',[.52,.77,.4][j],[1.15,1.32,.84][j]);
        layer('roofSheet'+j,'fold',.527,1.092*q)
     }
+    // A short alpine bay sheds four slats together. Keep the secondary
+    // rattles inside the fracture voice and leave the other takes intact.
+    for(let j=0;j<3;j++){
+       const b=make(.236),v=b.getChannelData(0);
+       v.set(bank['woodSplit'+j].getChannelData(0));
+       for(let k=0;k<2;k++){
+          const x=bank['woodSlat'+(j+k+1)%3].getChannelData(0);
+          const at=Math.round(rate*(k?.118-.009*j:.038+.007*j));
+          for(let i=0,n=Math.min(v.length-at,x.length);i<n;i++)v[at+i]+=x[i]*(k?-.286:.441)
+       }
+       bank['snowSplit'+j]=finish(b,.103)
+    }
     return bank
   }
   // The Garage isolates its test subject only while stepping physics.
@@ -12918,6 +12930,7 @@ class RaceAudio {
       // Loose wood competes as one family per side in queueBreak.
       // Choose the backing and section only for the winning contact.
       const board=k==='looseWood'&&(s==='slope'?'woodSoil':
+        q.a.snowFence&&q.a.kind!=='post'&&(s==='ground'||s==='timber')?'woodSlat':
         s==='car'&&q.a.kind==='post'?'woodPost':
         s!=='ground'?'woodKnock':q.a.kind!=='post'&&q.mass<=15.5?'woodSlat':'woodLand');
       const landing=board?board:hinge?s:s==='fixture'?'barrel':block?'cast':fins?'fins':!strike?k:
@@ -13447,6 +13460,15 @@ class RaceAudio {
              const side=pan<-.22?0:pan>.22?2:1,last=m.soilHits?.[side];
              if(last&&this.ctx.currentTime-last.at<.109&&level<last.level*1.61)return
           }
+          // Only scrape when a liberated slat is still sliding across
+          // the surface after impact. Reuse one short, gated grit window.
+          if(piece.snowFence&&!post&&land&&(soft||surface==='ground')&&normal&&level>.025&&(!m.rub||m.rub.slat)){
+             const v=worldVelocity(piece,sub(point,piece.c));
+             const slide=Math.sqrt(Math.max(0,vdot(v,v)-vdot(v,normal)**2));
+             const scrape=Math.min(.083,level*(soft?.56:.39))*this.unit((slide-1.8)/8.3);
+             if(scrape>.017&&(!m.rub||m.rub.level<scrape))
+                m.rub={kind:'grit',slat:true,level:scrape,pan,dist,rate:(soft?.684:.801)+.267*this.unit(slide/19)}
+          }
           const pitch=(soft?.918:post?.942:1.04)+.067*load+.118*end-.071*scale;
           return this.queueBreak(m,piece,'looseWood',pan,dist,level,level*(soft?.83:car?1.23:1),
              pitch,mass,'strike',undefined,0,surface)
@@ -13461,7 +13483,7 @@ class RaceAudio {
        return this.queueBreak(m,piece,'roofSheet',pan,dist,level,level*(hard?1.29:1.1),
           pitch,mass,'strike',undefined,0,surface)
     }
-    const {dist,pan}=ray,key=split?'woodSplit':land?'woodLand':'woodKnock';
+    const {dist,pan}=ray,key=split?(piece?.snowFence&&this.contacts.snowSplit0?'snowSplit':'woodSplit'):land?'woodLand':'woodKnock';
     const load=Math.sqrt(this.unit(speed/(land?9:split?33:20)));
     const level=(split?.247+.57*load:land?.293*load:.412*load)/(1+.011*dist*dist);
     if(!(level>.027))return;
@@ -48061,7 +48083,7 @@ const raceTiming=(()=>{
  function saveTrace(){
     if(!history.length)return;
     // Keep the v103 capture schema so earlier offline timing viewers can open the file.
-    const value={version:103,build:185,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
+    const value={version:103,build:186,units:'ms',cpu:'Exclusive main-thread wall time',gpu:'Sampled asynchronously when supported. Do not add to CPU.',scene:history.at(-1).view,labels,totals:totals(),
         frames:history.map(r=>({frame:r.id,interval:r.dt,work:r.total,resolution:r.view?.resolution,cpu:Array.from(r.cpu),gpu:r.gpu?Array.from(r.gpu):null}))};
     const href=URL.createObjectURL(new Blob([JSON.stringify(value,null,1)],{type:'application/json'}));
     const a=document.createElement('a');
@@ -85525,7 +85547,8 @@ function drawTimber(B,p){
  const post=p.kind==='post',stripe=p.kind==='stripe';
  const shore=p.kind==='verge'||p.kind==='cedar'||p.kind==='desk';
  const cap=p.kind==='roof';
- const wood=cap?0x256672:p.kind==='desk'?0x895631:shore?0x9b6238:post?0x805532:stripe?0xca803b:0xb2753a;
+ const wood=p.snowFence?(post?0x74604a:0x967652):
+    cap?0x256672:p.kind==='desk'?0x895631:shore?0x9b6238:post?0x805532:stripe?0xca803b:0xb2753a;
  const face=(z,x0,y0,x1,y1,c,mat=0,lean=0)=>{
     const v=[at(x0,y0,z),at(x0+lean,y1,z),at(x1+lean,y1,z),at(x1,y0,z)];
     if(z<0)v.reverse();
@@ -85557,7 +85580,21 @@ function drawTimber(B,p){
           face(side*(d+.001),x,y,end,y+.004+tone()*.006,i%3?0x88512c:0xd29b56,0,.013)
        }
        const m=d+.003;
-       if(shore){
+       if(p.snowFence&&p.kind==='verge'){
+          // Chipped red and white crest, with one small reflector at each end.
+          const l=-a+.042,w=(2*a-.084)/7,y=b-.014;
+          face(side*m,l,-y,-l,y,0xefe9d1);
+          for(let j=0;j<7;j+=2){
+             const x=l+j*w;
+             face(side*(m+.002),x,-y,x+w,y,0xbd3927);
+             const chip=x+w*(.22+.28*tone());
+             face(side*(m+.003),chip,y-.011,chip+w*.264,y,0xae895a,0,.019)
+          }
+          for(const end of [-1,1]){
+             const x=end*(a-.238);
+             face(side*(m+.005),x-.041,-.037,x+.041,.037,0xffecb3,7)
+          }
+       }else if(shore){
           if(p.kind==='verge'){
              face(side*m,-a+.09,-.024,a-.09,.024,0xd6b378);
              for(const end of [-1,1]){
@@ -85584,7 +85621,15 @@ function drawTimber(B,p){
     }else{
        face(side*(d+.002),-a+.008,-b+.033,a-.008,-b+.142,0x343746);
        face(side*(d+.001),-.024,-b+.24,-.014,b-.023,0x61412c);
-       face(side*(d+.003),-a,b-.091,a,b-.016,0xf3832e,7)
+       if(p.snowFence){
+          // Wrap the snow marker over all four faces so it is legible
+          // along the road and stays on this post after a strike.
+          for(const [y,t,c,mat,o] of [[b-.266,b-.009,0xbc3627,0,.003],[b-.177,b-.098,0xfff3da,7,.005]]){
+             const h=side*(a+o),k=side*(d+o);
+             face(k,-a-o,y,a+o,t,c,mat);
+             B.quad(at(h,y,k),at(h,t,k),at(h,t,-k),at(h,y,-k),c,mat)
+          }
+       }else face(side*(d+.003),-a,b-.091,a,b-.016,0xf3832e,7)
     }
  }
  const raw=B.data.slice(start,B.n);
@@ -87638,6 +87683,38 @@ function stagePostTree(B,prop,r){
  if(red&&r()>.51)sakuraTree(B,fade,h*.881,false);
  else leafyTree(B,fade,h,prop.fir!=null?(prop.fir?'fir':'round'):r()<(red?.43:.88)?'fir':'round')
 }
+// Fallen slate collects below the larger ribs on High pass. Project
+// each chip on a single face, trimming its footprint at the diagonal.
+// Only shallow gravel and flakes live here. Rocks above tyre height are
+// regular stage members with contact hulls.
+function passScree(B,a,b,i,side,strength){
+ const rnd=rng(0x5165e^Math.imul(i,75017)^(side*11093));
+ const spall=(j,w,y,dx,dy,h)=>{
+    const blade=.09+.39*rnd(),tone=rnd();
+    const color=tone>.74?0xaea99b:tone>.29?0x817e73:0x686965;
+    const c=stageRoot(a,b,j,w,y);
+    const S=(u,t)=>{
+       const x=w+dx*u,z=y+dy*t;
+       // A clast cannot straddle the smooth seam or swim over a fold.
+       if(x<=0||x>=1||z<=0||z>=1||(w-y)*(x-z)<0)return null;
+       return stageRoot(a,b,j,x,z)
+    };
+    const A=S(-1,-.23),E=S(.27,-1),F=S(1,.42),G=S(-blade,1);
+    if(!(A&&E&&F&&G))return;
+    const top=mad(c,up,h);
+    const one=(p,q,value)=>side>0?B.tri(q,p,top,shine(color,value),2):B.tri(p,q,top,shine(color,value),2);
+    one(A,E,.67);one(E,F,.86);one(F,G,.98);one(G,A,.79)
+ };
+ if(rnd()>.42+.57*strength)return;
+ const seam=.14+.65*rnd();
+ for(let k=0;k<7;k++){
+    const size=.36+.64*rnd(),j=k<5?3:4;
+    spall(j,.17+.68*rnd(),clamp(seam+(rnd()-.5)*.67,.14,.86),
+       (j===3?.041:.031)*size,(.024+.047*rnd())*size,(.024+.055*rnd())*size*strength)
+ }
+ for(let k=0;k<4;k++)
+    spall(2,.12+.76*rnd(),.1+.8*rnd(),.017+.031*rnd(),.012+.017*rnd(),.012+.023*rnd())
+}
 function stageVerge(B,i,J,K,side,strip,ds){
  const s=i*ds;
  const rack=rallyRoad.yard?.rows.get(i);
@@ -87656,6 +87733,8 @@ function stageVerge(B,i,J,K,side,strip,ds){
  if(rallyRoad.cedar?.busy(s,side))return;
  const seed=Math.imul(i+5917,762497) ^ Math.imul(side,123449) ^ settings.track;
  const r=rng(seed),a=stageEdge(s,J,side),b=stageEdge(mod(s+ds,trackLen),K,side);
+ const cut=passCut(s,side);
+ if(cut>.08)passScree(B,a,b,i,side,cut);
  const density=.52+.345*cos(s*.102+side*.78)+.23*sin(s*.056);
  if(r()<.23+.71*density){
     const j=r()<.62?1:3,root=stageRoot(a,b,j,.19+.62*r(),.17+.69*r());
@@ -94268,7 +94347,7 @@ const classSeries=[
  {id:'rally',name:'Rally',title:'Rally stages',group:'All-wheel drive',cars:[10,3,6],hint:'Solo run · Four sectors',
   rule:'Cross every split on the road. Cuts cost at least 2 s. A missed gate or a tow costs 4 s.',
   rounds:[
-   {id:'pass',name:'High pass',note:'Watch for rocks at the edge of the road. Only the viaduct has rails.',track:2,time:0,weather:0,event:2,meters:2270,marks:[79,62,52]},
+   {id:'pass',name:'High pass',note:'Keep the striped snow fence on your right at the first left. Watch for rocks and the viaduct.',track:2,time:0,weather:0,event:2,meters:2270,marks:[79,62,52]},
    {id:'ridge',name:'Ridge run',note:'Read the tree line through the fog. Brake before blind turns and avoid the drainage ditches.',track:6,time:3,weather:2,event:2,meters:3260,marks:[118,96,81]},
    {id:'mill',name:'Logging road',note:'Orange means gravel. The fence and shelter can break apart. Give the log stacks room.',track:7,time:0,weather:3,event:2,meters:4550,marks:[190,148,127]}
   ]},
@@ -113789,6 +113868,17 @@ function saltProps183(stage){
     }
  }
 }
+// The higher wall of the drainage cut alternates across the road
+// on the three climbs. Ease into the existing meadow on each end.
+// Keep the sealed surface and the viaduct approaches unchanged.
+function passCut(s,side){
+ if(settings.track!==2||rallyRound()?.id!=='pass')return 0;
+ const a=side>0?(s<3210?2463:3608):2786;
+ const b=side>0?(s<3210?2651:3860):3091;
+ if(s<=a||s>=b)return 0;
+ const t=clamp(Math.min(s-a,b-s)/33);
+ return t*t*(3-2*t)
+}
 function stageEdge(s,J,side){
  if(slateRoad())return slateBank(s,J,side);
  if(saltRoad()){
@@ -113812,6 +113902,19 @@ function stageEdge(s,J,side){
  const shoulder=-.045+.037*g*wash;
  const rise=[0,shoulder,-.054-dip,-.048-dip*.889+bias*.44,
              -.068+bias+g*(.712*grade-.302),-.135+g*(3.24*grade-.847+.68*bank)];
+ const shoulderCut=passCut(s,side);
+ if(shoulderCut>0){
+    // Thin V drain, sediment apron and a long scree face. The low
+    // point can catch a wheel through the same triangles as the mesh.
+    const phase=s+.7*side,fan=.5+.5*sin(.079*phase+sin(.231*phase));
+    const notch=1-Math.min(1,3.1*abs(sin(.105*s+.286*cos(.18*s))));
+    const toe=-.41-.151*fan-.12*notch;
+    const bluff=3.68+.86*fan+.5*cos(.112*s)-.81*notch;
+    rise[2]=mix(rise[2],toe,shoulderCut);
+    rise[3]=mix(rise[3],toe+.175+.108*fan,shoulderCut);
+    rise[4]=mix(rise[4],.93+.287*fan-.041*notch,shoulderCut);
+    rise[5]=mix(rise[5],bluff,shoulderCut)
+ }
  return vergeWidths.map((x,j)=>{
     const p=J.at(x*side,0);
     p[1]+=rise[j];return p
@@ -113998,6 +114101,23 @@ function cedarRoadside(stage){
              beam(g,add(a,forward),add(b,forward),.074,.163,h>.65?'verge':'cedar',.014)
           }
        }
+    }
+    return {groups,parts,rows}
+ }
+ // High pass, on the outside of the first climbing left. Each bay
+ // owns its posts. The four rails stand on the road side of the posts
+ // with a clear gap under the lowest rail for the drainage channel.
+ if(settings.track===2){
+    for(let i=1014;i<=1016;i++){
+       const g=start(i,1,4.35,5.7,'FENCE DOWN'),lo=g.s-1.12,hi=g.s+1.12;
+       const a=root(lo,9.54),b=root(hi,9.54);
+       post(g,a,1.42,.128);post(g,b,1.42,.128);
+       const l=mad(a,road(lo).r,-.096),r=mad(b,road(hi).r,-.096);
+       for(let j=0;j<4;j++){
+          const h=.32+j*.29,top=j===3;
+          beam(g,mad(l,up,h),mad(r,up,h),.064,top?.184:.148,top?'verge':'cedar',top?.016:.013)
+       }
+       for(const part of g.boards)part.snowFence=true
     }
     return {groups,parts,rows}
  }
@@ -114200,7 +114320,7 @@ function rallySurvey(){
        space=3+Math.floor(r()**1.41*(settings.track===2?13:10))
     }
  }
- if(stage.cedar)stage.yard=cedarRoadside(stage);
+ if(stage.cedar||settings.track===2&&rallyRound()?.id==='pass')stage.yard=cedarRoadside(stage);
  return stage
 }
 // Sweep the same sprung chassis members used in car-to-car impacts.
@@ -115949,6 +116069,7 @@ function freedBoard(a){
  const inertia=[(height**2+length**2)/12,(width**2+length**2)/12,(width**2+height**2)/12];
  const board={c:c.slice(),v:[0,0,0],r:r.slice(),u:u.slice(),f:f.slice(),length,height,width,size,slot,mass,s,
     spec:{inertia,inv:inertia.map(x=>1/x)},detach:elapsed,t:0,sleep:0,frame:0,timber:true,kind:a.kind,bound:a.bound||len(size)};
+ if(a.snowFence)board.snowFence=true;
  angularSet(board,[0,0,0]);
  return board
 }
@@ -116005,7 +116126,7 @@ function strikeTimber(p,b,g,dt){
        steelSpin(active);
        const wear=Math.min(closing*.68,sqrt(2*cost*inv)*.81+Math.min(2.2,hit*.86));
        if(wear>2.1)driveStrike(p,b,arm,n,wear,sqrt(Math.max(0,magSq(v)-closing*closing)),null,true,null,.42,false);
-       timberSound(at,closing,'split');
+       timberSound(at,closing,'split',active.snowFence?active:undefined);
        if(p===player&&typeof eventTip==='function')eventTip(group.message||'GATE DOWN  ·  GRAVEL',1.28)
     }else{
        if(closing>0)solveImpact(b,arm,null,null,n,.047,.43);
